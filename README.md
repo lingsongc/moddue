@@ -13,7 +13,7 @@ npm run dev
 
 Open the local URL printed by Vite. Save trims and validates the title, then commits a task and pending operation together in IndexedDB. Success appears only after the transaction commits; failures retain the input. The saved-task count is restored after reload. There is no task list or cloud sync yet.
 
-This uses the isolated `moddue-task-prototype` database for persistence feasibility. Its minimal records are separate from the production schemas; this does not finalise the production database or sync protocol. Clearing browser/app storage removes these prototype records. Offline cold startup is not implemented yet.
+This uses the isolated `moddue-task-prototype` database for persistence feasibility. Its minimal records are separate from the production schemas; this does not finalise the production database or sync protocol. Clearing browser/app storage removes these prototype records. Browser offline cold startup remains unimplemented; the Android APK bundles its assets for offline launch.
 
 ## Components
 
@@ -38,7 +38,31 @@ While Vite is running, open `/tests/taskRepository.browser.html` and click **Run
 
 Check the page separately: empty/whitespace submission shows validation; click or Enter saves once; successful save clears the submitted title; reload restores the saved count. Browser resizing does not replace Android or screen-reader acceptance testing.
 
-## Android testing
+## Android app — Android Studio workflow
+
+Capacitor 8.6.2 wraps the shared React application. The native project is `android/`, app name is Moddue and the development application ID is `com.moddue.app`. Java 21, Android SDK platform 36 and the generated Gradle wrapper are used for this prototype.
+
+```powershell
+npm run android:sync
+npm run android:open
+```
+
+The first command builds React and copies the output into the Android project; rerun it after web changes. The second opens `android/` in Android Studio. Select a phone emulator and press **Run**. Use Android Studio's bundled JDK 21 for Gradle. Capacitor has no `server.url` configured: the APK contains the web assets and does not require Vite or port forwarding.
+
+To build from a terminal on this machine:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+Set-Location android
+.\gradlew.bat assembleDebug
+```
+
+The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Generated assets, builds, caches and machine-local SDK paths are excluded by `android/.gitignore`. This is a debug build, not a signed release or store deployment.
+
+With an emulator running, execute `.\gradlew.bat :app:connectedDebugAndroidTest` from the `android` directory to exercise the bundled form, a local save and saved-count retention after activity relaunch. The check passes on Medium_Phone API 37, including a separate run with Wi-Fi/mobile data disabled and the app force-stopped before launch. Network settings were restored after testing. Broader process-death retention, device reboot, keyboard/Back, rotation, low storage, upgrades, physical devices and screen readers need separate acceptance evidence. App WebView storage and Chrome storage are separate.
+
+## Android Chrome testing — optional browser workflow
 
 Start an existing phone in Android Studio's Device Manager (local SDK inspection found `Medium_Phone` and `Medium_Phone_2`). For browser-level testing, run Vite on a fixed port:
 
@@ -54,7 +78,7 @@ In another terminal, with one emulator running:
 
 Open `http://localhost:5174` in emulator Chrome. Port forwarding keeps the development origin on localhost. See the official [local-server access guide](https://developer.android.com/develop/ui/views/layout/webapps/access-local-server) and [virtual-device guide](https://developer.android.com/studio/run/managing-avds).
 
-Test keyboard appearance, Enter submission, rotation, large text, saving while connectivity changes, browser force-stop/reopen and emulator restart. Keep the same origin/port and do not clear storage when testing retention. This validates Chrome on Android; APK/WebView lifecycle and offline startup require an Android wrapper and bundled app assets, which have not been selected/implemented. Repeat core journeys on a physical Android device before release.
+Test keyboard appearance, Enter submission, rotation, large text, saving while connectivity changes, browser force-stop/reopen and emulator restart. Keep the same origin/port and do not clear storage when testing retention. This workflow validates Chrome on Android; use the installed Capacitor app for APK/WebView lifecycle checks. Repeat core journeys on a physical Android device before release.
 
 App touch areas must be at least 48×48, including 40px visible buttons. Reserve non-overlapping layout space for expanded hit regions when integrating app screens. Mobile visual defaults may be larger but are not confirmed; Android touch validation remains outstanding.
 

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Moddue</string>
+    <string name="title_activity_main">Moddue</string>
+    <string name="package_name">com.moddue.app</string>
+    <string name="custom_url_scheme">com.moddue.app</string>
+</resources>
