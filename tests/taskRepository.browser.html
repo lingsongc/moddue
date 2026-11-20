@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Task repository browser tests</title>
+<h1>Task repository browser tests</h1>
+<button id="run">Run storage tests</button>
+<ol id="results" aria-live="polite"></ol>
+<script type="module">
+import { createTaskRepository } from '/src/features/tasks/data-access/taskRepository.ts';
+
+const results = document.querySelector('#results');
+const run = document.querySelector('#run');
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+const task = (id, title = 'Write tutorial answers') => ({ id, title, createdAt: '2026-11-21T00:00:00.000Z' });
+
+function requestResult(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function inspect(databaseName, storeName) {
+  const db = await requestResult(indexedDB.open(databaseName));
+  try {
+    return await requestResult(db.transaction(storeName).objectStore(storeName).getAll());
+  } finally { db.close(); }
+}
+
+const cases = [
+  ['Save persists a trimmed task and its pending operation after reopening', async (name) => {
+    const repository = createTaskRepository(name);
+    assert(await repository.save(task('task-a', '  Write tutorial answers  ')) === 1, 'First committed save should return count 1');
+    assert(await createTaskRepository(name).count() === 1, 'A fresh repository must read the saved task');
+    const tasks = await inspect(name, 'tasks');
+    const operations = await inspect(name, 'pendingOperations');
+    assert(tasks.length === 1 && tasks[0].title === 'Write tutorial answers', 'Persist trimmed task title');
+    assert(operations.length === 1 && operations[0].task.id === 'task-a', 'Persist the matching pending operation');
+  }],
+  ['Blank titles do not create tasks or pending operations', async (name) => {
+    const repository = createTaskRepository(name);
+    let rejected = false;
+    try { await repository.save(task('blank', '   ')); } catch { rejected = true; }
+    assert(rejected, 'Blank title must be rejected');
+    assert(await repository.count() === 0, 'Blank title must not create a task');
+    assert((await inspect(name, 'pendingOperations')).length === 0, 'Blank title must not queue an operation');
+  }],
+  ['A failed pending-operation write rolls back the task in the same transaction', async (name) => {
+    const repository = createTaskRepository(name);
+    await repository.count();
+    const db = await requestResult(indexedDB.open(name));
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('pendingOperations', 'readwrite');
+        tx.objectStore('pendingOperations').add({ id: 'task-blocked', existing: true });
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+    let rejected = false;
+    try { await repository.save(task('task-blocked')); } catch { rejected = true; }
+    assert(rejected, 'Conflicting operation identity must reject save');
+    assert(await repository.count() === 0, 'A failed save must not leave the task behind');
+    const operations = await inspect(name, 'pendingOperations');
+    assert(operations.length === 1 && operations[0].existing, 'Preserve the pre-existing operation');
+  }],
+  ['Concurrent saves preserve both records and pending operations', async (name) => {
+    await Promise.all([
+      createTaskRepository(name).save(task('task-one')),
+      createTaskRepository(name).save(task('task-two')),
+    ]);
+    assert(await createTaskRepository(name).count() === 2, 'Concurrent saves must not overwrite each other');
+    assert((await inspect(name, 'pendingOperations')).length === 2, 'Both pending operations must survive');
+  }],
+];
+
+run.onclick = async () => {
+  run.disabled = true;
+  results.replaceChildren();
+  for (const [label, test] of cases) {
+    const name = 'moddue-task-test-' + crypto.randomUUID();
+    const row = document.createElement('li');
+    try { await test(name); row.textContent = 'PASS: ' + label; }
+    catch (error) { row.textContent = 'FAIL: ' + label + ' — ' + error.message; }
+    finally { await requestResult(indexedDB.deleteDatabase(name)); }
+    results.append(row);
+  }
+  run.disabled = false;
+};
+</script>
+</html>

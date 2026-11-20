@@ -1,6 +1,6 @@
 # Moddue
 
-React + TypeScript application using Vite and React Aria Components. The page is a minimal form-field preview. Reusable components remain in `src/components`.
+React + TypeScript application using Vite and React Aria Components. The page contains a task-title field and Save button. Reusable components remain in `src/components`.
 
 ## Development
 
@@ -11,7 +11,9 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The page contains text/date/time fields, module/type selectors and adjustment sliders. Preview values are temporary and do not save tasks. No headers, sidebar or specification panels are included.
+Open the local URL printed by Vite. Save trims and validates the title, then commits a task and pending operation together in IndexedDB. Success appears only after the transaction commits; failures retain the input. The saved-task count is restored after reload. There is no task list or cloud sync yet.
+
+This uses the isolated `moddue-task-prototype` database for persistence feasibility. Its minimal records are separate from the production schemas; this does not finalise the production database or sync protocol. Clearing browser/app storage removes these prototype records. Offline cold startup is not implemented yet.
 
 ## Components
 
@@ -32,11 +34,31 @@ npm run typecheck
 npm run build
 ```
 
-Automated test tooling has not been selected. When a component preview is requested, validate it in a browser at desktop and narrow widths: natural-width labels are centred, constrained labels account for the icon, long labels stay on one line and truncate, icon-only buttons stay square, colours/sizes update and every button radius follows height × 3/8, disabled buttons cannot activate, and Tab/Enter/Space expose focus and activate enabled buttons. Browser resizing does not replace Android or screen-reader acceptance testing. Product features have not been implemented.
+While Vite is running, open `/tests/taskRepository.browser.html` and click **Run storage tests**. The dependency-free browser checks exercise real IndexedDB: committed task/outbox data after reopening, blank-title rejection, rollback when the outbox write fails, and concurrent saves. Each check uses a unique disposable test database. No CLI test runner has been selected.
+
+Check the page separately: empty/whitespace submission shows validation; click or Enter saves once; successful save clears the submitted title; reload restores the saved count. Browser resizing does not replace Android or screen-reader acceptance testing.
+
+## Android testing
+
+Start an existing phone in Android Studio's Device Manager (local SDK inspection found `Medium_Phone` and `Medium_Phone_2`). For browser-level testing, run Vite on a fixed port:
+
+```powershell
+npm run dev -- --host 127.0.0.1 --port 5174 --strictPort
+```
+
+In another terminal, with one emulator running:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -e reverse tcp:5174 tcp:5174
+```
+
+Open `http://localhost:5174` in emulator Chrome. Port forwarding keeps the development origin on localhost. See the official [local-server access guide](https://developer.android.com/develop/ui/views/layout/webapps/access-local-server) and [virtual-device guide](https://developer.android.com/studio/run/managing-avds).
+
+Test keyboard appearance, Enter submission, rotation, large text, saving while connectivity changes, browser force-stop/reopen and emulator restart. Keep the same origin/port and do not clear storage when testing retention. This validates Chrome on Android; APK/WebView lifecycle and offline startup require an Android wrapper and bundled app assets, which have not been selected/implemented. Repeat core journeys on a physical Android device before release.
 
 App touch areas must be at least 48×48, including 40px visible buttons. Reserve non-overlapping layout space for expanded hit regions when integrating app screens. Mobile visual defaults may be larger but are not confirmed; Android touch validation remains outstanding.
 
-Form-field components live in `src/components/Fields` with shared CSS Module styles. Date/time values use React Aria types and `@internationalized/date`; date selection defaults the optional time to 23:59. See `docs/DESIGN.md` for field defaults and validation scope.
+Form-field components live in `src/components/Fields` with shared CSS Module styles. Date/time values use React Aria types and `@internationalized/date`; the eventual task workflow resolves omitted deadline times to 23:59. The current title-only form has no deadline input. See `docs/DESIGN.md` for field defaults and validation scope.
 
 Fields default to 52px height and 16px content text, with rounded corners equal to 3/8 of height (19.5px). Labels use Title Case, 12px Google Sans and grade 100, aligned with content. Fields are required by default. Pass `isRequired={false}` for the automatic “(Optional)” label, `description` for supporting text, and `isInvalid`/`errorMessage` for errors. Supporting areas collapse completely when there is no displayed help or error.
 

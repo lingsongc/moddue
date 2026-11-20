@@ -1,4 +1,5 @@
-/AGENTS.md
-/node_modules/
-/dist/
+AGENTS.md
+node_modules/
+dist/
 *.tsbuildinfo
+.idea/

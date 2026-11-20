@@ -1,0 +1,8 @@
+.page { box-sizing: border-box; width: min(100%, 456px); margin: 40px auto; padding: 0 24px; }
+.form { display: flex; flex-direction: column; gap: 16px; }
+.actions { min-height: 48px; display: flex; align-items: center; }
+.actions button::before { content: ''; position: absolute; inset: -4px 0; }
+.status, .error { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.status { color: var(--secondary); }
+.error { color: var(--error); }
+@media (max-width: 480px) { .page { margin-block: 24px; } }

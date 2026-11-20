@@ -1,5 +1,7 @@
 # Moddue Design
 
+Current page, 21 November 2026: component previews and their draft plan have been removed at the user's request. The page now contains only a task-title field, Save button and save/validation feedback. Shared components and their specifications remain. The component-review notes below are historical evidence, not instructions to restore previews. Persistent prototype saves are described in README.md; production persistence/sync and Android acceptance remain open.
+
 ## Component review batch — provisional values
 
 On 20 November 2026 the user authorised Luna agents to implement the shared-component draft before finalising its remaining visual choices. Preserve existing main-page components and append working examples, with compact details such as padding, corner radius and dimensions. No page header, sidebar or decorative catalogue. These examples are review material; provisional values below are not final design approval.
@@ -14,7 +16,7 @@ On 20 November 2026 the user authorised Luna agents to implement the shared-comp
 - Root semantic CSS properties support light/dark themes, including body-portalled overlays. Additional warning/error/info colours remain provisional.
 - Dark-theme non-filled button text/borders, selected radio marks and time digits use the light accent; field/button focus uses the focus token. Filled primary and icon-only buttons retain primary with white foreground. All buttons, including icon-only and dialog Close, use rounded corners at height × 3/8; circular buttons are retired.
 
-See `COMPONENT_PLAN_DRAFT.md` for implementation scope and subsequent verification evidence. No product persistence, sync or native acceptance is implied.
+The completed component batch's verification evidence is recorded below. Its previews are retired; native acceptance is not implied.
 
 Batch verification, 20 November 2026: typecheck, production build and diff checks pass; the main bundle remains above Vite's 500kB warning threshold (622.10kB, gzip 191.43kB). Browser inspection covered desktop and 390px/320px widths, both themes and portalled pickers, checkbox/radio/tab keyboard use, dialog focus and edit recovery, expanded touch-hit regions, stable pending-button widths, progress 0/100/unknown states, multiline Enter and slider-driven field geometry. No automated test runner was added. Native Android, screen readers, IME and real text-scaling checks remain outstanding. These results demonstrate components rather than product acceptance.
 
@@ -48,7 +50,7 @@ Brand colour: **Indigo `#4F46E5`**.
 
 ## Shapes
 
-The calendar day-cell interaction uses a large dialog with date, previous/next-day controls, deadlines and Add task. Task details replace its body with a Back action. Add task navigates to its dedicated page with the date prefilled; it is not a dialog form. On phone, the user is deciding between a bottom drawer and a large centred dialog; neither is approved yet. The shared-component plan is `COMPONENT_PLAN_DRAFT.md`; Kanban/calendar feature implementation is outside that plan.
+The calendar day-cell interaction uses a large dialog with date, previous/next-day controls, deadlines and Add task. Task details replace its body with a Back action. Add task navigates to its dedicated page with the date prefilled; it is not a dialog form. On phone, the user is deciding between a bottom drawer and a large centred dialog; neither is approved yet. The shared-component plan is the retired shared-component draft (removed after review); Kanban/calendar feature implementation is outside that plan.
 
 Mobile full-board tasks use tap-only status tabs: Not started, In progress and Completed (two tabs when In progress is disabled). Task-card swipes change status: right advances one active status, left goes back one, and both stop at the ends without wrapping. A fast swipe or sufficient travel commits immediately; a short slow swipe snaps back without changing status. Gesture thresholds and feedback remain to be specified and validated on device. Keep a non-gesture status action. Home widget presentation is separate and remains open.
 
