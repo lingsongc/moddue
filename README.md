@@ -51,5 +51,3 @@ Set-Location android
 ```
 
 The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Generated assets, builds, caches and machine-local SDK paths are excluded by `android/.gitignore`. This is a debug build, not a signed release or store deployment.
-
-With an emulator running, execute `.\gradlew.bat :app:connectedDebugAndroidTest` from the `android` directory to exercise the bundled form, a local save and saved-count retention after activity relaunch. The check passes on Medium_Phone API 37, including a separate run with Wi-Fi/mobile data disabled and the app force-stopped before launch. Network settings were restored after testing. Broader process-death retention, device reboot, keyboard/Back, rotation, low storage, upgrades, physical devices and screen readers need separate acceptance evidence. App WebView storage and Chrome storage are separate.
