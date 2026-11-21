@@ -11,9 +11,18 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Save trims and validates the title, then commits a task and pending operation together in IndexedDB. Success appears only after the transaction commits; failures retain the input. The saved-task count is restored after reload. There is no task list or cloud sync yet.
+Open the local URL printed by Vite. The SQLite increment keeps the page limited to title entry, Save and feedback. A task and its queued sync change (pending operation) must save together; success appears only after saving finishes, and failures retain the input. There is no task list or cloud sync yet.
 
-This uses the isolated `moddue-task-prototype` database for persistence feasibility. Its minimal records are separate from the production schemas; this does not finalise the production database or sync protocol. Clearing browser/app storage removes these prototype records. Browser offline cold startup remains unimplemented; the Android APK bundles its assets for offline launch.
+SQLite is the selected local database engine. The storage increment uses the isolated `moddue-sqlite-prototype` database and minimal records, rather than final task/sync schemas. Existing `moddue-task-prototype` IndexedDB records are copied with their queued changes; the original database is retained. If that copy fails, saving still works; the failure is reported and the copy is retried on the next start. Clearing browser/app storage removes local data. Browser offline cold startup remains unimplemented; the Android APK bundles its assets for offline launch.
+
+On web, SQLite runs in a worker using browser-managed OPFS storage. Vite development and preview responses need these headers; configure them on any eventual web host too:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+Use a browser with the required OPFS/cross-origin-isolation support. Storage startup failure must be shown explicitly; there is no temporary in-memory fallback. Host headers and the eventual Google sign-in flow need joint validation before deployment. Android uses native SQLite through Capacitor and does not use the browser OPFS route; its device evidence is still partial (see [SQLite acceptance](docs/testing/sqlite.md)).
 
 ## Components
 
@@ -22,11 +31,14 @@ Reusable UI components live in `src/components`. See [Design](docs/DESIGN.md) fo
 ## Validation
 
 ```sh
+npm test
 npm run typecheck
 npm run build
 ```
 
-While Vite is running, open `/tests/taskRepository.browser.html` and click **Run storage tests**. The dependency-free browser checks exercise real IndexedDB: committed task/outbox data after reopening, blank-title rejection, rollback when the outbox write fails, and concurrent saves. Each check uses a unique disposable test database. No CLI test runner has been selected.
+`npm test` uses Node's built-in test runner with a TypeScript launcher and real SQLite. It checks the shared database/repository behaviours; it does not substitute for browser OPFS or Android lifecycle checks. Node 24 may print an experimental warning for its built-in SQLite module.
+
+While Vite is running, open `/tests/taskRepository.browser.html` and click **Run browser storage checks** for the real browser-storage checks. Test databases are separate from the main app database. For the two-tab check, open that path with `?two-tab=check&role=a` in one tab and `?two-tab=check&role=b` in another, then save from both.
 
 Check the page separately: empty/whitespace submission shows validation; click or Enter saves once; successful save clears the submitted title; reload restores the saved count. Browser resizing does not replace Android or screen-reader acceptance testing.
 
@@ -51,3 +63,7 @@ Set-Location android
 ```
 
 The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Generated assets, builds, caches and machine-local SDK paths are excluded by `android/.gitignore`. This is a debug build, not a signed release or store deployment.
+
+With a test emulator running, run `node tests/androidSqliteLifecycle.mjs --serial emulator-5554` from the project root for the offline force-stop/reboot storage check. It adds one task, temporarily disables networking and restores the prior network settings. For the smaller activity-relaunch check, run `.\gradlew.bat :app:connectedDebugAndroidTest` from `android/`. These checks have not yet been recorded against the final SQLite build.
+
+See [SQLite acceptance](docs/testing/sqlite.md) for the checked behaviours and remaining limitations.

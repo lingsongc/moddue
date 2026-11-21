@@ -14,18 +14,41 @@ export default function App() {
   const [error, setError] = useState('');
   const saveInFlight = useRef(false);
   const saveVersion = useRef(0);
+  const countReadVersion = useRef(0);
+  const pendingCountRefresh = useRef(false);
+  const refreshCountRef = useRef<(() => void) | null>(null);
+  const saveAttempt = useRef<{ title: string; id: string; createdAt: string } | null>(null);
+  const lastSuccessfulCount = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
-    const version = saveVersion.current;
-    tasks.count().then(count => {
-      if (active && version === saveVersion.current && count > 0) {
-        setMessage(`${count} ${count === 1 ? 'task' : 'tasks'} saved on this device.`);
+    const refreshCount = () => {
+      if (saveInFlight.current) {
+        pendingCountRefresh.current = true;
+        return;
       }
-    }).catch(() => {
-      if (active && version === saveVersion.current) setError('Could not read local storage. Try saving again.');
-    });
-    return () => { active = false; };
+      const readVersion = ++countReadVersion.current;
+      const saveAtRead = saveVersion.current;
+      tasks.count().then(count => {
+        if (active && readVersion === countReadVersion.current && saveAtRead === saveVersion.current && count > 0) {
+          if (count !== lastSuccessfulCount.current) {
+            setMessage(`${count} ${count === 1 ? 'task' : 'tasks'} saved on this device.`);
+          }
+        }
+      }).catch(() => {
+        if (active && readVersion === countReadVersion.current && saveAtRead === saveVersion.current && !saveInFlight.current) {
+          setError('Could not read local storage. Try saving again.');
+        }
+      });
+    };
+    refreshCountRef.current = refreshCount;
+    const unsubscribe = tasks.subscribe(refreshCount);
+    refreshCount();
+    return () => {
+      active = false;
+      unsubscribe();
+      if (refreshCountRef.current === refreshCount) refreshCountRef.current = null;
+    };
   }, []);
 
   async function saveTask(event: FormEvent<HTMLFormElement>) {
@@ -33,21 +56,35 @@ export default function App() {
     if (saveInFlight.current) return;
     if (!title.trim()) { setInvalid(true); return; }
     const submittedTitle = title;
+    let attempt = saveAttempt.current;
+    if (!attempt || attempt.title !== submittedTitle) {
+      attempt = { title: submittedTitle, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
+      saveAttempt.current = attempt;
+    }
     saveInFlight.current = true;
+    lastSuccessfulCount.current = null;
     saveVersion.current += 1;
     setSaving(true);
     setError('');
     setMessage('');
     try {
-      const count = await tasks.save({ id: crypto.randomUUID(), title: submittedTitle, createdAt: new Date().toISOString() });
+      const count = await tasks.save({ id: attempt.id, title: submittedTitle, createdAt: attempt.createdAt });
       setTitle(current => current === submittedTitle ? '' : current);
       setInvalid(false);
+      if (saveAttempt.current === attempt) saveAttempt.current = null;
+      countReadVersion.current += 1;
+      saveVersion.current += 1;
+      lastSuccessfulCount.current = count;
       setMessage(`Saved on this device. ${count} ${count === 1 ? 'task' : 'tasks'} total.`);
     } catch {
       setError('Could not save on this device. Your title is still here; check available storage and retry.');
     } finally {
       saveInFlight.current = false;
       setSaving(false);
+      if (pendingCountRefresh.current) {
+        pendingCountRefresh.current = false;
+        refreshCountRef.current?.();
+      }
     }
   }
 

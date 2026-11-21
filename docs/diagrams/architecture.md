@@ -1,8 +1,8 @@
 # Application architecture
 
-This is the selected direction and proposed responsibility layout as of 21 November 2026, not a diagram of fully implemented features. It combines confirmed decisions with boundaries to validate during M03/M04. It does not select specific SQLite adapters, an editor/CRDT library or parsing hosting.
+This is the selected direction and responsibility layout as of 21 November 2026, not a diagram of fully implemented features. The SQLite storage increment implements the local SQL/repository boundaries; domain features and online integrations remain planned. Editor/CRDT and parsing hosting choices remain open.
 
-Current implementation: a minimal React title-and-Save form, reusable React Aria components, an isolated IndexedDB task/pending-operation prototype and a Capacitor Android wrapper. SQLite is selected but not implemented. Drive sync and the parsing service are not implemented. Initial delivery targets remain browser and Android; iOS and Windows are future compatibility considerations.
+Current implementation: a minimal React title-and-Save form, reusable React Aria components, shared SQLite repositories/transactions/migrations, and a Capacitor Android wrapper. Web uses `@sqlite.org/sqlite-wasm` in a worker with OPFS; Android uses `@capacitor-community/sqlite`; only activity relaunch has device evidence so far. Valid old IndexedDB prototype data is copied once with its pending changes, retaining the original stores. These remain isolated prototype records, not final task/sync schemas. Drive sync and the parsing service are not implemented. Initial delivery targets remain browser and Android; iOS and Windows are future compatibility considerations. See [storage acceptance](../testing/sqlite.md) for evidence and limits.
 
 ## Layered overview
 
@@ -91,7 +91,7 @@ flowchart TB
 | Online adapters | OAuth/token boundaries, Drive transport and parsing API requests | UI ownership and final decisions about accepted user data |
 | Parsing server | Validate/limit requests, hold the developer API key and call Gemini | Becoming the canonical workspace database or a required intermediary for Drive sync |
 
-The React query/subscription mechanism remains to select. Conceptually it refreshes affected local reads after commit; it must not report success before the database transaction completes. The wrapper must preserve transaction scope across platform calls, rather than merely expose unrelated `begin` and `execute` calls that can interleave.
+The current task page uses local subscriptions and browser BroadcastChannel invalidation messages to refresh counts after commit. Messages contain database/topic identifiers, not task contents. The wrapper serialises connection operations and transaction-scoped statements across awaits; it does not expose unrelated transaction calls that can interleave. Broader feature query APIs can grow from this boundary without adding a second mutable copy of all records.
 
 Authored-note editing and automatic text merging will sit within the UI/domain/sync boundaries using a proven editor/CRDT integration. The library and document format remain open; SQLite is storage, not the text-merge algorithm. Attachment bytes stay separate from ordinary structured payloads; their exact binary store remains open.
 
@@ -107,8 +107,8 @@ The Drive and parsing paths are independent: personal workspace sync does not ne
 
 | Platform | Selected direction | Remaining validation |
 |---|---|---|
-| Browser | SQLite compiled to WebAssembly, with browser-managed persistent storage | Exact build/backend, supported browsers, multi-tab coordination, quota/failure handling and offline app-shell startup |
-| Android | Shared React UI in Capacitor; native SQLite via a plugin/adapter | Exact plugin, transaction/migration behaviour, lifecycle durability and native input/accessibility |
+| Browser | `@sqlite.org/sqlite-wasm` 3.54.1-build1 in a worker, standard OPFS backend | Wider browser matrix, hosting/OAuth isolation-header compatibility, real quota/eviction and offline app-shell startup |
+| Android | Shared React UI in Capacitor; `@capacitor-community/sqlite` 8.1.1 through native adapter | Force-stop/reboot persistence, native legacy-baseline preservation and the final native artifact (see [storage evidence](../testing/sqlite.md)), then physical-device, lifecycle/upgrade and native input/accessibility acceptance |
 | iOS - future | Shared React UI in an appropriate wrapper; native SQLite adapter | Packaging, adapter support and real-device lifecycle/input tests |
 | Windows executable - future | Shared React UI in a desktop wrapper; native SQLite adapter | Wrapper choice, native connection, packaging/update behaviour and multi-window tests |
 
