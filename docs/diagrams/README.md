@@ -1,4 +1,6 @@
-# Class diagrams
+# Architecture and class diagrams
+
+- [Application architecture](architecture.md): selected layers, local SQLite boundaries, optional Drive sync and protected image/document parsing. Includes implementation status and open adapter choices.
 
 - [AppData overview](app-data.md): collection and handbook hierarchy.
 - [Academic structure and tasks](academic.md): handbooks, modules, timetable slots and deadlines.
