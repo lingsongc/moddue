@@ -2,7 +2,7 @@
 
 This is the selected direction and responsibility layout as of 21 November 2026, not a diagram of fully implemented features. The SQLite storage increment implements the local SQL/repository boundaries; domain features and online integrations remain planned. Editor/CRDT and parsing hosting choices remain open.
 
-Current implementation: a minimal React title-and-Save form, reusable React Aria components, shared SQLite repositories/transactions/migrations, and a Capacitor Android wrapper. Web uses `@sqlite.org/sqlite-wasm` in a worker with OPFS; Android uses `@capacitor-community/sqlite`; only activity relaunch has device evidence so far. Tasks and pending changes remain isolated prototype records, not final task/sync schemas. Drive sync and the parsing service are not implemented. Initial delivery targets remain browser and Android; iOS and Windows are future compatibility considerations. See [storage acceptance](../testing/sqlite.md) for evidence and limits.
+Current implementation: a minimal React title-and-Save form, reusable React Aria components, shared SQLite repositories/transactions/migrations, and a Capacitor Android wrapper. Web uses `@sqlite.org/sqlite-wasm` in a worker with OPFS; Android uses `@capacitor-community/sqlite`; device evidence so far is one emulator: activity relaunch, offline force-stop and reboot, and WebView reload. Tasks and pending changes remain isolated prototype records, not final task/sync schemas. Drive sync and the parsing service are not implemented. Initial delivery targets remain browser and Android; iOS and Windows are future compatibility considerations. See [storage acceptance](../testing/sqlite.md) for evidence and limits.
 
 ## Layered overview
 
@@ -28,8 +28,8 @@ flowchart TB
         end
 
         subgraph storageLayer ["4. Platform adapters and local storage"]
-            browserDriver["Browser SQLite WebAssembly adapter"]
-            nativeDriver["Native SQLite adapter"]
+            browserDriver["Browser SQLite WebAssembly driver"]
+            nativeDriver["Native SQLite driver"]
             browserDb[("SQLite in browser-managed storage")]
             nativeDb[("SQLite in app-private storage")]
             fileStore[("Attachment bytes and offline files")]
@@ -85,7 +85,7 @@ flowchart TB
 | UI | Rendering, input, accessibility, local interaction state and review decisions | SQL, Drive calls and reconciliation rules |
 | Application/domain logic | Use cases, validation, relationships, deadline rules and acceptance of parsing drafts | Driver-specific database APIs and provider credentials |
 | Repositories | Shared SQL, local read models, record mapping and atomic mutation/outbox operations | UI components and network requests inside save transactions |
-| Thin SQL wrapper | Parameterised execution, queries, connection lifecycle and scoped transactions; shared migration runner over adapters | A custom ORM, domain decisions and sync protocol |
+| Thin SQL wrapper | Parameterised execution, queries, connection lifecycle and scoped transactions; shared migration runner over drivers | A custom ORM, domain decisions and sync protocol |
 | Platform adapters | Browser WebAssembly/persistence or native SQLite connections; attachment byte storage | Duplicate feature implementations |
 | Sync engine | Durable outbox processing, immutable operation identity/order, field reconciliation, deletion recovery and retry state | Blocking ordinary local saves on cloud success |
 | Online adapters | OAuth/token boundaries, Drive transport and parsing API requests | UI ownership and final decisions about accepted user data |
@@ -108,8 +108,8 @@ The Drive and parsing paths are independent: personal workspace sync does not ne
 | Platform | Selected direction | Remaining validation |
 |---|---|---|
 | Browser | `@sqlite.org/sqlite-wasm` 3.54.1-build1 in a worker, standard OPFS backend | Wider browser matrix, hosting/OAuth isolation-header compatibility, real quota/eviction and offline app-shell startup |
-| Android | Shared React UI in Capacitor; `@capacitor-community/sqlite` 8.1.1 through native adapter | Force-stop/reboot persistence and the final native artifact (see [storage evidence](../testing/sqlite.md)), then physical-device, lifecycle/upgrade and native input/accessibility acceptance |
-| iOS - future | Shared React UI in an appropriate wrapper; native SQLite adapter | Packaging, adapter support and real-device lifecycle/input tests |
-| Windows executable - future | Shared React UI in a desktop wrapper; native SQLite adapter | Wrapper choice, native connection, packaging/update behaviour and multi-window tests |
+| Android | Shared React UI in Capacitor; `@capacitor-community/sqlite` 8.1.1 through native driver | Physical-device, low-memory/in-flight termination, APK upgrade and native input/accessibility acceptance (emulator evidence in [storage evidence](../testing/sqlite.md)) |
+| iOS - future | Shared React UI in an appropriate wrapper; native SQLite driver | Packaging, driver support and real-device lifecycle/input tests |
+| Windows executable - future | Shared React UI in a desktop wrapper; native SQLite driver | Wrapper choice, native connection, packaging/update behaviour and multi-window tests |
 
-Schema definitions, SQL and migrations should be shared where supported by the selected adapters. SQLite engine/extension versions must be aligned or restricted to a tested common feature subset. Every adapter still needs the same repository acceptance checks; one engine does not imply identical persistence or threading behaviour across platforms.
+Schema definitions, SQL and migrations should be shared where supported by the selected drivers. SQLite engine/extension versions must be aligned or restricted to a tested common feature subset. Every driver still needs the same repository acceptance checks; one engine does not imply identical persistence or threading behaviour across platforms.

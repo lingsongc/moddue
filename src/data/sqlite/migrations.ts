@@ -1,4 +1,4 @@
-import type { Database } from './types';
+import type { Database } from './sqlTypes';
 
 export interface Migration {
   version: number;

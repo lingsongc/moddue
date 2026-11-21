@@ -1,7 +1,7 @@
 import initSqlite from '@sqlite.org/sqlite-wasm';
 import type { Sqlite3Static } from '@sqlite.org/sqlite-wasm';
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
-import type { SqlValue } from '../types';
+import type { SqlValue } from '../sqlTypes';
 
 type WorkerRequest =
   | { id: number; type: 'execute'; sql: string; params: readonly SqlValue[] }
@@ -82,7 +82,7 @@ function normalizeRow(row: Record<string, unknown>): Record<string, string | num
   return normalized;
 }
 
-// openDatabase has already checked the name that web.ts passes as the worker name.
+// openDatabase has already checked the name that webDriver.ts passes as the worker name.
 function databaseFilename(): string {
   return `/${scope.name}.sqlite3`;
 }

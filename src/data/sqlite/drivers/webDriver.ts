@@ -1,5 +1,5 @@
-import { BEGIN_TRANSACTION } from '../database';
-import type { SqlDriver, SqlRow, SqlValue } from '../types';
+import { BEGIN_TRANSACTION } from '../sqlWrapper';
+import type { SqlDriver, SqlRow, SqlValue } from '../sqlTypes';
 
 type WorkerMessage =
   | { type: 'ready' }
@@ -23,7 +23,7 @@ const requestTimeoutMs = 15_000;
 const beginRetryDelaysMs = [40, 80, 160, 320];
 
 export async function openWebDriver(name: string): Promise<SqlDriver> {
-  const worker = new Worker(new URL('./web.worker.ts', import.meta.url), {
+  const worker = new Worker(new URL('./webDriver.worker.ts', import.meta.url), {
     type: 'module',
     name,
   });

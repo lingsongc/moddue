@@ -64,6 +64,6 @@ Set-Location android
 
 The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Generated assets, builds, caches and machine-local SDK paths are excluded by `android/.gitignore`. This is a debug build, not a signed release or store deployment.
 
-With a test emulator running, run `node tests/androidSqliteLifecycle.mjs --serial emulator-5554` from the project root for the offline force-stop/reboot storage check. It adds one task, temporarily disables networking and restores the prior network settings. For the smaller activity-relaunch check, run `.\gradlew.bat :app:connectedDebugAndroidTest` from `android/`. These checks have not yet been recorded against the final SQLite build.
+With a test emulator running, run `node tests/androidSqliteLifecycle.mjs --serial emulator-5554` from the project root for the offline force-stop/reboot storage check. It adds one task, temporarily disables networking and restores the prior network settings. For the smaller activity-relaunch check, run `.\gradlew.bat :app:connectedDebugAndroidTest` from `android/`. Both checks passed on the final SQLite build on one emulator; see the acceptance notes for details.
 
 See [SQLite acceptance](docs/testing/sqlite.md) for the checked behaviours and remaining limitations.

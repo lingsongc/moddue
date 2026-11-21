@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDatabase } from '../../src/data/sqlite/database';
+import { createDatabase } from '../../src/data/sqlite/sqlWrapper';
 import { migrateDatabase } from '../../src/data/sqlite/migrations';
 import { createTaskRepository } from '../../src/features/tasks/data-access/taskRepository';
-import type { SqlDriver, SqlValue } from '../../src/data/sqlite/types';
+import type { SqlDriver, SqlValue } from '../../src/data/sqlite/sqlTypes';
 import { createTestDriver } from './sqliteTestDriver';
 
 async function setup(name = 'tasks-test') {

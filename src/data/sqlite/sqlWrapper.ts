@@ -1,4 +1,4 @@
-import type { Database, SqlDriver, SqlExecutor, SqlValue } from './types';
+import type { Database, SqlDriver, SqlExecutor, SqlValue } from './sqlTypes';
 
 // Drivers recognise these exact strings, because only this module issues transaction commands.
 export const BEGIN_TRANSACTION = 'BEGIN IMMEDIATE';

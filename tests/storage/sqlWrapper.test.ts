@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDatabase } from '../../src/data/sqlite/database';
-import type { SqlDriver, SqlRow, SqlValue } from '../../src/data/sqlite/types';
+import { createDatabase } from '../../src/data/sqlite/sqlWrapper';
+import type { SqlDriver, SqlRow, SqlValue } from '../../src/data/sqlite/sqlTypes';
 import { createTestDriver } from './sqliteTestDriver';
 
 test('transaction commits its writes and returns the callback result', async () => {

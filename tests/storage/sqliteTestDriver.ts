@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { SqlDriver, SqlValue, SqlRow } from '../../src/data/sqlite/types';
+import type { SqlDriver, SqlValue, SqlRow } from '../../src/data/sqlite/sqlTypes';
 
 export function createTestDriver(): SqlDriver {
   const database = new DatabaseSync(':memory:');

@@ -1,5 +1,5 @@
-import { BEGIN_TRANSACTION, COMMIT_TRANSACTION, ROLLBACK_TRANSACTION } from '../database';
-import type { SqlDriver, SqlRow, SqlValue } from '../types';
+import { BEGIN_TRANSACTION, COMMIT_TRANSACTION, ROLLBACK_TRANSACTION } from '../sqlWrapper';
+import type { SqlDriver, SqlRow, SqlValue } from '../sqlTypes';
 
 const ddlOrPragma = /^\s*(?:--[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*(?:CREATE|ALTER|DROP|PRAGMA|VACUUM|REINDEX|ANALYZE)\b/i;
 

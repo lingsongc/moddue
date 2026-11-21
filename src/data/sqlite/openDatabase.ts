@@ -1,9 +1,9 @@
 import { Capacitor } from '@capacitor/core';
-import { createDatabase } from './database';
-import { openNativeDriver } from './adapters/native';
-import { openWebDriver } from './adapters/web';
+import { createDatabase } from './sqlWrapper';
+import { openNativeDriver } from './drivers/nativeDriver';
+import { openWebDriver } from './drivers/webDriver';
 import { migrateDatabase } from './migrations';
-import type { Database } from './types';
+import type { Database } from './sqlTypes';
 
 export async function openDatabase(name: string): Promise<Database> {
   // The name becomes a plugin connection name or an OPFS file name, so it is checked once here.

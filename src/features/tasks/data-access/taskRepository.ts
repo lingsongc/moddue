@@ -1,5 +1,5 @@
-import { notifyChange, subscribeToChanges } from '../../../data/changes';
-import type { Database, SqlExecutor, SqlRow } from '../../../data/sqlite/types';
+import { notifyChange, subscribeToChanges } from '../../../data/changeNotifications';
+import type { Database, SqlExecutor, SqlRow } from '../../../data/sqlite/sqlTypes';
 
 export type PrototypeTask = {
   id: string;
