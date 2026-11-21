@@ -2,45 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SQLiteConnection } from '@capacitor-community/sqlite';
 import { openNativeDriver } from '../../src/data/sqlite/adapters/native';
-
-test('native close can be retried after plugin close failure while SQL stays blocked', async (context) => {
-  let closeCalls = 0;
-  const connection = {
-    async isDBOpen() {
-      return { result: false };
-    },
-    async open() {},
-    async rollbackTransaction() {
-      return {};
-    },
-    async query() {
-      return { values: [] };
-    },
-    async close() {},
-  };
-  // Mock every plugin call the driver makes on open so the test never reaches the real plugin.
-  context.mock.method(SQLiteConnection.prototype, 'checkConnectionsConsistency', async () => ({ result: true }));
-  context.mock.method(SQLiteConnection.prototype, 'isConnection', async () => ({ result: false }));
-  context.mock.method(SQLiteConnection.prototype, 'createConnection', async () => connection as never);
-  context.mock.method(SQLiteConnection.prototype, 'closeConnection', async () => {
-    closeCalls += 1;
-    if (closeCalls === 1) throw new Error('injected close failure');
-  });
-
-  const driver = await openNativeDriver('retry-close-test');
-  await assert.rejects(driver.close(), /injected close failure/);
-  await assert.rejects(driver.query('SELECT 1'), /closed|closing/i);
-
-  await driver.close();
-  assert.equal(closeCalls, 2);
-  await assert.rejects(driver.execute('SELECT 1'), /closed/i);
-});
+import { createDatabase } from '../../src/data/sqlite/database';
 
 // A mock native connection that records every call in order.
 function createRecordingConnection(log: string[], options: { isOpen: boolean; openError?: Error }) {
   return {
     async isDBOpen() { log.push('isDBOpen'); return { result: options.isOpen }; },
     async open() { log.push('open'); if (options.openError) throw options.openError; },
+    async beginTransaction() { log.push('beginTransaction'); return {}; },
+    async commitTransaction() { log.push('commitTransaction'); return {}; },
     async rollbackTransaction() { log.push('rollbackTransaction'); return {}; },
     async execute() { log.push('execute'); return {}; },
     async run() { log.push('run'); return {}; },
@@ -118,4 +88,21 @@ test('native open failure closes the new connection and reports both errors when
     assert.deepEqual(error.errors, [openError, closeError]);
     return true;
   });
+});
+
+test('a database transaction reaches the plugin as begin, run and commit calls', async (context) => {
+  const log: string[] = [];
+  const connection = createRecordingConnection(log, { isOpen: true });
+  context.mock.method(SQLiteConnection.prototype, 'checkConnectionsConsistency', async () => ({ result: true }));
+  context.mock.method(SQLiteConnection.prototype, 'isConnection', async () => ({ result: false }));
+  context.mock.method(SQLiteConnection.prototype, 'createConnection', async () => connection as never);
+  context.mock.method(SQLiteConnection.prototype, 'closeConnection', async () => {});
+
+  const database = createDatabase(await openNativeDriver('transaction-test'));
+  log.length = 0;
+  await database.transaction(tx => tx.execute('INSERT INTO tasks (id) VALUES (?)', ['x']));
+  await assert.rejects(database.transaction(async () => { throw new Error('abort'); }), /abort/);
+  await database.close();
+
+  assert.deepEqual(log, ['beginTransaction', 'run', 'commitTransaction', 'beginTransaction', 'rollbackTransaction']);
 });

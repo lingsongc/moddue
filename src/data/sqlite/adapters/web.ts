@@ -1,3 +1,4 @@
+import { BEGIN_TRANSACTION } from '../database';
 import type { SqlDriver, SqlRow, SqlValue } from '../types';
 
 type WorkerMessage =
@@ -22,7 +23,6 @@ const requestTimeoutMs = 15_000;
 const beginRetryDelaysMs = [40, 80, 160, 320];
 
 export async function openWebDriver(name: string): Promise<SqlDriver> {
-  validateName(name);
   const worker = new Worker(new URL('./web.worker.ts', import.meta.url), {
     type: 'module',
     name,
@@ -109,7 +109,7 @@ export async function openWebDriver(name: string): Promise<SqlDriver> {
 
   return {
     async execute(sql, params = []): Promise<void> {
-      if (isBegin(sql)) {
+      if (sql === BEGIN_TRANSACTION) {
         await withBusyRetry(() => request('execute', sql, params));
         return;
       }
@@ -120,26 +120,18 @@ export async function openWebDriver(name: string): Promise<SqlDriver> {
       if (!Array.isArray(result)) throw new Error('SQLite worker returned an invalid query result');
       return result as SqlRow[];
     },
+    // createDatabase already blocks SQL once close starts and merges overlapping close calls.
     async close(): Promise<void> {
       if (closed) return;
-      closed = true;
       try {
-        if (!workerFailure) await requestBeforeClose();
+        // Ask the worker to release its OPFS handles before it is terminated.
+        if (!workerFailure) await request('close');
       } finally {
+        closed = true;
         worker.terminate();
       }
     },
   };
-
-  async function requestBeforeClose(): Promise<void> {
-    // close() marks the public driver closed before asking the worker to release OPFS handles.
-    closed = false;
-    try {
-      await request('close');
-    } finally {
-      closed = true;
-    }
-  }
 
   async function withBusyRetry(operation: () => Promise<unknown>): Promise<void> {
     for (let attempt = 0; ; attempt += 1) {
@@ -155,10 +147,6 @@ export async function openWebDriver(name: string): Promise<SqlDriver> {
   }
 }
 
-function isBegin(sql: string): boolean {
-  return /^\s*BEGIN\s+IMMEDIATE\s*;?\s*$/i.test(sql);
-}
-
 function isBusyError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   const code = 'code' in error ? error.code : undefined;
@@ -171,8 +159,4 @@ function toError(serialized: SerializedError, fallback: string): Error {
   error.name = serialized.name || 'Error';
   if (typeof serialized.code === 'number') Object.assign(error, { code: serialized.code });
   return error;
-}
-
-function validateName(name: string): void {
-  if (!/^[A-Za-z0-9._-]+$/.test(name)) throw new Error('Invalid SQLite database name');
 }

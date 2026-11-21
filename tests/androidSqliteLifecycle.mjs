@@ -3,7 +3,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
@@ -11,25 +10,22 @@ import net from 'node:net';
 const execFile = promisify(execFileCallback);
 const packageId = 'com.moddue.app';
 const databaseName = 'moddue-sqlite-prototype';
-const legacyDatabaseName = 'moddue-task-prototype';
 const ordinaryTimeoutMs = 15_000;
 const bootTimeoutMs = 150_000;
 
 const options = parseArguments(process.argv.slice(2));
 const adbPath = findAdbPath();
-const baseline = options.baseline ? await readBaseline(options.baseline) : undefined;
 const activeSessions = new Set();
 const activeForwards = new Set();
 let originalNetwork;
 
 function parseArguments(args) {
-  const parsed = { serial: 'emulator-5554', baseline: undefined };
+  const parsed = { serial: 'emulator-5554' };
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === '--serial' && args[index + 1]) parsed.serial = args[++index];
-    else if (argument === '--baseline' && args[index + 1]) parsed.baseline = path.resolve(args[++index]);
     else if (argument === '--help' || argument === '-h') {
-      process.stdout.write('Usage: node tests/androidSqliteLifecycle.mjs [--serial emulator-5554] [--baseline path.json]\n');
+      process.stdout.write('Usage: node tests/androidSqliteLifecycle.mjs [--serial emulator-5554]\n');
       process.exit(0);
     } else {
       throw new Error(`Unknown or incomplete argument: ${argument}`);
@@ -48,14 +44,6 @@ function findAdbPath() {
   const result = candidates.find((candidate) => existsSync(candidate));
   if (!result) throw new Error('Could not find adb under ANDROID_HOME or LOCALAPPDATA.');
   return result;
-}
-
-async function readBaseline(filePath) {
-  const parsed = JSON.parse(await readFile(filePath, 'utf8'));
-  if (!parsed || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.ops)) {
-    throw new Error('Baseline must contain tasks and ops arrays.');
-  }
-  return parsed;
 }
 
 function adbArgs(...args) {
@@ -113,66 +101,12 @@ function assertSamePrivatePayload(actual, expected, message) {
   assert.ok(safeHash(actual) === safeHash(expected), message);
 }
 
-function expectedBaselineTasks(data) {
-  return sortById(data.tasks.map((task) => ({
-    id: task.id,
-    title: task.title,
-    created_at: task.createdAt ?? task.created_at,
-  })));
-}
-
-function expectedBaselineOperations(data) {
-  return sortById(data.ops.map((operation) => ({
-    id: operation.id,
-    type: operation.type,
-    task_json: typeof operation.task_json === 'string'
-      ? operation.task_json
-      : JSON.stringify(operation.task),
-  })));
-}
-
 function sqlTaskSnapshot(rows) {
   return sortById(rows.map((row) => ({ id: row.id, title: row.title, created_at: row.created_at })));
 }
 
 function sqlOperationSnapshot(rows) {
   return sortById(rows.map((row) => ({ id: row.id, type: row.type, task_json: row.task_json })));
-}
-
-async function readLegacyStores(cdp) {
-  const result = await cdp.evaluate(`(async () => {
-    if (typeof indexedDB.databases !== 'function') return { available: false };
-    const databases = await indexedDB.databases();
-    if (!databases.some((database) => database.name === ${JSON.stringify(legacyDatabaseName)})) {
-      return { available: false };
-    }
-    const database = await new Promise((resolve, reject) => {
-      const request = indexedDB.open(${JSON.stringify(legacyDatabaseName)});
-      request.onupgradeneeded = () => {
-        request.transaction.abort();
-        reject(new Error('Refusing to create or upgrade the legacy database during verification.'));
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-      request.onblocked = () => reject(new Error('Legacy database open was blocked.'));
-    });
-    try {
-      if (!database.objectStoreNames.contains('tasks') || !database.objectStoreNames.contains('pendingOperations')) {
-        throw new Error('Legacy database is missing an expected store.');
-      }
-      return await new Promise((resolve, reject) => {
-        const transaction = database.transaction(['tasks', 'pendingOperations'], 'readonly');
-        const tasks = transaction.objectStore('tasks').getAll();
-        const operations = transaction.objectStore('pendingOperations').getAll();
-        transaction.oncomplete = () => resolve({ available: true, tasks: tasks.result, ops: operations.result });
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
-      });
-    } finally {
-      database.close();
-    }
-  })()`);
-  return result;
 }
 
 async function readSqlStores(cdp) {
@@ -206,32 +140,6 @@ async function getStatus(cdp) {
 
 async function waitForAppReady(cdp) {
   await waitFor('task entry form', () => getStatus(cdp), (value) => value.ready);
-}
-
-async function assertLegacyUnchanged(cdp, expected) {
-  const actual = await readLegacyStores(cdp);
-  if (!expected) return actual;
-  assert.ok(actual.available, 'Legacy IndexedDB database disappeared.');
-  assertSamePrivatePayload(sortById(actual.tasks), sortById(expected.tasks), 'Legacy task records changed.');
-  assertSamePrivatePayload(sortById(actual.ops), sortById(expected.ops), 'Legacy pending operations changed.');
-  return actual;
-}
-
-function assertBaselineImported(rows, data) {
-  const tasks = sqlTaskSnapshot(rows.tasks);
-  const operations = sqlOperationSnapshot(rows.operations);
-  for (const expected of expectedBaselineTasks(data)) {
-    const actual = tasks.find((row) => row.id === expected.id);
-    assert.ok(actual, 'A baseline task is missing from SQLite.');
-    assertSamePrivatePayload(actual, expected, 'A baseline task differs in SQLite.');
-  }
-  for (const expected of expectedBaselineOperations(data)) {
-    const actual = operations.find((row) => row.id === expected.id);
-    assert.ok(actual, 'A baseline pending operation is missing from SQLite.');
-    const normalized = { ...actual, task_json: JSON.parse(actual.task_json) };
-    const expectedNormalized = { ...expected, task_json: JSON.parse(expected.task_json) };
-    assertSamePrivatePayload(normalized, expectedNormalized, 'A baseline pending operation differs in SQLite.');
-  }
 }
 
 function assertExistingRowsPreserved(actual, original) {
@@ -451,7 +359,6 @@ class CdpSession {
 
 let cdp;
 let originalSql;
-let originalLegacy;
 let expectedSql;
 let expectedCount;
 let initialPid;
@@ -459,7 +366,6 @@ let initialBootId;
 
 try {
   process.stdout.write(`Using Android serial ${options.serial}.\n`);
-  if (baseline) process.stdout.write(`Baseline loaded: ${baseline.tasks.length} tasks, ${baseline.ops.length} pending operations.\n`);
   await waitFor('emulator online', async () => adb('get-state'), (state) => state === 'device', bootTimeoutMs);
   initialBootId = await currentBootId();
   originalNetwork = await captureNetworkState();
@@ -468,33 +374,15 @@ try {
   if (!initialPid) initialPid = await launchApp();
   cdp = await connectWebView(initialPid);
   await waitForAppReady(cdp);
-  let startingSql = await waitFor('SQLite task schema', () => readSqlStores(cdp), (value) => Array.isArray(value.tasks) && Array.isArray(value.operations));
-  if (baseline) {
-    await waitFor('legacy import into SQLite', async () => {
-      const rows = await readSqlStores(cdp);
-      try {
-        assertBaselineImported(rows, baseline);
-        return rows;
-      } catch {
-        return undefined;
-      }
-    }, Boolean);
-    startingSql = await readSqlStores(cdp);
-    assertBaselineImported(startingSql, baseline);
-  }
+  const startingSql = await waitFor('SQLite task schema', () => readSqlStores(cdp), (value) => Array.isArray(value.tasks) && Array.isArray(value.operations));
   originalSql = {
     tasks: sqlTaskSnapshot(startingSql.tasks),
     operations: sqlOperationSnapshot(startingSql.operations),
   };
-  originalLegacy = await readLegacyStores(cdp);
-  if (baseline) {
-    assertSamePrivatePayload(sortById(originalLegacy.tasks ?? []), sortById(baseline.tasks), 'Legacy task records differ from baseline.');
-    assertSamePrivatePayload(sortById(originalLegacy.ops ?? []), sortById(baseline.ops), 'Legacy pending operations differ from baseline.');
-  }
 
   const title = `Offline lifecycle ${randomUUID()}`;
   expectedCount = await saveUniqueTask(cdp, title);
-  process.stdout.write('Local save committed; verifying exact SQLite and legacy-store snapshots.\n');
+  process.stdout.write('Local save committed; verifying exact SQLite snapshots.\n');
   const savedSql = await readSqlStores(cdp);
   assertExistingRowsPreserved(savedSql, originalSql);
   const newTask = savedSql.tasks.find((row) => row.title === title);
@@ -508,8 +396,6 @@ try {
     operations: sqlOperationSnapshot(savedSql.operations),
   };
   assert.ok(expectedCount === expectedSql.tasks.length, 'Saved UI count differs from SQLite task count.');
-  if (baseline) assertBaselineImported(savedSql, baseline);
-  await assertLegacyUnchanged(cdp, originalLegacy);
   assert.ok(expectedSql.tasks.length === originalSql.tasks.length + 1, 'SQLite task count did not increase by one.');
   assert.ok(expectedSql.operations.length === originalSql.operations.length + 1, 'SQLite operation count did not increase by one.');
 
@@ -526,7 +412,6 @@ try {
   await waitForAppReady(cdp);
   await waitForSavedCount(cdp, expectedCount);
   await assertSqlUnchanged(cdp, expectedSql);
-  await assertLegacyUnchanged(cdp, originalLegacy);
   await assertNetworkDisabled();
   process.stdout.write('Force-stop and relaunch retained exact stores while offline.\n');
   await closeSession(cdp);
@@ -542,7 +427,6 @@ try {
   await waitForAppReady(cdp);
   await waitForSavedCount(cdp, expectedCount);
   await assertSqlUnchanged(cdp, expectedSql);
-  await assertLegacyUnchanged(cdp, originalLegacy);
   process.stdout.write('Reboot retained exact stores and saved count while offline.\n');
 } finally {
   if (cdp) await closeSession(cdp);

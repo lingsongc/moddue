@@ -1,14 +1,7 @@
 /** Shared inline message with owner-selected announcement behavior. */
 import type { ReactNode } from 'react';
-import {
-  IconAlertTriangle,
-  IconCircle,
-  IconCircleCheck,
-  IconCircleX,
-  IconInfoCircle,
-} from '@tabler/icons-react';
 import { Icon } from '../Icon';
-import type { StatusTone } from '../StatusBadge/StatusBadge';
+import { toneIcons, type StatusTone } from '../StatusBadge/StatusBadge';
 import styles from './InlineNotice.module.css';
 
 export type InlineNoticeProps = {
@@ -18,14 +11,6 @@ export type InlineNoticeProps = {
   icon?: ReactNode;
   tone?: StatusTone;
   announcement?: 'off' | 'polite' | 'assertive';
-};
-
-const toneIcons = {
-  neutral: IconCircle,
-  info: IconInfoCircle,
-  success: IconCircleCheck,
-  warning: IconAlertTriangle,
-  error: IconCircleX,
 };
 
 /** Contextual message whose announcement behaviour is selected by its owner. */

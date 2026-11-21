@@ -1,8 +1,9 @@
 import type { Database, SqlDriver, SqlExecutor, SqlValue } from './types';
 
-const BEGIN_TRANSACTION = 'BEGIN IMMEDIATE';
-const COMMIT_TRANSACTION = 'COMMIT';
-const ROLLBACK_TRANSACTION = 'ROLLBACK';
+// Drivers recognise these exact strings, because only this module issues transaction commands.
+export const BEGIN_TRANSACTION = 'BEGIN IMMEDIATE';
+export const COMMIT_TRANSACTION = 'COMMIT';
+export const ROLLBACK_TRANSACTION = 'ROLLBACK';
 
 type ConnectionState = 'open' | 'closing' | 'closed';
 

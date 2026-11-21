@@ -13,7 +13,7 @@ npm run dev
 
 Open the local URL printed by Vite. The SQLite increment keeps the page limited to title entry, Save and feedback. A task and its queued sync change (pending operation) must save together; success appears only after saving finishes, and failures retain the input. There is no task list or cloud sync yet.
 
-SQLite is the selected local database engine. The storage increment uses the isolated `moddue-sqlite-prototype` database and minimal records, rather than final task/sync schemas. Existing `moddue-task-prototype` IndexedDB records are copied with their queued changes; the original database is retained. If that copy fails, saving still works; the failure is reported and the copy is retried on the next start. Clearing browser/app storage removes local data. Browser offline cold startup remains unimplemented; the Android APK bundles its assets for offline launch.
+SQLite is the selected local database engine. The storage increment uses the isolated `moddue-sqlite-prototype` database and minimal records, rather than final task/sync schemas. Clearing browser/app storage removes local data. Android Auto Backup is disabled, so reinstalling the app or moving to a new phone does not restore an old copy of the database and its pending changes. Browser offline cold startup remains unimplemented; the Android APK bundles its assets for offline launch.
 
 On web, SQLite runs in a worker using browser-managed OPFS storage. Vite development and preview responses need these headers; configure them on any eventual web host too:
 
@@ -36,9 +36,9 @@ npm run typecheck
 npm run build
 ```
 
-`npm test` uses Node's built-in test runner with a TypeScript launcher and real SQLite. It checks the shared database/repository behaviours; it does not substitute for browser OPFS or Android lifecycle checks. Node 24 may print an experimental warning for its built-in SQLite module.
+`npm test` uses Node's built-in test runner with a TypeScript launcher and real SQLite. It checks the shared database/repository behaviours; it does not substitute for browser OPFS or Android lifecycle checks. The launcher does not check types, so `npm run typecheck` checks both `src` and the tests (through `tests/tsconfig.json`). Node 24 may print an experimental warning for its built-in SQLite module.
 
-While Vite is running, open `/tests/taskRepository.browser.html` and click **Run browser storage checks** for the real browser-storage checks. Test databases are separate from the main app database. For the two-tab check, open that path with `?two-tab=check&role=a` in one tab and `?two-tab=check&role=b` in another, then save from both.
+While Vite is running, open `/tests/taskRepository.browser.html` and click **Run browser storage checks** for the real browser-storage checks. Test databases are separate from the main app database; their names start with `check-`, and each run removes them from browser storage at the end (files still open in another tab stay until the next run). For the two-tab check, open that path with `?two-tab=check&role=a` in one tab and `?two-tab=check&role=b` in another, then save from both.
 
 Check the page separately: empty/whitespace submission shows validation; click or Enter saves once; successful save clears the submitted title; reload restores the saved count. Browser resizing does not replace Android or screen-reader acceptance testing.
 

@@ -17,10 +17,11 @@ export type SelectorProps = Omit<SelectProps<SelectorOption>, 'children' | 'clas
 };
 
 export function Selector({ label, options, description, errorMessage, isRequired = true, ...props }: SelectorProps) {
-  const { fieldRef, popoverStyle } = useFieldPopoverStyle();
+  const { fieldRef, onOpenChange, popoverStyle } = useFieldPopoverStyle();
   return (
-    <Select {...props} isRequired={isRequired} ref={fieldRef} className={styles.field}>
-      <Label className={styles.label}>{label}{!isRequired && ' (optional)'}</Label>
+    <Select {...props} isRequired={isRequired} ref={fieldRef} className={styles.field}
+      onOpenChange={isOpen => onOpenChange(isOpen, props.onOpenChange)}>
+      <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>
       <Button className={`${styles.control} ${styles.selectTrigger}`}>
         <SelectValue className={styles.selectValue} />
         <Icon size={20} icon={IconChevronDown} className={styles.selectArrow} aria-hidden="true" />

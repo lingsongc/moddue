@@ -5,7 +5,9 @@ import { openWebDriver } from './adapters/web';
 import { migrateDatabase } from './migrations';
 import type { Database } from './types';
 
-export async function openDatabase(name = 'moddue-sqlite-prototype'): Promise<Database> {
+export async function openDatabase(name: string): Promise<Database> {
+  // The name becomes a plugin connection name or an OPFS file name, so it is checked once here.
+  if (!/^[A-Za-z0-9._-]+$/.test(name)) throw new Error('Invalid SQLite database name');
   const driver = Capacitor.isNativePlatform() ? await openNativeDriver(name) : await openWebDriver(name);
   const database = createDatabase(driver);
   try {

@@ -1,5 +1,4 @@
 import { notifyChange, subscribeToChanges } from '../../../data/changes';
-import { importLegacyTasks } from '../../../data/sqlite/importLegacyTasks';
 import type { Database, SqlExecutor, SqlRow } from '../../../data/sqlite/types';
 
 export type PrototypeTask = {
@@ -10,9 +9,6 @@ export type PrototypeTask = {
 
 export interface TaskRepositoryOptions {
   openDatabase?: (name: string) => Promise<Database>;
-  importLegacy?: (database: Database) => Promise<unknown>;
-  /** Receives a legacy import failure that did not block startup. Defaults to a console warning. */
-  onImportError?: (error: unknown) => void;
 }
 
 export interface TaskRepository {
@@ -26,7 +22,7 @@ const defaultDatabaseName = 'moddue-sqlite-prototype';
 
 export function createTaskRepository(databaseName = defaultDatabaseName, options: TaskRepositoryOptions = {}): TaskRepository {
   let connectionPromise: Promise<Database> | undefined;
-  let pendingCleanup: { database: Database; connection: Promise<Database> | undefined } | undefined;
+  let pendingCleanup: { database: Database; connection: Promise<Database> } | undefined;
   let cleanupPromise: Promise<void> | undefined;
   let queue: Promise<void> = Promise.resolve();
 
@@ -40,44 +36,13 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
     await retryPendingCleanup();
     if (connectionPromise) return connectionPromise;
 
-    const opening = (async () => {
-      let database: Database | undefined;
-      try {
-        database = await (options.openDatabase ?? openDefaultDatabase)(databaseName);
-        // One legacy import attempt per open. A failed import is retried on the next open
-        // (next launch or reload, or after close() or an unusable connection is discarded).
-        try {
-          if (options.importLegacy) await options.importLegacy(database);
-          else if (databaseName === defaultDatabaseName) await importLegacyTasks(database, undefined, databaseName);
-        } catch (importError) {
-          // Keep local saves working when the connection survived the failed import.
-          if (!(await isUsable(database))) throw importError;
-          reportImportError(importError);
-        }
-        return database;
-      } catch (error) {
-        if (database) {
-          connectionPromise = undefined;
-          try { await retainAndClose(database, undefined); } catch (closeError) {
-            throw new AggregateError([error, closeError], 'Task database startup failed and could not close');
-          }
-        }
-        throw error;
-      }
-    })();
+    // openDatabase closes its own connection when migration fails, so a rejection leaves nothing to clean up.
+    const opening = (options.openDatabase ?? openDefaultDatabase)(databaseName);
     connectionPromise = opening;
     void opening.catch(() => {
       if (connectionPromise === opening) connectionPromise = undefined;
     });
     return opening;
-  }
-
-  // Reports a non-blocking import failure; a throwing reporter must not affect startup.
-  function reportImportError(error: unknown): void {
-    try {
-      if (options.onImportError) options.onImportError(error);
-      else console.warn('Legacy task import failed; it will be retried on the next start.', error);
-    } catch { /* Ignore reporter failures so startup still resolves. */ }
   }
 
   async function retryPendingCleanup(): Promise<void> {
@@ -89,7 +54,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
       await cleanup.database.close();
       if (pendingCleanup !== cleanup) return;
       pendingCleanup = undefined;
-      if (cleanup.connection && connectionPromise === cleanup.connection) connectionPromise = undefined;
+      if (connectionPromise === cleanup.connection) connectionPromise = undefined;
     })();
     cleanupPromise = attempt;
     try {
@@ -99,7 +64,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
     }
   }
 
-  async function retainAndClose(database: Database, connection: Promise<Database> | undefined): Promise<void> {
+  async function retainAndClose(database: Database, connection: Promise<Database>): Promise<void> {
     pendingCleanup = { database, connection };
     await retryPendingCleanup();
   }
@@ -197,16 +162,6 @@ async function saveInTransaction(tx: SqlExecutor, task: PrototypeTask): Promise<
   await tx.execute('INSERT INTO tasks (id, title, created_at) VALUES (?, ?, ?)', [task.id, task.title, task.createdAt]);
   await tx.execute('INSERT INTO pending_operations (id, type, task_json) VALUES (?, ?, ?)', [task.id, 'create-task', JSON.stringify(task)]);
   return { count: await readCount(tx), changed: true };
-}
-
-// Probes whether a connection still accepts statements.
-async function isUsable(database: Database): Promise<boolean> {
-  try {
-    await database.query('SELECT 1');
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 async function readCount(executor: SqlExecutor): Promise<number> {

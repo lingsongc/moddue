@@ -82,10 +82,9 @@ function normalizeRow(row: Record<string, unknown>): Record<string, string | num
   return normalized;
 }
 
+// openDatabase has already checked the name that web.ts passes as the worker name.
 function databaseFilename(): string {
-  const name = scope.name;
-  if (!name || !/^[A-Za-z0-9._-]+$/.test(name)) throw new Error('Invalid SQLite database name');
-  return `/${name}.sqlite3`;
+  return `/${scope.name}.sqlite3`;
 }
 
 function serializeError(error: unknown): { name: string; message: string; code?: number } {

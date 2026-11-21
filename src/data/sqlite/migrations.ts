@@ -25,6 +25,12 @@ export const prototypeMigrations: readonly Migration[] = [
       )`,
     ],
   },
+  {
+    // local_metadata only held the marker of a one-time import that no longer exists. Installed
+    // databases already ran version 1, so the table is dropped here instead of editing that migration.
+    version: 2,
+    statements: ['DROP TABLE local_metadata'],
+  },
 ];
 
 export async function migrateDatabase(db: Database, migrations: readonly Migration[] = prototypeMigrations): Promise<void> {

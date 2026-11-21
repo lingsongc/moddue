@@ -2,7 +2,7 @@
 
 This is the selected direction and responsibility layout as of 21 November 2026, not a diagram of fully implemented features. The SQLite storage increment implements the local SQL/repository boundaries; domain features and online integrations remain planned. Editor/CRDT and parsing hosting choices remain open.
 
-Current implementation: a minimal React title-and-Save form, reusable React Aria components, shared SQLite repositories/transactions/migrations, and a Capacitor Android wrapper. Web uses `@sqlite.org/sqlite-wasm` in a worker with OPFS; Android uses `@capacitor-community/sqlite`; only activity relaunch has device evidence so far. Valid old IndexedDB prototype data is copied once with its pending changes, retaining the original stores. These remain isolated prototype records, not final task/sync schemas. Drive sync and the parsing service are not implemented. Initial delivery targets remain browser and Android; iOS and Windows are future compatibility considerations. See [storage acceptance](../testing/sqlite.md) for evidence and limits.
+Current implementation: a minimal React title-and-Save form, reusable React Aria components, shared SQLite repositories/transactions/migrations, and a Capacitor Android wrapper. Web uses `@sqlite.org/sqlite-wasm` in a worker with OPFS; Android uses `@capacitor-community/sqlite`; only activity relaunch has device evidence so far. Tasks and pending changes remain isolated prototype records, not final task/sync schemas. Drive sync and the parsing service are not implemented. Initial delivery targets remain browser and Android; iOS and Windows are future compatibility considerations. See [storage acceptance](../testing/sqlite.md) for evidence and limits.
 
 ## Layered overview
 
@@ -108,7 +108,7 @@ The Drive and parsing paths are independent: personal workspace sync does not ne
 | Platform | Selected direction | Remaining validation |
 |---|---|---|
 | Browser | `@sqlite.org/sqlite-wasm` 3.54.1-build1 in a worker, standard OPFS backend | Wider browser matrix, hosting/OAuth isolation-header compatibility, real quota/eviction and offline app-shell startup |
-| Android | Shared React UI in Capacitor; `@capacitor-community/sqlite` 8.1.1 through native adapter | Force-stop/reboot persistence, native legacy-baseline preservation and the final native artifact (see [storage evidence](../testing/sqlite.md)), then physical-device, lifecycle/upgrade and native input/accessibility acceptance |
+| Android | Shared React UI in Capacitor; `@capacitor-community/sqlite` 8.1.1 through native adapter | Force-stop/reboot persistence and the final native artifact (see [storage evidence](../testing/sqlite.md)), then physical-device, lifecycle/upgrade and native input/accessibility acceptance |
 | iOS - future | Shared React UI in an appropriate wrapper; native SQLite adapter | Packaging, adapter support and real-device lifecycle/input tests |
 | Windows executable - future | Shared React UI in a desktop wrapper; native SQLite adapter | Wrapper choice, native connection, packaging/update behaviour and multi-window tests |
 

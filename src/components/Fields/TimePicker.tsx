@@ -1,5 +1,5 @@
 // Time entry and looping wheels; commits selection separately from visual recentering.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Time } from '@internationalized/date';
 import {
   TimeField, Label, Group, DateInput, DateSegment, Button,
@@ -27,12 +27,12 @@ const wheelCopies = 5;
 export function TimePicker({ label, value, description, errorMessage, isRequired = true, ...props }: TimePickerProps) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLDivElement>(null);
-  const { fieldRef, popoverStyle } = useFieldPopoverStyle();
+  const { fieldRef, onOpenChange, popoverStyle } = useFieldPopoverStyle();
   const base = value ?? new Time(23, 59);
 
   return (
     <TimeField {...props} isRequired={isRequired} ref={fieldRef} value={value} granularity="minute" hourCycle={24} className={styles.field}>
-      <Label className={styles.label}>{label}{!isRequired && ' (optional)'}</Label>
+      <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>
       <Group className={styles.control}>
         <DateInput ref={inputRef} className={styles.dateInput}>
           {segment => <DateSegment segment={segment} className={styles.segment} />}
@@ -45,7 +45,7 @@ export function TimePicker({ label, value, description, errorMessage, isRequired
             <Icon size={20} icon={IconX} aria-hidden="true" />
           </Button>
         )}
-        <DialogTrigger isOpen={open} onOpenChange={setOpen}>
+        <DialogTrigger isOpen={open} onOpenChange={isOpen => onOpenChange(isOpen, setOpen)}>
           <Button className={styles.iconButton} aria-label={`Choose ${label}`} isDisabled={props.isDisabled || props.isReadOnly}>
             <Icon size={20} icon={IconClock} aria-hidden="true" />
           </Button>
@@ -177,6 +177,12 @@ function TimeWheel({ label, value, count, onChange, onConfirm }: TimeWheelProps)
     if (event.key in next) { event.preventDefault(); choose(next[event.key]); }
   }
 
+  // Chooses the tapped row. Browsers do not fire click after a scroll drag, so scrolling never selects.
+  function handleRowClick(event: MouseEvent<HTMLDivElement>) {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-row]');
+    if (row) choose(Number(row.dataset.row));
+  }
+
   // Saves touch movement immediately so closing cannot cancel a pending edit.
   function handleScroll() {
     const element = viewport.current;
@@ -203,12 +209,15 @@ function TimeWheel({ label, value, count, onChange, onConfirm }: TimeWheelProps)
           aria-label={label} aria-valuemin={0} aria-valuemax={count - 1} aria-valuenow={value}
           aria-valuetext={String(value).padStart(2, '0')} onKeyDown={handleKey}
           onPointerDown={stopAnimation} onScroll={handleScroll}>
-          <div aria-hidden="true">
+          {/* The minute wheel has 300 rows, so they are plain elements sharing one click handler instead of
+              300 React Aria buttons. Keyboard and screen-reader users choose values through the spinbutton,
+              so the rows stay hidden from assistive technology. Mouse-down keeps focus where it was. */}
+          <div aria-hidden="true" onClick={handleRowClick} onMouseDown={event => event.preventDefault()}>
             {Array.from({ length: count * wheelCopies }, (_, row) => (
-              <Button key={row} excludeFromTabOrder preventFocusOnPress className={styles.wheelValue}
-                data-selected={wrapWheelValue(row, count) === value || undefined} onPress={() => choose(row)}>
+              <div key={row} data-row={row} className={styles.wheelValue}
+                data-selected={wrapWheelValue(row, count) === value || undefined}>
                 {String(wrapWheelValue(row, count)).padStart(2, '0')}
-              </Button>
+              </div>
             ))}
           </div>
         </div>

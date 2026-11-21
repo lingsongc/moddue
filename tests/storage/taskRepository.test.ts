@@ -9,17 +9,16 @@ import { createTestDriver } from './sqliteTestDriver';
 async function setup(name = 'tasks-test') {
   const db = createDatabase(createTestDriver());
   await migrateDatabase(db);
-  const repo = createTaskRepository(name, { openDatabase: async () => db, importLegacy: async () => {} });
+  const repo = createTaskRepository(name, { openDatabase: async () => db });
   return { db, repo };
 }
 
 const task = (id: string, title = 'Write tutorial answers') => ({ id, title, createdAt: '2026-11-21T00:00:00.000Z' });
 
-function createLifecycleDatabase(options: { closeFailures?: number; rollbackFailures?: number; probeFailures?: number } = {}) {
+function createLifecycleDatabase(options: { closeFailures?: number; rollbackFailures?: number } = {}) {
   const raw = createTestDriver();
   let closeFailures = options.closeFailures ?? 0;
   let rollbackFailures = options.rollbackFailures ?? 0;
-  let probeFailures = options.probeFailures ?? 0;
   let closeAttempts = 0;
   let transactionOpen = false;
   const driver: SqlDriver = {
@@ -34,10 +33,6 @@ function createLifecycleDatabase(options: { closeFailures?: number; rollbackFail
       if (normalizedSql === 'ROLLBACK' || normalizedSql === 'COMMIT') transactionOpen = false;
     },
     query(sql: string, params: readonly SqlValue[] = []) {
-      if (probeFailures > 0 && sql.trim().toUpperCase() === 'SELECT 1') {
-        probeFailures -= 1;
-        return Promise.reject(new Error('injected probe failure'));
-      }
       return raw.query(sql, params);
     },
     async close(): Promise<void> {
@@ -143,7 +138,6 @@ test('startup failure drops its rejected promise and retries with a fresh databa
       if (attempts === 1) throw new Error('storage temporarily unavailable');
       return databases[1];
     },
-    importLegacy: async () => {},
   });
   await assert.rejects(repo.count(), /temporarily unavailable/);
   assert.equal(await repo.save(task('startup-retry')), 1);
@@ -157,7 +151,6 @@ test('explicit repository close retains the handle and retries a failed close', 
   await migrateDatabase(lifecycle.database);
   const repo = createTaskRepository('close-retry', {
     openDatabase: async () => lifecycle.database,
-    importLegacy: async () => {},
   });
   await repo.count();
   await assert.rejects(repo.close(), /close failed|injected close/i);
@@ -174,7 +167,6 @@ test('poisoned connection close is retried before reopening and serving a read',
   let openAttempts = 0;
   const repo = createTaskRepository('poison-close-retry', {
     openDatabase: async () => (++openAttempts === 1 ? first.database : second),
-    importLegacy: async () => {},
   });
 
   try {
@@ -186,74 +178,6 @@ test('poisoned connection close is retried before reopening and serving a read',
     await repo.close();
     await first.closeRaw();
   }
-});
-
-test('an import failure that leaves the connection unusable keeps the hard startup path and retries a failed close before reopening', async () => {
-  const first = createLifecycleDatabase({ closeFailures: 1, probeFailures: 1 });
-  await migrateDatabase(first.database);
-  const second = createDatabase(createTestDriver());
-  await migrateDatabase(second);
-  let openAttempts = 0;
-  let importAttempts = 0;
-  let closedBeforeReopen = false;
-  const repo = createTaskRepository('import-close-retry', {
-    openDatabase: async () => {
-      openAttempts += 1;
-      if (openAttempts === 2) closedBeforeReopen = first.closeAttempts === 2;
-      return openAttempts === 1 ? first.database : second;
-    },
-    importLegacy: async () => {
-      importAttempts += 1;
-      if (importAttempts === 1) throw new Error('injected import failure');
-    },
-  });
-
-  try {
-    await assert.rejects(repo.count(), /import|startup|close/i);
-    assert.equal(await repo.count(), 0);
-    assert.equal(first.closeAttempts, 2, 'startup cleanup retries the failed close');
-    assert.equal(closedBeforeReopen, true, 'the failed startup connection closes before another is opened');
-    assert.equal(importAttempts, 2, 'legacy import is retried after startup failure');
-  } finally {
-    await repo.close();
-    await first.closeRaw();
-  }
-});
-
-test('an import failure on a usable connection is reported and does not block saves or counts', async () => {
-  const lifecycle = createLifecycleDatabase();
-  await migrateDatabase(lifecycle.database);
-  let openAttempts = 0;
-  let importAttempts = 0;
-  const reported: unknown[] = [];
-  const importError = new Error('injected import failure');
-  const repo = createTaskRepository('import-non-blocking', {
-    openDatabase: async () => { openAttempts += 1; return lifecycle.database; },
-    importLegacy: async () => { importAttempts += 1; throw importError; },
-    onImportError: error => { reported.push(error); },
-  });
-  try {
-    assert.equal(await repo.count(), 0);
-    assert.equal(await repo.save(task('after-import-failure')), 1);
-    assert.equal(await repo.count(), 1);
-    assert.equal(openAttempts, 1, 'the connection stays open after the import failure');
-    assert.equal(importAttempts, 1, 'the import runs once per open, not on every access');
-    assert.deepEqual(reported, [importError]);
-    assert.equal(lifecycle.closeAttempts, 0, 'the import failure does not close the database');
-  } finally {
-    await repo.close();
-  }
-});
-
-test('a throwing import error reporter does not block startup', async () => {
-  const { db } = await setup();
-  const repo = createTaskRepository('import-reporter-throws', {
-    openDatabase: async () => db,
-    importLegacy: async () => { throw new Error('injected import failure'); },
-    onImportError: () => { throw new Error('reporter failed'); },
-  });
-  assert.equal(await repo.save(task('reporter-throws')), 1);
-  await repo.close();
 });
 
 test('a mixed save sequence keeps one row pair per accepted task and notifies every successful save', async () => {

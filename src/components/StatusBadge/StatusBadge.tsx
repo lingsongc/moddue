@@ -18,7 +18,8 @@ export type StatusBadgeProps = {
   tone?: StatusTone;
 };
 
-const toneIcons = {
+/** Tone icons shared with InlineNotice so both components show the same symbol per tone. */
+export const toneIcons = {
   neutral: IconCircle,
   info: IconInfoCircle,
   success: IconCircleCheck,

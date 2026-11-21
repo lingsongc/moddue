@@ -5,6 +5,7 @@ import { createTaskRepository } from './features/tasks/data-access/taskRepositor
 import styles from './App.module.css';
 
 const tasks = createTaskRepository();
+const readError = 'Could not read local storage. Try saving again.';
 
 export default function App() {
   const [title, setTitle] = useState('');
@@ -30,14 +31,15 @@ export default function App() {
       const readVersion = ++countReadVersion.current;
       const saveAtRead = saveVersion.current;
       tasks.count().then(count => {
-        if (active && readVersion === countReadVersion.current && saveAtRead === saveVersion.current && count > 0) {
-          if (count !== lastSuccessfulCount.current) {
-            setMessage(`${count} ${count === 1 ? 'task' : 'tasks'} saved on this device.`);
-          }
+        if (!active || readVersion !== countReadVersion.current || saveAtRead !== saveVersion.current) return;
+        // A working read retracts an earlier read error, but never a save error that still applies to the typed title.
+        setError(current => current === readError ? '' : current);
+        if (count > 0 && count !== lastSuccessfulCount.current) {
+          setMessage(`${count} ${count === 1 ? 'task' : 'tasks'} saved on this device.`);
         }
       }).catch(() => {
         if (active && readVersion === countReadVersion.current && saveAtRead === saveVersion.current && !saveInFlight.current) {
-          setError('Could not read local storage. Try saving again.');
+          setError(readError);
         }
       });
     };
