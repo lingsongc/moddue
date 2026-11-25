@@ -1,4 +1,3 @@
-/** Shared non-interactive status label with a tone-matched Tabler icon. */
 import type { ReactNode } from 'react';
 import {
   IconAlertTriangle,

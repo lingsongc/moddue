@@ -1,4 +1,3 @@
-/* Shared field controls, supporting text and picker surfaces. */
 .field { --field-radius: calc(var(--field-height, 52px) * 3 / 8); position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--text); font-family: var(--font-body, sans-serif); font-size: var(--field-font-size, 16px); }
 .label { align-self: flex-start; padding: 0 4px; margin: 0 0 -14px 14px; z-index: 1; background: var(--surface); color: var(--secondary); font-size: 12px; line-height: 16px; font-variation-settings: 'GRAD' 100; text-transform: capitalize; cursor: default; }
 .control, .input, .textarea { box-sizing: border-box; width: 100%; min-width: 0; height: var(--field-height, 52px); border: 2px solid var(--control-border); border-radius: var(--field-radius); background: var(--surface); color: inherit; font: inherit; outline: none; }

@@ -1,4 +1,3 @@
-/* Shared segmented tab states with content-driven overflow and expanded touch targets. */
 .tabs { min-width: 0; color: var(--text, #0e141f); font: 16px/1.4 var(--font-body, 'Google Sans', sans-serif); }
 .listViewport { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; }
 .list { box-sizing: border-box; display: flex; width: max-content; min-width: 0; gap: 4px; padding: 4px; border-radius: 12px; background: var(--background, #f8fafc); }

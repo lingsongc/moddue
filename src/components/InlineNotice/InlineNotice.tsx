@@ -1,4 +1,3 @@
-/** Shared inline message with owner-selected announcement behavior. */
 import type { ReactNode } from 'react';
 import { Icon } from '../Icon';
 import { toneIcons, type StatusTone } from '../StatusBadge/StatusBadge';

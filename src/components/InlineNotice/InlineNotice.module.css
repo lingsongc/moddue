@@ -1,4 +1,3 @@
-/* Plain inline notice layout; tone only changes the message color. */
 .notice {
   display: grid;
   min-inline-size: 0;

@@ -1,4 +1,3 @@
-/** Shared React Aria tabs with controlled and fallback selection handling. */
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {

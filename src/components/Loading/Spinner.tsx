@@ -1,4 +1,3 @@
-/** Shared ring spinner; standalone use supplies an accessible label. */
 import type { CSSProperties } from 'react';
 import styles from './Loading.module.css';
 

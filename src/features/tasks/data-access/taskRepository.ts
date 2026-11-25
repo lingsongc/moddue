@@ -36,7 +36,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
     await retryPendingCleanup();
     if (connectionPromise) return connectionPromise;
 
-    // openDatabase closes its own connection when migration fails, so a rejection leaves nothing to clean up.
+    // Startup cleanup belongs to openDatabase; do not cache a rejected opening promise.
     const opening = (options.openDatabase ?? openDefaultDatabase)(databaseName);
     connectionPromise = opening;
     void opening.catch(() => {

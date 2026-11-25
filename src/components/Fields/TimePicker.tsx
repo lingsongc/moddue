@@ -1,4 +1,3 @@
-// Time entry and looping wheels; commits selection separately from visual recentering.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Time } from '@internationalized/date';
 import {
@@ -23,7 +22,6 @@ type TimeWheelProps = { label: string; value: number; count: number; onChange: (
 const wheelRowHeight = 48;
 const wheelCopies = 5;
 
-/** Connects editable time segments and popup wheels to the controlled value. */
 export function TimePicker({ label, value, description, errorMessage, isRequired = true, ...props }: TimePickerProps) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLDivElement>(null);
@@ -177,7 +175,7 @@ function TimeWheel({ label, value, count, onChange, onConfirm }: TimeWheelProps)
     if (event.key in next) { event.preventDefault(); choose(next[event.key]); }
   }
 
-  // Chooses the tapped row. Browsers do not fire click after a scroll drag, so scrolling never selects.
+  // Delegate row clicks; touch scrolling commits separately in handleScroll.
   function handleRowClick(event: MouseEvent<HTMLDivElement>) {
     const row = (event.target as HTMLElement).closest<HTMLElement>('[data-row]');
     if (row) choose(Number(row.dataset.row));
@@ -226,7 +224,6 @@ function TimeWheel({ label, value, count, onChange, onConfirm }: TimeWheelProps)
   );
 }
 
-// Maps any repeated-cycle row to its hour or minute value.
 function wrapWheelValue(value: number, count: number) {
   return ((value % count) + count) % count;
 }

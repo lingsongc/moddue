@@ -1,4 +1,3 @@
-/** Shared accessible progress indicator with a safe indeterminate fallback. */
 import {
   Label,
   ProgressBar as AriaProgressBar,

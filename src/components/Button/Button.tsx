@@ -1,4 +1,3 @@
-/** Shared React Aria button wrapper for consistent variants, icons and pending state. */
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import { Spinner } from '../Loading/Spinner';
@@ -23,7 +22,6 @@ export type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'styl
   ref?: Ref<HTMLButtonElement>;
 };
 
-/** Shared interaction and layout for all Moddue button treatments. */
 export function Button({
   children, variant = 'primary', icon, iconPosition = 'left', color, onColor,
   height, width, padding, iconSize, fontSize, className = '', style, ref, isPending, ...props

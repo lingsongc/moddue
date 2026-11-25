@@ -1,4 +1,3 @@
-/* Shared modal surface, scrolling body, and action footer layout. */
 .overlay {
   position: fixed;
   z-index: 1000;

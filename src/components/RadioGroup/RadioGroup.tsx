@@ -1,4 +1,3 @@
-/** Shared accessible radio-group control with Moddue field support. */
 import {
   Label,
   Radio,

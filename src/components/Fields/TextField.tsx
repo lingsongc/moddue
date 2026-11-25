@@ -1,4 +1,3 @@
-/** Shared React Aria text field; multiline mode retains native resizing and field validation. */
 import type { CSSProperties } from 'react';
 import {
   TextField as AriaTextField, Label, Input, TextArea,

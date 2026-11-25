@@ -1,4 +1,3 @@
-/** Shared React Aria modal dialog and confirmation flow. */
 import type { ReactNode } from 'react';
 import {
   Dialog as AriaDialog,
@@ -53,7 +52,6 @@ export type ConfirmationDialogProps = Omit<DialogProps, 'footer'> & {
   isDestructive?: boolean;
 };
 
-/** Adds explicit cancel and confirm actions to the shared dialog surface. */
 export function ConfirmationDialog({
   isOpen, onOpenChange, title, children, size, confirmLabel, onConfirm,
   cancelLabel = 'Cancel', isDestructive = false,
