@@ -1,8 +1,8 @@
 # Application architecture
 
-This is the selected direction and responsibility layout as of 21 November 2026, not a diagram of fully implemented features. The SQLite storage increment implements the local SQL/repository boundaries; domain features and online integrations remain planned. Editor/CRDT and parsing hosting choices remain open.
+This is the selected direction and responsibility layout as of 25 November 2026, not a diagram of fully implemented features. The SQLite storage increment implements the local SQL/repository boundaries; domain features and online integrations remain planned. Tiptap/Markdown/Yjs is selected; its persistence/source-mode integration and parsing hosting remain open.
 
-Current implementation: a minimal React title-and-Save form, reusable React Aria components, shared SQLite repositories/transactions/migrations, and a Capacitor Android wrapper. Web uses `@sqlite.org/sqlite-wasm` in a worker with OPFS; Android uses `@capacitor-community/sqlite`; device evidence so far is one emulator: activity relaunch, offline force-stop and reboot, and WebView reload. Tasks and pending changes remain isolated prototype records, not final task/sync schemas. Drive sync and the parsing service are not implemented. Initial delivery targets remain browser and Android; iOS and Windows are future compatibility considerations. See [storage acceptance](../testing/sqlite.md) for evidence and limits.
+Current implementation: a minimal React title-and-Save form, reusable React Aria components, shared SQLite repositories/transactions/migrations, and a Capacitor Android wrapper. Web uses `@sqlite.org/sqlite-wasm` in a worker with OPFS; Android uses `@capacitor-community/sqlite`; device evidence so far is one emulator: activity relaunch, offline force-stop and reboot, and WebView reload. Tasks and pending changes remain isolated prototype records, not final task/sync schemas. Drive sync and the parsing service are not implemented. Initial delivery targets remain browser and Android; iOS and Windows are future compatibility considerations. See [storage acceptance](../plan/sqlite.md) for evidence and limits.
 
 ## Layered overview
 
@@ -93,7 +93,7 @@ flowchart TB
 
 The current task page uses local subscriptions and browser BroadcastChannel invalidation messages to refresh counts after commit. Messages contain database/topic identifiers, not task contents. The wrapper serialises connection operations and transaction-scoped statements across awaits; it does not expose unrelated transaction calls that can interleave. Broader feature query APIs can grow from this boundary without adding a second mutable copy of all records.
 
-Authored-note editing and automatic text merging will sit within the UI/domain/sync boundaries using a proven editor/CRDT integration. The library and document format remain open; SQLite is storage, not the text-merge algorithm. Attachment bytes stay separate from ordinary structured payloads; their exact binary store remains open.
+Authored-note editing and automatic text merging will sit within the UI/domain/sync boundaries using a proven editor/CRDT integration. Tiptap and Yjs are selected; persisted envelopes and source-mode merging remain open; SQLite is storage, not the text-merge algorithm. Attachment bytes stay separate from ordinary structured payloads; their exact binary store remains open.
 
 ## Main journeys
 
@@ -108,7 +108,7 @@ The Drive and parsing paths are independent: personal workspace sync does not ne
 | Platform | Selected direction | Remaining validation |
 |---|---|---|
 | Browser | `@sqlite.org/sqlite-wasm` 3.54.1-build1 in a worker, standard OPFS backend | Wider browser matrix, hosting/OAuth isolation-header compatibility, real quota/eviction and offline app-shell startup |
-| Android | Shared React UI in Capacitor; `@capacitor-community/sqlite` 8.1.1 through native driver | Physical-device, low-memory/in-flight termination, APK upgrade and native input/accessibility acceptance (emulator evidence in [storage evidence](../testing/sqlite.md)) |
+| Android | Shared React UI in Capacitor; `@capacitor-community/sqlite` 8.1.1 through native driver | Physical-device, low-memory/in-flight termination, APK upgrade and native input/accessibility acceptance (emulator evidence in [storage evidence](../plan/sqlite.md)) |
 | iOS - future | Shared React UI in an appropriate wrapper; native SQLite driver | Packaging, driver support and real-device lifecycle/input tests |
 | Windows executable - future | Shared React UI in a desktop wrapper; native SQLite driver | Wrapper choice, native connection, packaging/update behaviour and multi-window tests |
 

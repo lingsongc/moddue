@@ -1,6 +1,15 @@
 # Moddue
 
-React + TypeScript application using Vite and React Aria Components.
+React + TypeScript application using Vite and React Aria Components. The current app is a minimal local-storage prototype; the full student workspace is not implemented.
+
+## Documentation
+
+- [Design](docs/DESIGN.md): maintained visual rules and shared component values.
+- [Architecture and domain diagrams](docs/diagrams/README.md): responsibility boundaries and record relationships.
+- [Storage and sync contracts](docs/schemas/README.md): planned record formats and agreed sync direction, separate from prototype SQL.
+- [SQLite evidence](docs/plan/sqlite.md) and [editor decision](docs/plan/editor-spike.md): historical checks, carry-forward details and remaining acceptance.
+
+Product planning is tracked in [plan](docs/plan/plan.md), [requirements](docs/plan/requirements.md) and [timeline](docs/plan/timeline.md). Contributor guidance remains in the ignored local AGENTS.md.
 
 ## Development
 
@@ -22,7 +31,7 @@ Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: require-corp
 ```
 
-Use a browser with the required OPFS/cross-origin-isolation support. Storage startup failure must be shown explicitly; there is no temporary in-memory fallback. Host headers and the eventual Google sign-in flow need joint validation before deployment. Android uses native SQLite through Capacitor and does not use the browser OPFS route; its device evidence is still partial (see [SQLite acceptance](docs/testing/sqlite.md)).
+Use a browser with the required OPFS/cross-origin-isolation support. Storage startup failure must be shown explicitly; there is no temporary in-memory fallback. Host headers and the eventual Google sign-in flow need joint validation before deployment. Android uses native SQLite through Capacitor and does not use the browser OPFS route; its device evidence is still partial (see [SQLite evidence](docs/plan/sqlite.md)).
 
 ## Components
 
@@ -66,4 +75,4 @@ The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Generated 
 
 With a test emulator running, run `node tests/androidSqliteLifecycle.mjs --serial emulator-5554` from the project root for the offline force-stop/reboot storage check. It adds one task, temporarily disables networking and restores the prior network settings. For the smaller activity-relaunch check, run `.\gradlew.bat :app:connectedDebugAndroidTest` from `android/`. Both checks passed on the final SQLite build on one emulator; see the acceptance notes for details.
 
-See [SQLite acceptance](docs/testing/sqlite.md) for the checked behaviours and remaining limitations.
+See [SQLite acceptance](docs/plan/sqlite.md) for the checked behaviours and remaining limitations.

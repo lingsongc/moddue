@@ -44,3 +44,7 @@ Run this explicitly against a test emulator: it adds one task, temporarily disab
 - Full-storage checks use a deterministic SQLite size limit or injected storage-boundary failure, not deliberate exhaustion of the user's disk.
 - One emulator and one browser engine do not establish a supported platform matrix. Physical devices, Safari/Firefox, low-memory kills, abrupt termination during a write, real low-space conditions, native keyboards, Back/rotation, screen readers and APK-version upgrades require further acceptance work.
 - Browser/OS storage clearing or app removal can erase local data. Android Auto Backup is disabled, so it does not restore the database either. Local SQLite and Drive sync are not independent backup guarantees.
+
+## Documentation cleanup verification — 25 November 2026
+
+After comment/documentation cleanup, `npm test` passed 42/42 and `npm run build` passed, including typecheck of app and tests. No browser/device checks were rerun for this cleanup; the browser/emulator results above remain dated 21 November evidence. Runtime source changes in this cleanup are comments only.

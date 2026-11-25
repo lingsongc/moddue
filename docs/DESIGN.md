@@ -1,185 +1,122 @@
-# Moddue Design
+# Moddue design
 
-Current page, 21 November 2026: component previews and their draft plan have been removed at the user's request. The page now contains only a task-title field, Save button and save/validation feedback. Shared components and their specifications remain. The component-review notes below are historical evidence, not instructions to restore previews. Persistent prototype saves are described in README.md; production persistence/sync and Android acceptance remain open.
+Updated: 25 November 2026. This is the maintained visual/component reference. The shared-component batch is accepted; wider product layouts and values explicitly labelled provisional remain open. The current app is the minimal task-title/Save page. Component previews and their draft plan were removed; do not restore a catalogue. Personal previews, when requested, contain only the requested controls and sliders.
 
-## Component review batch — provisional values
+## Foundations
 
-On 20 November 2026 the user authorised Luna agents to implement the shared-component draft before finalising its remaining visual choices. Preserve existing main-page components and append working examples, with compact details such as padding, corner radius and dimensions. No page header, sidebar or decorative catalogue. These examples are review material; provisional values below are not final design approval.
+Use React Aria Components under Moddue components, colocated CSS Modules and CSS custom properties. Global tokens live in `src/theme.css`; bundled font imports are in `src/main.tsx`, with font roles in `src/fonts.css`. Root tokens also reach body-portalled overlays. No runtime font CDN is required; retain bundled font licences.
 
-- Selection indicators: 24px rounded squares with 9px radius. Switch: 20px thumb/7.5px radius, 4px rail inset, 48×28px rail/11.5px radius, no decorative rail outline or shadow. The provisional off rail uses a neutral secondary-colour fill so it remains visible against the page; the off thumb uses the surface colour and the selected thumb is white over primary. Hover uses brightness feedback. Reserve at least 48px targets.
-- Multiline field: initially three rows, vertically resizable up to eight rows with scrolling; radius remains tied to the single-line field height. The resize cue is a concentric quarter-circle inset 4px from the bottom/right (half the earlier 8px gap). Its radius is outer field radius minus 4px: 15.5px at default field height. Arc and field outline share default/hover/focus/invalid colours. Native resizing remains enabled.
-- Dialogs: centred, 400px small/720px large maximum widths, 24px padding/radius, bounded scrolling and visible Close. The React Aria modal boundary matches the visible surface so backdrop dismissal works beside and above it. Footers may contain grouping wrappers/help text; expanded hit areas belong only to actual shared action buttons. This provisional shared example does not settle the calendar's mobile presentation. Dirty dismissal stays with the owner.
-- Action menu: 8px popup padding, 16px outer radius, 8px inner radius, at least 48px option rows. User refinement: use compact, vertically centred dots; replace the former Unicode ellipsis with Tabler IconDots through the shared Icon component.
-- Tabs: use one segmented treatment for all tabs; remove the underline treatment and its preview. User requested a more visible active background; primary fill with white text is the current review choice. The visible tab box is now 40px high with 15px radius (height × 3/8), with reserved, non-overlapping targets at least 48px high/wide. Missing selection falls back to the first enabled item; owners reconcile controlled selection.
-- Status badges: user requested coloured backgrounds instead of outlines and the same rounded-corner rule (3/8 of nominal height), with icons equally inset from the top, left and bottom. Current review dimensions are 32px nominal height, 12px radius, 16px icon, 2px transparent border, 6px top/bottom/left padding and 10px right padding, with 16px text line height. This places the icon 8px from the top/left/bottom at default single-line height. Semantic backgrounds use the existing tone background tokens; neutral uses the border colour as a fill with main-text foreground. Notices retain their separate plain icon/body/action layout.
-- Spinner: confirmed 16px/2px geometry; provisional one-second rotation, static under reduced motion. Progress track: 8px high/4px radius. Pending Button retains label and space while replacing/reserving its icon slot.
-- Root semantic CSS properties support light/dark themes, including body-portalled overlays. Additional warning/error/info colours remain provisional.
-- Dark-theme non-filled button text/borders, selected radio marks and time digits use the light accent; field/button focus uses the focus token. Filled primary and icon-only buttons retain primary with white foreground. All buttons, including icon-only and dialog Close, use rounded corners at height × 3/8; circular buttons are retired.
-
-The completed component batch's verification evidence is recorded below. Its previews are retired; native acceptance is not implied.
-
-Batch verification, 20 November 2026: typecheck, production build and diff checks pass; the main bundle remains above Vite's 500kB warning threshold (622.10kB, gzip 191.43kB). Browser inspection covered desktop and 390px/320px widths, both themes and portalled pickers, checkbox/radio/tab keyboard use, dialog focus and edit recovery, expanded touch-hit regions, stable pending-button widths, progress 0/100/unknown states, multiline Enter and slider-driven field geometry. No automated test runner was added. Native Android, screen readers, IME and real text-scaling checks remain outstanding. These results demonstrate components rather than product acceptance.
-
-Annotation follow-up verification: native textarea dragging in the current Chromium preview changed height from 108px to 181px within the 228px maximum, with the pointer-transparent arc following the corner. Stock grip decoration is hidden using the vendor-specific `::-webkit-resizer`; other browser engines need separate verification. The Tabler menu SVG measures 16×16px with zero horizontal/vertical centre offset. One segmented tab list remains, with keyboard selection and no unnecessary desktop scrollbar. All five badge tones measure 32px high/12px radius, with 8px icon insets. Desktop and 320px light/dark inspection, typecheck/build/diff checks and focused source review pass. The bundle-size warning remains (622.12kB, gzip 191.44kB).
-
-Second geometry pass verification: measured textarea outer radius/arc radius pairs are 19.5px/15.5px at 52px field height and 24px/20px at 64px, with 4px insets. Arc and outline match in default, hover and focus; invalid-state precedence was checked in source review. Icon-only buttons and dialog Close measure 40px/15px radius. Tabs measure 40px/15px radius with a 48px expanded hit region; a click above the visible tab activates it. At 320px viewport width the tab strip has no excess horizontal scrolling. Focused review, typecheck/build/diff checks pass; the existing main-chunk warning remains (622.19kB, gzip 191.47kB). Temporary viewport/field-height changes were restored after browser checks.
-
-Review fixes, 21 November 2026: RadioGroup honours its inherited orientation prop (vertical by default, horizontal options wrap while retaining 48px targets). Browser checks confirmed small/large dialog boundaries at 400px/720px, side/above backdrop dismissal, interactive body fields and actions with a wrapped footer, horizontal/vertical radio layout and arrow selection, and a fitting 320px dialog. Focused review, typecheck/build/diff checks pass; the existing bundle warning remains. The main preview files were unchanged, and the standalone verification fixture was removed after testing.
-
-## Naming
-
-Use **Home** for the landing page, navigation label and page title. The Home-owned unboxed feature-section component is named `HomeWidget`; it is not part of the shared component library. Individual widgets retain their tool names, such as Tasks and Timetable.
-
-## Colours
-
-Brand colour: **Indigo `#4F46E5`**.
-
-| Role | Light mode | Dark mode |
+| Role | Light | Dark |
 |---|---|---|
 | Background | `#F8FAFC` | `#0E141F` |
 | Main text | `#0E141F` | `#F8FAFC` |
-| Cards and editor | `#FFFFFF` | `#182233` |
-| Primary buttons | `#4F46E5` | `#4F46E5` |
-| Button text | `#FFFFFF` | `#FFFFFF` |
-| Logo, links and selected icons | `#4F46E5` | `#A5B4FC` |
-| Selected-item backgrounds | `#EEF2FF` | `#25234B` |
-| Progress and completion | `#0F766E` | `#6CCFC4` |
-| Completion backgrounds | `#D1FAE5` | `#153D3A` |
+| Surface/editor | `#FFFFFF` | `#182233` |
+| Primary fill | `#4F46E5` | `#4F46E5` |
+| Filled-primary text | `#FFFFFF` | `#FFFFFF` |
+| Accent/link | `#4F46E5` | `#A5B4FC` |
+| Tonal selection/hover | `#EEF2FF` | `#25234B` |
+| Success/progress | `#0F766E` | `#6CCFC4` |
+| Success background | `#D1FAE5` | `#153D3A` |
 | Secondary text | `#475569` | `#94A3B8` |
-| Borders and dividers | `#E2E8F0` | `#334155` |
+| Border/divider | `#E2E8F0` | `#334155` |
 
-## Shapes
+Warning/error/info palettes and wider type/spacing scales remain provisional. Follow actual semantic tokens for state colours; light-mode hex values below are examples, not dark-mode overrides.
 
-The calendar day-cell interaction uses a large dialog with date, previous/next-day controls, deadlines and Add task. Task details replace its body with a Back action. Add task navigates to its dedicated page with the date prefilled; it is not a dialog form. On phone, the user is deciding between a bottom drawer and a large centred dialog; neither is approved yet. The shared-component plan is the retired shared-component draft (removed after review); Kanban/calendar feature implementation is outside that plan.
+- Urbanist Bold 700: brand wordmark and headings. Google Sans: body/UI; tabular numerals for aligned numbers. The full Google Sans variable face includes grade 100 for field labels.
+- Standard rounded corners; every button radius is height × 3/8, including square icon-only buttons. No circular buttons. Field radius independently follows single-line field height × 3/8.
+- Visible borders and focus indicators are 2px. Use visible keyboard focus, accessible names and useful announcements. Respect reduced motion.
+- Reserve non-overlapping targets of at least 48×48 even when a visible control is 40px. Larger mobile visual defaults remain unconfirmed.
+- No nested cards. Group content with spacing, headings and dividers. Kanban columns and Home widgets are unboxed.
 
-Mobile full-board tasks use tap-only status tabs: Not started, In progress and Completed (two tabs when In progress is disabled). Task-card swipes change status: right advances one active status, left goes back one, and both stop at the ends without wrapping. A fast swipe or sufficient travel commits immediately; a short slow swipe snaps back without changing status. Gesture thresholds and feedback remain to be specified and validated on device. Keep a non-gesture status action. Home widget presentation is separate and remains open.
+## Buttons and icons
 
-The ring loading spinner follows button-icon rules: 16px default size, 2px stroke, current foreground and 8px gap to the button label, respecting icon-size overrides and reduced motion. Spinner placement while loading remains open. The text-badge mockup is not final and will be redesigned; no replacement or unmentioned component style has been approved.
-
-Confirmed layout rule: **no nested cards**. Use spacing, headings and dividers to group content within a surface instead of placing one card inside another. For the task Kanban board, keep columns as unboxed layout groups so task cards are not enclosed by column cards.
-
-Home widgets are **unboxed feature sections**, separated from neighbouring widgets with spacing. Each has the tool title (for example Tasks or Timetable), a button to open that tool's page, and the content below. Do not enclose widgets in cards or add outer card backgrounds, borders or shadows. The Home-owned structure is named `HomeWidget`; exact header-action appearance, spacing and content layouts remain open. Its implementation belongs to Home feature work; see `PLAN.md` §6.6 and `TIMELINE.md` M11.
-
-The notice mockups need redesign, alongside text badges. Neither the side-marker nor tinted notice is an approved final treatment. Keep their functional accessibility/announcement requirements while exploring replacement visuals.
-
-Use standard rounded corners. For every button variant, including square icon-only buttons, the corner radius is **3/8 of the button height**: 40px height gives 15px radius. Circular buttons are no longer used. Form-field radius is **3/8 of the single-line field height**. At the default 52px field height, all four field types use 19.5px corners. Button radius remains based on button height, independently.
-
-## Selection controls — confirmed direction, dimensions open
-
-Include shared Checkbox, Switch and RadioGroup components. Checkbox indicators and switch thumbs follow the rounded-square shape direction. Radios use a rounded-square outline with a smaller filled rounded square when selected; exact dimensions, inset and state colours remain open. Preserve each control's checkbox/switch/radio semantics regardless of custom geometry.
-
-The switch rail is a background-colour surface, with inset padding and related corner radii rather than a decorative border/shadow. The separate 2px keyboard focus indicator remains required. Follow the established 3/8-of-height rounded-square direction for the thumb/checkbox; final visible dimensions, marks, colours, rail padding/width and the rail's nested-radius relationship must be specified before implementation. Do not assume field/popover padding applies to the rail. Minimum touch targets remain 48×48 even when visible indicators are smaller.
-
-## Typography
-
-Sans-serif only:
-
-- **Urbanist Bold (700):** brand wordmark and headings.
-- **Google Sans:** body text and interface controls. Use tabular numbers for aligned numeric displays.
-
-The wider type scale remains open; component defaults are specified below. Retain the font's copyright and SIL Open Font License when bundling it.
-
-Form-field labels use title case (including the displayed optional suffix) and Google Sans grade 100 (`'GRAD' 100`). Load the full variable font so its grade axis is available. Label size remains 12px.
-
-## Buttons — confirmed style
-
-Personal component previews contain only the requested components and sliders, without headers, sidebars, decorative sections or specification panels. Design values live in this document.
-
-Use `src/components/Button/Button.tsx`, built on React Aria Components. Five treatments share the same interaction and layout: primary (filled), secondary (tonal), text, icon only (rounded-square filled), and outline. The default colour is primary; custom colour/foreground and dimensions are supported. Component styles use colocated CSS Modules (`Button.module.css`) with local class names and CSS custom properties. Font declarations, shared tokens and document defaults remain global CSS.
-
-The user confirmed these button defaults on 19 November 2026. This does not finalise the product-wide type/spacing scale:
+`src/components/Button` wraps React Aria with primary, secondary/tonal, text, icon and outline variants.
 
 | Property | Default |
 |---|---|
-| Minimum height / icon-only side | 40px |
-| Horizontal padding | 20px; icon-only buttons use 0 |
-| Vertical padding at the default height | 7.5px, plus 2px border per side |
-| Corners | Standard rounded corners, height × 3/8 (15px at 40px height) |
-| Icon-only corners | Height × 3/8, matching all other button variants |
-| Label | Google Sans 600, 14px, 21px line height |
-| Icon size / stroke / gap | 16px / 2px / 8px |
-| Outline | 2px solid button colour |
-| Other borders | 2px transparent, for consistent sizing |
-| Tonal background | 10% button colour mixed with 90% surface |
+| Visible height / icon-only side | 40px |
+| Radius | 15px (height × 3/8) |
+| Label | Google Sans 600, 14px, 21px line height; single line |
+| Horizontal padding | 20px; icon-only 0 |
+| Vertical padding at default height | 7.5px plus 2px border per side |
+| Icon / stroke / label gap | 16px / 2px / 8px |
+| Outline | 2px button colour; other variants reserve a transparent border |
+| Tonal fill | 10% button colour, 90% surface |
 | Hover / pressed overlay | 8% / 14% foreground |
-| Keyboard focus | 2px button-colour ring, 3px offset |
-| Disabled | 38% opacity; activation disabled |
-| Shadow / motion | None |
+| Focus | 2px focus-token ring, 3px offset |
+| Disabled | 38% opacity, activation disabled |
+| Shadow / button motion | None |
 
-User-defined layout rule: accept an icon at the left or right; centre the label against the whole button whenever space permits. Natural width grows with the label and reserves a matching icon slot on each side. At constrained widths, the empty slot collapses first, then the single-line label truncates with an ellipsis. The full label remains the accessible name. No icon is duplicated or exposed to assistive technology as label content. Icon-only buttons require an accessible name.
+Left/right icons are optional. Matching icon slots centre the label against the whole button; the empty slot yields first under width constraint, then the label truncates. Keep the complete accessible name and hide decorative icons. Icon-only buttons require `aria-label` or `aria-labelledby`. Custom fills may need an explicit contrasting `onColor`.
 
-The reusable button implementation and confirmed specifications remain; the page now previews the requested form fields. Custom light fills may need an explicit dark `onColor` to maintain contrast.
+Pending buttons keep their label/space and replace or reserve the icon slot with a spinner. Consumers reserve at least 48×48 hit regions; the base Button alone does not enlarge every target.
 
-### App touch areas and mobile sizing
+Use the shared `Icon` wrapper for Tabler icons: default 16px, stroke 2; explicit overrides are supported. Field/calendar navigation icons are 20px. Third-party icons passed directly keep their own defaults.
 
-- App touch areas must be at least **48 × 48** (CSS pixels in the shared web UI, density-independent units for native adapters), including icon-only buttons.
-- The 40px default is the visible button height, not permission to use a 40px touch area in an app. App integration must provide enough reserved layout space and an expanded hit area, with no overlap with neighbouring controls. Test touches in the expanded region as well as visible bounds.
-- Mobile visual defaults may be larger, but are **not confirmed**. Do not silently change the agreed 40px/14px base defaults or treat catalogue/browser checks as Android touch acceptance.
-- Real Android touch-target validation remains acceptance work when app screens are built.
+## Fields
 
-Button radius follows button height automatically.
-
-Google Sans and Urbanist are bundled through `@fontsource-variable/google-sans` and `@fontsource-variable/urbanist`, with copyright and SIL Open Font Licenses included in the packages. `src/main.tsx` imports the full Google Sans variable face (including the grade axis) and the Urbanist normal variable face; `src/fonts.css` defines body/heading font tokens. The bundled fonts work without runtime font CDN requests. Broader typography and real Android/screen-reader validation remain open.
-
-Use the shared `Icon` component from `src/components/Icon.tsx` for Tabler icons, including button icons: `<Button icon={<Icon icon={IconPlus} />}>Add</Button>`. It defaults to size 16 and stroke 2; pass `size` or `stroke` explicitly to override. Button icons remain optional and support left/right placement. Raw third-party icon elements retain their own defaults.
-
-## Form fields — current specification
-
-Reusable components live in `src/components/Fields`: `TextField.tsx`, `Selector.tsx`, `DatePicker.tsx` and `TimePicker.tsx`. They use React Aria Components directly, shared CSS Module styles and Tabler icons.
+`src/components/Fields` contains TextField (single/multiline), Selector, DatePicker and TimePicker. They use React Aria semantics and shared styles.
 
 | Property | Default / rule |
 |---|---|
-| Single-line control height | 52px |
-| Content font | Google Sans, 16px |
-| Corners | Height × 3/8: 19.5px at 52px height |
-| Content left inset | 16px padding inside the 2px border: 18px from the outer edge |
-| Label | Title Case, 12px, 16px line height, grade 100 (`'GRAD' 100`) |
-| Label alignment | 14px left margin + 4px padding: text aligns with the content |
-| Border | 2px solid #94A3B8 |
-| Hover border | #475569, 2px |
-| Focus border | Primary #4F46E5, 2px, without an additional field outline |
-| Invalid border / error text | #B42318 |
-| Field and calendar-navigation icons | Tabler, 20×20px, 2px strokes |
-| Picker / clear icon buttons inside fields | Square: max(48px, field height − 4px), with no padding |
-| Supporting text | 12px, 18px line height; minimum 18px only while text is displayed |
+| Single-line height / content size | 52px / 16px Google Sans |
+| Radius | 19.5px; follows single-line height × 3/8 |
+| Content inset | 16px inside the 2px border (18px from outer edge) |
+| Label | Title Case, 12px/16px, grade 100; aligned with content |
+| Default / hover border | `--control-border` / `--secondary` |
+| Focus / invalid | `--focus` / `--error`; invalid takes precedence |
+| Icons | Tabler 20×20, stroke 2 |
+| Picker/clear button | Square max(48px, field height − 4px), no padding |
+| Supporting text | 12px/18px; collapse completely when empty |
 
-Field dimensions are independent of button dimensions. At 52px field height, picker icon buttons are 48×48; at 64px they are 60×60. Hover corners follow the field radius and are clipped by the control. Nested icon buttons rely on the field focus border; standalone popup controls retain their own keyboard focus indicators.
+Fields default to required. Set `isRequired={false}` for “(Optional)” and corresponding semantics. Supply description and/or validation errors through React Aria slots; errors replace help visually and long messages wrap. Nested picker buttons use the field focus border; standalone popup controls retain their own indicators. Label alignment uses 14px margin plus 4px padding.
 
-### Required fields and supporting messages
+Multiline TextField defaults to three rows, resizable vertically to eight with scrolling (bounds configurable). Its radius stays tied to single-line height. The pointer-transparent resize arc sits 4px from bottom/right, radius = field radius − 4px, and follows outline state colours. Native resizing remains enabled; hiding the stock grip uses `::-webkit-resizer`, so other engines need checking.
 
-All four components default to `isRequired={true}`. Parents can set `isRequired={false}` to display “(Optional)” beside the label, with corresponding native/ARIA semantics. Parents supply `description` for help and `isInvalid` / `errorMessage` (or React Aria validation) for errors. Errors replace help visually; long messages wrap. Empty supporting areas collapse completely, including their layout gap. Messages stay associated with the field through React Aria slots.
+### Popovers and selection
 
-### Popovers
+All field popovers use 8px padding, a 2px border, the originating field radius/font size and inner radius max(0, outer radius − padding). `useFieldPopoverStyle` measures radius/font size when opening and forwards them through the portal; it does not continuously track changes while open. Selector width matches its field. Date/time popups use content width bounded by the viewport and align to the field's right edge.
 
-- Every selector, calendar and time popup uses 8px padding and a 2px #E2E8F0 border.
-- Outer radius matches the originating field: 19.5px by default. Inner item radius is `max(0px, outer radius − padding)`: 11.5px by default.
-- All popup text follows the field content font size, including selector options, calendar heading/weekdays/dates and time headings/digits/colon. `useFieldPopoverStyle` forwards font size and radius through the body portal and keeps them in sync with the field.
-- Selector cards match trigger width. Date/time cards use their content width and are constrained to the viewport. The date popup aligns to the right of its field (`bottom end`), with viewport collision handling.
-- Selector rows and calendar cells have 4px gaps. Selected options use primary #4F46E5 with white text; hover/focus uses tonal #EEF2FF. Keyboard focus remains visible.
-- Selector chevrons rotate 180 degrees while open. Popovers support Escape, outside dismissal and focus return. Enter confirms picker selections; Enter on a time wheel closes the popup.
+Options have at least 48px row targets and 4px gaps. Selected items use primary/white; hover uses tonal colour. Chevrons rotate while open. React Aria supplies dismissal and focus return; Enter confirms picker selections. Motion must respect reduced-motion preferences.
 
 ### Date picker
 
-The editable field has keyboard date segments and an optional clear action. The calendar has a 360px grid: seven 48px day targets with six 4px gaps, plus popup padding, borders and scrollbar gutter. Narrow viewports can scroll inside the popup to preserve day targets without page overflow. Calendar navigation icons use the shared 20px icon size.
-
-Today's date has a 2px inset primary marker. Keyboard focus uses one aria-hidden 2px moving frame following the focused cell. It slides over 140ms with `cubic-bezier(.16, 1, .3, 1)` and follows day/month/year navigation. React Aria owns navigation, selection and announcements.
+Editable date segments, optional clear action and a 360px calendar with seven 48px day targets and six 4px gaps. The popup may scroll internally on narrow screens to preserve targets without page overflow. Today has a 2px inset marker. One aria-hidden keyboard-focus frame follows the focused date over 140ms with `cubic-bezier(.16, 1, .3, 1)`. React Aria owns date navigation, selection and announcements.
 
 ### Time picker
 
-The field uses 24-hour keyboard segments with minute precision. Its popup has two looping wheels inside `TimePicker.tsx`, separated by a colon. Each wheel is 88px wide, the colon column is 12px, and column gaps are 8px. Five 48px rows are visible with the centre row selected. The selected band is tonal, without a border or shadow; selected digits use primary.
+Controlled 24-hour, minute-precision segments and two looping wheels: 88px each, a 12px colon column, 8px gaps, five visible 48px rows and a tonal selected band. Hour/Minute headings are centred, at least 30px high, grade 100, following field font size.
 
-Hour and Minute headings are horizontally and vertically centred in 30px minimum-height rows and use Google Sans grade 100. Their font size follows the field content size.
+Wheel events step one digit; touch scrolling commits the centred value immediately and later recentres repeated rows without changing the time. Pointer selection, arrows, Page Up/Down, Home/End and Enter confirmation are supported. Hours and minutes wrap independently. Discrete movement animates for 160ms; focus remains visible. Actual Android touch/inertia and keyboard acceptance remain open.
 
-Each mouse/trackpad wheel event advances one digit, independently of pixel delta. Touch scrolling uses snapping and updates the selected value as the centred row changes; settling only recentres the repeated rows, so dismissing the popup cannot discard the latest selection. Pointer selection, Arrow Up/Down, Page Up/Down, Home and End are supported. Hours wrap 23 ↔ 00 and minutes 59 ↔ 00 independently. Stepping animates over 160ms with an ease-out curve; repeated cycles and recentering support continuous looping. Keyboard focus on a wheel has a distinct 2px indicator.
+Fields use React Aria date types and `@internationalized/date` 3.12.4. They do not implement persistence or deadline timezone conversion. Task owners apply the domain rule: selected date with omitted time resolves to 23:59 in the entry timezone. Current App.tsx has no date/time controls.
 
-All motion honours reduced-motion preferences.
+## Other shared components
 
-### Preview and scope
+These are the current implementation/review values; dimensions and semantic palettes not explicitly confirmed remain provisional.
 
-`App.tsx` displays title, module/type selectors, deadline/time and height/font sliders. Height starts at 52px (slider 48–64px); font size starts at 16px (slider 14–20px). Radius follows height and has no independent slider. Title and task type are required; module, date and time are explicitly optional. Other module reveals a text field. Title validation appears on blur.
+| Component | Current treatment and ownership |
+|---|---|
+| Checkbox / RadioGroup | 24px rounded-square indicators, 9px radius in 48px targets. Radio mark: 10px, 3.75px radius. RadioGroup defaults required/vertical; horizontal options wrap. Preserve native control semantics. |
+| Switch | 48×28 rail, 4px inset, 20px thumb/7.5px radius, rail radius 11.5px; no rail border/shadow. Off rail uses secondary, off thumb surface; selected rail primary/thumb white. Separate focus ring and 48px target. |
+| Dialog / ConfirmationDialog | Centred, 400px/720px max width, 24px padding/radius, bounded scrolling, labelled title and Close. Modal boundary matches visible surface for backdrop dismissal. Owner handles dirty-state dismissal; confirmation invokes its action then closes. Footer wrappers/help are supported; only action buttons get expanded hit areas. |
+| ActionMenu | Compact centred Tabler dots; 8px popup padding, 16px outer/8px inner radius, 48px rows. Owner supplies action labels and destructive/disabled state. |
+| Tabs | Segmented only; selected primary/white. Visible tabs 40px high/15px radius with reserved ≥48px targets. Missing/disabled selection falls back to first enabled; controlled owner reconciles its state. |
+| StatusBadge | Filled semantic background; 32px nominal height/12px radius; 16px icon, 12px text/16px line height, 2px transparent border, padding 6px top/bottom/left and 10px right. Icon is 8px from outer top/left/bottom. Noninteractive. |
+| InlineNotice | Plain icon/body/optional action; no outer card/side marker. Owner chooses off/polite/assertive announcements. Visible text carries meaning. |
+| Spinner | 16px ring, 2px stroke, current foreground, one-second rotation; static under reduced motion. Supply a label when standalone. Placement is chosen by its owner. |
+| ProgressBar | 8px track/4px radius; owner supplies measured values. Missing/invalid ranges are indeterminate. Reduced motion disables animation. |
 
-Reference behaviour: [old Android AddTaskPage](https://github.com/yujiankoh/modulo/blob/main/app/app/src/main/java/com/example/modulo/pages/AddTaskPage.kt) and [web task form](https://github.com/yujiankoh/modulo/blob/main/web/task.js). Module options are fixtures. Selecting a date with no time sets 23:59; clearing the date clears/disables time. Clearing only time leaves it omitted for the eventual domain to apply the 23:59 rule.
+## Product compositions still to build
 
-Date/time values use React Aria types and the direct `@internationalized/date` dependency (3.12.4, Apache-2.0). The preview has temporary state, without task saving, persistence, sync or full timezone/instant conversion. Functional acceptance remains separate from component demonstration.
+Use **Home** as the landing label/title. HomeWidget belongs to `src/features/home/components`: an unboxed semantic section with tool title, navigation action and content, separated by spacing. Exact action appearance, spacing and feature content remain open. TaskCard belongs to Tasks even when reused elsewhere. Product compositions are not shared-component catalogue work.
 
-Browser checks cover default 52px/16px fields, 19.5px radius, square picker buttons at 52px and 64px field heights, popup font sizing, empty supporting-area collapse, visible help/errors, keyboard confirmation, date navigation, looping time selection and representative narrow layouts. Typecheck and production build pass; the build reports a main-chunk size warning. Real Android lifecycle/touch/inertia/input and screen-reader acceptance remain outstanding. Wider screen design, typography and mobile-specific visual defaults remain open.
+Tasks: Kanban with Not started, optional In progress (on by default), Completed; unboxed columns. Disabling In progress requires confirmation before moving its tasks to Not started. Mobile full board uses tap/keyboard status tabs; task-card swipes move one active status right/left, skip disabled status and stop at ends. Fast/sufficient travel commits, short slow movement snaps back. Thresholds, scroll/tap discrimination and non-gesture actions need implementation checks. Home task-summary layout remains open.
+
+Calendar: deadline day opens a large detail dialog with previous/next day, deadlines and Add task. Task details replace its body with Back. Add task opens its dedicated page with the date prefilled. Phone presentation remains undecided between drawer and large centred dialog.
+
+## Existing evidence and remaining acceptance
+
+Historical component checks (20–21 November) covered desktop and 390/320px layouts, both themes/portals, keyboard selection, dialog focus/backdrop boundaries, pending widths, progress states, textarea resizing and field/button geometry. Review fixtures were removed. Those results are not current product or Android acceptance.
+
+Still required: representative screen design, full text scaling, real Android touch/IME/keyboard lifecycle, screen readers, broader browser engines and final semantic palettes. Storage/editor evidence lives separately in [testing](plan/sqlite.md) and [editor spike](plan/editor-spike.md); do not infer those features from component demos.

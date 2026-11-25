@@ -8,7 +8,7 @@ Versions: `@tiptap/*` 3.35.0 with `@tiptap/markdown` 3.35.0 and `@tiptap/y-tipta
 
 ## Results
 
-Automated checks ran in headless Chrome 157 (`npm run checks`). Both editors use the same test document, the same check code and the same source-mode merge logic (`spikes/editor/src/sourceMerge.ts`).
+Historical checks ran in headless Chrome 157 using the retired spike's `npm run checks`. Both candidates used the same document, checks and experimental source-mode merger. These commands and source paths no longer exist.
 
 | Check | Tiptap | Milkdown |
 |---|---|---|
@@ -59,38 +59,19 @@ Choose **Tiptap**. It passes every automated check and needs less glue. Its math
 
 - **Extensions used:** `StarterKit` with `underline: false` (no Markdown form) and `undoRedo: false` when Yjs is bound (use Yjs undo instead); `Markdown`; `TableKit` with `resizable: false`; `TaskList`, `TaskItem` with `nested: true`; `Image` with `allowBase64: false` and a node view that resolves `attachment:<id>` to an object URL; `BlockMath` with KaTeX `displayMode: true`; `FileHandler` for pasted/dropped images; `Collaboration` bound to a `Y.Doc`. The Yjs binding renders its first state on a timer, so edits made immediately after creating the editor can be overwritten.
 - **Inline maths rule.** Replace `InlineMath`'s Markdown tokenizer with the Pandoc rule: `/^\$(?![\s$])((?:\\\$|[^$])*?[^\s\\])\$(?![\d$])/`, with the captured group as the LaTeX. The stock rule `/^\$([^$]+)\$(?!\$)/` turns `Costs $5 and $10` into the equation `5 and`.
-- **Escaping `$` on output is still needed.** The serializer writes literal `$` unescaped. Text typed in the visual editor like `pay $x$ now` would therefore come back as an equation after a round-trip. Escape `$` in text when it would match the rule above, and test that case.
+- **Escape `$` only when needed (user decision).** Not built yet. The stock serializer writes literal `$` unescaped, so text typed in the visual editor like `pay $x$ now` would come back as an equation after a round-trip. When writing Markdown, check each plain-text run against the inline maths rule above and write `\$` only for dollar signs that would otherwise start or end maths; leave every other `$` as typed. The parser treats `\$` as a plain dollar sign. Users never need to type `\$` for prices in Markdown mode; they need it only for literal text that looks like maths. Required round-trip tests:
+  - `$x$` typed as plain text in the visual editor stays plain `$x$` after switching to Markdown (where it shows as `\$x\$`) and back.
+  - `$10`, `$5 and $10` and `$5,$10` survive both directions with no backslash added.
+  - `\$x\$` typed in Markdown shows as plain `$x$` in the visual editor.
+  - `$E = mc^2$` typed in Markdown becomes an equation, and an equation node is written back as `$E = mc^2$`.
+
+  Escaping every `$` was considered and rejected because it would add backslashes to prices the user typed without them. The literal `\$` form matches what Obsidian users do and what Milkdown's serializer did in the spike. GitHub instead documents `<span>$</span>` outside maths and `\$` inside it ([GitHub docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions)); Moddue drops raw HTML, so it cannot use the span form. Optionally also accept GitHub's `` $`…`$ `` inline form on import.
 - **Data-URL filter.** `allowBase64: false` covers only HTML paste. A small ProseMirror plugin also removed `data:` images from pasted slices (`transformPasted`) and from any transaction (`appendTransaction`), which covers Markdown import.
 - **Source-mode merge method (not selected).** Parse the Markdown open at entry and the edited Markdown, diff top-level blocks against each other and against the live document, and write only changed blocks. Apply each change as its own transaction, and use word-level replacements for plain-text paragraphs. If a block also changed remotely, keep the local version as a recovery copy and warn. If the block count changes in the round-trip, fall back to keeping the whole edit as a recovery copy. It passed five scenarios; it needs review and wider tests before shipping.
 - **Open checks:** G10 (typing line stays above the keyboard), G12 (real composition languages), Samsung Keyboard, screen readers, the app's WebView rather than Chrome, large notes, and Yjs history growth.
 
-## Gboard checklist (manual)
+## Android input checks to repeat during integration
 
-**Setup:**
-1. Start the Medium_Phone emulator. Gboard is the default keyboard.
-2. In `spikes/editor`, run `npm run dev`.
-3. Run `adb reverse tcp:5181 tcp:5181`.
-4. In the emulator's Chrome, open `http://localhost:5181/tiptap.html`, then `http://localhost:5181/milkdown.html`.
+The retired spike ran in emulator Chrome 157, not the app WebView. G1–G9 and G11 passed for both editors: autocorrect/suggestions/glide typing, deleting through bold text, checklist creation/toggling, table-cell editing, literal dollar amounts, selection formatting and a Markdown edit.
 
-This tests Chrome 157 on the emulator rather than the app's WebView. Both use the same Chromium engine and keyboard path.
-
-Run each step on both pages and note pass/fail with a short description of anything odd.
-
-| # | Step | Pass when |
-|---|---|---|
-| G1 | Tap the end of the "Plain text with…" paragraph. Type a sentence with one misspelt word and accept Gboard's autocorrect with Space. | The text appears once, the word is corrected once, and the cursor stays at the end. No doubled or vanishing letters. |
-| G2 | Type part of a word and tap a suggestion in the suggestion strip. | Only that word is replaced, followed by one space. |
-| G3 | Glide-type (swipe) two words. | Each word is inserted once, with spaces between. |
-| G4 | Put the cursor just after **bold** and hold Backspace until it deletes into the bold word, then release and type. | Characters delete one at a time without jumping. New text is inserted at the cursor without odd formatting. |
-| G5 | Tap the end of "Read chapter 4", press Enter, type "New item", then press Enter twice. | A new checklist item appears with the text. Two Enters on an empty item leave the list. |
-| G6 | Tap a checklist checkbox. | It toggles without moving the text or the cursor. |
-| G7 | Tap into the "done" table cell, delete its text, type "ok". | Typing stays inside the cell; the table keeps its shape. |
-| G8 | In a paragraph, type `Costs $5 and $10`. | It stays plain text (no equation appears). |
-| G9 | Long-press a word to select it and tap the Bold button. | The word becomes bold. The keyboard closing or reopening is acceptable; lost text is not. |
-| G10 | Scroll so a paragraph near the bottom is visible, tap it and type. | The line you are typing stays visible above the keyboard. |
-| G11 | Tap the Markdown button, change a word in the source text, tap Done. | The change appears in the visual editor and nothing else changes. |
-| G12 | Optional, needs network: add a Gboard language that composes text (for example Chinese Pinyin or Japanese), then type a word in a paragraph and a table cell. | The composed word is committed once, with no leftover Latin letters. |
-
-## Spike code
-
-The spike ran from `spikes/editor/` (own `package.json`, Vite pages per editor, shared check code driven over the DevTools protocol in headless Chrome). It was deleted on 22 November 2026 after the decision; the setup steps above no longer work without recreating it.
+G10 (typing line stays above the keyboard) and G12 (real composition-language entry in paragraphs/table cells) were not tested. Repeat these and the passed cases in the integrated WebView editor. Samsung Keyboard remains deferred until suitable hardware is available. The deleted spike's server/ADB setup instructions are intentionally omitted.

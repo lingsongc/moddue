@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/timetable.schema.json",
   "title": "Timetable",
-  "description": "One timetable per handbook (semester). The conceptual list of slots is stored as IDs of separate Slot records.",
+  "description": "One timetable per handbook (semester). Its slots are the Slot records whose timetableId is this timetable's id; membership is derived rather than stored as a shared list.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -17,31 +17,20 @@
     },
     "handbookId": {
       "$ref": "common.schema.json#/$defs/id"
-    },
-    "slotIds": {
-      "type": "array",
-      "items": {
-        "$ref": "common.schema.json#/$defs/id"
-      },
-      "uniqueItems": true
     }
   },
   "required": [
     "schemaVersion",
     "id",
     "appDataId",
-    "handbookId",
-    "slotIds"
+    "handbookId"
   ],
   "examples": [
     {
       "schemaVersion": 1,
       "id": "timetable-1",
       "appDataId": "app-data-1",
-      "handbookId": "handbook-1",
-      "slotIds": [
-        "slot-1"
-      ]
+      "handbookId": "handbook-1"
     }
   ]
 }

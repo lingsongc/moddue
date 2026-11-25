@@ -161,10 +161,7 @@
           "schemaVersion": 1,
           "id": "timetable-1",
           "appDataId": "app-data-1",
-          "handbookId": "handbook-1",
-          "slotIds": [
-            "slot-1"
-          ]
+          "handbookId": "handbook-1"
         }
       ],
       "slots": [
@@ -172,6 +169,7 @@
           "schemaVersion": 1,
           "id": "slot-1",
           "appDataId": "app-data-1",
+          "timetableId": "timetable-1",
           "moduleId": "module-1",
           "weekday": "SAT",
           "startTime": "10:00",
@@ -182,8 +180,7 @@
           "classNumber": "1",
           "weekPattern": {
             "kind": "odd"
-          },
-          "dateExceptions": []
+          }
         }
       ],
       "tasks": [

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/note-document.schema.json",
   "title": "NoteDocument",
-  "description": "Descriptor of a mergeable note body. contentRef identifies separately persisted editor/CRDT state, not a second plain-text copy or a Drive URL. Body encoding/update/history schemas await editor selection.",
+  "description": "Descriptor of a mergeable note body. contentRef identifies separately persisted editor/CRDT state, not a second plain-text copy or a Drive URL. Tiptap/Yjs is selected; body encoding/update/history schemas remain to be defined.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
