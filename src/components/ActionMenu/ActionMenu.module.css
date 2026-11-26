@@ -28,8 +28,8 @@
   outline: none;
   overflow-wrap: anywhere;
 }
-.item[data-hovered], .item[data-focused] { background: var(--tonal, #eef2ff); }
-.item[data-focus-visible] { outline: 2px solid var(--focus, #4f46e5); outline-offset: -2px; }
+.item[data-hovered], .item[data-focused] { background: var(--tonal); }
+.item[data-focus-visible] { outline: 2px solid var(--focus); outline-offset: -2px; }
 .item[data-disabled] { opacity: .45; cursor: not-allowed; }
 .item[data-destructive] { color: var(--error, #b42318); }
 .icon { display: inline-flex; flex: none; width: 20px; height: 20px; }

@@ -26,11 +26,11 @@
 }
 
 .progressLabel { min-inline-size: 0; overflow-wrap: anywhere; }
-.progressTrack { block-size: 8px; overflow: hidden; border-radius: 4px; background: var(--tonal, #eef2ff); }
+.progressTrack { block-size: 8px; overflow: hidden; border-radius: 4px; background: var(--tonal); }
 .progressFill {
   block-size: 100%;
   border-radius: inherit;
-  background: var(--primary, #4f46e5);
+  background: var(--accent);
   transition: inline-size 120ms linear;
 }
 .progressFill[data-indeterminate] {

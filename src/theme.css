@@ -1,53 +1,33 @@
 /* Semantic color tokens shared by the application and portalled overlays. */
 :root {
-  color-scheme: light;
-  --background: #f8fafc;
-  --surface: #ffffff;
-  --text: #0e141f;
-  --secondary: #475569;
-  --placeholder: #64748b;
-  --subtle: #94a3b8;
-  --primary: #4f46e5;
-  --accent: #5c6cff;
-  --tonal: #eef2ff;
-  --border: #e2e8f0;
-  --control-border: #94a3b8;
-  --success: #0f766e;
-  --success-bg: #d1fae5;
-  --warning: #b54708;
-  --warning-bg: #fef0c7;
-  --error: #b42318;
-  --error-bg: #fee4e2;
-  --info: #175cd3;
-  --info-bg: #eff8ff;
-  --focus: #4f46e5;
-  --overlay: rgb(14 20 31 / 10%);
+  color-scheme: light dark;
+  --background: light-dark(#f8fafc, #0e141f);
+  --surface: light-dark(#ffffff, #182233);
+  --text: light-dark(#0e141f, #f8fafc);
+  --secondary: light-dark(#475569, #94a3b8);
+  --placeholder: light-dark(#64748b, #94a3b8);
+  --subtle: light-dark(#94a3b8, #64748b);
+  --accent: light-dark(#4f46e5, #5c6cff);
+  --tonal: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --border: light-dark(#e2e8f0, #334155);
+  --control-border: light-dark(#94a3b8, #64748b);
+  --success: light-dark(#0f766e, #6ccfc4);
+  --success-bg: light-dark(#d1fae5, #153d3a);
+  --warning: light-dark(#b54708, #fec84b);
+  --warning-bg: light-dark(#fef0c7, #4a3214);
+  --error: light-dark(#b42318, #fda29b);
+  --error-bg: light-dark(#fee4e2, #55160c);
+  --info: light-dark(#175cd3, #84caff);
+  --info-bg: light-dark(#eff8ff, #102a43);
+  --focus: var(--accent);
+  --overlay: light-dark(rgb(14 20 31 / 10%), rgb(0 0 0 / 45%));
 }
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  --background: #0e141f;
-  --surface: #182233;
-  --text: #f8fafc;
-  --secondary: #94a3b8;
-  --placeholder: #94a3b8;
-  --subtle: #64748b;
-  --primary: #4f46e5;
-  --accent: #4f46e5;
-  --tonal: #25234b;
-  --border: #334155;
-  --control-border: #64748b;
-  --success: #6ccfc4;
-  --success-bg: #153d3a;
-  --warning: #fec84b;
-  --warning-bg: #4a3214;
-  --error: #fda29b;
-  --error-bg: #55160c;
-  --info: #84caff;
-  --info-bg: #102a43;
-  --focus: #a5b4fc;
-  --overlay: rgb(0 0 0 / 45%);
 }
+
+html[data-theme='light'] { color-scheme: light; }
 
 html,
 body {

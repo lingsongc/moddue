@@ -43,7 +43,7 @@
   transform: translateX(0);
 }
 
-.switch[data-selected] .rail { background: var(--primary); }
+.switch[data-selected] .rail { background: var(--accent); }
 .switch[data-selected] .thumb { background: #fff; transform: translateX(20px); }
 .switch[data-hovered]:not([data-disabled]) .rail { filter: brightness(1.08); }
 .switch:dir(rtl)[data-selected] .thumb { transform: translateX(-20px); }
