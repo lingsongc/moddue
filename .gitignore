@@ -1,4 +1,27 @@
-/AGENTS.md
-/node_modules/
-/dist/
+# Dependencies and build output
+node_modules/
+dist/
 *.tsbuildinfo
+
+# Local tools, instructions and developement files
+.idea/
+.kiro/
+spikes/
+/AGENTS.md
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Android signing credentials
+*.jks
+*.keystore
+keystore.properties
+
+# OS metadata
+.DS_Store
+Thumbs.db

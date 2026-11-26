@@ -1,0 +1,61 @@
+.bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  isolation: isolate;
+}
+
+.bar::after {
+  content: '';
+  position: absolute;
+  inset: 64px 0 0;
+  z-index: -1;
+  background: var(--surface);
+}
+
+.surface { position: absolute; inset: 0 0 auto; width: 100%; height: 64px; z-index: -1; fill: var(--surface); pointer-events: none; }
+.items { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; max-width: 480px; margin-inline: auto; }
+
+.destination {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  align-self: center;
+  min-width: 48px;
+  min-height: 56px;
+  border: 0;
+  border-radius: 21px;
+  padding: 0;
+  background: transparent;
+  color: var(--secondary);
+  font: inherit;
+}
+
+.destination span { font-size: 11px; line-height: 16px; font-weight: 500; }
+
+.addTask {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 19.5px;
+  padding: 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.addTask span { display: flex; transform: rotate(-45deg); }
+.addTask[data-hovered] { background: color-mix(in srgb, var(--accent), #fff 8%); }
+.addTask[data-pressed] { background: color-mix(in srgb, var(--accent), #000 12%); }
+.addTask[data-focus-visible] { outline: 2px solid var(--focus); outline-offset: 3px; }

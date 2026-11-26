@@ -1,0 +1,13 @@
+.page {
+  box-sizing: border-box;
+  width: min(100%, 456px);
+  margin: 40px auto 0;
+  padding: 0 24px calc(120px + env(safe-area-inset-bottom, 0px));
+}
+
+.header { margin-bottom: 24px; }
+.header h1 { margin: 0; font-size: 28px; line-height: 1.25; }
+.header h1:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.back { min-height: 48px; margin-left: -20px; margin-bottom: 8px; }
+
+@media (max-width: 480px) { .page { margin-top: 24px; } }

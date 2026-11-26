@@ -1,6 +1,6 @@
 # Moddue
 
-React + TypeScript application using Vite and React Aria Components. The page is a minimal form-field preview. Reusable components remain in `src/components`.
+React + TypeScript application using Vite and React Aria Components. This UI branch has a bottom bar and draft-only Add task page. Only Plus is wired; the other destinations are outlined and have no navigation or active states. Reusable components remain in `src/components`.
 
 ## Development
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The page contains text/date/time fields, module/type selectors and adjustment sliders. Preview values are temporary and do not save tasks. No headers, sidebar or specification panels are included.
+Open the local URL printed by Vite. Plus opens Add task; Back returns Home and preserves the title draft during the session. This branch has no saving action or Android/SQLite/sync dependencies. See [navigation notes](docs/plan/bottom-navigation.md) for the selected geometry and scope.
 
 ## Components
 

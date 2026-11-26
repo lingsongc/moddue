@@ -1,5 +1,22 @@
 # Moddue Design
 
+## Bottom navigation — selected 26 November 2026
+
+The current `ui` branch builds the bottom bar and a draft-only Add task page from `main`; older component-review notes below are historical. Full geometry, scope and validation notes live in [bottom-navigation.md](plan/bottom-navigation.md).
+
+- Use the rounded-diamond cutout with an **8px gap** and **4px curves at its two top joins**. The semicircle experiment was rejected.
+- Bar body is 64px plus safe-area inset, with 24px top outer radii. The Add task button is a 52px square, 19.5px radius, rotated 45 degrees; keep Plus upright. Its left/right tips meet the top edge of the bar.
+- Order and icons: Home (`home`), Calendar (`calendar`), Add task (`plus`), Notes (`notebook`), More (`apps`). Icons are Tabler, 24px with 2px strokes. Show 11px labels beneath the four destinations; Plus has no visible label.
+- Latest scope: all four destination buttons are disabled and outlined, with no active states. Only Plus opens Add task. Back returns to Home; preserve the title draft across page switches.
+- Accent is **`#5C6CFF` in light mode** and **`#4F46E5` in dark mode**, superseding earlier accent values below. Focus continues to use the separate focus token.
+- Add task currently contains a title field without a saving action. Android deployment, persistence and sync remain on the separate foundation branch.
+
+### Add task page — selected direction, 26 November 2026
+
+The user selected the **Guided** mockup because it reuses the existing component and visual system. Build with the shared TextField, Selector, DatePicker, TimePicker and Switch rather than reproducing the mockup's native form controls. Layout: title, Organise (optional module and type), then optional deadline with date/time and timezone context. Module names and category examples in the preview are sample content, not implemented records or a final category vocabulary.
+
+On Add task, replace the centre Plus with a **tick to accept/submit** the task; do not make it a Cancel button. Keep the selected diamond geometry and no visible label, with an accessible accept/save name. Use a separate top-left **Cancel** action; navigation to other pages may also leave the form when destination navigation is implemented. The latest design removes the separate bottom Add task button. Validate before accepting; failed validation/save must retain the draft and stay on the page. Exact draft handling on cancellation or navigation remains to be settled before implementing those behaviours. The current app still has the title-only draft page; this direction is recorded for the next implementation increment.
+
 ## Component review batch — provisional values
 
 On 20 November 2026 the user authorised Luna agents to implement the shared-component draft before finalising its remaining visual choices. Preserve existing main-page components and append working examples, with compact details such as padding, corner radius and dimensions. No page header, sidebar or decorative catalogue. These examples are review material; provisional values below are not final design approval.
