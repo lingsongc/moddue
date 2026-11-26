@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
-import { IconApps, IconCalendar, IconHome, IconNotebook, IconPlus } from '@tabler/icons-react';
+import { IconApps, IconCalendar, IconCheck, IconHome, IconNotebook, IconPlus } from '@tabler/icons-react';
 import { Icon } from '../../components/Icon';
 import styles from './BottomNavigation.module.css';
 
-type BottomNavigationProps = { onAddTask: () => void };
+type BottomNavigationProps = { onAddTask: () => void; taskFormId?: string };
 
 const destinations = [
   { label: 'Home', icon: IconHome },
@@ -13,7 +13,7 @@ const destinations = [
   { label: 'More', icon: IconApps },
 ];
 
-export function BottomNavigation({ onAddTask }: BottomNavigationProps) {
+export function BottomNavigation({ onAddTask, taskFormId }: BottomNavigationProps) {
   const bar = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(0);
 
@@ -37,8 +37,10 @@ export function BottomNavigation({ onAddTask }: BottomNavigationProps) {
           <Icon icon={icon} size={24} aria-hidden="true" />
           <span>{label}</span>
         </Button>)}
-        <Button className={styles.addTask} aria-label="Add task" onPress={onAddTask}>
-          <span><Icon icon={IconPlus} size={24} aria-hidden="true" /></span>
+        <Button className={styles.addTask} aria-label={taskFormId ? 'Accept task' : 'Add task'}
+          type={taskFormId ? 'submit' : 'button'} form={taskFormId}
+          onPress={taskFormId ? undefined : onAddTask}>
+          <span><Icon icon={taskFormId ? IconCheck : IconPlus} size={24} aria-hidden="true" /></span>
         </Button>
       </div>
     </nav>

@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Plus opens Add task; Back returns Home and preserves the title draft during the session. This branch has no saving action or Android/SQLite/sync dependencies. See [navigation notes](docs/plan/bottom-navigation.md) for the selected geometry and scope.
+Open the local URL printed by Vite. Plus opens Guided Add task with title, module/type and optional deadline fields, then becomes an accept tick. Cancel/browser Back return Home and discard the draft. The tick validates the form but explicitly reports that saving is unavailable; no task is persisted. This branch has no Android/SQLite/sync dependencies. See [navigation notes](docs/plan/bottom-navigation.md) for the selected geometry and scope.
 
 ## Components
 

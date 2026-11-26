@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { IconArrowLeft } from '@tabler/icons-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Button } from './components/Button/Button';
-import { Icon } from './components/Icon';
-import { AddTaskPage } from './features/tasks/pages/AddTaskPage';
 import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import styles from './App.module.css';
+
+const taskFormId = 'add-task-form';
+const AddTaskPage = lazy(() => import('./features/tasks/pages/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 
 export default function App() {
   const [addingTask, setAddingTask] = useState(() => location.hash === '#/add-task');
@@ -26,14 +26,16 @@ export default function App() {
     <>
       <main className={styles.page}>
         <header className={styles.header}>
-          {addingTask && <Button variant="text" icon={<Icon icon={IconArrowLeft} />}
-            onPress={() => { location.hash = '/'; }} className={styles.back}>Back</Button>}
+          {addingTask && <Button variant="text" color="var(--secondary)"
+            onPress={() => { location.hash = '/'; }} className={styles.cancel}>Cancel</Button>}
           <h1 ref={heading} tabIndex={-1}>{addingTask ? 'Add task' : 'Home'}</h1>
         </header>
-        {/* Keep the local draft mounted when returning to Home. */}
-        <div hidden={!addingTask}><AddTaskPage /></div>
+        {addingTask && <Suspense fallback={<p role="status">Loading task form…</p>}>
+          <AddTaskPage formId={taskFormId} />
+        </Suspense>}
       </main>
-      <BottomNavigation onAddTask={() => { location.hash = '/add-task'; }} />
+      <BottomNavigation onAddTask={() => { location.hash = '/add-task'; }}
+        taskFormId={addingTask ? taskFormId : undefined} />
     </>
   );
 }

@@ -7,15 +7,19 @@ The current `ui` branch builds the bottom bar and a draft-only Add task page fro
 - Use the rounded-diamond cutout with an **8px gap** and **4px curves at its two top joins**. The semicircle experiment was rejected.
 - Bar body is 64px plus safe-area inset, with 24px top outer radii. The Add task button is a 52px square, 19.5px radius, rotated 45 degrees; keep Plus upright. Its left/right tips meet the top edge of the bar.
 - Order and icons: Home (`home`), Calendar (`calendar`), Add task (`plus`), Notes (`notebook`), More (`apps`). Icons are Tabler, 24px with 2px strokes. Show 11px labels beneath the four destinations; Plus has no visible label.
-- Latest scope: all four destination buttons are disabled and outlined, with no active states. Only Plus opens Add task. Back returns to Home; preserve the title draft across page switches.
-- Accent is **`#5C6CFF` in light mode** and **`#4F46E5` in dark mode**, superseding earlier accent values below. Focus continues to use the separate focus token.
-- Add task currently contains a title field without a saving action. Android deployment, persistence and sync remain on the separate foundation branch.
+- Latest scope: all four destination buttons are disabled and outlined, with no active states. Plus opens Add task, where it becomes an accept tick. Cancel/browser Back return Home and discard the open draft.
+- Accent is **`#4F46E5` in light mode** and **`#5C6CFF` in dark mode** (swapped at the user's request on 27 November). It replaces the former fixed brand-colour token throughout shared components. Focus uses the same accent through its semantic token; tonal states mix 10% accent into the current surface. Follow system light/dark appearance unless explicitly overridden with `data-theme`.
+- Add task implements the Guided layout below, without persistence. Android deployment, persistence and sync remain on the separate foundation branch.
 
 ### Add task page — selected direction, 26 November 2026
 
-The user selected the **Guided** mockup because it reuses the existing component and visual system. Build with the shared TextField, Selector, DatePicker, TimePicker and Switch rather than reproducing the mockup's native form controls. Layout: title, Organise (optional module and type), then optional deadline with date/time and timezone context. Module names and category examples in the preview are sample content, not implemented records or a final category vocabulary.
+The user selected the **Guided** mockup because it reuses the existing component and visual system. Use the shared TextField, Selector, DatePicker, TimePicker and Switch. Latest layout: title, required Module (default General) and Type, then optional deadline with Date and required Time prefilled to **23:59**. Do not show the Organise heading, timezone text, default-time help text or optional tags on Module/Time. Both field pairs sit side by side and stack below 421px. Category examples are not a final category vocabulary; General is the only module until real module records exist.
 
-On Add task, replace the centre Plus with a **tick to accept/submit** the task; do not make it a Cancel button. Keep the selected diamond geometry and no visible label, with an accessible accept/save name. Use a separate top-left **Cancel** action; navigation to other pages may also leave the form when destination navigation is implemented. The latest design removes the separate bottom Add task button. Validate before accepting; failed validation/save must retain the draft and stay on the page. Exact draft handling on cancellation or navigation remains to be settled before implementing those behaviours. The current app still has the title-only draft page; this direction is recorded for the next implementation increment.
+On Add task, the centre Plus becomes a **tick to accept/submit** the task. Keep the selected diamond geometry and no visible label, with the accessible name “Accept task”. A separate top-left **Cancel** action returns Home and discards the draft, as does browser Back; entering Add task again starts fresh. Navigation to other destinations remains disabled for now. There is no separate bottom Add task button. Title and enabled deadline date/time are required. Invalid acceptance retains the draft and focuses the missing field. Valid acceptance also retains the draft and explicitly reports that saving is unavailable; no task is persisted or claimed saved. Deadline values survive toggling the section off/on within the open form. Removing visible timezone text does not remove the future originating-timezone/instant persistence requirement. Date/time conversion and persistent saving remain separate work.
+
+### Web and mobile layouts
+
+Confirmed 27 November: web and mobile will have substantially different page/shell layouts. Share components and domain behaviour, while allowing distinct compositions and navigation per platform. The current responsive form is an interim increment; a stretched phone layout is not the approved web design. Desktop navigation, page arrangement and breakpoints beyond this form still need design work.
 
 ## Component review batch — provisional values
 
@@ -47,17 +51,17 @@ Use **Home** for the landing page, navigation label and page title. The Home-own
 
 ## Colours
 
-Brand colour: **Indigo `#4F46E5`**.
+There is no separate brand colour. Use the theme's accent for interactive components; semantic success/warning/error/info colours remain independent. “Primary” may name a button's emphasis variant, but does not select a separate colour.
 
 | Role | Light mode | Dark mode |
 |---|---|---|
 | Background | `#F8FAFC` | `#0E141F` |
 | Main text | `#0E141F` | `#F8FAFC` |
 | Cards and editor | `#FFFFFF` | `#182233` |
-| Primary buttons | `#4F46E5` | `#4F46E5` |
+| Accent buttons and selected controls | `#4F46E5` | `#5C6CFF` |
 | Button text | `#FFFFFF` | `#FFFFFF` |
-| Logo, links and selected icons | `#4F46E5` | `#A5B4FC` |
-| Selected-item backgrounds | `#EEF2FF` | `#25234B` |
+| Logo, links, focus and selected icons | `#4F46E5` | `#5C6CFF` |
+| Tonal/hover backgrounds | 10% accent mixed into surface | 10% accent mixed into surface |
 | Progress and completion | `#0F766E` | `#6CCFC4` |
 | Completion backgrounds | `#D1FAE5` | `#153D3A` |
 | Secondary text | `#475569` | `#94A3B8` |
@@ -152,7 +156,9 @@ Reusable components live in `src/components/Fields`: `TextField.tsx`, `Selector.
 | Label alignment | 14px left margin + 4px padding: text aligns with the content |
 | Border | 2px solid #94A3B8 |
 | Hover border | #475569, 2px |
-| Focus border | Primary #4F46E5, 2px, without an additional field outline |
+| Focus border | Current accent, 2px, without an additional field outline |
+
+Floating labels straddle the outline. Their upper half matches the surrounding container and their lower half matches the field fill, so there is no rectangular surface-coloured patch above the border. Fields on a non-page surface can inherit `--field-surrounding` from that container; the default surrounding colour is the page background. Preserve the border cutout and the existing field fill in both themes.
 | Invalid border / error text | #B42318 |
 | Field and calendar-navigation icons | Tabler, 20×20px, 2px strokes |
 | Picker / clear icon buttons inside fields | Square: max(48px, field height − 4px), with no padding |
@@ -170,7 +176,7 @@ All four components default to `isRequired={true}`. Parents can set `isRequired=
 - Outer radius matches the originating field: 19.5px by default. Inner item radius is `max(0px, outer radius − padding)`: 11.5px by default.
 - All popup text follows the field content font size, including selector options, calendar heading/weekdays/dates and time headings/digits/colon. `useFieldPopoverStyle` forwards font size and radius through the body portal and keeps them in sync with the field.
 - Selector cards match trigger width. Date/time cards use their content width and are constrained to the viewport. The date popup aligns to the right of its field (`bottom end`), with viewport collision handling.
-- Selector rows and calendar cells have 4px gaps. Selected options use primary #4F46E5 with white text; hover/focus uses tonal #EEF2FF. Keyboard focus remains visible.
+- Selector rows and calendar cells have 4px gaps. Selected options use the current accent with white text; hover/focus uses the accent-derived tonal surface. Keyboard focus remains visible.
 - Selector chevrons rotate 180 degrees while open. Popovers support Escape, outside dismissal and focus return. Enter confirms picker selections; Enter on a time wheel closes the popup.
 
 ### Date picker
