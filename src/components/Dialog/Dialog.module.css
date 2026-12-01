@@ -1,4 +1,3 @@
-/* Shared modal surface, scrolling body, and action footer layout. */
 .overlay {
   position: fixed;
   z-index: 1000;
@@ -45,7 +44,6 @@
 .close::before { position: absolute; inset: -6px; border-radius: inherit; content: ''; pointer-events: auto; }
 .content { min-height: 0; padding-block: 16px; overflow: auto; overscroll-behavior: contain; line-height: 1.5; }
 .footer { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 8px; }
-/* Buttons have a relative border-box; inset -6px expands each 40px control while 4px margins reserve space. */
 .footer button[data-variant] { margin: 4px; }
 .footer button[data-variant]::before { position: absolute; inset: -6px; border-radius: inherit; content: ''; pointer-events: auto; }
 

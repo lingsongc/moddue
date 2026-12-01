@@ -1,4 +1,3 @@
-/** Shared accessible radio-group control with Moddue field support. */
 import {
   Label,
   Radio,
@@ -20,8 +19,6 @@ export type RadioGroupProps = Omit<AriaRadioGroupProps, 'children' | 'className'
   description?: string;
   errorMessage?: string;
 };
-
-/** Defaults to a required vertical group; React Aria owns orientation and keyboard interaction. */
 export function RadioGroup({
   label,
   options,

@@ -52,7 +52,6 @@ export function AddTaskPage({ formId, desktop = false, onClose }: AddTaskPagePro
       form.current?.querySelector<HTMLElement>('#task-deadline-time [role="spinbutton"]')?.focus();
       return;
     }
-    // This branch implements the page UI; acceptance must not imply a saved task.
     setNotice('Saving tasks is not available yet. Your draft is still here.');
   }
 
@@ -88,7 +87,5 @@ export function AddTaskPage({ formId, desktop = false, onClose }: AddTaskPagePro
       </div>}
     </form>
   );
-
-  // Keep draft state in this mounted owner when switching between page and dialog.
   return desktop ? <AddTaskDialog formId={formId} onClose={onClose}>{fields}</AddTaskDialog> : fields;
 }

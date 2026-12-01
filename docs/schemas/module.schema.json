@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/module.schema.json",
   "title": "Module",
-  "description": "One course enrolment in one handbook (semester). Retaking a course creates a new ID. Module notebooks and their notes inherit this handbook context.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

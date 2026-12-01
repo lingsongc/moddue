@@ -6,8 +6,7 @@
     "id": {
       "type": "string",
       "minLength": 1,
-      "pattern": "\\S",
-      "description": "Opaque globally unique identity, generated offline; never a mutable name or code."
+      "pattern": "\\S"
     },
     "date": {
       "type": "string",
@@ -21,13 +20,11 @@
     "instant": {
       "type": "string",
       "format": "date-time",
-      "pattern": "Z$",
-      "description": "UTC timestamp. Deadline instants additionally use minute precision."
+      "pattern": "Z$"
     },
     "timezone": {
       "type": "string",
-      "minLength": 1,
-      "description": "IANA timezone identifier, e.g. Asia/Singapore or UTC. Check against a timezone database in domain validation."
+      "minLength": 1
     }
   }
 }

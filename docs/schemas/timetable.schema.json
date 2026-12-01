@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/timetable.schema.json",
   "title": "Timetable",
-  "description": "One timetable per handbook (semester). The conceptual list of slots is stored as IDs of separate Slot records.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

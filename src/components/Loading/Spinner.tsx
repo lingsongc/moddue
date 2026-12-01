@@ -1,4 +1,3 @@
-/** Shared ring spinner; standalone use supplies an accessible label. */
 import type { CSSProperties } from 'react';
 import styles from './Loading.module.css';
 
@@ -6,8 +5,6 @@ export type SpinnerProps = {
   size?: number | string;
   label?: string;
 };
-
-/** A small ring indicator; provide a label when it stands alone. */
 export function Spinner({ size = 16, label }: SpinnerProps) {
   const dimension = typeof size === 'number' ? `${size}px` : size;
   const style = {

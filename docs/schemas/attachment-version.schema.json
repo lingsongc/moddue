@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/attachment-version.schema.json",
   "title": "AttachmentVersion",
-  "description": "Immutable file content version. contentRef is a platform-neutral managed-binary identity, not an absolute device path or Drive ID. Availability and upload progress are separate device state.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

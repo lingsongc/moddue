@@ -1,4 +1,3 @@
-/** Browser entry point: load bundled typefaces and shared theme before mounting the app. */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';

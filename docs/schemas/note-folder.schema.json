@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/note-folder.schema.json",
   "title": "NoteFolder",
-  "description": "A folder within one notebook. Parents must be in that notebook; cycles are invalid.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

@@ -1,4 +1,3 @@
-// Date field and calendar presentation; React Aria owns selection and validation.
 import { useRef, useState } from 'react';
 import {
   DatePicker as AriaDatePicker, Label, Group, DateInput, DateSegment,
@@ -18,8 +17,6 @@ export type DatePickerProps = Omit<AriaDatePickerProps<DateValue>, 'children' | 
   errorMessage?: string;
 };
 type CalendarCursor = { x: number; y: number; width: number; height: number };
-
-/** Provides date entry and clearing for controlled and uncontrolled values. */
 export function DatePicker({ label, description, errorMessage, isRequired = true, ...props }: DatePickerProps) {
   const inputRef = useRef<HTMLDivElement>(null);
   const { fieldRef, popoverStyle } = useFieldPopoverStyle();
@@ -54,8 +51,6 @@ export function DatePicker({ label, description, errorMessage, isRequired = true
     </AriaDatePicker>
   );
 }
-
-/** Keeps the moving focus frame aligned with the calendar cell in focus. */
 function PickerCalendar() {
   const [cursor, setCursor] = useState<CalendarCursor | null>(null);
 

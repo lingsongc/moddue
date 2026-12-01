@@ -2,8 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/app-data.schema.json",
   "title": "AppData",
-  "description": "The complete collection of current canonical JSON records across handbooks. Child appDataId values refer to this id. Records occur once in typed collections and refer to one another by ID. Note bodies and attachment bytes are separate; sync/recovery history, credentials and device preferences are outside this format.",
-  "$comment": "Domain validation must check child appDataId equality, unique record IDs, references, ownership and per-handbook/module cardinalities. This is not an atomic Drive upload unit or a complete portable backup by itself.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -66,8 +64,7 @@
         ]
       },
       "minContains": 1,
-      "maxContains": 1,
-      "description": "All module notebooks plus exactly one general notebook (moduleId null)."
+      "maxContains": 1
     },
     "noteFolders": {
       "type": "array",

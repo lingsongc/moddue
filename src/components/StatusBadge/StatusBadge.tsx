@@ -1,4 +1,3 @@
-/** Shared non-interactive status label with a tone-matched Tabler icon. */
 import type { ReactNode } from 'react';
 import {
   IconAlertTriangle,
@@ -25,8 +24,6 @@ const toneIcons = {
   warning: IconAlertTriangle,
   error: IconCircleX,
 };
-
-/** Compact, non-interactive status label. Its visible text carries the status meaning. */
 export function StatusBadge({ children, icon, tone = 'neutral' }: StatusBadgeProps) {
   const ToneIcon = toneIcons[tone];
 

@@ -1,4 +1,3 @@
-/** Shared React Aria modal dialog and confirmation flow. */
 import type { ReactNode } from 'react';
 import {
   Dialog as AriaDialog,
@@ -20,8 +19,6 @@ export type DialogProps = {
   size?: 'small' | 'large';
   showCloseButton?: boolean;
 };
-
-/** Keeps dismissal and focus management with React Aria; owners may reject dirty-state dismissal. */
 export function Dialog({ isOpen, onOpenChange, title, children, footer, size = 'small', showCloseButton = true }: DialogProps) {
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={styles.overlay}>
@@ -53,8 +50,6 @@ export type ConfirmationDialogProps = Omit<DialogProps, 'footer'> & {
   cancelLabel?: string;
   isDestructive?: boolean;
 };
-
-/** Adds explicit cancel and confirm actions to the shared dialog surface. */
 export function ConfirmationDialog({
   isOpen, onOpenChange, title, children, size, showCloseButton, confirmLabel, onConfirm,
   cancelLabel = 'Cancel', isDestructive = false,

@@ -1,4 +1,3 @@
-/** Shared inline message with owner-selected announcement behavior. */
 import type { ReactNode } from 'react';
 import {
   IconAlertTriangle,
@@ -27,8 +26,6 @@ const toneIcons = {
   warning: IconAlertTriangle,
   error: IconCircleX,
 };
-
-/** Contextual message whose announcement behaviour is selected by its owner. */
 export function InlineNotice({
   children, title, action, icon, tone = 'info', announcement = 'off',
 }: InlineNoticeProps) {

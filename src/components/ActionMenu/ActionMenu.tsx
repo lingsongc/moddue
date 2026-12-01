@@ -1,4 +1,3 @@
-/** Shared React Aria action menu with a compact, accessible trigger. */
 import type { ReactNode } from 'react';
 import {
   Menu,
@@ -24,8 +23,6 @@ export type ActionMenuProps = {
   onAction(id: string): void;
   triggerLabel: string;
 };
-
-/** Renders menu actions through React Aria so keyboard and dismissal behavior stay consistent. */
 export function ActionMenu({ items, onAction, triggerLabel }: ActionMenuProps) {
   return (
     <MenuTrigger>

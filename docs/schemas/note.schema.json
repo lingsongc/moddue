@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/note.schema.json",
   "title": "Note",
-  "description": "Authored-note metadata; its document body is a separate record. Null folderId places the note at the notebook root.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

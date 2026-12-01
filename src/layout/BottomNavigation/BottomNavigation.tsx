@@ -48,7 +48,6 @@ export function BottomNavigation({ onAddTask, onCancelTask }: BottomNavigationPr
 
 function surfacePath(width: number) {
   const center = width / 2;
-  // An 8px offset of the 52px rounded diamond preserves clearance around it.
   const radius = 27.5;
   const fillet = 4;
   const cornerCenter = (34 - radius) * Math.SQRT2;

@@ -10,7 +10,6 @@
   background: var(--surface);
 }
 .sidebar[data-compressed='true'] { flex-basis: 72px; width: 72px; }
-/* Reserve the compressed header's second row so all actions keep their vertical position. */
 .header { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 104px; padding-bottom: 56px; margin: 0 4px 12px; }
 .logo { display: grid; align-items: center; height: 48px; font-family: var(--font-heading); font-size: 26px; font-weight: 700; color: var(--accent); }
 .toggle { width: 40px; height: 40px; padding: 0; flex: none; margin: 4px; }
@@ -23,7 +22,6 @@
 .navigation { display: flex; flex-direction: column; }
 .item { padding: 4px; }
 .action, .destination { width: 100%; padding-inline: 8px; }
-/* A 10px icon inset matches the centred 20px icon in a 40px compressed button. */
 .action > span:first-child, .destination > span:first-child { flex: 0 0 28px; }
 .action > span:nth-child(2), .destination > span:nth-child(2) { flex: 1; text-align: left; }
 .action > span:last-child:not(:first-child), .destination > span:last-child:not(:first-child) { display: none; }

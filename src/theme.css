@@ -1,4 +1,3 @@
-/* Semantic color tokens shared by the application and portalled overlays. */
 :root {
   color-scheme: light dark;
   --background: light-dark(#f8fafc, #0e141f);

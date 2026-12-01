@@ -1,4 +1,3 @@
-/** Shared React Aria tabs with controlled and fallback selection handling. */
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {
@@ -26,8 +25,6 @@ export type TabsProps = {
   defaultSelectedKey?: Key;
   onSelectionChange?: (key: Key) => void;
 };
-
-/** Falls back to the first enabled tab if a supplied selection is missing or disabled. */
 export function Tabs({
   'aria-label': ariaLabel, items, selectedKey, defaultSelectedKey,
   onSelectionChange,
@@ -37,8 +34,6 @@ export function Tabs({
     key == null ? undefined : items.find((item) => item.id === String(key) && !item.isDisabled)?.id;
   const fallback = normalizeSelection(defaultSelectedKey) ?? firstEnabled;
   const [internalSelection, setInternalSelection] = useState<Key | undefined>(fallback);
-  // Keep rendering safe if a controlled owner temporarily supplies a missing/disabled key;
-  // the owner remains responsible for reconciling its own selectedKey state.
   const effectiveSelection = selectedKey === undefined
     ? normalizeSelection(internalSelection) ?? firstEnabled
     : normalizeSelection(selectedKey) ?? firstEnabled;

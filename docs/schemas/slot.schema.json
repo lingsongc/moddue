@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/slot.schema.json",
   "title": "Slot",
-  "description": "A recurring class pattern belonging to a semester timetable, with explicit dated cancellations/overrides. Overrides may explicitly schedule a class during a break.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

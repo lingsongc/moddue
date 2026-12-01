@@ -1,4 +1,3 @@
-/** Shared accessible progress indicator with a safe indeterminate fallback. */
 import {
   Label,
   ProgressBar as AriaProgressBar,
@@ -11,8 +10,6 @@ export type ProgressBarProps = {
   max?: number;
   isIndeterminate?: boolean;
 };
-
-/** Accessible progress display. Owners supply measured values; missing or invalid ranges stay indeterminate. */
 export function ProgressBar({ label, value, max = 100, isIndeterminate = false }: ProgressBarProps) {
   const hasValidMax = Number.isFinite(max) && max > 0;
   const hasMeasuredValue = typeof value === 'number' && Number.isFinite(value);

@@ -1,4 +1,3 @@
-/** Shared React Aria switch with separate touch-target and rail geometry. */
 import type { ReactNode } from 'react';
 import {
   Switch as AriaSwitch,
@@ -9,8 +8,6 @@ import styles from './Switch.module.css';
 export type SwitchProps = Omit<AriaSwitchProps, 'children' | 'className'> & {
   children: ReactNode;
 };
-
-/** Keeps checked state and switch keyboard behavior with React Aria. */
 export function Switch({ children, ...props }: SwitchProps) {
   return (
     <AriaSwitch {...props} className={styles.switch}>

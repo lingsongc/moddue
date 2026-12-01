@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/deadline.schema.json",
   "title": "Deadline",
-  "description": "An embedded task value, reconciled as one unit. Apply 23:59 before saving when input omits the time; validate the timezone/local-time/instant agreement in domain code.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

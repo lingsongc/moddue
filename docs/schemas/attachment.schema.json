@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/attachment.schema.json",
   "title": "Attachment",
-  "description": "Logical file identity. Versions reference this record; links reuse it without copying bytes. A valid attachment has at least one local version.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

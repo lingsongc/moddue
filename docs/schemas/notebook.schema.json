@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/notebook.schema.json",
   "title": "Notebook",
-  "description": "One notebook per module, scoped to that module's handbook, and one general notebook per dataset. moduleId null identifies the general notebook.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

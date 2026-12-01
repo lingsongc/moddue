@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/task.schema.json",
   "title": "Task",
-  "description": "Completable work, optionally linked to a module. The deadline calendar is derived from these records.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -40,8 +39,7 @@
         "quiz",
         "exam",
         "administrative"
-      ],
-      "description": "Category vocabulary remains open; examples are not an exhaustive enum."
+      ]
     },
     "completed": {
       "type": "boolean"

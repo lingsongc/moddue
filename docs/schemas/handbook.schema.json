@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/handbook.schema.json",
   "title": "Handbook",
-  "description": "One semester of academic context. Modules, their notes and the timetable belong to this handbook; switching handbooks changes the view without moving stored records.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

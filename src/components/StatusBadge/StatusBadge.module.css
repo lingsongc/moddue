@@ -1,4 +1,3 @@
-/* Shared status badge sizing, tone surfaces and readable foregrounds. */
 .badge {
   box-sizing: border-box;
   display: inline-flex;

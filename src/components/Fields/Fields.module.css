@@ -1,6 +1,4 @@
-/* Shared field controls, supporting text and picker surfaces. */
 .field { --field-radius: calc(var(--field-height, 52px) * 3 / 8); position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--text); font-family: var(--font-body, sans-serif); font-size: var(--field-font-size, 16px); }
-/* The label straddles the outline: match the surrounding container above it and the field fill below. */
 .label { align-self: flex-start; padding: 0 4px; margin: 0 0 -14px 14px; z-index: 1; background: linear-gradient(to bottom, var(--field-surrounding, var(--background)) 50%, var(--surface) 50%); color: var(--secondary); font-size: 12px; line-height: 16px; font-variation-settings: 'GRAD' 100; text-transform: capitalize; cursor: default; }
 .control, .input, .textarea { box-sizing: border-box; width: 100%; min-width: 0; height: var(--field-height, 52px); border: 2px solid var(--control-border); border-radius: var(--field-radius); background: var(--surface); color: inherit; font: inherit; outline: none; }
 .input { padding: 0 16px; }
@@ -12,7 +10,6 @@
 .input::placeholder, .textarea::placeholder { color: var(--placeholder); }
 .control { display: flex; align-items: center; padding: 0 0 0 16px; gap: 0; overflow: hidden; }
 .control[data-hovered], .input[data-hovered] { border-color: var(--secondary); }
-/* Focus matches hover specificity; invalid is declared later at equal specificity and wins. */
 .textareaFrame:has(.textarea[data-hovered]) { --textarea-outline: var(--secondary); }
 .textareaFrame:has(.textarea:focus) { --textarea-outline: var(--focus); }
 .control:focus-within, .input[data-focused], .selectTrigger[data-focus-visible] { border-color: var(--focus); }

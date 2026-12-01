@@ -1,4 +1,3 @@
-/** Shared React Aria text field; multiline mode retains native resizing and field validation. */
 import type { CSSProperties } from 'react';
 import {
   TextField as AriaTextField, Label, Input, TextArea,
@@ -16,8 +15,6 @@ export type TextFieldProps = Omit<AriaTextFieldProps, 'children' | 'className'> 
   minRows?: number;
   maxRows?: number;
 };
-
-/** Fields are required by default; multiline bounds apply to the native vertical resize control. */
 export function TextField({
   label,
   placeholder,
