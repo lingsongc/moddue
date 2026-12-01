@@ -18,10 +18,11 @@ export type DialogProps = {
   children: ReactNode;
   footer?: ReactNode;
   size?: 'small' | 'large';
+  showCloseButton?: boolean;
 };
 
 /** Keeps dismissal and focus management with React Aria; owners may reject dirty-state dismissal. */
-export function Dialog({ isOpen, onOpenChange, title, children, footer, size = 'small' }: DialogProps) {
+export function Dialog({ isOpen, onOpenChange, title, children, footer, size = 'small', showCloseButton = true }: DialogProps) {
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={styles.overlay}>
       <Modal className={styles.modal} data-size={size}>
@@ -29,13 +30,13 @@ export function Dialog({ isOpen, onOpenChange, title, children, footer, size = '
           {({ close }) => <>
             <header className={styles.header}>
               <Heading slot="title" className={styles.title}>{title}</Heading>
-              <Button
+              {showCloseButton && <Button
                 type="button"
                 variant="icon"
                 aria-label="Close dialog"
                 className={styles.close}
                 onPress={close}
-              ><Icon icon={IconX} /></Button>
+              ><Icon icon={IconX} /></Button>}
             </header>
             <div className={styles.content}>{children}</div>
             {footer && <footer className={styles.footer}>{footer}</footer>}
@@ -55,7 +56,7 @@ export type ConfirmationDialogProps = Omit<DialogProps, 'footer'> & {
 
 /** Adds explicit cancel and confirm actions to the shared dialog surface. */
 export function ConfirmationDialog({
-  isOpen, onOpenChange, title, children, size, confirmLabel, onConfirm,
+  isOpen, onOpenChange, title, children, size, showCloseButton, confirmLabel, onConfirm,
   cancelLabel = 'Cancel', isDestructive = false,
 }: ConfirmationDialogProps) {
   return (
@@ -64,6 +65,7 @@ export function ConfirmationDialog({
       onOpenChange={onOpenChange}
       title={title}
       size={size}
+      showCloseButton={showCloseButton}
       footer={<>
         <Button variant="secondary" onPress={() => onOpenChange(false)}>{cancelLabel}</Button>
         <Button

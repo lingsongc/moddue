@@ -8,8 +8,10 @@ import { TimePicker } from '../../../components/Fields/TimePicker';
 import { Switch } from '../../../components/Switch/Switch';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import styles from './AddTaskPage.module.css';
+import { AddTaskDialog } from '../components/AddTaskDialog';
+import { Button } from '../../../components/Button/Button';
 
-type AddTaskPageProps = { formId: string };
+type AddTaskPageProps = { formId: string; desktop?: boolean; onClose(): void };
 
 const moduleOptions = [{ id: 'general', label: 'General' }];
 const typeOptions = [
@@ -20,8 +22,10 @@ const typeOptions = [
   { id: 'administrative', label: 'Administrative' },
 ];
 
-export function AddTaskPage({ formId }: AddTaskPageProps) {
+export function AddTaskPage({ formId, desktop = false, onClose }: AddTaskPageProps) {
   const [title, setTitle] = useState('');
+  const [module, setModule] = useState<string | number | null>('general');
+  const [taskType, setTaskType] = useState<string | number | null>('assignment');
   const [hasDeadline, setHasDeadline] = useState(true);
   const [date, setDate] = useState<DateValue | null>(null);
   const [time, setTime] = useState<TimeValue | null>(() => new Time(23, 59));
@@ -52,15 +56,15 @@ export function AddTaskPage({ formId }: AddTaskPageProps) {
     setNotice('Saving tasks is not available yet. Your draft is still here.');
   }
 
-  return (
+  const fields = (
     <form ref={form} id={formId} className={styles.form} aria-label="Create task" onSubmit={acceptTask} noValidate
       onChange={() => setNotice('')}>
       <TextField label="Title" name="title" placeholder="Task title" value={title} onChange={setTitle}
         validationBehavior="aria" isInvalid={invalidTitle} errorMessage="Enter a task title." />
 
       <div className={styles.pairedFields}>
-        <Selector label="Module" name="module" options={moduleOptions} defaultSelectedKey="general" />
-        <Selector label="Type" name="type" options={typeOptions} defaultSelectedKey="assignment" />
+        <Selector label="Module" name="module" options={moduleOptions} selectedKey={module} onSelectionChange={setModule} />
+        <Selector label="Type" name="type" options={typeOptions} selectedKey={taskType} onSelectionChange={setTaskType} />
       </div>
 
       <section className={styles.section} aria-labelledby="task-deadline-heading">
@@ -79,6 +83,12 @@ export function AddTaskPage({ formId }: AddTaskPageProps) {
       </section>
 
       {notice && <InlineNotice announcement="polite">{notice}</InlineNotice>}
+      {!desktop && <div className={styles.actions}>
+        <Button type="submit" className={styles.submit}>Add task</Button>
+      </div>}
     </form>
   );
+
+  // Keep draft state in this mounted owner when switching between page and dialog.
+  return desktop ? <AddTaskDialog formId={formId} onClose={onClose}>{fields}</AddTaskDialog> : fields;
 }

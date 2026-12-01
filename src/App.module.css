@@ -8,6 +8,10 @@
 .header { margin-bottom: 32px; }
 .header h1 { margin: 0; font-size: 28px; line-height: 1.25; }
 .header h1:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
-.cancel { min-height: 48px; margin-left: -20px; margin-bottom: 8px; }
 
 @media (max-width: 480px) { .page { margin-top: 24px; } }
+.shell { display: flex; min-height: 100dvh; }
+
+@media (min-width: 768px) {
+  .page { flex: 1; min-width: 0; width: auto; margin: 0; padding: 40px; }
+}

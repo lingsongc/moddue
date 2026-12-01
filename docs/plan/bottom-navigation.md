@@ -1,5 +1,9 @@
 # Bottom navigation — UI branch
 
+Desktop update, 27 November: the bottom bar now applies below 768px. Wider layouts use the sidebar and Add task dialog recorded in [desktop-navigation.md](desktop-navigation.md); the mobile page and bottom-bar interaction remain in place.
+
+Latest mobile action decision, 27 November: while adding a task, replace the former centre accept tick with × (Cancel task). Submit through the sentence-case Add task button at the bottom of the mobile form. Remove the separate above-navbar Cancel trial. Older tick/Cancel descriptions below record earlier iterations; this decision supersedes them.
+
 26 November 2026. Branch `ui` is based directly on `main`. Android deployment, SQLite and sync work remain separate on `android-deployment-and-sync`; its uncommitted changes were preserved in the named stash `android-deployment-and-sync: preserved work before moving UI to ui`. No Android/sync commits were merged or cherry-picked.
 
 ## Selected design and implementation
