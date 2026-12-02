@@ -5,35 +5,40 @@ export interface Migration {
   statements: readonly string[];
 }
 
-export const prototypeMigrations: readonly Migration[] = [
+// Until the first public release the schema stays at version 1 and is edited in place, so after
+// changing it delete local development databases (clear site data, or reinstall the app).
+// From the first release on, every change is a new numbered migration that preserves saved data.
+export const schemaMigrations: readonly Migration[] = [
   {
     version: 1,
     statements: [
+      // One row: the local dataset ID that every record's appDataId refers to.
+      'CREATE TABLE app_data (id TEXT PRIMARY KEY NOT NULL)',
+      'INSERT INTO app_data (id) VALUES (lower(hex(randomblob(16))))',
+      // Columns follow docs/schemas/task.schema.json; the deadline is split into its four parts.
       `CREATE TABLE tasks (
         id TEXT PRIMARY KEY NOT NULL,
+        app_data_id TEXT NOT NULL,
+        module_id TEXT,
         title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'ongoing', 'done')),
+        deadline_instant TEXT,
+        deadline_timezone TEXT,
+        deadline_date TEXT,
+        deadline_time TEXT,
         created_at TEXT NOT NULL
       )`,
+      'CREATE INDEX tasks_deadline_instant ON tasks (deadline_instant)',
       `CREATE TABLE pending_operations (
         id TEXT PRIMARY KEY NOT NULL,
         type TEXT NOT NULL,
         task_json TEXT NOT NULL
       )`,
-      `CREATE TABLE local_metadata (
-        key TEXT PRIMARY KEY NOT NULL,
-        value TEXT NOT NULL
-      )`,
     ],
   },
-  {
-    // local_metadata only held the marker of a one-time import that no longer exists. Installed
-    // databases already ran version 1, so the table is dropped here instead of editing that migration.
-    version: 2,
-    statements: ['DROP TABLE local_metadata'],
-  },
 ];
-
-export async function migrateDatabase(db: Database, migrations: readonly Migration[] = prototypeMigrations): Promise<void> {
+export async function migrateDatabase(db: Database, migrations: readonly Migration[] = schemaMigrations): Promise<void> {
   validateMigrations(migrations);
   await db.transaction(async (tx) => {
     const rows = await tx.query('PRAGMA user_version');

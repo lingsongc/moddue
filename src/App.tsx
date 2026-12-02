@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
+import { InlineNotice } from './components/InlineNotice/InlineNotice';
 import styles from './App.module.css';
 
 const taskFormId = 'add-task-form';
@@ -14,6 +15,7 @@ export default function App() {
   const page = useRef<HTMLElement>(null);
   const addTaskButton = useRef<HTMLButtonElement>(null);
   const previousPage = useRef(addingTask);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 768px)');
@@ -35,22 +37,28 @@ export default function App() {
   }, [addingTask, desktop]);
 
   const closeTask = () => { location.hash = '/'; };
+  const openTask = () => { setSaved(false); location.hash = '/add-task'; };
+  const taskSaved = () => { setSaved(true); closeTask(); };
 
   return (
     <div className={styles.shell}>
-      {desktop && <SidebarNavigation addTaskRef={addTaskButton} onAddTask={() => { location.hash = '/add-task'; }} onHome={closeTask} />}
+      {desktop && <SidebarNavigation addTaskRef={addTaskButton} onAddTask={openTask} onHome={closeTask} />}
       <main ref={page} tabIndex={-1} aria-label={addingTask && !desktop ? undefined : 'Home'} className={styles.page}>
         {addingTask && !desktop && <header className={styles.header}>
           <h1 ref={heading} tabIndex={-1}>Add task</h1>
         </header>}
+        {/* The live region stays mounted so screen readers announce the confirmation when it appears. */}
+        <div role="status" aria-live="polite" className={styles.status}>
+          {saved && !addingTask && <InlineNotice tone="success">Task saved on this device.</InlineNotice>}
+        </div>
         {(!addingTask || desktop) && <Suspense fallback={<p role="status">Loading components…</p>}>
           <ComponentPreview />
         </Suspense>}
         {addingTask && <Suspense fallback={<p role="status">Loading task form…</p>}>
-          <AddTaskPage formId={taskFormId} desktop={desktop} onClose={closeTask} />
+          <AddTaskPage formId={taskFormId} desktop={desktop} onClose={closeTask} onSaved={taskSaved} />
         </Suspense>}
       </main>
-      {!desktop && <BottomNavigation onAddTask={() => { location.hash = '/add-task'; }}
+      {!desktop && <BottomNavigation onAddTask={openTask}
         onCancelTask={addingTask ? closeTask : undefined} />}
     </div>
   );

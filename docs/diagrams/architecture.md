@@ -1,6 +1,6 @@
 # Application architecture
 
-Selected layers and responsibilities. Implemented today: the React UI shell, shared React Aria components, the SQLite wrapper, drivers, migrations and a minimal task repository, and the Capacitor Android wrapper. The UI is not yet connected to storage. Drive sync, the notes editor and the parsing service are not implemented. Decisions and reasons are in the [ADL](../ADL.md).
+Selected layers and responsibilities. Implemented today: the React UI shell, shared React Aria components, the SQLite wrapper, drivers and migrations, a task repository that the Add task form saves through, and the Capacitor Android wrapper. There is no task list yet. Drive sync, the notes editor and the parsing service are not implemented. Decisions and reasons are in the [ADL](../ADL.md).
 
 ## Layered overview
 

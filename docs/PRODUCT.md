@@ -49,7 +49,9 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **Mobile actions:** an Add task button at the bottom of the form submits it. While the page is open, the centre navigation button becomes × ("Cancel task") and discards the draft. Browser Back also discards it, and reopening starts a fresh form.
 - **Desktop actions:** the dialog footer has Cancel and Add task, and the dialog has no header Close button. Escape and backdrop click dismiss it, and focus returns to the sidebar's Add task button.
 - **Validation:** an invalid submission keeps the draft and focuses the first missing field. Turning the deadline off and on again keeps its values.
-- **Saving:** saving is not implemented yet. A valid submission keeps the draft and shows a notice that saving is unavailable. The form must never imply a task was saved.
+- **Saving:** a valid submission saves the task on this device, closes the form and shows "Task saved on this device." on Home. While saving, the Add task button shows a spinner and further submissions are ignored. If saving fails, the form stays open with the draft and an error. Retrying an unchanged draft never creates a duplicate.
+- **Clock changes:** if the deadline time is skipped or repeated by a daylight-saving change in the device timezone, the Time field explains why and asks for another time.
+- **Defaults:** new tasks are Pending. General stores the task with no module.
 
 ### Task board
 

@@ -92,12 +92,15 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 - OPFS persistence requires the web app to be served cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). The Vite dev and preview servers send these headers, and the web host must too.
 - If storage can't start, the app shows an error. It never falls back to in-memory storage, which would silently lose work.
 - The local database is the normal data source for screens. Do not keep a second mutable global copy of every record without a demonstrated need.
-- There is no existing user data, so no importer for earlier formats is needed. Every schema change ships as a migration that preserves saved data, rolls back on failure and rejects unsupported newer schemas.
+- **Before the first public release**, the schema stays at version 1 and is edited in place, because there is no user data to preserve. After changing it, delete local development databases (clear site data or reinstall the app); an old database at the same version would not be upgraded. The local database is named `moddue`.
+- **From the first release on**, every schema change is a new numbered migration that preserves saved data and rolls back on failure. A database newer than the app supports is refused rather than overwritten.
 
 **Implementation:**
 
 - A thin wrapper (`src/data/sqlite`) runs parameterised queries and scoped transactions, and serialises connection use across awaits. No ORM.
 - On web, a write transaction starts with `BEGIN IMMEDIATE` and retries while another tab holds the write lock. On Android, opening a connection reconciles the plugin's connection registry and rolls back any leftover transaction before running migrations.
+- Each local database has one `app_data` row holding the dataset ID that every record's `appDataId` uses. It is generated once, inside the migration that creates it.
+- The task repository validates every record (including deadline consistency) before writing, and rejects an existing ID whose stored content differs. An identical retry returns the stored record without writing again.
 - After a commit, repositories notify subscribers, and a BroadcastChannel tells other tabs to refresh. Messages carry only database and topic names, never record contents.
 - A failed save never notifies, and listener errors never undo a committed write.
 
@@ -293,7 +296,7 @@ Association diagrams show domain relationships, not object pointers. The record/
 
 - Keep pure domain/sync tests separate from rendering, browser and native checks.
 - Real browser storage is checked with `tests/taskRepository.browser.html`, including two tabs.
-- Android storage is checked with an instrumentation test and `tests/androidSqliteLifecycle.mjs`, which covers an offline force-stop and reboot. Both drive the UI, so they must be updated when the Add task form is connected to storage.
+- Android storage is checked with an instrumentation test and `tests/androidSqliteLifecycle.mjs`, which covers an offline force-stop and reboot. Both save an undated task through the Add task form, then read the rows through the SQLite plugin.
 - Full-storage checks use a deterministic SQLite size limit rather than filling the disk.
 - Never use uninstall or clearing app data as an upgrade or retention test.
 - No rendering-test framework is selected; add one only for a concrete need.

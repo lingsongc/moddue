@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Time } from '@internationalized/date';
+import { getLocalTimeZone, Time } from '@internationalized/date';
 import type { DateValue, TimeValue } from 'react-aria-components';
 import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
@@ -7,60 +7,93 @@ import { DatePicker } from '../../../components/Fields/DatePicker';
 import { TimePicker } from '../../../components/Fields/TimePicker';
 import { Switch } from '../../../components/Switch/Switch';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import styles from './AddTaskPage.module.css';
-import { AddTaskDialog } from '../components/AddTaskDialog';
 import { Button } from '../../../components/Button/Button';
+import { AddTaskDialog } from '../components/AddTaskDialog';
+import { taskRepository } from '../data-access/taskStore';
+import type { NewTask } from '../data-access/taskRepository';
+import { createDeadline, DeadlineTimeError, taskCategories, type TaskRecord } from '../domain/task';
+import styles from './AddTaskPage.module.css';
 
-type AddTaskPageProps = { formId: string; desktop?: boolean; onClose(): void };
+type AddTaskPageProps = { formId: string; desktop?: boolean; onClose(): void; onSaved(task: TaskRecord): void };
+type SaveAttempt = { id: string; createdAt: string; draft: string };
 
-const moduleOptions = [{ id: 'general', label: 'General' }];
-// Master list; education levels will offer a subset.
-const typeOptions = [
-  { id: 'assignment', label: 'Assignment' },
-  { id: 'quiz', label: 'Quiz' },
-  { id: 'exam', label: 'Exam' },
-  { id: 'tutorial', label: 'Tutorial' },
-  { id: 'homework', label: 'Homework' },
-  { id: 'admin', label: 'Admin' },
-  { id: 'event', label: 'Event' },
-];
+const generalModule = 'general';
+const moduleOptions = [{ id: generalModule, label: 'General' }];
+const typeOptions = taskCategories.map(category => ({ id: category.id, label: category.label }));
+const saveError = 'Couldn’t save on this device. Your task is still here. Check available storage and try again.';
+const timeErrors = {
+  required: 'Enter a deadline time.',
+  nonexistent: 'This time is skipped by a clock change. Choose another time.',
+  ambiguous: 'This time happens twice because of a clock change. Choose another time.',
+};
 
-export function AddTaskPage({ formId, desktop = false, onClose }: AddTaskPageProps) {
+export function AddTaskPage({ formId, desktop = false, onClose, onSaved }: AddTaskPageProps) {
   const [title, setTitle] = useState('');
-  const [module, setModule] = useState<string | number | null>('general');
+  const [module, setModule] = useState<string | number | null>(generalModule);
   const [taskType, setTaskType] = useState<string | number | null>('assignment');
   const [hasDeadline, setHasDeadline] = useState(true);
   const [date, setDate] = useState<DateValue | null>(null);
   const [time, setTime] = useState<TimeValue | null>(() => new Time(23, 59));
   const [submitted, setSubmitted] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [timeProblem, setTimeProblem] = useState<keyof typeof timeErrors | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const savingRef = useRef(false);
+  // Reusing the ID while the draft is unchanged makes a retry after an unclear failure idempotent.
+  const attempt = useRef<SaveAttempt | null>(null);
   const invalidTitle = submitted && !title.trim();
   const invalidDate = submitted && hasDeadline && !date;
-  const invalidTime = submitted && hasDeadline && !time;
+  const timeError = submitted && hasDeadline && !time ? 'required' : timeProblem;
 
-  function acceptTask(event: FormEvent<HTMLFormElement>) {
+  async function saveTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (savingRef.current) return;
     setSubmitted(true);
-    setNotice('');
-    if (!title.trim()) {
-      form.current?.querySelector<HTMLInputElement>('input[name="title"]')?.focus();
-      return;
+    setFailed(false);
+    setTimeProblem(null);
+    if (!title.trim()) return focus('input[name="title"]');
+    if (hasDeadline && !date) return focus('#task-deadline-date [role="spinbutton"]');
+    if (hasDeadline && !time) return focus('#task-deadline-time [role="spinbutton"]');
+
+    let deadline: NewTask['deadline'] = null;
+    if (hasDeadline && date && time) {
+      try {
+        deadline = createDeadline(date.toString(), formatTime(time), getLocalTimeZone());
+      } catch (error) {
+        if (!(error instanceof DeadlineTimeError)) throw error;
+        setTimeProblem(error.reason);
+        return focus('#task-deadline-time [role="spinbutton"]');
+      }
     }
-    if (hasDeadline && !date) {
-      form.current?.querySelector<HTMLElement>('#task-deadline-date [role="spinbutton"]')?.focus();
-      return;
+    const draft = { title: title.trim(), moduleId: module === generalModule ? null : String(module),
+      category: String(taskType), status: 'pending' as const, deadline };
+    const draftKey = JSON.stringify(draft);
+    if (attempt.current?.draft !== draftKey) {
+      attempt.current = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), draft: draftKey };
     }
-    if (hasDeadline && !time) {
-      form.current?.querySelector<HTMLElement>('#task-deadline-time [role="spinbutton"]')?.focus();
-      return;
+    const { id, createdAt } = attempt.current;
+
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const saved = await taskRepository.save({ id, createdAt, ...draft });
+      onSaved(saved);
+    } catch {
+      setFailed(true);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
-    setNotice('Saving tasks is not available yet. Your draft is still here.');
+  }
+
+  function focus(selector: string) {
+    form.current?.querySelector<HTMLElement>(selector)?.focus();
   }
 
   const fields = (
-    <form ref={form} id={formId} className={styles.form} aria-label="Create task" onSubmit={acceptTask} noValidate
-      onChange={() => setNotice('')}>
+    <form ref={form} id={formId} className={styles.form} aria-label="Create task" onSubmit={saveTask} noValidate
+      onChange={() => setFailed(false)}>
       <TextField label="Title" name="title" placeholder="Task title" value={title} onChange={setTitle}
         validationBehavior="aria" isInvalid={invalidTitle} errorMessage="Enter a task title." />
 
@@ -72,23 +105,30 @@ export function AddTaskPage({ formId, desktop = false, onClose }: AddTaskPagePro
       <section className={styles.section} aria-labelledby="task-deadline-heading">
         <div className={styles.sectionHeading}>
           <h2 id="task-deadline-heading">Deadline <span className={styles.optional}>(Optional)</span></h2>
-          <Switch isSelected={hasDeadline} onChange={selected => { setHasDeadline(selected); setNotice(''); }}>
+          <Switch isSelected={hasDeadline} onChange={selected => { setHasDeadline(selected); setFailed(false); }}>
             <span className={styles.srOnly}>Set a deadline</span>
           </Switch>
         </div>
         {hasDeadline && <div className={styles.pairedFields}>
           <DatePicker id="task-deadline-date" label="Date" value={date} onChange={setDate} validationBehavior="aria"
             isInvalid={invalidDate} errorMessage="Choose a deadline date." />
-          <TimePicker id="task-deadline-time" label="Time" value={time} onChange={setTime}
-            validationBehavior="aria" isInvalid={invalidTime} errorMessage="Enter a deadline time." />
+          <TimePicker id="task-deadline-time" label="Time" value={time}
+            onChange={value => { setTime(value); setTimeProblem(null); }}
+            validationBehavior="aria" isInvalid={timeError !== null} errorMessage={timeError ? timeErrors[timeError] : undefined} />
         </div>}
       </section>
 
-      {notice && <InlineNotice announcement="polite">{notice}</InlineNotice>}
+      {failed && <InlineNotice tone="error" announcement="assertive">{saveError}</InlineNotice>}
       {!desktop && <div className={styles.actions}>
-        <Button type="submit" expandTouchTarget>Add task</Button>
+        <Button type="submit" expandTouchTarget isPending={saving}>Add task</Button>
       </div>}
     </form>
   );
-  return desktop ? <AddTaskDialog formId={formId} onClose={onClose}>{fields}</AddTaskDialog> : fields;
+  return desktop
+    ? <AddTaskDialog formId={formId} saving={saving} onClose={onClose}>{fields}</AddTaskDialog>
+    : fields;
+}
+
+function formatTime(time: TimeValue) {
+  return `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`;
 }

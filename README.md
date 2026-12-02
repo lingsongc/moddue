@@ -1,6 +1,6 @@
 # Moddue
 
-React + TypeScript application using Vite and React Aria Components, packaged for Android with Capacitor. The current shell has mobile bottom navigation, a desktop sidebar, a component preview on Home and a draft-only Add task form. The SQLite storage layer and its tests exist, but the form is not connected to it yet.
+React + TypeScript application using Vite and React Aria Components, packaged for Android with Capacitor. The current shell has mobile bottom navigation, a desktop sidebar and a component preview on Home. Add task saves tasks to local SQLite storage; there is no task list or cloud sync yet.
 
 ## Development
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Add task opens a page on mobile and a dialog on desktop.
+Open the URL printed by Vite. Add task opens a page on mobile and a dialog on desktop. A saved task returns you to Home with a confirmation.
 
 On web, SQLite runs in a worker using OPFS storage. This needs a cross-origin isolated page. The Vite dev and preview servers send these headers, and any web host must send them too:
 
@@ -61,7 +61,7 @@ Set-Location android
 
 The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. It is a debug build, not a signed release.
 
-**Android storage checks** (these drove the earlier title-and-Save page and must be rewritten for the Add task form before they pass again):
+**Android storage checks** (both save an undated task through the Add task form):
 
 - With an emulator running, run `node tests/androidSqliteLifecycle.mjs --serial emulator-5554` from the project root. It checks storage across an offline force-stop and reboot. It saves one task, temporarily disables networking, then restores the previous network settings.
 - For the activity-relaunch check, run `.\gradlew.bat :app:connectedDebugAndroidTest` from `android/`.
