@@ -14,7 +14,10 @@ import type { NewTask } from '../data-access/taskRepository';
 import { createDeadline, DeadlineTimeError, taskCategories, type TaskRecord } from '../domain/task';
 import styles from './AddTaskPage.module.css';
 
-type AddTaskPageProps = { formId: string; desktop?: boolean; onClose(): void; onSaved(task: TaskRecord): void };
+type AddTaskPageProps = {
+  formId: string; desktop?: boolean; isOpen: boolean;
+  onClose(): void; onExited(): void; onSaved(task: TaskRecord): void;
+};
 type SaveAttempt = { id: string; createdAt: string; draft: string };
 
 const generalModule = 'general';
@@ -27,7 +30,7 @@ const timeErrors = {
   ambiguous: 'This time happens twice because of a clock change. Choose another time.',
 };
 
-export function AddTaskPage({ formId, desktop = false, onClose, onSaved }: AddTaskPageProps) {
+export function AddTaskPage({ formId, desktop = false, isOpen, onClose, onExited, onSaved }: AddTaskPageProps) {
   const [title, setTitle] = useState('');
   const [module, setModule] = useState<string | number | null>(generalModule);
   const [taskType, setTaskType] = useState<string | number | null>('assignment');
@@ -125,7 +128,7 @@ export function AddTaskPage({ formId, desktop = false, onClose, onSaved }: AddTa
     </form>
   );
   return desktop
-    ? <AddTaskDialog formId={formId} saving={saving} onClose={onClose}>{fields}</AddTaskDialog>
+    ? <AddTaskDialog formId={formId} isOpen={isOpen} saving={saving} onClose={onClose} onExited={onExited}>{fields}</AddTaskDialog>
     : fields;
 }
 

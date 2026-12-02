@@ -84,14 +84,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .popover { transform-origin: var(--trigger-anchor-point, top center); }
   .popover[data-placement^='top'] { --popover-enter-y: 8px; }
-  .popover[data-entering] { animation: popoverEnter 160ms cubic-bezier(.16, 1, .3, 1) both; }
+  .popover { transition: opacity 160ms, scale 160ms, translate 160ms; transition-timing-function: cubic-bezier(.16, 1, .3, 1); }
+  .popover[data-entering], .popover[data-exiting] { opacity: 0; scale: .95; translate: 0 var(--popover-enter-y, -8px); }
+  .popover[data-exiting] { transition-timing-function: cubic-bezier(.7, 0, .84, 0); pointer-events: none; }
   .iconButton { transition: scale 100ms ease-out; }
   .wheelValue { transition: color 160ms ease, scale 100ms ease-out; }
-  .iconButton[data-pressed]:not([data-disabled]),
+  .iconButton:is(:active, [data-pressed]:not([aria-expanded='true'])):not([data-disabled]),
   .wheelValue:active { scale: .95; }
-}
-
-@keyframes popoverEnter {
-  from { opacity: 0; scale: .95; translate: 0 var(--popover-enter-y, -8px); }
-  to { opacity: 1; scale: 1; translate: 0 0; }
 }

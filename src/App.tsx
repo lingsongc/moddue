@@ -16,6 +16,9 @@ export default function App() {
   const addTaskButton = useRef<HTMLButtonElement>(null);
   const previousPage = useRef(addingTask);
   const [saved, setSaved] = useState(false);
+  // The desktop dialog stays mounted while it exits. A new session key gives each opening a fresh form.
+  const [taskMounted, setTaskMounted] = useState(addingTask);
+  const [taskSession, setTaskSession] = useState(0);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 768px)');
@@ -25,7 +28,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const changePage = () => setAddingTask(location.hash === '#/add-task');
+    const changePage = () => {
+      const opening = location.hash === '#/add-task';
+      const animatesExit = window.matchMedia('(min-width: 768px)').matches;
+      setAddingTask(opening);
+      setTaskMounted(mounted => opening || (mounted && animatesExit));
+      if (opening) setTaskSession(session => session + 1);
+    };
     window.addEventListener('hashchange', changePage);
     return () => window.removeEventListener('hashchange', changePage);
   }, []);
@@ -54,8 +63,9 @@ export default function App() {
         {(!addingTask || desktop) && <Suspense fallback={<p role="status">Loading components…</p>}>
           <ComponentPreview />
         </Suspense>}
-        {addingTask && <Suspense fallback={<p role="status">Loading task form…</p>}>
-          <AddTaskPage formId={taskFormId} desktop={desktop} onClose={closeTask} onSaved={taskSaved} />
+        {(addingTask || (taskMounted && desktop)) && <Suspense fallback={<p role="status">Loading task form…</p>}>
+          <AddTaskPage key={taskSession} formId={taskFormId} desktop={desktop} isOpen={addingTask}
+            onClose={closeTask} onExited={() => setTaskMounted(false)} onSaved={taskSaved} />
         </Suspense>}
       </main>
       {!desktop && <BottomNavigation onAddTask={openTask}

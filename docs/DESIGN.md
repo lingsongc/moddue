@@ -28,7 +28,7 @@ Shared components live in `src/components`. The browser entry point is `src/App.
 |---|---|
 | Mobile/desktop breakpoint | 768px |
 | Sidebar width | 240px expanded, 72px compressed |
-| Mobile page | Up to 456px wide including 24px side padding; bottom padding clears the navigation bar |
+| Mobile page | Up to 456px wide including 24px side padding; bottom padding clears the navigation bar. The page scrollbar is hidden so it never shifts the content or navigation; scrolling still works |
 | Desktop page | Fills the space beside the sidebar, 40px padding |
 | Paired form fields | Two columns, stacking at 420px or less |
 
@@ -93,8 +93,11 @@ Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Googl
 ## Shape and motion
 
 - **Rounded corners:** height × 3/8 for buttons, icon buttons, tabs and fields (15px at 40px, 19.5px at 52px). Nested surfaces subtract the gap or border so their corners stay concentric.
-- **Popovers:** enter over 160ms from scale 0.95, opacity 0 and a −8px vertical offset (+8px when placed above the trigger), using `cubic-bezier(.16, 1, .3, 1)`. The transform origin follows the trigger, and dismissal is immediate. This applies to selector, calendar, time and action-menu popovers.
-- **Press feedback:** buttons, field icon buttons and time-wheel values scale to 0.95 while pressed, with a 100ms ease-out on press and release.
+- **Popovers:** enter over 160ms from scale 0.95, opacity 0 and a −8px vertical offset (+8px when placed above the trigger), using `cubic-bezier(.16, 1, .3, 1)`. The transform origin follows the trigger. This applies to selector, calendar, time and action-menu popovers.
+- **Dialogs:** grow from the centre over 160ms, from scale 0.95 with a fade, using the popover curve. The scrim fades with them.
+- **Tooltips:** grow from the edge nearest their control (the left edge for sidebar tooltips) over 160ms, from scale 0.95 with a fade, using the popover curve.
+- **Exits:** popovers, dialogs and tooltips leave by playing their enter animation in reverse. Popovers and dialogs ignore pointer input while leaving.
+- **Press feedback:** buttons, field icon buttons and time-wheel values scale to 0.95 while pressed, with a 100ms ease-out on press and release. A control that opens a popup returns to full size on release rather than staying pressed while the popup is open.
 - **Selection:** tab and icon-tab indicators slide and resize over 180ms. Checkbox fills take 160ms, the calendar focus frame 140ms, and time-wheel steps 160ms.
 
 ## Icons

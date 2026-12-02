@@ -70,7 +70,8 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .button { transition: scale 100ms ease-out; }
-  .button[data-pressed]:not([data-disabled]) { scale: .95; }
+  /* React Aria keeps popup triggers pressed while open, so expanded triggers shrink only during a real press. */
+  .button:is(:active, [data-pressed]:not([aria-expanded='true'])):not([data-disabled], [data-pending]) { scale: .95; }
 }
 
 /* Owners opt in where 4px of nonoverlapping space surrounds the button. */

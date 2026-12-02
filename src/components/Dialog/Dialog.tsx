@@ -13,15 +13,21 @@ import styles from './Dialog.module.css';
 export type DialogProps = {
   isOpen: boolean;
   onOpenChange(open: boolean): void;
+  /** Called once the exit animation has finished. */
+  onExited?(): void;
   title: string;
   children: ReactNode;
   footer?: ReactNode;
   size?: 'small' | 'large';
   showCloseButton?: boolean;
 };
-export function Dialog({ isOpen, onOpenChange, title, children, footer, size = 'small', showCloseButton = true }: DialogProps) {
+export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer, size = 'small', showCloseButton = true }: DialogProps) {
   return (
-    <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={styles.overlay}>
+    <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={styles.overlay}
+      onExit={overlay => {
+        // Reopening cancels the animations, which rejects these promises and skips onExited.
+        if (onExited) Promise.all(overlay.getAnimations().map(animation => animation.finished)).then(onExited, () => {});
+      }}>
       <Modal className={styles.modal} data-size={size}>
         <AriaDialog className={styles.dialog}>
           {({ close }) => <>

@@ -66,10 +66,10 @@ export function ComponentPreview() {
     <PreviewRow><Spinner size={20} label="Loading" /></PreviewRow>
     <PreviewRow target="[role='progressbar'] > div"><ProgressBar label="Progress" value={60} /></PreviewRow>
     <PreviewRow target="[role='progressbar'] > div"><ProgressBar label="Loading" isIndeterminate /></PreviewRow>
-    <Dialog isOpen={dialog === 'small' || dialog === 'large'} onOpenChange={open => { if (!open) setDialog(null); }}
-      size={dialog === 'large' ? 'large' : 'small'} title="Dialog">
-      Height: content · Width: up to {dialog === 'large' ? 720 : 400}px · Corner radius: 24px · Padding: 24px
-    </Dialog>
+    {(['small', 'large'] as const).map(size => <Dialog key={size} isOpen={dialog === size}
+      onOpenChange={open => { if (!open) setDialog(null); }} size={size} title="Dialog">
+      Height: content · Width: up to {size === 'large' ? 720 : 400}px · Corner radius: 24px · Padding: 24px
+    </Dialog>)}
     <ConfirmationDialog isOpen={dialog === 'confirmation'} onOpenChange={open => { if (!open) setDialog(null); }}
       title="Confirmation" confirmLabel="Confirm" onConfirm={() => {}}>
       Height: content · Width: up to 400px · Corner radius: 24px · Padding: 24px
