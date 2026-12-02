@@ -19,6 +19,7 @@ export default function App() {
   // The desktop dialog stays mounted while it exits. A new session key gives each opening a fresh form.
   const [taskMounted, setTaskMounted] = useState(addingTask);
   const [taskSession, setTaskSession] = useState(0);
+  const latestSession = useRef(0);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 768px)');
@@ -33,7 +34,11 @@ export default function App() {
       const animatesExit = window.matchMedia('(min-width: 768px)').matches;
       setAddingTask(opening);
       setTaskMounted(mounted => opening || (mounted && animatesExit));
-      if (opening) setTaskSession(session => session + 1);
+      if (opening) {
+        latestSession.current += 1;
+        setTaskSession(latestSession.current);
+        setSaved(false);
+      }
     };
     window.addEventListener('hashchange', changePage);
     return () => window.removeEventListener('hashchange', changePage);
@@ -45,9 +50,14 @@ export default function App() {
     previousPage.current = addingTask;
   }, [addingTask, desktop]);
 
-  const closeTask = () => { location.hash = '/'; };
-  const openTask = () => { setSaved(false); location.hash = '/add-task'; };
-  const taskSaved = () => { setSaved(true); closeTask(); };
+  // Replacing the entry keeps Back from reopening a closed form.
+  const closeTask = () => { location.replace('#/'); };
+  const openTask = () => { location.hash = '/add-task'; };
+  const taskSaved = () => {
+    setSaved(true);
+    // A save that finishes after its form was cancelled must not close a newer form.
+    if (latestSession.current === taskSession) closeTask();
+  };
 
   return (
     <div className={styles.shell}>

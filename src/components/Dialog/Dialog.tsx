@@ -51,7 +51,7 @@ export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer
   );
 }
 
-export type ConfirmationDialogProps = Omit<DialogProps, 'footer'> & {
+export type ConfirmationDialogProps = Omit<DialogProps, 'footer' | 'onExited'> & {
   confirmLabel: string;
   onConfirm(): void;
   cancelLabel?: string;

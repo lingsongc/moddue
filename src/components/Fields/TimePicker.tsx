@@ -78,8 +78,9 @@ function TimeWheel({ label, value, count, onChange, onConfirm }: TimeWheelProps)
     if (!initialised.current || logicalValue.current !== value) {
       stopAnimation();
       logicalValue.current = value;
-      index.current = count * 2 + value;
-      if (viewport.current) viewport.current.scrollTop = index.current * wheelRowHeight;
+      // Positioning the wheel fires a scroll event that must not count as a choice.
+      programmatic.current = true;
+      recentre();
       initialised.current = true;
     }
   }, [value, count]);
@@ -88,6 +89,7 @@ function TimeWheel({ label, value, count, onChange, onConfirm }: TimeWheelProps)
     clearTimeout(settleTimer.current);
     if (animation.current !== undefined) cancelAnimationFrame(animation.current);
     if (unlockFrame.current !== undefined) cancelAnimationFrame(unlockFrame.current);
+    initialised.current = false;
   }, []);
 
   useEffect(() => {

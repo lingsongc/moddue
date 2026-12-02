@@ -27,34 +27,42 @@ export function subscribeToChanges(databaseName: string, listener: ChangeListene
 }
 
 export function notifyChange(databaseName: string, topic: string): void {
-  const entry = getChannel(databaseName);
+  const entry = channels.get(databaseName);
   const message: ChangeMessage = { databaseName, topic };
-  for (const listener of entry.listeners) {
+  for (const listener of entry?.listeners ?? []) {
     try { listener(topic); } catch { /* A refresh listener cannot undo a committed write. */ }
   }
-  try { entry.channel?.postMessage(message); } catch { /* Notifications are best-effort signals to reread. */ }
+  // Without a subscriber here, a short-lived channel still reaches other tabs.
+  const channel = entry ? entry.channel : openChannel(databaseName);
+  try { channel?.postMessage(message); } catch { /* Notifications are best-effort signals to reread. */ }
+  if (!entry) channel?.close();
 }
 
 function getChannel(databaseName: string): ChangeChannel {
   const existing = channels.get(databaseName);
   if (existing) return existing;
 
-  const entry: ChangeChannel = { listeners: new Set() };
-  if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
-    try {
-      const channel = new BroadcastChannel(`moddue:${databaseName}:changes`);
-      channel.onmessage = (event: MessageEvent<unknown>) => {
-        const data = event.data;
-        if (!isChangeMessage(data) || data.databaseName !== databaseName) return;
-        for (const listener of entry.listeners) {
-          try { listener(data.topic); } catch { /* One tab listener cannot block another. */ }
-        }
-      };
-      entry.channel = channel;
-    } catch { /* The local subscription still works without BroadcastChannel. */ }
+  const entry: ChangeChannel = { listeners: new Set(), channel: openChannel(databaseName) };
+  if (entry.channel) {
+    entry.channel.onmessage = (event: MessageEvent<unknown>) => {
+      const data = event.data;
+      if (!isChangeMessage(data) || data.databaseName !== databaseName) return;
+      for (const listener of entry.listeners) {
+        try { listener(data.topic); } catch { /* One tab listener cannot block another. */ }
+      }
+    };
   }
   channels.set(databaseName, entry);
   return entry;
+}
+
+function openChannel(databaseName: string): BroadcastChannel | undefined {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return undefined;
+  try {
+    return new BroadcastChannel(`moddue:${databaseName}:changes`);
+  } catch {
+    return undefined; // The local subscription still works without BroadcastChannel.
+  }
 }
 
 function isChangeMessage(value: unknown): value is ChangeMessage {

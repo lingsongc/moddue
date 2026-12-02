@@ -115,3 +115,12 @@ test('cross-tab messages reach listeners of the matching database only', () => {
     assert.equal(channel.closeCalls, 1);
   });
 });
+
+test('notifying without a subscriber posts to other tabs and closes its channel', () => {
+  withFakeBroadcastChannel(instances => {
+    notifyChange('db-no-subscriber', 'tasks');
+    assert.equal(instances.length, 1);
+    assert.deepEqual(instances[0].posted, [{ databaseName: 'db-no-subscriber', topic: 'tasks' }]);
+    assert.equal(instances[0].closeCalls, 1);
+  });
+});

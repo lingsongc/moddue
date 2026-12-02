@@ -54,6 +54,7 @@
 .dialog { padding: 0; outline: none; }
 .calendar { position: relative; width: 360px; }
 .calendarCursor { position: absolute; top: 0; left: 0; box-sizing: border-box; border: 2px solid var(--focus-ring); border-radius: var(--popover-inner-radius); pointer-events: none; z-index: 1; }
+.calendar:not(:has(.day[data-focus-visible])) .calendarCursor { display: none; }
 .calendarHeader { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .calendarHeader > .iconButton { border-radius: var(--popover-inner-radius); }
 .calendarHeading { margin: 0; font-size: inherit; font-weight: 600; font-family: var(--font-body); }
