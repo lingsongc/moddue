@@ -46,6 +46,7 @@ export function BottomNavigation({ onAddTask, onCancelTask }: BottomNavigationPr
   );
 }
 
+// Draws the bar with a cutout 8px outside the rotated 52px button, joined to the top edge by 4px curves.
 function surfacePath(width: number) {
   const center = width / 2;
   const radius = 27.5;

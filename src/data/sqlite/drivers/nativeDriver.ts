@@ -2,6 +2,7 @@ import { BEGIN_TRANSACTION, COMMIT_TRANSACTION, ROLLBACK_TRANSACTION } from '../
 import { normalizeRow } from './normalizeRow';
 import type { SqlDriver, SqlRow, SqlValue } from '../sqlTypes';
 
+// Schema and PRAGMA statements use the plugin's execute(); data changes use run(), which binds parameters.
 const ddlOrPragma = /^\s*(?:--[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*(?:CREATE|ALTER|DROP|PRAGMA|VACUUM|REINDEX|ANALYZE)\b/i;
 
 type SQLiteConnectionInstance = import('@capacitor-community/sqlite').SQLiteConnection;

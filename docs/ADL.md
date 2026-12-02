@@ -98,6 +98,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 **Implementation:**
 
 - A thin wrapper (`src/data/sqlite`) runs parameterised queries and scoped transactions, and serialises connection use across awaits. No ORM.
+- `databaseConnection.ts` opens the database on first use and runs a repository's operations one at a time. It closes a connection that stops working, retries a failed close before anything else runs, and then reopens. Repositories own their SQL and validation, not the connection.
 - On web, a write transaction starts with `BEGIN IMMEDIATE` and retries while another tab holds the write lock. On Android, opening a connection reconciles the plugin's connection registry and rolls back any leftover transaction before running migrations.
 - Each local database has one `app_data` row holding the dataset ID that every record's `appDataId` uses. It is generated once, inside the migration that creates it.
 - The task repository validates every record (including deadline consistency) before writing, and rejects an existing ID whose stored content differs. An identical retry returns the stored record without writing again.

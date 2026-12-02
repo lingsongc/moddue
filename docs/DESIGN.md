@@ -202,7 +202,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - **Wheels:** two looping wheels (hour and minute), each 88px wide, with a 12px colon column and 8px gaps. Five 48px rows are visible, and the centre row is selected.
 - **Colours:** the selected band is `--primary-container`, and selected digits and the colon are `--primary-foreground`. Other digits are `--text-placeholder`. Headings (30px rows, grade 100) are `--text-secondary`.
 - **Input methods:** each mouse wheel event moves one step. Touch scrolling snaps and updates the value as it moves. Click, the arrow keys, Page Up/Down, Home and End all work, and Enter closes the popup. Hours wrap 23 ↔ 00 and minutes 59 ↔ 00.
-- **Selection:** the value commits before the scroll animation runs, and visual recentring never changes it.
+- **Selection:** the value commits before the scroll animation runs, and visual recentring never changes it. Opening the picker never sets a value.
 
 #### Multiline text
 

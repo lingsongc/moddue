@@ -21,6 +21,7 @@ type OpfsDatabase = InstanceType<Sqlite3Static['oo1']['OpfsDb']>;
 let database: OpfsDatabase | undefined;
 
 async function initialize(): Promise<void> {
+  // The package types omit initializer options. locateFile points SQLite at Vite's bundled WASM file.
   const initializeWithOptions = initSqlite as unknown as (options: { locateFile(path: string, prefix: string): string }) => Promise<Sqlite3Static>;
   const sqlite3 = await initializeWithOptions({
     locateFile: (path, prefix) => (path === 'sqlite3.wasm' ? wasmUrl : new URL(path, prefix || import.meta.url).href),

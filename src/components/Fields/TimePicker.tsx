@@ -62,6 +62,7 @@ export function TimePicker({ label, value, description, errorMessage, isRequired
     </TimeField>
   );
 }
+// Shows five copies of the values and recentres on the middle copy so scrolling loops.
 function TimeWheel({ label, value, count, onChange, onConfirm }: TimeWheelProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const index = useRef(count * 2 + value);
