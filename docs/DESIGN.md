@@ -125,7 +125,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 
 - **Custom SVG colouring:** the custom SVGs are used as alpha masks, so their artwork follows `currentColor` in both themes and in every state. Their URLs respect Vite's base path. `strokeWidth` affects only Keyline icons.
 - **Sizes:** 16px by default, 20px in fields, the sidebar and icon tabs, and 24px in the bottom navigation.
-- **Filled variants:** the active sidebar destination and selected icon tabs use filled assets. Stroke icons are never filled synthetically.
+- **Filled variants:** the active sidebar and bottom navigation destinations and selected icon tabs use filled assets. Stroke icons are never filled synthetically.
 
 ## Components
 
@@ -276,7 +276,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - **Bar:** a 64px bar plus the safe-area inset, with 24px top corners.
 - **Add task button:** a 52px square with 19.5px corners, rotated 45° with an upright icon. Its left and right tips meet the top of the bar.
 - **Cutout:** the bar is cut out around the button with an 8px gap and 4px fillets where the cutout meets the bar's top edge.
-- **Destinations:** 24px icons with 12px labels. The centre button has no visible label: its accessible name is "Add task", or "Cancel task" (× icon) while the Add task page is open.
+- **Destinations:** 24px icons with 12px labels, in `--text-secondary`. Hover, press and the current page use `--primary-foreground`. No destination is current while the Add task page is open. The centre button has no visible label: its accessible name is "Add task", or "Cancel task" (× icon) while the Add task page is open.
 
 ### Sidebar (desktop)
 

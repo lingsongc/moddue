@@ -33,7 +33,12 @@
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
+
+.destination[data-hovered], .destination[data-pressed], .destination[aria-current='page'] { color: var(--primary-foreground); }
+.destination[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
 .destination span { font: var(--type-navigation); }
 

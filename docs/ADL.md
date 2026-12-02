@@ -32,6 +32,8 @@ A selected technology is not necessarily installed yet. Installed today: the Rea
 
 **Why:** The initial targets are the browser and Android ([PRODUCT.md](PRODUCT.md#platforms-and-audience)). One web codebase serves both, and Vite's static `dist/` output is what the Android wrapper bundles ([ADL-005](#adl-005)).
 
+**Web addresses:** the app is served from `/app/` and uses hash routes (`/app/#/home`), so the web host needs no per-page rewrites and Android uses the same routes. Vite's dev and preview servers use `/app/`. Builds use relative asset URLs, so one `dist/` works both at `/app/` and at Capacitor's root. The web host must redirect `/app` to `/app/`. The rest of `moddue.com` is for public pages such as the landing and login pages.
+
 iOS and Windows are design considerations only. Supporting them needs a separate decision.
 
 <a id="adl-002"></a>

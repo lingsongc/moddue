@@ -47,9 +47,10 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
   - From the calendar on either layout, Add task opens a dedicated page with the selected date filled in. Submitting or cancelling returns to the calendar.
 - **Fields:** Title (required), then Module (default General) and Type side by side, then an optional Deadline section. The section has a switch that is on by default; while it is on, Date and Time are required and Time starts at 23:59. The form keeps one draft across a breakpoint change between page and dialog.
 - **Mobile actions:** an Add task button at the bottom of the form submits it. While the page is open, the centre navigation button becomes × ("Cancel task") and discards the draft. Browser Back also discards it, and reopening starts a fresh form. After the form closes, Back does not return to it.
+- **Return page:** submitting or cancelling returns to the page that opened the form.
 - **Desktop actions:** the dialog footer has Cancel and Add task, and the dialog has no header Close button. Escape and backdrop click dismiss it, and focus returns to the sidebar's Add task button.
 - **Validation:** an invalid submission keeps the draft and focuses the first missing or invalid field. Deadline dates before 2000 are rejected, which catches two-digit years. Turning the deadline off and on again keeps its values.
-- **Saving:** a valid submission saves the task on this device, closes the form and shows "Task saved on this device." on Home. While saving, the Add task button shows a spinner and further submissions are ignored. If saving fails, the form stays open with the draft and an error. Editing any field clears the error. Retrying an unchanged draft never creates a duplicate. Cancelling while a save is running doesn't stop that save, and its completion never closes a form opened afterwards.
+- **Saving:** a valid submission saves the task on this device, closes the form and shows "Task saved on this device." on the page it returns to, until the user moves to another page. While saving, the Add task button shows a spinner and further submissions are ignored. If saving fails, the form stays open with the draft and an error. Editing any field clears the error. Retrying an unchanged draft never creates a duplicate. Cancelling while a save is running doesn't stop that save, and its completion never closes a form opened afterwards.
 - **Clock changes:** if the deadline time is skipped or repeated by a daylight-saving change in the device timezone, the Time field explains why and asks for another time.
 - **Defaults:** new tasks are Pending. General stores the task with no module.
 
@@ -92,9 +93,11 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ## Navigation
 
-- **Mobile (below 768px):** a bottom bar with Home, Calendar, a centre Add task action, Notes and More. The four destinations are disabled until their pages exist.
-- **Desktop (768px and wider):** a sidebar with Add task followed by Home, Calendar, Notes and More apps. It can be expanded or compressed, and starts expanded. Home is current; the other destinations are not available yet.
+- **Mobile (below 768px):** a bottom bar with Home, Calendar, a centre Add task action, Notes and More. Choosing a destination while Add task is open discards the draft, like Cancel task.
+- **Desktop (768px and wider):** a sidebar with Add task followed by Home, Calendar, Notes and More apps. It can be expanded or compressed, and starts expanded.
 - **More apps:** lists every internal feature, whether or not it has a fixed navigation slot.
+- **Placeholder pages:** Calendar, Notes and More apps show only their titles until they are built.
+- **Web addresses:** the app is at `moddue.com/app/`, with pages at `#/home`, `#/calendar`, `#/notes` and `#/more`. An unknown page opens Home. `moddue.com` is for the landing page, with other public pages such as `moddue.com/login` beside the app ([ADL-001](ADL.md#adl-001)). The landing and login pages are not built yet.
 - **Layouts:** web and mobile page layouts differ substantially while sharing components and domain behaviour. A stretched phone layout is not the web design.
 - The app opens on Home.
 

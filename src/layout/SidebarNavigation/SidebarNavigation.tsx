@@ -2,19 +2,18 @@ import { useState, type ReactNode, type Ref } from 'react';
 import { Tooltip, TooltipTrigger } from 'react-aria-components';
 import { PanelLeftClose, PanelLeftOpen, Plus } from '@keyline-icons/react';
 import { Button } from '../../components/Button/Button';
-import { Icon, type CustomIcon } from '../../components/Icon';
+import { Icon } from '../../components/Icon';
+import { pages, type PageId } from '../pages';
 import styles from './SidebarNavigation.module.css';
 
-type SidebarNavigationProps = { onAddTask(): void; onHome(): void; addTaskRef?: Ref<HTMLButtonElement> };
+type SidebarNavigationProps = {
+  currentPage: PageId;
+  onNavigate(page: PageId): void;
+  onAddTask(): void;
+  addTaskRef?: Ref<HTMLButtonElement>;
+};
 
-const destinations: { label: string; icon: CustomIcon }[] = [
-  { label: 'Home', icon: 'home' },
-  { label: 'Calendar', icon: 'calendar' },
-  { label: 'Notes', icon: 'notebook' },
-  { label: 'More apps', icon: 'grid-squares' },
-];
-
-export function SidebarNavigation({ onAddTask, onHome, addTaskRef }: SidebarNavigationProps) {
+export function SidebarNavigation({ currentPage, onNavigate, onAddTask, addTaskRef }: SidebarNavigationProps) {
   const [compressed, setCompressed] = useState(false);
 
   function withTooltip(label: string, button: ReactNode) {
@@ -41,12 +40,12 @@ export function SidebarNavigation({ onAddTask, onHome, addTaskRef }: SidebarNavi
         </Button>)}
       </div>
       <nav id="sidebar-navigation" className={styles.navigation} aria-label="Main navigation">
-        {destinations.map(({ label, icon }, index) => <div key={label} className={styles.item}>
-          {withTooltip(index === 0 ? label : `${label} — coming soon`, <Button
-            variant={compressed ? 'icon' : 'text'} iconSize={20} aria-label={label} aria-current={index === 0 ? 'page' : undefined}
-            aria-disabled={index !== 0 || undefined} icon={<Icon icon={icon} filled={index === 0} />}
-            onPress={index === 0 ? onHome : undefined} expandTouchTarget className={styles.destination}>
-            {!compressed && label}
+        {pages.map(({ id, title, icon }) => <div key={id} className={styles.item}>
+          {withTooltip(title, <Button
+            variant={compressed ? 'icon' : 'text'} iconSize={20} aria-label={title} aria-current={id === currentPage ? 'page' : undefined}
+            icon={<Icon icon={icon} filled={id === currentPage} />}
+            onPress={() => onNavigate(id)} expandTouchTarget className={styles.destination}>
+            {!compressed && title}
           </Button>)}
         </div>)}
       </nav>

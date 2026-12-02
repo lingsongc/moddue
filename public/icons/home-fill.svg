@@ -24,9 +24,9 @@
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#d1d1d1"
      showgrid="true"
-     inkscape:zoom="17.191534"
-     inkscape:cx="6.8929278"
-     inkscape:cy="21.144129"
+     inkscape:zoom="24.312501"
+     inkscape:cx="9.9742928"
+     inkscape:cy="16.843187"
      inkscape:window-width="2560"
      inkscape:window-height="1369"
      inkscape:window-x="-8"
@@ -49,8 +49,8 @@
        visible="true" />
   </sodipodi:namedview>
   <path
-     style="display:inline;fill:#000000;stroke:#000000;stroke-width:2;stroke-miterlimit:10;stroke-dasharray:none;fill-opacity:1"
-     d="m 9,14 v 5 c 0,0.552285 -0.447715,1 -1,1 H 7 C 4.790861,20 3,18.209139 3,16 V 10 C 3,9.365291 3.277348,8.762271 3.759253,8.349205 l 6.72224,-5.787468 C 10.918395,2.187246 11.460308,2 12,2 c 0.539692,0 1.081605,0.187246 1.518507,0.561737 l 6.72224,5.787468 C 20.722652,8.762271 21,9.365291 21,10 v 6 c 0,2.209139 -1.790861,4 -4,4 h -1 c -0.552285,0 -1,-0.447715 -1,-1 v -5 c 0,-0.552285 -0.447715,-1 -1,-1 h -4 c -0.552285,0 -1,0.447715 -1,1 z"
+     style="display:inline;fill:#000000;fill-opacity:1;stroke:#000000;stroke-width:2;stroke-miterlimit:10;stroke-dasharray:none"
+     d="m 9,15 v 5 c 0,0.552285 -0.447715,1 -1,1 H 7 C 4.790861,21 3,19.209139 3,17 V 11 C 3,10.365291 3.277348,9.762271 3.759253,9.349205 l 6.72224,-5.787468 C 10.918395,3.187246 11.460308,3 12,3 c 0.539692,0 1.081605,0.187246 1.518507,0.561737 l 6.72224,5.787468 C 20.722652,9.762271 21,10.365291 21,11 v 6 c 0,2.209139 -1.790861,4 -4,4 h -1 c -0.552285,0 -1,-0.447715 -1,-1 v -5 c 0,-0.552285 -0.447715,-1 -1,-1 h -4 c -0.552285,0 -1,0.447715 -1,1 z"
      id="path2"
      sodipodi:nodetypes="ccccccccsccssssssssc" />
 </svg>

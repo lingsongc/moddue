@@ -1,19 +1,18 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
 import { Plus, X } from '@keyline-icons/react';
-import { Icon, type CustomIcon } from '../../components/Icon';
+import { Icon } from '../../components/Icon';
+import { pages, type PageId } from '../pages';
 import styles from './BottomNavigation.module.css';
 
-type BottomNavigationProps = { onAddTask: () => void; onCancelTask?: () => void };
+type BottomNavigationProps = {
+  currentPage: PageId | null;
+  onNavigate: (page: PageId) => void;
+  onAddTask: () => void;
+  onCancelTask?: () => void;
+};
 
-const destinations: { label: string; icon: CustomIcon }[] = [
-  { label: 'Home', icon: 'home' },
-  { label: 'Calendar', icon: 'calendar' },
-  { label: 'Notes', icon: 'notebook' },
-  { label: 'More', icon: 'grid-squares' },
-];
-
-export function BottomNavigation({ onAddTask, onCancelTask }: BottomNavigationProps) {
+export function BottomNavigation({ currentPage, onNavigate, onAddTask, onCancelTask }: BottomNavigationProps) {
   const bar = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(0);
 
@@ -32,10 +31,11 @@ export function BottomNavigation({ onAddTask, onCancelTask }: BottomNavigationPr
         <path d={surfacePath(width)} />
       </svg>}
       <div className={styles.items}>
-        {destinations.map(({ label, icon }, index) => <Button key={label} isDisabled
-          className={styles.destination} style={{ gridColumn: index < 2 ? index + 1 : index + 2 }}>
-          <Icon icon={icon} size={24} aria-hidden="true" />
-          <span>{label}</span>
+        {pages.map(({ id, title, shortTitle = title, icon }, index) => <Button key={id} type="button"
+          className={styles.destination} aria-current={id === currentPage ? 'page' : undefined}
+          onPress={() => onNavigate(id)} style={{ gridColumn: index < 2 ? index + 1 : index + 2 }}>
+          <Icon icon={icon} filled={id === currentPage} size={24} aria-hidden="true" />
+          <span>{shortTitle}</span>
         </Button>)}
         <Button className={styles.addTask} aria-label={onCancelTask ? 'Cancel task' : 'Add task'}
           type="button" onPress={onCancelTask ?? onAddTask}>
