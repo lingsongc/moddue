@@ -8,6 +8,7 @@ dist/
 .kiro/
 spikes/
 /AGENTS.md
+docs/plan/
 
 # Local environment files
 .env

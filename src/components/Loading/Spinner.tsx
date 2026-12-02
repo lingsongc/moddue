@@ -22,8 +22,7 @@ export function Spinner({ size = 16, label }: SpinnerProps) {
       aria-label={label}
       focusable="false"
     >
-      <circle className={styles.spinnerTrack} cx="8" cy="8" r="6" />
-      <circle className={styles.spinnerArc} cx="8" cy="8" r="6" />
+      <rect className={styles.spinnerArc} x="2" y="2" width="12" height="12" rx="4.5" pathLength="100" />
     </svg>
   );
 }

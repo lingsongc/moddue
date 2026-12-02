@@ -20,7 +20,7 @@ export function Selector({ label, options, description, errorMessage, isRequired
   const { fieldRef, popoverStyle } = useFieldPopoverStyle();
   return (
     <Select {...props} isRequired={isRequired} ref={fieldRef} className={styles.field}>
-      <Label className={styles.label}>{label}{!isRequired && ' (optional)'}</Label>
+      <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>
       <Button className={`${styles.control} ${styles.selectTrigger}`}>
         <SelectValue className={styles.selectValue} />
         <Icon size={20} icon={ChevronDown} className={styles.selectArrow} aria-hidden="true" />

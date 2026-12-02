@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode, Ref } from 'react';
 import { Spinner } from '../Loading/Spinner';
 import styles from './Button.module.css';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'text' | 'icon' | 'outline';
+export type ButtonVariant = 'primary' | 'tonal' | 'text' | 'icon' | 'outline';
 type Dimension = number | string;
 export type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'style'> & {
   children?: ReactNode;
@@ -17,19 +17,21 @@ export type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'styl
   padding?: Dimension;
   iconSize?: Dimension;
   fontSize?: Dimension;
+  expandTouchTarget?: boolean;
   className?: string;
   style?: CSSProperties;
   ref?: Ref<HTMLButtonElement>;
 };
 export function Button({
   children, variant = 'primary', icon, iconPosition = 'left', color, onColor,
-  height, width, padding, iconSize, fontSize, className = '', style, ref, isPending, ...props
+  height, width, padding, iconSize, fontSize, expandTouchTarget, className = '', style, ref, isPending, ...props
 }: ButtonProps) {
   if (variant === 'icon' && !props['aria-label'] && !props['aria-labelledby']) {
     throw new Error('Icon buttons require aria-label or aria-labelledby.');
   }
   const variables = {
     '--button-color': color,
+    '--button-foreground': color,
     '--button-on-color': onColor,
     '--button-height': dimension(height),
     '--button-padding': dimension(padding),
@@ -44,7 +46,7 @@ export function Button({
 
   return (
     <AriaButton {...props} isPending={isPending} ref={ref} className={`${styles.button} ${className}`} style={variables}
-      data-variant={variant}>
+      data-variant={variant} data-touch-target={expandTouchTarget || undefined}>
       {variant === 'icon' ? <span className={styles.icon} aria-hidden="true">
         {showPendingIcon ? <Spinner size={slotSize} /> : icon ?? children}
       </span> : <>

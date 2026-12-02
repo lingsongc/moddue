@@ -8,28 +8,35 @@
   animation: spin 1s linear infinite;
 }
 
-.spinnerTrack, .spinnerArc { stroke: currentColor; stroke-width: 2px; vector-effect: non-scaling-stroke; }
-.spinnerTrack { opacity: .22; }
-.spinnerArc { stroke-dasharray: 23 15; stroke-linecap: round; }
+.spinnerArc {
+  stroke: currentColor;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-dasharray: 60 40;
+  animation: spinnerStroke 1.6s ease-in-out infinite;
+}
 
 @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spinnerStroke {
+  0% { stroke-dasharray: 18 82; stroke-dashoffset: 0; }
+  50% { stroke-dasharray: 75 25; stroke-dashoffset: -20; }
+  100% { stroke-dasharray: 18 82; stroke-dashoffset: -100; }
+}
 
 .progress {
   display: grid;
   min-inline-size: 0;
   gap: 8px;
-  color: var(--text, #0e141f);
-  font-family: var(--font-body, 'Google Sans', sans-serif);
-  font-size: 14px;
-  line-height: 1.4;
+  color: var(--text-primary);
+  font: var(--type-compact);
 }
 
 .progressLabel { min-inline-size: 0; overflow-wrap: anywhere; }
-.progressTrack { block-size: 8px; overflow: hidden; border-radius: 4px; background: var(--tonal); }
+.progressTrack { block-size: 8px; overflow: hidden; border-radius: 4px; background: var(--primary-container); }
 .progressFill {
   block-size: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--primary);
   transition: inline-size 120ms linear;
 }
 .progressFill[data-indeterminate] {
@@ -43,6 +50,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spinner, .progressFill[data-indeterminate] { animation: none; }
+  .spinner, .spinnerArc, .progressFill[data-indeterminate] { animation: none; }
   .progressFill { transition: none; }
 }

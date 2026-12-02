@@ -24,13 +24,14 @@ const wheelCopies = 5;
 export function TimePicker({ label, value, description, errorMessage, isRequired = true, ...props }: TimePickerProps) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLDivElement>(null);
+  const controlRef = useRef<HTMLDivElement>(null);
   const { fieldRef, popoverStyle } = useFieldPopoverStyle();
   const base = value ?? new Time(23, 59);
 
   return (
     <TimeField {...props} isRequired={isRequired} ref={fieldRef} value={value} granularity="minute" hourCycle={24} className={styles.field}>
-      <Label className={styles.label}>{label}{!isRequired && ' (optional)'}</Label>
-      <Group className={styles.control}>
+      <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>
+      <Group ref={controlRef} className={styles.control}>
         <DateInput ref={inputRef} className={styles.dateInput}>
           {segment => <DateSegment segment={segment} className={styles.segment} />}
         </DateInput>
@@ -46,7 +47,7 @@ export function TimePicker({ label, value, description, errorMessage, isRequired
           <Button className={styles.iconButton} aria-label={`Choose ${label}`} isDisabled={props.isDisabled || props.isReadOnly}>
             <Icon size={20} icon={Clock} aria-hidden="true" />
           </Button>
-          <Popover className={styles.popover} style={popoverStyle} placement="bottom end">
+          <Popover triggerRef={controlRef} className={styles.popover} style={popoverStyle} placement="bottom end">
             <Dialog className={styles.dialog} aria-label={`Choose ${label}`}>
               <div className={styles.timeColumns}>
                 <TimeWheel label="Hour" count={24} value={base.hour} onChange={hour => props.onChange?.(base.set({ hour }))} onConfirm={() => setOpen(false)} />

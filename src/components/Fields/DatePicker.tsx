@@ -24,7 +24,7 @@ export function DatePicker({ label, description, errorMessage, isRequired = true
   return (
     <AriaDatePicker {...props} isRequired={isRequired} ref={fieldRef} granularity="day" className={styles.field}>
       {({ state }) => <>
-        <Label className={styles.label}>{label}{!isRequired && ' (optional)'}</Label>
+        <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>
         <Group className={styles.control}>
           <DateInput ref={inputRef} className={styles.dateInput}>
             {segment => <DateSegment segment={segment} className={styles.segment} />}

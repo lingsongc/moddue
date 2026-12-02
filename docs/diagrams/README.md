@@ -5,4 +5,4 @@
 - [Notes and attachments](notes.md)
 - [Records and shared queries](records-and-queries.md)
 
-Decisions and diagram interpretation are maintained in the [ADL](../ADL.md). Record fields are defined in the [schemas](../schemas/README.md).
+The data model rules and diagram legend are in [ADL-014](../ADL.md#adl-014). Record fields are defined in the [schemas](../schemas/README.md).

@@ -1,5 +1,296 @@
 # Moddue Design
 
-Design decisions, palette, component geometry and provisional values are maintained in the [ADL](ADL.md).
+Visual and interaction specifications. Product behaviour is in [PRODUCT.md](PRODUCT.md); technical decisions are in the [ADL](ADL.md). All values below are current defaults and may be tuned during implementation.
 
-The current browser entry point is `src/App.tsx`; reusable components are under `src/components`.
+Shared components live in `src/components`. The browser entry point is `src/App.tsx`.
+
+## Principles
+
+- **No nested cards.** Group content with spacing, headings and dividers. Home widgets and kanban columns are unboxed groups; only task cards are cards.
+- **Separate web and mobile layouts.** Web and mobile have different page compositions built from the same components. A stretched phone layout is not the web design.
+- **Shared components are product-neutral.** Feature-specific designs belong to their feature.
+
+## Accessibility and input
+
+- **Touch targets:** at least 48×48px (CSS pixels on web, dp on native), including around 40px visible controls. Enable enlarged hit areas with `(pointer: coarse)`, not by viewport width. Reserve nonoverlapping space for them.
+- **Mouse targets:** match the visible control. Never enlarge them.
+- **Focus and borders:** keyboard focus is always visible. Focus indicators and component borders are 2px.
+- **Semantics:** controls have accessible labels and useful error announcements, and colour contrast is adequate. Decorative icons are hidden from assistive technology, and icon-only controls have an accessible name.
+- **Motion:** every animation is disabled under `prefers-reduced-motion: reduce`. State changes still apply immediately.
+- **Status:** offline, sync and conflict status is shown unobtrusively.
+- **Device testing:** check real narrow layouts, text scaling, on-screen keyboards and screen readers. Browser resizing does not replace Android or hybrid-input testing.
+- **Inputs by platform:** desktop supports full keyboard use and comfortable note writing. Mobile supports touch, on-screen keyboards, quick task capture and readable timetable/deadline views.
+- **Text scaling:** respect the browser's font-size preference; never fix the root at 16px.
+
+## Layout
+
+| Item | Value |
+|---|---|
+| Mobile/desktop breakpoint | 768px |
+| Sidebar width | 240px expanded, 72px compressed |
+| Mobile page | Up to 456px wide including 24px side padding; bottom padding clears the navigation bar |
+| Desktop page | Fills the space beside the sidebar, 40px padding |
+| Paired form fields | Two columns, stacking at 420px or less |
+
+## Colour
+
+The app follows the system light/dark appearance by default, and `html[data-theme]` can force light or dark. Tokens are defined in [src/theme.css](../src/theme.css). Components use role tokens, never hex values.
+
+| Role / token | Light | Dark |
+|---|---|---|
+| Page background (`--background`) | `#F8FAFC` | `#0E141F` |
+| Cards, fields and dialogs (`--surface`) | `#FFFFFF` | `#182233` |
+| Main text (`--text-primary`) | `#0E141F` | `#F8FAFC` |
+| Supporting text/icons (`--text-secondary`) | `#475569` | `#94A3B8` |
+| Placeholder (`--text-placeholder`) | `#64748B` | `#94A3B8` |
+| Muted text (`--text-muted`) | `#94A3B8` | `#64748B` |
+| Primary fill (`--primary`) | `#4F46E5` | `#5C6CFF` |
+| Primary text/icons on neutral surfaces (`--primary-foreground`) | `#4338CA` | `#9CA7FF` |
+| Text/icons on primary fill (`--on-primary`) | `#FFFFFF` | `#FFFFFF` |
+| Tonal primary background (`--primary-container`) | 10% primary in surface | 10% primary in surface |
+| Secondary (`--secondary`) | `#0F766E` | `#6CCFC4` |
+| Tonal secondary background (`--secondary-container`) | `#D1FAE5` | `#153D3A` |
+| Success (`--success`) | Alias of secondary | Alias of secondary |
+| Success background (`--success-container`) | Alias of secondary container | Alias of secondary container |
+| Warning (`--warning`) | `#B54708` | `#FEC84B` |
+| Warning background (`--warning-container`) | `#FEF0C7` | `#4A3214` |
+| Error (`--error`) | `#B42318` | `#FDA29B` |
+| Error background (`--error-container`) | `#FEE4E2` | `#55160C` |
+| Information (`--info`) | `#175CD3` | `#84CAFF` |
+| Information background (`--info-container`) | `#EFF8FF` | `#102A43` |
+| Borders/dividers (`--border`) | `#E2E8F0` | `#334155` |
+| Control outlines (`--border-control`) | `#94A3B8` | `#64748B` |
+| Keyboard focus (`--focus-ring`) | Alias of primary foreground | Alias of primary foreground |
+| Modal backdrop (`--scrim`) | `#0E141F` at 10% | Black at 45% |
+| Popover and menu shadow (`--shadow-color`) | `#0E141F` at 16% | `#0E141F` at 16% |
+
+- **Naming:** indigo is primary and teal is secondary. `--text-secondary` is neutral supporting text and is unrelated to `--secondary`.
+- **Success:** success and secondary are separate roles that currently share values.
+- **Task status colours:** Pending is red (`--error`/`--error-container`), Ongoing is blue (`--info`/`--info-container`) and Done is green (`--success`/`--success-container`). Status always also has a label or icon. These colours are theme tokens, not stored task data. The generic progress bar stays primary.
+
+## Typography
+
+Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Google Sans** for body text and controls. Tokens are in [src/fonts.css](../src/fonts.css) and use rem sizes; the pixel values below assume a 16px browser default.
+
+| Role / token | Font | Size / line height | Weight |
+|---|---|---|---|
+| Page title (`--type-page`) | Urbanist | 28 / 36px | 700 |
+| Section/dialog title (`--type-title`) | Urbanist | 20 / 28px | 700 |
+| Small heading (`--type-heading`) | Urbanist | 16 / 24px | 700 |
+| Body, fields and tabs (`--type-body`) | Google Sans | 16 / 24px | 400 |
+| Compact body (`--type-compact`) | Google Sans | 14 / 20px | 400 |
+| Button label (`--type-button`) | Google Sans | 14 / 20px | 600 |
+| Field label (`--type-label`) | Google Sans | 12 / 16px | 400, grade 100 |
+| Supporting/error text (`--type-support`) | Google Sans | 12 / 18px | 400 |
+| Badge label (`--type-badge`) | Google Sans | 12 / 16px | 600 |
+| Bottom navigation (`--type-navigation`) | Google Sans | 12 / 16px | 500 |
+| Wordmark (`--type-wordmark`) | Urbanist | 26px / normal | 700 |
+
+- **Selected tabs:** emphasised with Google Sans grade 100 at a constant weight of 400, so their width doesn't change.
+- **Numbers:** aligned numeric displays use tabular numbers.
+- **Form headings:** small form-group headings use the small-heading role. Picker headings use the field's content size.
+
+## Shape and motion
+
+- **Rounded corners:** height × 3/8 for buttons, icon buttons, tabs and fields (15px at 40px, 19.5px at 52px). Nested surfaces subtract the gap or border so their corners stay concentric.
+- **Popovers:** enter over 160ms from scale 0.95, opacity 0 and a −8px vertical offset (+8px when placed above the trigger), using `cubic-bezier(.16, 1, .3, 1)`. The transform origin follows the trigger, and dismissal is immediate. This applies to selector, calendar, time and action-menu popovers.
+- **Press feedback:** buttons, field icon buttons and time-wheel values scale to 0.95 while pressed, with a 100ms ease-out on press and release.
+- **Selection:** tab and icon-tab indicators slide and resize over 180ms. Checkbox fills take 160ms, the calendar focus frame 140ms, and time-wheel steps 160ms.
+
+## Icons
+
+Keyline is the icon pack. Render all icons through `src/components/Icon.tsx`, which defaults to 16px with `strokeWidth={2}`.
+
+```tsx
+import { Plus } from '@keyline-icons/react';
+import { Icon } from './components/Icon';
+import { Button } from './components/Button/Button';
+
+<Button icon={<Icon icon={Plus} />}>Add task</Button>
+<Icon icon="calendar" size={20} aria-hidden="true" />
+<Icon icon="home" filled size={20} aria-hidden="true" />
+```
+
+Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon`; `filled` selects the `-fill.svg` asset.
+
+| Usage | Key | Outlined | Filled |
+|---|---|---|---|
+| Home | `home` | `public/icons/home.svg` | `public/icons/home-fill.svg` |
+| Calendar / date picker | `calendar` | `public/icons/calendar.svg` | `public/icons/calendar-fill.svg` |
+| Notes | `notebook` | `public/icons/notebook.svg` | `public/icons/notebook-fill.svg` |
+| More apps | `grid-squares` | `public/icons/grid-squares.svg` | `public/icons/grid-squares-fill.svg` |
+
+- **Custom SVG colouring:** the custom SVGs are used as alpha masks, so their artwork follows `currentColor` in both themes and in every state. Their URLs respect Vite's base path. `strokeWidth` affects only Keyline icons.
+- **Sizes:** 16px by default, 20px in fields, the sidebar and icon tabs, and 24px in the bottom navigation.
+- **Filled variants:** the active sidebar destination and selected icon tabs use filled assets. Stroke icons are never filled synthetically.
+
+## Components
+
+### Button
+
+`src/components/Button/Button.tsx` has five variants that share interaction and layout: `primary` (filled), `tonal`, `text`, `outline` and `icon` (icon-only, filled).
+
+| Property | Default |
+|---|---|
+| Height / icon-only side | 40px |
+| Horizontal padding | 20px (0 for icon-only) |
+| Vertical padding | 8px plus 2px border per side |
+| Corners | Height × 3/8 (15px) for every variant |
+| Label | Google Sans 600, 14 / 20px |
+| Icon size / stroke / gap | 16px / 2px / 8px |
+| Outline | 2px solid button foreground |
+| Other borders | 2px transparent |
+| Tonal background | 10% button colour in surface |
+| Hover / pressed overlay | 8% / 14% of the foreground colour |
+| Keyboard focus | 2px focus ring, 3px offset |
+| Disabled | 38% opacity |
+| Shadow / press | No shadow; scales to 0.95 when pressed |
+
+- **Colour:** fills use `--primary`, and text/tonal/outline foregrounds use `--primary-foreground`. A custom `color` sets both for that button, and `onColor` sets the label colour on filled buttons. Light custom fills may need a dark `onColor` for contrast.
+- **Layout:** the icon can sit left or right. The label centres on the whole button by reserving a matching empty slot on the other side. When space is tight, the empty slot collapses first, then the label truncates with an ellipsis. The full label stays the accessible name.
+- **API:** `variant`, `color`, `onColor`, `height`, `width`, `padding` (horizontal), `fontSize`, `iconSize`, `iconPosition` and `expandTouchTarget`. Numbers are pixels; strings are CSS lengths. Icon-only buttons need `aria-label` or `aria-labelledby`.
+- **Pending state:** a spinner replaces the icon slot, and the label and width are preserved.
+- **Touch target:** `expandTouchTarget` enlarges the hit area to 48px on coarse pointers. Use it only where 4px of nonoverlapping space surrounds the button.
+
+### Form fields
+
+`TextField`, `Selector`, `DatePicker` and `TimePicker` are in `src/components/Fields`.
+
+| Property | Default |
+|---|---|
+| Single-line height | 52px |
+| Content font | Google Sans 16px |
+| Corners | Height × 3/8 (19.5px) |
+| Content inset | 16px inside the 2px border |
+| Label | Title Case, 12 / 16px, grade 100; aligned with the content |
+| Fill / content | `--surface` / `--text-primary` |
+| Placeholder | `--text-placeholder` |
+| Label and help text | `--text-secondary`; the label turns `--primary-foreground` when focused |
+| Border | 2px `--border-control`; `--text-secondary` on hover; `--focus-ring` on focus |
+| Invalid | `--error` border, label and message (overrides hover and focus) |
+| Field icons | 20px, 2px strokes |
+| Picker/clear icon buttons | max(48px, field height − 4px) square |
+| Supporting text | 12 / 18px, shown only when present |
+
+- **Floating label:** the label straddles the outline. Its upper half matches the surrounding colour (`--field-surrounding`, which defaults to `--background`) and its lower half matches the field fill.
+- **Required and optional:** fields are required by default. Optional fields show "(Optional)" after the label.
+- **Help and errors:** help text comes from `description`. Errors come from `isInvalid`/`errorMessage` or React Aria validation, and replace the help text. Empty supporting areas collapse completely.
+- **Icon buttons:** nested picker/clear buttons use the field radius minus 2px (17.5px), so their corners stay concentric. On hover they fill with `--primary` and the icon turns `--on-primary`. By default the icon is `--text-secondary`.
+
+#### Popovers
+
+- **Surface:** 8px padding, a 2px `--border` outline, `--surface` fill and a `--shadow-color` shadow.
+- **Radius:** the outer radius matches the field (19.5px). Inner items use the outer radius minus the padding (11.5px).
+- **Text:** all popup text follows the field's font size. `useFieldPopoverStyle` forwards the radius and font size into the body portal.
+- **Width and placement:** selector popups match the trigger width. Date and time popups fit their content, align to the field's right edge (`bottom end`) and stay within the viewport.
+- **Rows and options:** rows and calendar cells have 4px gaps. Selected options use `--primary` with `--on-primary` text, hover uses `--primary-container`, and focus uses `--focus-ring` (`--on-primary` on a selected option).
+- **Behaviour:** the selector chevron rotates 180° while open. Escape and outside clicks dismiss the popup, and focus returns to the trigger.
+
+#### Date picker
+
+- **Input:** editable date segments, plus a Clear action when the field is optional.
+- **Calendar size:** a 360px grid of seven 48px day cells with 4px gaps. Narrow viewports scroll inside the popup.
+- **Day states:** today has a 2px inset `--primary` marker. The selected day is `--primary` with `--on-primary` text. Hover uses `--primary-container`. Weekday headings use `--text-placeholder`, and days outside the month use `--text-muted`.
+- **Focus frame:** keyboard focus is one 2px `--focus-ring` frame that slides between cells.
+
+#### Time picker
+
+- **Input:** 24-hour segments with minute precision. The popup anchors to the whole field.
+- **Wheels:** two looping wheels (hour and minute), each 88px wide, with a 12px colon column and 8px gaps. Five 48px rows are visible, and the centre row is selected.
+- **Colours:** the selected band is `--primary-container`, and selected digits and the colon are `--primary-foreground`. Other digits are `--text-placeholder`. Headings (30px rows, grade 100) are `--text-secondary`.
+- **Input methods:** each mouse wheel event moves one step. Touch scrolling snaps and updates the value as it moves. Click, the arrow keys, Page Up/Down, Home and End all work, and Enter closes the popup. Hours wrap 23 ↔ 00 and minutes 59 ↔ 00.
+- **Selection:** the value commits before the scroll animation runs, and visual recentring never changes it.
+
+#### Multiline text
+
+- **Size:** three rows initially, vertically resizable up to eight rows, scrolling beyond that. Corners match the single-line field (19.5px).
+- **Resize cue:** a quarter-circle arc inset 4px from the bottom-right corner, with a radius 4px smaller than the field's (15.5px). It shares the outline's state colours. Native resizing stays enabled, and the stock Chromium grip is hidden. Check the cue in other browser engines.
+
+### Selection controls
+
+| Control | Geometry |
+|---|---|
+| Checkbox/radio indicator | 24×24px, 9px corners, 2px outline |
+| Radio selected mark | 10×10px, 3.75px corners |
+| Switch rail | 48×28px, 11.5px corners, 4px inset |
+| Switch thumb | 20×20px, 7.5px corners |
+
+- **Selected:** selected controls use `--primary`. Unchecked checkbox and radio indicators show `--surface` with a `--border-control` outline.
+- **Checkbox:** the fill grows in over 160ms. The check mark sits outside layout, so toggling never shifts the row.
+- **Switch:** the rail is `--text-secondary` when off, with a `--surface` thumb. When on, the thumb is `--on-primary` over `--primary`. The rail has no border or shadow.
+- **Targets:** mouse targets are the visible bounds (24×24px, or 48×28px for the switch). Coarse pointers get 48×48px.
+- **RadioGroup:** required and vertical by default. Horizontal groups wrap.
+
+### Tabs
+
+- **Shape:** all tabs share one split-button style. Segments have 4px gaps and 8px corners, and only the group's outer corners use height × 3/8 (15px).
+- **Inactive segments:** `--surface` with `--text-secondary` labels. Hover uses `--primary-container`.
+- **Selected segment:** `--primary` with `--on-primary` text by default. The optional `error`, `info` and `success` tones use that colour's foreground token as the fill, with `--on-primary` text in light mode and `--background` text in dark mode.
+- **Indicator:** one active background slides and resizes between segments over 180ms, including its corner radius and colour. Labels never move or change width.
+- **Selection fallback:** a missing or disabled selection falls back to the first enabled tab. Controlled owners reconcile their own key.
+- **Touch targets:** 48px on coarse pointers, without overlapping neighbours.
+
+### Icon tab switch
+
+`IconTabSwitch` is an icon-only presentation of Tabs. It is a single-selection tablist, not an on/off switch.
+
+- **Geometry:** 40×40px segments with 15px corners and 20px icons, in a `--surface` rail with 4px padding, 4px gaps and 19px corners.
+- **Colours:** the selected segment is `--primary` with an `--on-primary` icon. Inactive segments are transparent with `--text-secondary` icons, and hover uses `--primary-container`.
+- **Icons:** each option needs an icon and an accessible label. `selectedIcon` supplies the filled artwork.
+- **Overflow:** any number of options can be added. The rail scrolls horizontally rather than shrinking icons.
+- **Touch targets:** coarse pointers add 4px margins and a 48px hit area to each segment.
+
+### Dialog
+
+- **Size:** centred, up to 400px wide (small) or 720px (large). 24px padding and radius. Content scrolls within the viewport.
+- **Header:** the title is vertically centred with a Close button. Close is shown by default; only the Add task dialog hides it.
+- **Edge alignment:** the header and footer rows are offset 8px outward, so Close and the outer footer actions sit 18px from the dialog edges while content keeps 24px padding.
+- **Footer:** actions have 8px gaps. On coarse pointers, footer buttons and Close get 48px hit areas.
+- **Dismissal:** Escape and clicks on the backdrop dismiss the dialog, and focus returns to its trigger. The owner can reject dismissal when there are unsaved changes.
+- **Confirmation dialog:** a tonal Cancel and a primary Confirm (outline in `--error` when destructive).
+
+### Action menu
+
+- **Trigger:** a 40px tonal button showing a Keyline `MoreHorizontal` icon.
+- **Popup:** 8px padding, 16px outer and 8px inner radius, rows at least 48px tall, and a `--shadow-color` shadow. Destructive items use `--error`.
+
+### Status badge and inline notice
+
+- **Status badge:** compact and tonal, with an icon and a label. 32px nominal height, 12px radius, a 16px icon, and 6px padding on the top, bottom and left with 10px on the right, which places the icon 8px from the edges. Semantic tones use their `*-container` background with the tone colour. Neutral uses `--border` as its fill with `--text-primary` text.
+- **Inline notice:** unboxed, with a 20px tone-coloured icon, a `--text-primary` body, an optional title and an optional action. The owner chooses the announcement behaviour (off, polite or assertive).
+
+### Spinner and progress bar
+
+- **Spinner shape:** an open rounded-square stroke, 16px by default with a 2px stroke. It rotates once per second while the stroke grows from 18% to 75% of the perimeter and back over 1.6s.
+- **Reduced motion:** the spinner shows a static 60% stroke.
+- **Spinner use:** a standalone spinner needs an accessible label. In a pending button it fills the icon slot.
+- **Progress bar:** an 8px track with 4px corners, `--primary` fill on a `--primary-container` track. A missing, non-finite or invalid value renders as indeterminate rather than inventing progress.
+
+## Navigation
+
+### Bottom navigation (mobile)
+
+- **Bar:** a 64px bar plus the safe-area inset, with 24px top corners.
+- **Add task button:** a 52px square with 19.5px corners, rotated 45° with an upright icon. Its left and right tips meet the top of the bar.
+- **Cutout:** the bar is cut out around the button with an 8px gap and 4px fillets where the cutout meets the bar's top edge.
+- **Destinations:** 24px icons with 12px labels. The centre button has no visible label: its accessible name is "Add task", or "Cancel task" (× icon) while the Add task page is open.
+
+### Sidebar (desktop)
+
+- **Header:** when expanded, the wordmark and the collapse button share a row. When compressed, "M" sits above the expand button. Both header rows are always reserved, so Add task and the navigation never move vertically.
+- **Add task:** comes before the navigation, as a filled primary button. It becomes plus-only when compressed.
+- **Rows:** 48px pitch with 40px buttons. Icons are 20px and stay at fixed horizontal positions; a 10px inset centres them in the 40px compressed button.
+- **Row states:** default rows are transparent. Hover and the current page use `--primary-container` with a `--primary-foreground` foreground.
+- **Tooltips:** compressed controls show tooltips on the right.
+
+## Home
+
+Home widgets are unboxed sections separated by spacing, with no card background, border or shadow. Until Home is built, the Home page shows the component preview (`src/features/home/components/ComponentPreview.tsx`). It lists each shared component with its measured dimensions.
+
+## Open questions
+
+- Larger visual defaults for mobile, to be settled during device testing.
+- Final presentation of the calendar day view ([PRODUCT.md](PRODUCT.md#open-questions)).
+- Home widget header actions, spacing and content layouts.
+- Spinner placement beyond buttons.
+- Colours for task and class types.

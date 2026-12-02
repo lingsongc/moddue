@@ -14,12 +14,15 @@ import { Button } from '../../../components/Button/Button';
 type AddTaskPageProps = { formId: string; desktop?: boolean; onClose(): void };
 
 const moduleOptions = [{ id: 'general', label: 'General' }];
+// Master list; education levels will offer a subset.
 const typeOptions = [
   { id: 'assignment', label: 'Assignment' },
-  { id: 'tutorial', label: 'Tutorial' },
   { id: 'quiz', label: 'Quiz' },
   { id: 'exam', label: 'Exam' },
-  { id: 'administrative', label: 'Administrative' },
+  { id: 'tutorial', label: 'Tutorial' },
+  { id: 'homework', label: 'Homework' },
+  { id: 'admin', label: 'Admin' },
+  { id: 'event', label: 'Event' },
 ];
 
 export function AddTaskPage({ formId, desktop = false, onClose }: AddTaskPageProps) {
@@ -45,7 +48,7 @@ export function AddTaskPage({ formId, desktop = false, onClose }: AddTaskPagePro
       return;
     }
     if (hasDeadline && !date) {
-      form.current?.querySelector<HTMLElement>('[role="spinbutton"]')?.focus();
+      form.current?.querySelector<HTMLElement>('#task-deadline-date [role="spinbutton"]')?.focus();
       return;
     }
     if (hasDeadline && !time) {
@@ -74,7 +77,7 @@ export function AddTaskPage({ formId, desktop = false, onClose }: AddTaskPagePro
           </Switch>
         </div>
         {hasDeadline && <div className={styles.pairedFields}>
-          <DatePicker label="Date" value={date} onChange={setDate} validationBehavior="aria"
+          <DatePicker id="task-deadline-date" label="Date" value={date} onChange={setDate} validationBehavior="aria"
             isInvalid={invalidDate} errorMessage="Choose a deadline date." />
           <TimePicker id="task-deadline-time" label="Time" value={time} onChange={setTime}
             validationBehavior="aria" isInvalid={invalidTime} errorMessage="Enter a deadline time." />
@@ -83,7 +86,7 @@ export function AddTaskPage({ formId, desktop = false, onClose }: AddTaskPagePro
 
       {notice && <InlineNotice announcement="polite">{notice}</InlineNotice>}
       {!desktop && <div className={styles.actions}>
-        <Button type="submit" className={styles.submit}>Add task</Button>
+        <Button type="submit" expandTouchTarget>Add task</Button>
       </div>}
     </form>
   );

@@ -190,7 +190,7 @@
           "appDataId": "app-data-1",
           "moduleId": null,
           "title": "Submit financial aid form",
-          "category": "administrative",
+          "category": "admin",
           "completed": false,
           "deadline": null
         }

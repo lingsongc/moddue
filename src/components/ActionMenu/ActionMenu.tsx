@@ -26,7 +26,7 @@ export type ActionMenuProps = {
 export function ActionMenu({ items, onAction, triggerLabel }: ActionMenuProps) {
   return (
     <MenuTrigger>
-      <Button variant="secondary" aria-label={triggerLabel} className={styles.trigger}><span className={styles.triggerIcon}><Icon icon={MoreHorizontal} size={16} strokeWidth={2} /></span></Button>
+      <Button variant="tonal" width={40} padding={0} expandTouchTarget aria-label={triggerLabel} className={styles.trigger}><span className={styles.triggerIcon}><Icon icon={MoreHorizontal} size={16} strokeWidth={2} /></span></Button>
       <Popover className={styles.popover}>
         <Menu aria-label={triggerLabel} className={styles.menu} onAction={(key) => onAction(String(key))}>
           {items.map((item) => (

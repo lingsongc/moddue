@@ -17,7 +17,7 @@ export type StatusBadgeProps = {
   tone?: StatusTone;
 };
 
-const toneIcons = {
+export const statusToneIcons = {
   neutral: Circle,
   info: Info,
   success: CircleCheck,
@@ -25,7 +25,7 @@ const toneIcons = {
   error: CircleX,
 };
 export function StatusBadge({ children, icon, tone = 'neutral' }: StatusBadgeProps) {
-  const ToneIcon = toneIcons[tone];
+  const ToneIcon = statusToneIcons[tone];
 
   return (
     <span className={styles.badge} data-tone={tone}>

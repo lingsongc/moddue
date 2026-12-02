@@ -1,13 +1,6 @@
 import type { ReactNode } from 'react';
-import {
-  TriangleAlert,
-  Circle,
-  CircleCheck,
-  CircleX,
-  Info,
-} from '@keyline-icons/react';
 import { Icon } from '../Icon';
-import type { StatusTone } from '../StatusBadge/StatusBadge';
+import { statusToneIcons, type StatusTone } from '../StatusBadge/StatusBadge';
 import styles from './InlineNotice.module.css';
 
 export type InlineNoticeProps = {
@@ -19,17 +12,10 @@ export type InlineNoticeProps = {
   announcement?: 'off' | 'polite' | 'assertive';
 };
 
-const toneIcons = {
-  neutral: Circle,
-  info: Info,
-  success: CircleCheck,
-  warning: TriangleAlert,
-  error: CircleX,
-};
 export function InlineNotice({
   children, title, action, icon, tone = 'info', announcement = 'off',
 }: InlineNoticeProps) {
-  const ToneIcon = toneIcons[tone];
+  const ToneIcon = statusToneIcons[tone];
   const announcementProps = announcement === 'off'
     ? {}
     : {

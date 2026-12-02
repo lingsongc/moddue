@@ -31,6 +31,7 @@ export function Dialog({ isOpen, onOpenChange, title, children, footer, size = '
                 type="button"
                 variant="icon"
                 aria-label="Close dialog"
+                expandTouchTarget
                 className={styles.close}
                 onPress={close}
               ><Icon icon={X} /></Button>}
@@ -62,7 +63,7 @@ export function ConfirmationDialog({
       size={size}
       showCloseButton={showCloseButton}
       footer={<>
-        <Button variant="secondary" onPress={() => onOpenChange(false)}>{cancelLabel}</Button>
+        <Button variant="tonal" onPress={() => onOpenChange(false)}>{cancelLabel}</Button>
         <Button
           variant={isDestructive ? 'outline' : 'primary'}
           color={isDestructive ? 'var(--error)' : undefined}

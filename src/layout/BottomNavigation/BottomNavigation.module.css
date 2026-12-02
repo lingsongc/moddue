@@ -31,11 +31,11 @@
   border-radius: 21px;
   padding: 0;
   background: transparent;
-  color: var(--secondary);
+  color: var(--text-secondary);
   font: inherit;
 }
 
-.destination span { font-size: 11px; line-height: 16px; font-weight: 500; }
+.destination span { font: var(--type-navigation); }
 
 .addTask {
   position: absolute;
@@ -49,13 +49,18 @@
   border-radius: 19.5px;
   padding: 0;
   transform: translate(-50%, -50%) rotate(45deg);
-  background: var(--accent);
-  color: #fff;
+  background: var(--primary);
+  color: var(--on-primary);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
 .addTask span { display: flex; transform: rotate(-45deg); }
-.addTask[data-hovered] { background: color-mix(in srgb, var(--accent), #fff 8%); }
-.addTask[data-pressed] { background: color-mix(in srgb, var(--accent), #000 12%); }
-.addTask[data-focus-visible] { outline: 2px solid var(--focus); outline-offset: 3px; }
+.addTask[data-hovered] { background: color-mix(in srgb, var(--primary), #fff 8%); }
+.addTask[data-pressed] { background: color-mix(in srgb, var(--primary), #000 12%); }
+.addTask[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .addTask { transition: transform 100ms ease-out; }
+  .addTask[data-pressed] { transform: translate(-50%, -50%) rotate(45deg) scale(.95); }
+}

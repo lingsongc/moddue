@@ -2,24 +2,29 @@
   color-scheme: light dark;
   --background: light-dark(#f8fafc, #0e141f);
   --surface: light-dark(#ffffff, #182233);
-  --text: light-dark(#0e141f, #f8fafc);
-  --secondary: light-dark(#475569, #94a3b8);
-  --placeholder: light-dark(#64748b, #94a3b8);
-  --subtle: light-dark(#94a3b8, #64748b);
-  --accent: light-dark(#4f46e5, #5c6cff);
-  --tonal: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --text-primary: light-dark(#0e141f, #f8fafc);
+  --text-secondary: light-dark(#475569, #94a3b8);
+  --text-placeholder: light-dark(#64748b, #94a3b8);
+  --text-muted: light-dark(#94a3b8, #64748b);
+  --primary: light-dark(#4f46e5, #5c6cff);
+  --primary-foreground: light-dark(#4338ca, #9ca7ff);
+  --on-primary: #fff;
+  --primary-container: color-mix(in srgb, var(--primary) 10%, var(--surface));
   --border: light-dark(#e2e8f0, #334155);
-  --control-border: light-dark(#94a3b8, #64748b);
-  --success: light-dark(#0f766e, #6ccfc4);
-  --success-bg: light-dark(#d1fae5, #153d3a);
+  --border-control: light-dark(#94a3b8, #64748b);
+  --secondary: light-dark(#0f766e, #6ccfc4);
+  --secondary-container: light-dark(#d1fae5, #153d3a);
+  --success: var(--secondary);
+  --success-container: var(--secondary-container);
   --warning: light-dark(#b54708, #fec84b);
-  --warning-bg: light-dark(#fef0c7, #4a3214);
+  --warning-container: light-dark(#fef0c7, #4a3214);
   --error: light-dark(#b42318, #fda29b);
-  --error-bg: light-dark(#fee4e2, #55160c);
+  --error-container: light-dark(#fee4e2, #55160c);
   --info: light-dark(#175cd3, #84caff);
-  --info-bg: light-dark(#eff8ff, #102a43);
-  --focus: var(--accent);
-  --overlay: light-dark(rgb(14 20 31 / 10%), rgb(0 0 0 / 45%));
+  --info-container: light-dark(#eff8ff, #102a43);
+  --focus-ring: var(--primary-foreground);
+  --scrim: light-dark(rgb(14 20 31 / 10%), rgb(0 0 0 / 45%));
+  --shadow-color: rgb(14 20 31 / 16%);
 }
 
 html[data-theme='dark'] {
@@ -32,5 +37,5 @@ html,
 body {
   margin: 0;
   background: var(--background);
-  color: var(--text);
+  color: var(--text-primary);
 }
