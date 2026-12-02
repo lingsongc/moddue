@@ -37,7 +37,7 @@ classDiagram
         id
         title
         category
-        completed
+        status
     }
     class Deadline {
         instant

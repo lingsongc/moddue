@@ -256,8 +256,8 @@ The [JSON schemas](schemas/README.md) define the v1 record contracts; the [diagr
 
 ### Tasks and deadlines
 
-- Task status is `pending`, `ongoing` or `done`. The v1 task schema still has `completed: boolean` and must be updated before tasks are persisted. No migration is needed because no user data exists.
-- The task type master list has the identifiers `assignment`, `quiz`, `exam`, `tutorial`, `homework`, `admin` and `event`. Each education level offers a subset ([PRODUCT.md](PRODUCT.md#tasks)). The list can grow.
+- Task status is `pending`, `ongoing` or `done`. Turning Ongoing off changes only how tasks are displayed; it never rewrites stored `ongoing` values.
+- The task type is stored in `Task.category` (shown as "Type" in the UI). The master list has the identifiers `assignment`, `quiz`, `exam`, `tutorial`, `homework`, `admin` and `event`. Each education level offers a subset ([PRODUCT.md](PRODUCT.md#tasks)). The list can grow.
 - A deadline is one atomic value. An omitted input time resolves to `23:59` before storage, and stored times have minute precision. The deadline stores the originating IANA timezone, the entered local date/time and the UTC instant, which must agree. Resolve ambiguous or nonexistent local times explicitly. Display uses the viewer's current timezone; changing it does not edit the deadline.
 
 ### Timetable

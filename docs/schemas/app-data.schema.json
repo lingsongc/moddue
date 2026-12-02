@@ -188,7 +188,7 @@
           "moduleId": null,
           "title": "Submit financial aid form",
           "category": "admin",
-          "completed": false,
+          "status": "pending",
           "deadline": null
         }
       ],

@@ -43,8 +43,12 @@
         "event"
       ]
     },
-    "completed": {
-      "type": "boolean"
+    "status": {
+      "enum": [
+        "pending",
+        "ongoing",
+        "done"
+      ]
     },
     "deadline": {
       "anyOf": [
@@ -64,7 +68,7 @@
     "moduleId",
     "title",
     "category",
-    "completed",
+    "status",
     "deadline"
   ],
   "examples": [
@@ -75,7 +79,7 @@
       "moduleId": null,
       "title": "Submit financial aid form",
       "category": "admin",
-      "completed": false,
+      "status": "pending",
       "deadline": null
     }
   ]

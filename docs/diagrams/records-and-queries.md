@@ -11,7 +11,7 @@ classDiagram
         moduleId optional
         title
         category
-        completed
+        status
         deadline optional
     }
     class ModuleRecord {

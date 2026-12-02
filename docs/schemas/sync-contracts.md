@@ -32,13 +32,13 @@ Every local change is one immutable operation, saved in the same SQLite transact
   "kind": "patch",
   "lifecycleBase": ["c0de…"],
   "fields": {
-    "completed": { "value": true, "bases": ["5e11…"] }
+    "status": { "value": "done", "bases": ["5e11…"] }
   }
 }
 ```
 
 - `kind` is one of: `create` (all initial fields), `patch` (changed fields only), `delete`, `restore`, `noteUpdate` (§6).
-- Commands set explicit values (`completed: true`), never toggles, so replay is safe.
+- Commands set explicit values (`status: "done"`), never toggles or "next status", so replay is safe.
 - A deadline is one field whose value is the whole deadline object, so its date, time and timezone never mix across devices.
 - `editedAt` is the device's wall time at the edit, used for display ("edited on phone, 9:15"). It is never changed by upload or reconnect time.
 - Unknown `schemaVersion` values or entity types are stored untouched and not applied; the app asks for an update instead of overwriting them.

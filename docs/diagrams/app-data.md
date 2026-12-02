@@ -27,7 +27,7 @@ classDiagram
     class Task {
         id
         title
-        completed
+        status
     }
     class Notebook {
         id
