@@ -54,7 +54,6 @@
   .tab[data-icon-only] { margin: 4px; }
   .tab[data-icon-only]::before { inset: -4px; }
 }
-@media (prefers-reduced-motion: reduce) { .listViewport { scroll-behavior: auto; } }
 @media (prefers-reduced-motion: no-preference) {
   .activeIndicator[data-animate] { transition: transform 180ms cubic-bezier(.16, 1, .3, 1), width 180ms ease, height 180ms ease, border-radius 180ms ease, background-color 180ms ease; }
   .tab { transition: color 180ms ease; }

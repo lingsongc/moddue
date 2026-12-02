@@ -11,7 +11,7 @@ import { useFieldPopoverStyle } from './useFieldPopoverStyle';
 import { FieldSupport } from './FieldSupport';
 import styles from './Fields.module.css';
 
-export type DatePickerProps = Omit<AriaDatePickerProps<DateValue>, 'children' | 'className'> & {
+type DatePickerProps = Omit<AriaDatePickerProps<DateValue>, 'children' | 'className'> & {
   label: string;
   description?: string;
   errorMessage?: string;

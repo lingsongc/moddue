@@ -23,5 +23,5 @@
 .action > * { max-inline-size: 100%; }
 
 @media (max-width: 360px) {
-  .notice { grid-template-columns: 20px minmax(0, 1fr); column-gap: 8px; }
+  .notice { column-gap: 8px; }
 }

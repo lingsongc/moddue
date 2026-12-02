@@ -3,9 +3,9 @@ import type { CSSProperties, ReactNode, Ref } from 'react';
 import { Spinner } from '../Loading/Spinner';
 import styles from './Button.module.css';
 
-export type ButtonVariant = 'primary' | 'tonal' | 'text' | 'icon' | 'outline';
+type ButtonVariant = 'primary' | 'tonal' | 'text' | 'icon' | 'outline';
 type Dimension = number | string;
-export type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'style'> & {
+type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'style'> & {
   children?: ReactNode;
   variant?: ButtonVariant;
   icon?: ReactNode;

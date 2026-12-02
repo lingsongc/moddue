@@ -7,13 +7,13 @@ import {
 import { FieldSupport } from '../Fields/FieldSupport';
 import styles from './RadioGroup.module.css';
 
-export type RadioGroupOption = {
+type RadioGroupOption = {
   value: string;
   label: string;
   isDisabled?: boolean;
 };
 
-export type RadioGroupProps = Omit<AriaRadioGroupProps, 'children' | 'className'> & {
+type RadioGroupProps = Omit<AriaRadioGroupProps, 'children' | 'className'> & {
   label: string;
   options: RadioGroupOption[];
   description?: string;

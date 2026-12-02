@@ -11,10 +11,10 @@ export type NewTask = {
   deadline: Deadline | null;
   createdAt: string;
 };
-export interface TaskRepositoryOptions {
+interface TaskRepositoryOptions {
   openDatabase?: (name: string) => Promise<Database>;
 }
-export interface TaskRepository {
+interface TaskRepository {
   save(task: NewTask): Promise<TaskRecord>;
   count(): Promise<number>;
   close(): Promise<void>;
@@ -22,6 +22,7 @@ export interface TaskRepository {
 }
 
 const defaultDatabaseName = 'moddue';
+const taskColumns = 'id, app_data_id, module_id, title, category, status, deadline_instant, deadline_timezone, deadline_date, deadline_time, created_at';
 const createTaskOperation = 'create-task';
 
 export function createTaskRepository(databaseName = defaultDatabaseName, options: TaskRepositoryOptions = {}): TaskRepository {
@@ -70,11 +71,11 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
       return enqueue(async () => {
         const database = await getDatabase();
         try {
-          const result = await database.transaction(async (tx) => saveInTransaction(tx, record));
+          const saved = await database.transaction(async (tx) => saveInTransaction(tx, record));
           // Notify on every successful save, including exact retries: an earlier commit may
           // have landed without its notification reaching the caller or other tabs.
           notifyChange(databaseName, 'tasks');
-          return result.task;
+          return saved;
         } catch (error) {
           await discardIfUnusable(database);
           throw error;
@@ -126,7 +127,7 @@ function normalizeTask(task: NewTask): NewTask {
   };
   return { id, title: title.trim(), moduleId, category, status, deadline: normalizedDeadline, createdAt };
 }
-async function saveInTransaction(tx: SqlExecutor, task: NewTask): Promise<{ task: TaskRecord; changed: boolean }> {
+async function saveInTransaction(tx: SqlExecutor, task: NewTask): Promise<TaskRecord> {
   const taskRows = await tx.query(`SELECT ${taskColumns} FROM tasks WHERE id = ?`, [task.id]);
   const operationRows = await tx.query('SELECT id, type, task_json FROM pending_operations WHERE id = ?', [task.id]);
   if (taskRows.length > 1 || operationRows.length > 1) throw new Error(`Task ${task.id} has duplicate local rows`);
@@ -141,19 +142,17 @@ async function saveInTransaction(tx: SqlExecutor, task: NewTask): Promise<{ task
     if (!matchesTaskRow(taskRows[0], record, task.createdAt) || operationRows[0].type !== createTaskOperation || operationRows[0].task_json !== operation) {
       throw new Error(`Task ID ${task.id} conflicts with existing local data`);
     }
-    return { task: record, changed: false };
+    return record;
   }
   const { deadline } = record;
   await tx.execute(
-    `INSERT INTO tasks (id, app_data_id, module_id, title, category, status, deadline_instant, deadline_timezone,
-      deadline_date, deadline_time, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO tasks (${taskColumns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [record.id, appDataId, record.moduleId, record.title, record.category, record.status, deadline?.instant ?? null,
       deadline?.originalTimezone ?? null, deadline?.enteredDate ?? null, deadline?.enteredTime ?? null, task.createdAt],
   );
   await tx.execute('INSERT INTO pending_operations (id, type, task_json) VALUES (?, ?, ?)', [record.id, createTaskOperation, operation]);
-  return { task: record, changed: true };
+  return record;
 }
-const taskColumns = 'id, app_data_id, module_id, title, category, status, deadline_instant, deadline_timezone, deadline_date, deadline_time, created_at';
 async function readAppDataId(executor: SqlExecutor): Promise<string> {
   const rows = await executor.query('SELECT id FROM app_data');
   if (rows.length !== 1 || typeof rows[0].id !== 'string' || !rows[0].id) throw new Error('Local dataset ID is missing');

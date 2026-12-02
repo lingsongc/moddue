@@ -1,4 +1,4 @@
-﻿import { useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 
 export function useFieldPopoverStyle() {
   const fieldRef = useRef<HTMLDivElement>(null);

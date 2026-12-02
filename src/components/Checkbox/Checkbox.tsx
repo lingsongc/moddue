@@ -5,7 +5,7 @@ import {
 } from 'react-aria-components';
 import styles from './Checkbox.module.css';
 
-export type CheckboxProps = Omit<AriaCheckboxProps, 'children' | 'className'> & {
+type CheckboxProps = Omit<AriaCheckboxProps, 'children' | 'className'> & {
   children: ReactNode;
 };
 

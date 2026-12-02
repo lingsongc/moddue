@@ -5,7 +5,7 @@ import {
 } from 'react-aria-components';
 import styles from './Switch.module.css';
 
-export type SwitchProps = Omit<AriaSwitchProps, 'children' | 'className'> & {
+type SwitchProps = Omit<AriaSwitchProps, 'children' | 'className'> & {
   children: ReactNode;
 };
 export function Switch({ children, ...props }: SwitchProps) {

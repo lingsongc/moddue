@@ -53,10 +53,6 @@
   .overlay[data-exiting], .modal[data-exiting] { transition-timing-function: cubic-bezier(.7, 0, .84, 0); pointer-events: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .overlay, .modal { scroll-behavior: auto; }
-}
-
 @media (pointer: coarse) {
   /* Footer actions are owner-supplied, so the dialog expands them rather than each owner. */
   .footer button[data-variant]::before { position: absolute; inset: -4px; border-radius: inherit; content: ''; pointer-events: auto; }

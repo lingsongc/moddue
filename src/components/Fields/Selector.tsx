@@ -8,8 +8,8 @@ import { useFieldPopoverStyle } from './useFieldPopoverStyle';
 import { FieldSupport } from './FieldSupport';
 import styles from './Fields.module.css';
 
-export type SelectorOption = { id: string; label: string; isDisabled?: boolean };
-export type SelectorProps = Omit<SelectProps<SelectorOption>, 'children' | 'className'> & {
+type SelectorOption = { id: string; label: string; isDisabled?: boolean };
+type SelectorProps = Omit<SelectProps<SelectorOption>, 'children' | 'className'> & {
   label: string;
   options: SelectorOption[];
   description?: string;

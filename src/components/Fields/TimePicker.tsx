@@ -11,7 +11,7 @@ import { useFieldPopoverStyle } from './useFieldPopoverStyle';
 import { FieldSupport } from './FieldSupport';
 import styles from './Fields.module.css';
 
-export type TimePickerProps = Omit<TimeFieldProps<TimeValue>, 'children' | 'className' | 'value' | 'defaultValue'> & {
+type TimePickerProps = Omit<TimeFieldProps<TimeValue>, 'children' | 'className' | 'value' | 'defaultValue'> & {
   label: string;
   value: TimeValue | null;
   description?: string;

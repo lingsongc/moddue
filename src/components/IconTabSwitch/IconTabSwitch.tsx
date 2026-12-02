@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Tabs, type TabItem, type TabsProps } from '../Tabs/Tabs';
 
-export type IconTabSwitchProps = Omit<TabsProps, 'items' | 'appearance'> & {
+type IconTabSwitchProps = Omit<TabsProps, 'items' | 'appearance'> & {
   items: (TabItem & { icon: ReactNode })[];
 };
 

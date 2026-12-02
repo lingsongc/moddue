@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import styles from './Loading.module.css';
 
-export type SpinnerProps = {
+type SpinnerProps = {
   size?: number | string;
   label?: string;
 };

@@ -29,7 +29,6 @@ export async function openWebDriver(name: string): Promise<SqlDriver> {
   });
   const pending = new Map<number, PendingRequest>();
   let requestId = 0;
-  let ready = false;
   let closed = false;
   let workerFailure: Error | undefined;
   let resolveReady!: () => void;
@@ -43,7 +42,6 @@ export async function openWebDriver(name: string): Promise<SqlDriver> {
   worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
     const message = event.data;
     if ('type' in message && message.type === 'ready') {
-      ready = true;
       clearTimeout(startupTimeout);
       resolveReady();
       return;
@@ -82,9 +80,6 @@ export async function openWebDriver(name: string): Promise<SqlDriver> {
   async function request(type: 'execute' | 'query' | 'close', sql?: string, params: readonly SqlValue[] = []): Promise<unknown> {
     if (workerFailure) throw workerFailure;
     if (closed) throw new Error('SQLite worker is closed');
-    await readyPromise;
-    if (workerFailure) throw workerFailure;
-
     const id = ++requestId;
     return new Promise<unknown>((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -100,12 +95,7 @@ export async function openWebDriver(name: string): Promise<SqlDriver> {
     });
   }
 
-  try {
-    await readyPromise;
-  } catch (error) {
-    clearTimeout(startupTimeout);
-    throw error;
-  }
+  await readyPromise;
 
   return {
     async execute(sql, params = []): Promise<void> {

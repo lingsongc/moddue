@@ -4,7 +4,7 @@ import {
 } from 'react-aria-components';
 import styles from './Loading.module.css';
 
-export type ProgressBarProps = {
+type ProgressBarProps = {
   label: string;
   value?: number;
   max?: number;

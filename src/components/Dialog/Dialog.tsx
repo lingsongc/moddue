@@ -10,7 +10,7 @@ import { Button } from '../Button/Button';
 import { Icon } from '../Icon';
 import styles from './Dialog.module.css';
 
-export type DialogProps = {
+type DialogProps = {
   isOpen: boolean;
   onOpenChange(open: boolean): void;
   /** Called once the exit animation has finished. */
@@ -51,7 +51,7 @@ export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer
   );
 }
 
-export type ConfirmationDialogProps = Omit<DialogProps, 'footer' | 'onExited'> & {
+type ConfirmationDialogProps = Omit<DialogProps, 'footer' | 'onExited'> & {
   confirmLabel: string;
   onConfirm(): void;
   cancelLabel?: string;

@@ -5,31 +5,26 @@ export const BEGIN_TRANSACTION = 'BEGIN IMMEDIATE';
 export const COMMIT_TRANSACTION = 'COMMIT';
 export const ROLLBACK_TRANSACTION = 'ROLLBACK';
 
-type ConnectionState = 'open' | 'closing' | 'closed';
-
 export function createDatabase(driver: SqlDriver): Database {
-  let state: ConnectionState = 'open';
+  let closing = false;
   let queue: Promise<void> = Promise.resolve();
   let closeResult: Promise<void> | undefined;
   let isPoisoned = false;
   let poisonReason: unknown;
 
-  function ensureUsable(): void {
+  function ensureNotPoisoned(): void {
     if (isPoisoned) {
       throw new Error('Database connection is poisoned after a failed rollback', { cause: poisonReason });
-    }
-    if (state === 'closed') {
-      throw new Error('Database connection is closed');
     }
   }
 
   function enqueue<T>(operation: () => Promise<T>): Promise<T> {
-    if (state !== 'open' || isPoisoned) {
+    if (closing || isPoisoned) {
       return Promise.reject(new Error(isPoisoned ? 'Database connection is poisoned' : 'Database connection is closed'));
     }
 
     const result = queue.then(async () => {
-      ensureUsable();
+      ensureNotPoisoned();
       return operation();
     });
     queue = result.then(() => undefined, () => undefined);
@@ -67,7 +62,6 @@ export function createDatabase(driver: SqlDriver): Database {
             }
           });
           transactionQueue = result.then(() => undefined, () => undefined);
-          void result.catch(() => undefined);
           return result;
         }
 
@@ -104,13 +98,11 @@ export function createDatabase(driver: SqlDriver): Database {
 
     close(): Promise<void> {
       if (closeResult) return closeResult;
-      if (state === 'closed') return Promise.resolve();
 
-      state = 'closing';
+      closing = true;
       closeResult = queue.then(async () => {
         try {
           await driver.close();
-          state = 'closed';
         } catch (error) {
           closeResult = undefined;
           throw error;

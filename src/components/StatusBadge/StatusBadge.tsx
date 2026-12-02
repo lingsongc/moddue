@@ -11,7 +11,7 @@ import styles from './StatusBadge.module.css';
 
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
 
-export type StatusBadgeProps = {
+type StatusBadgeProps = {
   children: ReactNode;
   icon?: ReactNode;
   tone?: StatusTone;

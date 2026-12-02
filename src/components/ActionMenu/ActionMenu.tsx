@@ -10,7 +10,7 @@ import { Button } from '../Button/Button';
 import { Icon } from '../Icon';
 import styles from './ActionMenu.module.css';
 
-export type ActionMenuItem = {
+type ActionMenuItem = {
   id: string;
   label: string;
   icon?: ReactNode;
@@ -18,7 +18,7 @@ export type ActionMenuItem = {
   isDestructive?: boolean;
 };
 
-export type ActionMenuProps = {
+type ActionMenuProps = {
   items: ActionMenuItem[];
   onAction(id: string): void;
   triggerLabel: string;

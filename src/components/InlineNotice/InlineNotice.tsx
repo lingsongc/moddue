@@ -3,7 +3,7 @@ import { Icon } from '../Icon';
 import { statusToneIcons, type StatusTone } from '../StatusBadge/StatusBadge';
 import styles from './InlineNotice.module.css';
 
-export type InlineNoticeProps = {
+type InlineNoticeProps = {
   children: ReactNode;
   title?: string;
   action?: ReactNode;

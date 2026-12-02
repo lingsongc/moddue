@@ -6,7 +6,7 @@ import {
 import { FieldSupport } from './FieldSupport';
 import styles from './Fields.module.css';
 
-export type TextFieldProps = Omit<AriaTextFieldProps, 'children' | 'className'> & {
+type TextFieldProps = Omit<AriaTextFieldProps, 'children' | 'className'> & {
   label: string;
   placeholder?: string;
   description?: string;
