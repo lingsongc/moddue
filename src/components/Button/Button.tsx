@@ -40,27 +40,27 @@ export function Button({
     width: variant === 'icon' ? dimension(height) : dimension(width),
     ...style,
   } as CSSProperties;
-  const hasPendingProp = isPending !== undefined;
-  const showPendingIcon = isPending === true;
-  const slotSize = 'var(--button-icon-size, 16px)';
+  // A button that can become pending reserves its icon space up front so its width stays the same.
+  const hasSlots = Boolean(icon) || isPending !== undefined;
+  const spinner = <Spinner size="var(--button-icon-size, 16px)" />;
+
+  // The side opposite the icon gets an empty slot, which keeps the label centred on the whole button.
+  function renderSlot(side: 'left' | 'right') {
+    if (!hasSlots) return null;
+    return <span className={`${styles.slot} ${iconPosition !== side ? styles.emptySlot : ''}`} aria-hidden="true">
+      {iconPosition === side && (isPending ? spinner : icon && <span className={styles.icon}>{icon}</span>)}
+    </span>;
+  }
 
   return (
     <AriaButton {...props} isPending={isPending} ref={ref} className={`${styles.button} ${className}`} style={variables}
       data-variant={variant} data-touch-target={expandTouchTarget || undefined}>
       {variant === 'icon' ? <span className={styles.icon} aria-hidden="true">
-        {showPendingIcon ? <Spinner size={slotSize} /> : icon ?? children}
+        {isPending ? spinner : icon ?? children}
       </span> : <>
-        {(icon || hasPendingProp) && <span className={`${styles.slot} ${iconPosition !== 'left' ? styles.emptySlot : ''}`} aria-hidden="true">
-          {iconPosition === 'left' && (showPendingIcon
-            ? <Spinner size={slotSize} />
-            : icon && <span className={styles.icon}>{icon}</span>)}
-        </span>}
+        {renderSlot('left')}
         <span className={styles.label}>{children}</span>
-        {(icon || hasPendingProp) && <span className={`${styles.slot} ${iconPosition !== 'right' ? styles.emptySlot : ''}`} aria-hidden="true">
-          {iconPosition === 'right' && (showPendingIcon
-            ? <Spinner size={slotSize} />
-            : icon && <span className={styles.icon}>{icon}</span>)}
-        </span>}
+        {renderSlot('right')}
       </>}
     </AriaButton>
   );

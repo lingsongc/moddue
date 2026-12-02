@@ -5,12 +5,14 @@ import { InlineNotice } from './components/InlineNotice/InlineNotice';
 import styles from './App.module.css';
 
 const taskFormId = 'add-task-form';
+const desktopQuery = '(min-width: 768px)';
+const addTaskHash = '#/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/pages/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const ComponentPreview = lazy(() => import('./features/home/components/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
 
 export default function App() {
-  const [addingTask, setAddingTask] = useState(() => location.hash === '#/add-task');
-  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  const [addingTask, setAddingTask] = useState(() => location.hash === addTaskHash);
+  const [desktop, setDesktop] = useState(() => window.matchMedia(desktopQuery).matches);
   const heading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLElement>(null);
   const addTaskButton = useRef<HTMLButtonElement>(null);
@@ -22,7 +24,7 @@ export default function App() {
   const latestSession = useRef(0);
 
   useEffect(() => {
-    const media = window.matchMedia('(min-width: 768px)');
+    const media = window.matchMedia(desktopQuery);
     const update = () => setDesktop(media.matches);
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
@@ -30,8 +32,8 @@ export default function App() {
 
   useEffect(() => {
     const changePage = () => {
-      const opening = location.hash === '#/add-task';
-      const animatesExit = window.matchMedia('(min-width: 768px)').matches;
+      const opening = location.hash === addTaskHash;
+      const animatesExit = window.matchMedia(desktopQuery).matches;
       setAddingTask(opening);
       setTaskMounted(mounted => opening || (mounted && animatesExit));
       if (opening) {
@@ -52,7 +54,7 @@ export default function App() {
 
   // Replacing the entry keeps Back from reopening a closed form.
   const closeTask = () => { location.replace('#/'); };
-  const openTask = () => { location.hash = '/add-task'; };
+  const openTask = () => { location.hash = addTaskHash; };
   const taskSaved = () => {
     setSaved(true);
     // A save that finishes after its form was cancelled must not close a newer form.

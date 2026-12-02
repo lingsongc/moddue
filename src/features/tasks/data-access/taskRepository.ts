@@ -22,11 +22,12 @@ export interface TaskRepository {
 }
 
 const defaultDatabaseName = 'moddue';
+const createTaskOperation = 'create-task';
 
 export function createTaskRepository(databaseName = defaultDatabaseName, options: TaskRepositoryOptions = {}): TaskRepository {
-  let connectionPromise: Promise<Database> | undefined;
-  let pendingCleanup: { database: Database; connection: Promise<Database> } | undefined;
-  let cleanupPromise: Promise<void> | undefined;
+  let database: Database | undefined;
+  // Set while a close is unfinished, so a failed close is retried before anything else runs.
+  let needsClose = false;
   let queue: Promise<void> = Promise.resolve();
 
   function enqueue<T>(operation: () => Promise<T>): Promise<T> {
@@ -35,57 +36,26 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
     return result;
   }
 
+  // Only called inside the queue, so two opens or closes never overlap.
   async function getDatabase(): Promise<Database> {
-    await retryPendingCleanup();
-    if (connectionPromise) return connectionPromise;
-
-    // Startup cleanup belongs to openDatabase; do not cache a rejected opening promise.
-    const opening = (options.openDatabase ?? openDefaultDatabase)(databaseName);
-    connectionPromise = opening;
-    void opening.catch(() => {
-      if (connectionPromise === opening) connectionPromise = undefined;
-    });
-    return opening;
+    if (needsClose) await closeDatabase();
+    database ??= await (options.openDatabase ?? openDefaultDatabase)(databaseName);
+    return database;
   }
 
-  async function retryPendingCleanup(): Promise<void> {
-    if (cleanupPromise) return cleanupPromise;
-    const cleanup = pendingCleanup;
-    if (!cleanup) return;
+  async function closeDatabase(): Promise<void> {
+    if (!database) return;
+    needsClose = true;
+    await database.close();
+    database = undefined;
+    needsClose = false;
+  }
 
-    const attempt = (async () => {
-      await cleanup.database.close();
-      if (pendingCleanup !== cleanup) return;
-      pendingCleanup = undefined;
-      if (connectionPromise === cleanup.connection) connectionPromise = undefined;
-    })();
-    cleanupPromise = attempt;
+  async function discardIfUnusable(failed: Database): Promise<void> {
     try {
-      await attempt;
-    } finally {
-      if (cleanupPromise === attempt) cleanupPromise = undefined;
-    }
-  }
-
-  async function retainAndClose(database: Database, connection: Promise<Database>): Promise<void> {
-    pendingCleanup = { database, connection };
-    await retryPendingCleanup();
-  }
-
-  async function discardDatabase(database: Database): Promise<void> {
-    const current = connectionPromise;
-    if (!current) return;
-    try {
-      if (await current !== database) return;
-      await retainAndClose(database, current);
-    } catch { /* Retain the handle for cleanup before any later connection is opened. */ }
-  }
-
-  async function discardIfUnusable(database: Database): Promise<void> {
-    try {
-      await database.query('SELECT 1');
+      await failed.query('SELECT 1');
     } catch {
-      await discardDatabase(database);
+      try { await closeDatabase(); } catch { /* The next operation retries the close. */ }
     }
   }
 
@@ -129,13 +99,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
     },
 
     close(): Promise<void> {
-      return enqueue(async () => {
-        await retryPendingCleanup();
-        const current = connectionPromise;
-        if (!current) return;
-        const database = await current;
-        await retainAndClose(database, current);
-      });
+      return enqueue(closeDatabase);
     },
   };
 }
@@ -174,7 +138,7 @@ async function saveInTransaction(tx: SqlExecutor, task: NewTask): Promise<{ task
   };
   const operation = JSON.stringify({ task: record, createdAt: task.createdAt });
   if (taskRows.length === 1) {
-    if (!matchesTaskRow(taskRows[0], record, task.createdAt) || !matchesOperationRow(operationRows[0], operation)) {
+    if (!matchesTaskRow(taskRows[0], record, task.createdAt) || operationRows[0].type !== createTaskOperation || operationRows[0].task_json !== operation) {
       throw new Error(`Task ID ${task.id} conflicts with existing local data`);
     }
     return { task: record, changed: false };
@@ -186,7 +150,7 @@ async function saveInTransaction(tx: SqlExecutor, task: NewTask): Promise<{ task
     [record.id, appDataId, record.moduleId, record.title, record.category, record.status, deadline?.instant ?? null,
       deadline?.originalTimezone ?? null, deadline?.enteredDate ?? null, deadline?.enteredTime ?? null, task.createdAt],
   );
-  await tx.execute('INSERT INTO pending_operations (id, type, task_json) VALUES (?, ?, ?)', [record.id, 'create-task', operation]);
+  await tx.execute('INSERT INTO pending_operations (id, type, task_json) VALUES (?, ?, ?)', [record.id, createTaskOperation, operation]);
   return { task: record, changed: true };
 }
 const taskColumns = 'id, app_data_id, module_id, title, category, status, deadline_instant, deadline_timezone, deadline_date, deadline_time, created_at';
@@ -210,7 +174,4 @@ function matchesTaskRow(row: SqlRow, task: TaskRecord, createdAt: string): boole
     && row.deadline_instant === (deadline?.instant ?? null) && row.deadline_timezone === (deadline?.originalTimezone ?? null)
     && row.deadline_date === (deadline?.enteredDate ?? null) && row.deadline_time === (deadline?.enteredTime ?? null)
     && row.created_at === createdAt;
-}
-function matchesOperationRow(row: SqlRow, operation: string): boolean {
-  return row.type === 'create-task' && row.task_json === operation;
 }

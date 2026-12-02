@@ -69,7 +69,7 @@ function validateMigrations(migrations: readonly Migration[]): void {
     if (!Number.isSafeInteger(migration.version) || migration.version !== index + 1) {
       throw new Error('Migrations must have positive, contiguous, ordered versions starting at 1');
     }
-    if (!Array.isArray(migration.statements) || migration.statements.some((statement) => typeof statement !== 'string' || !statement.trim())) {
+    if (migration.statements.some((statement) => !statement.trim())) {
       throw new Error(`Migration ${migration.version} has an invalid statement list`);
     }
   }

@@ -1,6 +1,7 @@
 import initSqlite from '@sqlite.org/sqlite-wasm';
 import type { Sqlite3Static } from '@sqlite.org/sqlite-wasm';
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
+import { normalizeRow } from './normalizeRow';
 import type { SqlValue } from '../sqlTypes';
 
 type WorkerRequest =
@@ -64,22 +65,6 @@ function handleRequest(request: WorkerRequest): void {
 
   const rows = database.exec({ sql: request.sql, bind: [...request.params], rowMode: 'object', returnValue: 'resultRows' });
   scope.postMessage({ id: request.id, result: rows.map(normalizeRow) });
-}
-
-function normalizeRow(row: Record<string, unknown>): Record<string, string | number | null> {
-  const normalized: Record<string, string | number | null> = {};
-  for (const [key, value] of Object.entries(row)) {
-    if (typeof value === 'string' || value === null) {
-      normalized[key] = value;
-    } else if (typeof value === 'number' && Number.isFinite(value)) {
-      normalized[key] = value;
-    } else if (typeof value === 'bigint' && value >= BigInt(Number.MIN_SAFE_INTEGER) && value <= BigInt(Number.MAX_SAFE_INTEGER)) {
-      normalized[key] = Number(value);
-    } else {
-      throw new Error(`SQLite returned an unsupported value for column ${key}`);
-    }
-  }
-  return normalized;
 }
 
 // openDatabase has already checked the name that webDriver.ts passes as the worker name.

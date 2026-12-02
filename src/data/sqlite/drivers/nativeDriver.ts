@@ -1,4 +1,5 @@
 import { BEGIN_TRANSACTION, COMMIT_TRANSACTION, ROLLBACK_TRANSACTION } from '../sqlWrapper';
+import { normalizeRow } from './normalizeRow';
 import type { SqlDriver, SqlRow, SqlValue } from '../sqlTypes';
 
 const ddlOrPragma = /^\s*(?:--[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*(?:CREATE|ALTER|DROP|PRAGMA|VACUUM|REINDEX|ANALYZE)\b/i;
@@ -65,19 +66,4 @@ export async function openNativeDriver(name: string): Promise<SqlDriver> {
     },
     close: () => sqlite.closeConnection(name, false),
   };
-}
-
-function normalizeRow(row: unknown): SqlRow {
-  if (row === null || typeof row !== 'object' || Array.isArray(row)) {
-    throw new Error('Native SQLite returned an invalid row');
-  }
-  const normalized: SqlRow = {};
-  for (const [key, value] of Object.entries(row)) {
-    if (value === null || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) {
-      normalized[key] = value;
-    } else {
-      throw new Error(`Native SQLite returned an unsupported value for column ${key}`);
-    }
-  }
-  return normalized;
 }
