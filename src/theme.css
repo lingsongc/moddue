@@ -1,17 +1,17 @@
 :root {
   color-scheme: light dark;
-  --background: light-dark(#f8fafc, #0e141f);
-  --surface: light-dark(#ffffff, #182233);
-  --text-primary: light-dark(#0e141f, #f8fafc);
-  --text-secondary: light-dark(#475569, #94a3b8);
-  --text-placeholder: light-dark(#64748b, #94a3b8);
-  --text-muted: light-dark(#94a3b8, #64748b);
+  --background: light-dark(#f7f7f8, #18181a);
+  --surface: light-dark(#ffffff, #222225);
+  --text-primary: light-dark(#18181a, #f7f7f8);
+  --text-secondary: light-dark(#52525a, #a3a3a9);
+  --text-placeholder: light-dark(#6b6b73, #a3a3a9);
+  --text-muted: light-dark(#94949c, #76767d);
   --primary: light-dark(#4f46e5, #5c6cff);
   --primary-foreground: light-dark(#4338ca, #9ca7ff);
   --on-primary: #fff;
   --primary-container: color-mix(in srgb, var(--primary) 10%, var(--surface));
-  --border: light-dark(#e2e8f0, #334155);
-  --border-control: light-dark(#94a3b8, #64748b);
+  --border: light-dark(#e4e4e7, #3a3a3e);
+  --border-control: light-dark(#94949c, #76767d);
   --secondary: light-dark(#0f766e, #6ccfc4);
   --secondary-container: light-dark(#d1fae5, #153d3a);
   --success: var(--secondary);
@@ -23,8 +23,8 @@
   --info: light-dark(#175cd3, #84caff);
   --info-container: light-dark(#eff8ff, #102a43);
   --focus-ring: var(--primary-foreground);
-  --scrim: light-dark(rgb(14 20 31 / 10%), rgb(0 0 0 / 45%));
-  --shadow-color: rgb(14 20 31 / 16%);
+  --scrim: light-dark(rgb(24 24 26 / 10%), rgb(0 0 0 / 45%));
+  --shadow-color: light-dark(rgb(24 24 26 / 16%), rgb(0 0 0 / 16%));
 }
 
 html[data-theme='dark'] {

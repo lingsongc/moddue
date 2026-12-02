@@ -38,12 +38,12 @@ The app follows the system light/dark appearance by default, and `html[data-them
 
 | Role / token | Light | Dark |
 |---|---|---|
-| Page background (`--background`) | `#F8FAFC` | `#0E141F` |
-| Cards, fields and dialogs (`--surface`) | `#FFFFFF` | `#182233` |
-| Main text (`--text-primary`) | `#0E141F` | `#F8FAFC` |
-| Supporting text/icons (`--text-secondary`) | `#475569` | `#94A3B8` |
-| Placeholder (`--text-placeholder`) | `#64748B` | `#94A3B8` |
-| Muted text (`--text-muted`) | `#94A3B8` | `#64748B` |
+| Page background (`--background`) | `#F7F7F8` | `#18181A` |
+| Cards, fields and dialogs (`--surface`) | `#FFFFFF` | `#222225` |
+| Main text (`--text-primary`) | `#18181A` | `#F7F7F8` |
+| Supporting text/icons (`--text-secondary`) | `#52525A` | `#A3A3A9` |
+| Placeholder (`--text-placeholder`) | `#6B6B73` | `#A3A3A9` |
+| Muted text (`--text-muted`) | `#94949C` | `#76767D` |
 | Primary fill (`--primary`) | `#4F46E5` | `#5C6CFF` |
 | Primary text/icons on neutral surfaces (`--primary-foreground`) | `#4338CA` | `#9CA7FF` |
 | Text/icons on primary fill (`--on-primary`) | `#FFFFFF` | `#FFFFFF` |
@@ -58,11 +58,11 @@ The app follows the system light/dark appearance by default, and `html[data-them
 | Error background (`--error-container`) | `#FEE4E2` | `#55160C` |
 | Information (`--info`) | `#175CD3` | `#84CAFF` |
 | Information background (`--info-container`) | `#EFF8FF` | `#102A43` |
-| Borders/dividers (`--border`) | `#E2E8F0` | `#334155` |
-| Control outlines (`--border-control`) | `#94A3B8` | `#64748B` |
+| Borders/dividers (`--border`) | `#E4E4E7` | `#3A3A3E` |
+| Control outlines (`--border-control`) | `#94949C` | `#76767D` |
 | Keyboard focus (`--focus-ring`) | Alias of primary foreground | Alias of primary foreground |
-| Modal backdrop (`--scrim`) | `#0E141F` at 10% | Black at 45% |
-| Popover and menu shadow (`--shadow-color`) | `#0E141F` at 16% | `#0E141F` at 16% |
+| Modal backdrop (`--scrim`) | `#18181A` at 10% | Black at 45% |
+| Popover and menu shadow (`--shadow-color`) | `#18181A` at 16% | Black at 16% |
 
 - **Naming:** indigo is primary and teal is secondary. `--text-secondary` is neutral supporting text and is unrelated to `--secondary`.
 - **Success:** success and secondary are separate roles that currently share values.
