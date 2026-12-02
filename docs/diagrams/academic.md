@@ -1,6 +1,6 @@
 # Academic structure and tasks
 
-See [ADL](../ADL.md) for the domain and storage decisions.
+Each slot references its timetable through `timetableId`; the timetable stores no slot list. Rules and the legend are in [ADL-014](../ADL.md#adl-014).
 
 ```mermaid
 classDiagram
@@ -21,7 +21,6 @@ classDiagram
     }
     class Timetable {
         id
-        slots List~Slot~
     }
     class Slot {
         id
@@ -33,7 +32,6 @@ classDiagram
         sessionType
         classNumber
         weekPattern
-        dateExceptions
     }
     class Task {
         id

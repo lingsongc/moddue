@@ -1,6 +1,6 @@
 # Records and shared queries
 
-See [ADL](../ADL.md) for the domain and storage decisions.
+Rules and the legend are in [ADL-014](../ADL.md#adl-014).
 
 ```mermaid
 classDiagram

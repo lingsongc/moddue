@@ -7,8 +7,8 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [AppData](app-data.schema.json) | Complete collection across all handbooks; its `id` is the children's `appDataId`. |
 | [Handbook](handbook.schema.json) | One semester's academic context, institution and dates. |
 | [Module](module.schema.json) | One course enrolment within a handbook. |
-| [Timetable](timetable.schema.json) | A handbook's timetable, referencing its slots. |
-| [Slot](slot.schema.json) | Recurring class pattern: module, day, time, venue, weeks and exceptions. |
+| [Timetable](timetable.schema.json) | A handbook's timetable; slots reference it through timetableId. |
+| [Slot](slot.schema.json) | Recurring class pattern: module, day, time, venue and weeks. |
 | [Task](task.schema.json) | Completable work with an optional module and deadline. |
 | [Deadline](deadline.schema.json) | Due instant with its original timezone and entered date/time; embedded in a task. |
 | [Notebook](notebook.schema.json) | A module's note collection, or the general notebook. |
@@ -19,5 +19,6 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [AttachmentVersion](attachment-version.schema.json) | One immutable file version, including content reference, hash and size. |
 | [ContentLink](content-link.schema.json) | An additional connection between modules, tasks, notes or attachments. |
 | [Common](common.schema.json) | Reusable definitions for IDs, dates, times and timezones. |
+| [Sync contracts](sync-contracts.md) | Operations, edit order, field conflicts, deletion recovery, note updates and local sync tables. |
 
 Cross-record invariants and storage rules are in [ADL-014](../ADL.md#adl-014). Register schemas locally by `$id`; the identifiers are not download endpoints. Enable date/date-time format checking in the validator. Each JSON file retains its validation keywords and examples.

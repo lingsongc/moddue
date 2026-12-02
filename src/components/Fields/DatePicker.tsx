@@ -19,10 +19,11 @@ export type DatePickerProps = Omit<AriaDatePickerProps<DateValue>, 'children' | 
 type CalendarCursor = { x: number; y: number; width: number; height: number };
 export function DatePicker({ label, description, errorMessage, isRequired = true, ...props }: DatePickerProps) {
   const inputRef = useRef<HTMLDivElement>(null);
-  const { fieldRef, popoverStyle } = useFieldPopoverStyle();
+  const { fieldRef, onOpenChange, popoverStyle } = useFieldPopoverStyle();
 
   return (
-    <AriaDatePicker {...props} isRequired={isRequired} ref={fieldRef} granularity="day" className={styles.field}>
+    <AriaDatePicker {...props} isRequired={isRequired} ref={fieldRef} granularity="day" className={styles.field}
+      onOpenChange={isOpen => onOpenChange(isOpen, props.onOpenChange)}>
       {({ state }) => <>
         <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>
         <Group className={styles.control}>

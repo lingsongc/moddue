@@ -2,7 +2,7 @@
 
 Technical decisions for Moddue and the reasons behind them. Product behaviour is in [PRODUCT.md](PRODUCT.md); visual and interaction specifications are in [DESIGN.md](DESIGN.md). Record contracts are in [schemas](schemas/README.md) and [diagrams](diagrams/README.md).
 
-A selected technology is not necessarily installed yet. This checkout contains the browser UI, the schema contracts and the diagrams. It does not yet include Capacitor, SQLite, Drive, the notes editor, Gemini or a test runner.
+A selected technology is not necessarily installed yet. Installed today: the React UI shell and shared components, Capacitor for Android, SQLite storage with its tests, and the Google sign-in plugin. Not installed: Drive sync, the notes editor (Tiptap/Yjs) and the parsing service. The [architecture diagram](diagrams/architecture.md) shows how the layers fit together.
 
 ## Index
 
@@ -68,6 +68,12 @@ Date and time values use React Aria types with `@internationalized/date`.
 
 **Why:** Capacitor runs the same React/Vite web code inside a native shell. Native plugins (SQLite, Google sign-in) plug in through adapters, without a separate native UI codebase.
 
+**Details:**
+
+- The APK contains the web assets, so it starts offline and needs no dev server. Builds need Java 21 and Android SDK platform 36.
+- Native Google sign-in uses `@capgo/capacitor-social-login` 8.7.13, configured for Google only. `capacitor.config.ts` sets `loggingBehavior: 'none'` so OAuth responses are never copied into WebView logs.
+- Android Auto Backup is disabled. Reinstalling the app or moving to a new phone never restores an old database whose pending changes could conflict with the cloud.
+
 <a id="adl-006"></a>
 
 ## ADL-006: SQLite for local storage
@@ -83,9 +89,17 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Consequences:**
 
-- OPFS persistence requires the web app to be served cross-origin isolated (COOP/COEP headers).
+- OPFS persistence requires the web app to be served cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). The Vite dev and preview servers send these headers, and the web host must too.
+- If storage can't start, the app shows an error. It never falls back to in-memory storage, which would silently lose work.
 - The local database is the normal data source for screens. Do not keep a second mutable global copy of every record without a demonstrated need.
-- There is no existing user data, so no importer for earlier formats is needed. Every future schema change ships as a migration that preserves saved data and rejects unsupported newer schemas.
+- There is no existing user data, so no importer for earlier formats is needed. Every schema change ships as a migration that preserves saved data, rolls back on failure and rejects unsupported newer schemas.
+
+**Implementation:**
+
+- A thin wrapper (`src/data/sqlite`) runs parameterised queries and scoped transactions, and serialises connection use across awaits. No ORM.
+- On web, a write transaction starts with `BEGIN IMMEDIATE` and retries while another tab holds the write lock. On Android, opening a connection reconciles the plugin's connection registry and rolls back any leftover transaction before running migrations.
+- After a commit, repositories notify subscribers, and a BroadcastChannel tells other tabs to refresh. Messages carry only database and topic names, never record contents.
+- A failed save never notifies, and listener errors never undo a committed write.
 
 <a id="adl-007"></a>
 
@@ -113,9 +127,14 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Rules:**
 
+- Data lives in the hidden app-data folder (`drive.appdata` scope), so the app never reads the user's other Drive files. Sign-in also requests `openid` and `email`.
 - Each Google account has one active cloud dataset. Recovery snapshots are backups, not parallel workspaces.
-- Data is split across multiple Drive files, not one all-data JSON file. Splitting files alone does not make concurrent writes safe; validate the sync protocol before expanding features.
-- Keep accounts and their pending edits isolated. A failed or unauthorised request never means the cloud is empty.
+- Data is split across multiple Drive files, not one all-data JSON file ([sync contracts](schemas/sync-contracts.md#9-drive-publication-outline)). Splitting files alone does not make concurrent writes safe; validate the sync protocol before expanding features.
+- Keep accounts, their credentials and their pending edits isolated. A failed or unauthorised request never means the cloud is empty.
+- Remember the connected account across restarts. The app opens the local workspace without waiting for Google and does not ask for sign-in on every launch. Expired access pauses sync, not local use: pending work is kept and access is renewed when online, and the user is asked to reconnect only when they must act.
+- Never blindly retry a create after a timeout, because the write may have committed. Operations are deduplicated by ID instead.
+
+**Feasibility:** a spike (kept locally in `spikes/drive/`) proved the basic transport: Google sign-in, app-data upload/download, listing and Changes discovery with pagination. On Android it also covered revoked access and isolation between two accounts. It does not prove the sync protocol itself.
 
 <a id="adl-009"></a>
 
@@ -132,6 +151,10 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Why:** Students edit on several devices, often offline. These rules make sure no work is silently lost and that conflicts stay visible without interrupting the user.
 
+**Protocol:** devices exchange immutable, bounded change batches through Drive, with checkpoints as disposable caches. Edit order uses hybrid logical clocks, and each structured field is a multi-value register whose losing heads are kept as alternatives. Child records own their membership (for example `Slot.timetableId`), so no shared list is overwritten. Each note has its own Yjs document. The full design is in [sync contracts](schemas/sync-contracts.md).
+
+**Why this protocol:** immutable batches never overwrite each other, so concurrent uploads from several devices are safe without multi-file transactions, which Drive doesn't offer. Hybrid logical clocks give every device the same order even when device clocks disagree.
+
 <a id="adl-010"></a>
 
 ## ADL-010: Tiptap, Markdown and Yjs for notes
@@ -142,18 +165,37 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 - Tiptap gives an approachable visual editor, and its Markdown extension supports optional raw Markdown editing.
 - Yjs is a proven CRDT. Offline edits to the same note from several devices merge automatically instead of overwriting each other.
+- **Tiptap over Milkdown:** both were compared in a feasibility spike. Tiptap passed every round-trip, merge, security and keyboard check with less glue code. Its maths, checklist and image support come from existing extensions, and it drops raw HTML instead of storing it. Milkdown's bundle was about 20 kB gzip smaller, but it:
+  - needed custom maths and checkbox code;
+  - had a cross-device table-attribute bug that stopped documents from converging;
+  - turned "Costs $5 and $10" into an equation, which is fixable only at the parser level.
 
 **Constraints:**
 
-- Allow only formatting that survives the visual-to-Markdown round trip.
+- Allow only formatting that survives the visual-to-Markdown round trip. Markdown follows CommonMark with GFM tables and task lists, plus `$…$`/`$$…$$` maths.
 - Keep note history around conversions. Source mode must not discard edits merged from another device.
-- Note bodies are stored separately from note metadata ([ADL-014](#adl-014)).
+- Note bodies are stored separately from note metadata ([ADL-014](#adl-014)). Pasted images become attachments referenced as `attachment:<id>`, never inline base64.
+- History uses explicit revisions with Yjs garbage collection on: a revision is saved before a source-mode switch, before a restore, and at most hourly while editing.
+
+**Implementation notes from the spike:**
+
+- **Extensions:** `StarterKit` (with `underline: false` and `undoRedo: false`, because Yjs undo is used instead), `Markdown`, `TableKit` (`resizable: false`), `TaskList`, `TaskItem` (`nested: true`), `Image` (`allowBase64: false`, plus a node view that resolves attachment references), `BlockMath` with KaTeX, `FileHandler` and `Collaboration`.
+- **Yjs initial render:** the binding renders its first state on a timer, so edits made immediately after creating the editor can be overwritten.
+- **Inline maths:** replace `InlineMath`'s tokenizer with the Pandoc rule `/^\$(?![\s$])((?:\\\$|[^$])*?[^\s\\])\$(?![\d$])/`, so `$5 and $10` stays text.
+- **Escaping `$`:** when writing Markdown, escape a `$` as `\$` only where it would otherwise start or end maths. Round-trip tests must cover:
+  - `$x$` typed in the visual editor;
+  - `$10`, `$5 and $10` and `$5,$10`;
+  - `\$x\$` typed in Markdown;
+  - `$E = mc^2$` becoming an equation and back.
+- **Data URLs:** `allowBase64: false` covers only HTML paste. A small ProseMirror plugin must also strip `data:` images from pasted slices and from every transaction, which covers Markdown import.
+- **Source-mode merge candidate:** diff top-level blocks against the live document, apply each change as its own transaction, and use word-level replacements for plain paragraphs. Keep a recovery copy when a block also changed remotely. It passed five scenarios in the spike but is not yet selected.
+- **Android input:** Gboard checks passed in Chrome. Still to check in the app WebView: the typing line staying above the keyboard, real composition-language input, Samsung Keyboard and screen readers.
 
 <a id="adl-011"></a>
 
 ## ADL-011: Gemini for timetable parsing
 
-**Decision:** Use Gemini to parse timetable images. No developer API key is distributed in the app.
+**Decision:** Use Gemini to parse timetable images through a small protected server that holds the API key, validates requests and enforces size and rate limits. No developer key is distributed in the app. The server is independent of Drive sync and never stores user data.
 
 **Why:** Gemini's free tier covers the initial small scale (personal use and friends) at no cost.
 
@@ -162,6 +204,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 - Parsing works without Google sign-in, but requires internet access.
 - Show actionable quota and error states. Manual entry always remains available.
 - Treat model output as untrusted. Validate it, and let the user review and correct it before saving.
+- Parsing results are review drafts, separate from canonical records. Accepting a draft has a stable import ID, so retries never duplicate modules, slots or tasks.
 
 <a id="adl-012"></a>
 
@@ -205,7 +248,7 @@ The [JSON schemas](schemas/README.md) define the v1 record contracts; the [diagr
 
 - Every child record has `appDataId === AppData.id`. Reject duplicate record IDs, even on non-identical objects. IDs are opaque, generated offline and globally unique; module codes and names are editable labels.
 - A handbook is one semester. Each module belongs to one handbook; retaking a course creates a new module record. Switching handbooks changes the view and keeps older notes.
-- Each handbook has one timetable. Each slot belongs to one timetable, and its module belongs to that timetable's handbook. Slot membership changes go through the sync protocol, not whole-list last-write-wins.
+- Each handbook has one timetable. Each slot names its timetable through `timetableId`, and its module belongs to that timetable's handbook. The timetable stores no slot list, so slots added on different devices never overwrite each other.
 - `Task.moduleId: null` means intentionally unassigned (general inbox). A non-null ID that is temporarily unresolved during partial sync is a different state and must not be cleared.
 - Each module has one notebook. Each dataset has one general notebook (`moduleId: null`), which is outside handbook filtering. Folders and their notes belong to the same notebook; reject folder cycles. `Note.folderId: null` places a note at the notebook root. Each note owns one note document.
 - Each attachment has at least one local version, which may still be waiting to upload. Versions are immutable. Verify byte size and SHA-256 against the actual bytes. Re-importing an annotated PDF creates a new version.
@@ -222,14 +265,14 @@ The [JSON schemas](schemas/README.md) define the v1 record contracts; the [diagr
 - Slots store local times for any of the seven weekdays. There are no weekday, time-of-day or institution-specific restrictions.
 - A class that crosses midnight is stored as two slots: one ending at the end of its start day, and one starting at 00:00 on the next day.
 - Week patterns are all, odd, even or an explicit list of positive teaching-week numbers. `weekPattern: null` means unknown and needs review; it never silently means all weeks. Validate week numbers against the academic calendar.
-- A date exception cancels a class or overrides its time and/or location on one date, including scheduling it during a break. Allow at most one exception per slot and date. A location-only override keeps the normal times.
+- Breaks, reading/exam periods and single-day exceptions are academic-calendar rules that apply to every class. There are no per-class date cancellations or overrides.
 - Missing source details (venue, class type, group) stay `null`; never fabricate them.
 - Validate real dates, timezones and ordered ranges. Do not impose one institution's calendar rules globally.
 
 ### Content references
 
 - `contentRef` on note documents and attachment versions identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
-- Sync operations, field edit ordering, conflicts, tombstones, reset generations, checkpoints, parsing drafts, academic-calendar records and device caches are not in the v1 schemas. Define them before implementing those behaviours.
+- Sync operations, edit ordering, conflicts, tombstones and generations are designed in [sync contracts](schemas/sync-contracts.md) but have no JSON schemas yet. Parsing drafts, academic-calendar records and device caches have neither. Define them before implementing those behaviours.
 - An export/restore package needs referenced content and its own versioned manifest in addition to AppData.
 
 ### Queries
@@ -244,11 +287,16 @@ Association diagrams show domain relationships, not object pointers. The record/
 
 ## ADL-015: Testing
 
-**Decision:** Domain and storage tests use Node's built-in test runner with `tsx`. Shared transaction and repository tests use real Node SQLite; native and worker driver tests mock only their platform boundary.
+**Decision:** Domain and storage tests use Node's built-in test runner with `tsx` (`npm test`). Shared transaction and repository tests use real Node SQLite; native and worker driver tests mock only their platform boundary. `npm run typecheck` checks the tests too, because `tsx` doesn't check types.
 
 **Why:** Node's runner needs no extra framework. Running repositories against real SQLite catches transaction and migration bugs that mocks would hide.
 
-Keep pure domain/sync tests separate from rendering, browser and native checks. This checkout has no test script yet.
+- Keep pure domain/sync tests separate from rendering, browser and native checks.
+- Real browser storage is checked with `tests/taskRepository.browser.html`, including two tabs.
+- Android storage is checked with an instrumentation test and `tests/androidSqliteLifecycle.mjs`, which covers an offline force-stop and reboot. Both drive the UI, so they must be updated when the Add task form is connected to storage.
+- Full-storage checks use a deterministic SQLite size limit rather than filling the disk.
+- Never use uninstall or clearing app data as an upgrade or retention test.
+- No rendering-test framework is selected; add one only for a concrete need.
 
 <a id="adl-016"></a>
 
@@ -262,10 +310,11 @@ Keep pure domain/sync tests separate from rendering, browser and native checks. 
 
 ## Open decisions
 
-- **Web hosting:** which provider. It must serve COOP/COEP headers for SQLite OPFS.
-- **Gemini access:** how requests are made without shipping a key (proxy or serverless function, and where it runs).
-- **Production Google credentials:** OAuth flow and token storage on web and Android.
-- **Drive sync protocol:** file layout, reset/rebootstrap and validation approach.
+- **Web hosting:** which provider. It must serve COOP/COEP headers for SQLite OPFS and work with the Google sign-in flow.
+- **Parsing server:** where it runs (serverless function or small server), and how anonymous requests are admitted and rate-limited.
+- **Production Google credentials:** persistent sign-in and automatic renewal on web and Android. The browser token model used in the spike can't renew unattended; a server-assisted authorization-code flow is one candidate.
+- **Sync validation:** reset/rebootstrap with generations, and simulated multi-device convergence and replacement before building features on sync.
+- **Retention periods:** a proposal exists in [sync contracts §11](schemas/sync-contracts.md#11-retention).
 - **Note storage:** Yjs persistence and transport over Drive, how raw Markdown source mode merges with Yjs, and note recovery history.
 - **Retention:** recovery periods, restore, and sign-out/clearing behaviour.
 - **Export and restore:** package format, and attachment offline-content contracts.

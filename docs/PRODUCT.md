@@ -19,18 +19,22 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 - The whole app works locally without signing in. Connecting a Google account turns on Drive sync ([ADL-007](ADL.md#adl-007), [ADL-008](ADL.md#adl-008)).
 - Editing never waits for the network. Sync status and conflict warnings are shown unobtrusively.
-- Connecting a device that has local data to an account that already has cloud data offers three choices: merge, keep cloud, or keep local ([ADL-009](ADL.md#adl-009)).
+- Connecting a device that has local data to an account that already has cloud data offers three choices: merge, keep cloud, or keep local ([ADL-009](ADL.md#adl-009)). Before acting, it shows what will be added, matched or replaced. Likely matching semesters and modules are suggested, never merged silently, and a record missing on one side is never treated as deleted.
+- The connected account is remembered across restarts. The app opens without waiting for Google, and the user is asked to reconnect only when access can't be renewed automatically.
 
 ## Academic structure
 
 - A **handbook** is one semester. Each **module** is one course enrolment within a handbook. Retaking a course creates a new module.
 - Switching handbooks changes what is shown. Older modules and notes are kept.
 - Academic calendars are identified by institution, year, term and, where relevant, programme or education level. Breaks, reading/exam periods and individual exceptions are kept distinct.
-- The first online academic-calendar source is break information from official NUS calendars, where feasible. Manual corrections and an offline cache are kept. A full NUSMods import is not needed.
+- The first online academic-calendar source is break information from the [NUS Registrar calendars](https://www.nus.edu.sg/registrar/calendar), where feasible. They are published as documents, not an API. If automatic extraction isn't reliable, use a curated dataset derived from the official document. Keep the source URL, year, term and last verification date. A full NUSMods import is not needed.
+- Show the dates and their effect on the timetable before accepting them. Manual corrections are kept, refreshes never overwrite them silently, and a failed refresh keeps the last accepted data. Accepted data is cached offline.
 
 ## Tasks
 
-- A task has a title, a module (or **General**, the inbox for unassigned tasks), a type, an optional deadline and a status.
+- A task has a title, a module (or **General**, the inbox for unassigned tasks), a type, an optional deadline and a status. Capturing a task never requires setting up a module first.
+- Tasks can be created, edited, completed, reopened and deleted (recoverably). Opening a task shows its details with edit options.
+- Tasks sort by deadline or by module. There is no manual ordering.
 - **Types:** the master list is Assignment, Quiz, Exam, Tutorial, Homework, Admin and Event. Each education level offers a subset, and the list may grow. The Add task form currently shows the full list.
 - **Statuses:** Pending, Ongoing and Done (`pending`, `ongoing`, `done`). Ongoing can be turned off. While it is off, ongoing tasks appear under Pending and keep their stored status; turning it back on shows them under Ongoing again.
 - **Deadlines:** a task may have no deadline. If a time isn't given it defaults to 23:59. Deadlines are shown in the viewer's current timezone.
@@ -64,6 +68,8 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **Class types:** the starting list is Lab, Tutorial, Recitation, Lecture and Sectional. Each education level uses a subset.
 - Odd/even weeks, explicit week lists, weekends and late-night classes are supported. A class crossing midnight is split into two slots.
 - Never silently drop a class (including weekend classes) or invent missing details.
+- Breaks apply to every class. There are no per-class cancellations or overrides for single dates.
+- An imported timetable can be merged into the existing one or replace it. Confirming an import twice never duplicates classes.
 - The full timetable is reached through More apps.
 
 ## Notes
@@ -71,11 +77,16 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Each module has a notebook with nested folders, and there is one general notebook. Tags and backlinks can come later.
 - The editor supports visual editing and optional raw Markdown, including tables, code blocks, equations, images and checklists. Formatting is limited to what survives the Markdown round trip; advanced table formatting is left out at first ([ADL-010](ADL.md#adl-010)).
 - Notes edited on several devices merge automatically, with recovery history.
+- Notes can be read and edited on a phone, though long writing is mainly on desktop.
+- Pasted images become managed attachments.
+- Core search covers note titles, metadata and downloaded content by keyword.
 
 ## Files
 
 - File contents download on demand. Individual files or whole modules can be pinned for offline use.
-- PDFs are annotated in an external app and re-imported as a new version. Saving back from every external editor is not promised.
+- Files are separate from notes, and one file can link to several modules, tasks or notes without duplicating it. Files can be renamed, deleted, searched and filtered.
+- Replacing a file keeps the earlier version. Uploads show pending or failed states and can be retried; large uploads resume after interruption.
+- PDFs are annotated in an external app and re-imported as a new version, keeping the original. Saving back from every external editor is not promised. The browser uses download, edit and re-upload.
 
 ## Navigation
 
@@ -92,7 +103,21 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Widgets and items will be reorderable. Quick links reach the same destinations as More apps.
 - Home is one of the last features to be built. Until then, the Home page shows the shared component preview.
 
+## General usability
+
+- Light and dark themes, keyboard operation and screen-reader support.
+- Quick capture with sensible defaults; no mandatory setup for small tasks.
+- Skippable onboarding that can be revisited.
+- A recovery bin, export, storage usage and understandable error states.
+
 ## Future features
+
+- **Recurring assignments:** rules stored separately from occurrences, with stable occurrence keys so two offline devices never create duplicates. Edits can apply to one occurrence or to future ones, and completed occurrences are preserved. Occurrences are generated locally when the app opens.
+- **Reminders:** a separate capability from recurrence, needing per-platform validation.
+- **Internship tracking:** company, role, link, location, deadline, stage, applied date, next action and notes. Multiple interviews and actions per application, with linked résumé and cover-letter versions. Entry is manual at first.
+- **Syllabus parsing:** extract assessment components and weights for review, with source references. Never rescale totals that don't add up to 100%. Scores are stored separately from weights, and manual entry stays available.
+- **GPA and study tracking:** explicit grading schemes (including S/U), never assuming NUS rules elsewhere. A study timer and history that survive backgrounding, and the optional study city with sync-safe rewards.
+- **In-app PDF annotation.**
 
 - **Semantic search:** covers the user's own authored notes across modules and semesters. Attached PDFs, OCR and generated answers are not assumed to be included. Keep stable note IDs and a clean text-extraction boundary, without adding a vector service early.
 - **Campus shuttle buses:** NUS is the first candidate provider. Confirm API access before promising live arrivals. Never present cached estimates as live, and never sync arrival data through personal Drive storage.
@@ -104,3 +129,8 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Calendar day view presentation: a bottom drawer on phones and a dialog on web is preferred, pending review of the implementation.
 - Home header actions, spacing, layouts, resizing, layout sync and whether the widget order is final.
 - Swipe thresholds and feedback, taken from the chosen gesture implementation and tuned on device.
+- Task sort direction, tie-breaking and where undated tasks appear.
+- Whether the Ongoing setting syncs or is per device.
+- Supported file formats, maximum size, and in-app preview versus opening externally.
+- Home editing controls, and whether layout syncs or is per device.
+- Internship stages (fixed or custom), syllabus input formats, and recurrence patterns.

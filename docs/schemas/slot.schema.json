@@ -14,6 +14,9 @@
     "appDataId": {
       "$ref": "common.schema.json#/$defs/id"
     },
+    "timetableId": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
     "moduleId": {
       "$ref": "common.schema.json#/$defs/id"
     },
@@ -115,88 +118,13 @@
           "type": "null"
         }
       ]
-    },
-    "dateExceptions": {
-      "type": "array",
-      "items": {
-        "oneOf": [
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "date": {
-                "$ref": "common.schema.json#/$defs/date"
-              },
-              "kind": {
-                "const": "cancelled"
-              }
-            },
-            "required": [
-              "date",
-              "kind"
-            ]
-          },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "date": {
-                "$ref": "common.schema.json#/$defs/date"
-              },
-              "kind": {
-                "const": "override"
-              },
-              "startTime": {
-                "$ref": "common.schema.json#/$defs/localTime"
-              },
-              "endTime": {
-                "$ref": "common.schema.json#/$defs/localTime"
-              },
-              "location": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "date",
-              "kind"
-            ],
-            "anyOf": [
-              {
-                "required": [
-                  "startTime"
-                ]
-              },
-              {
-                "required": [
-                  "location"
-                ]
-              }
-            ],
-            "dependentRequired": {
-              "startTime": [
-                "endTime"
-              ],
-              "endTime": [
-                "startTime"
-              ]
-            }
-          }
-        ]
-      },
-      "uniqueItems": true
     }
   },
   "required": [
     "schemaVersion",
     "id",
     "appDataId",
+    "timetableId",
     "moduleId",
     "weekday",
     "startTime",
@@ -205,14 +133,14 @@
     "location",
     "sessionType",
     "classNumber",
-    "weekPattern",
-    "dateExceptions"
+    "weekPattern"
   ],
   "examples": [
     {
       "schemaVersion": 1,
       "id": "slot-1",
       "appDataId": "app-data-1",
+      "timetableId": "timetable-1",
       "moduleId": "module-1",
       "weekday": "SAT",
       "startTime": "10:00",
@@ -223,8 +151,7 @@
       "classNumber": "1",
       "weekPattern": {
         "kind": "odd"
-      },
-      "dateExceptions": []
+      }
     }
   ]
 }

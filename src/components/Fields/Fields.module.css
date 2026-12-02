@@ -88,7 +88,7 @@
   .iconButton { transition: scale 100ms ease-out; }
   .wheelValue { transition: color 160ms ease, scale 100ms ease-out; }
   .iconButton[data-pressed]:not([data-disabled]),
-  .wheelValue[data-pressed]:not([data-disabled]) { scale: .95; }
+  .wheelValue:active { scale: .95; }
 }
 
 @keyframes popoverEnter {

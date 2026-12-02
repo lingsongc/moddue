@@ -1,0 +1,19 @@
+import type { CapacitorConfig } from '@capacitor/cli';
+
+const driveSpike = process.env.MODDUE_DRIVE_SPIKE === '1';
+
+const config: CapacitorConfig = {
+  appId: 'com.moddue.app',
+  appName: 'Moddue',
+  webDir: driveSpike ? 'spikes/drive/dist' : 'dist',
+  // OAuth bridge responses contain credentials; do not mirror them into WebView logs.
+  loggingBehavior: 'none',
+  plugins: {
+    SocialLogin: {
+      providers: { google: true, facebook: false, apple: false, twitter: false },
+      logLevel: 0,
+    },
+  },
+};
+
+export default config;

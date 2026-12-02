@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLite task repository browser checks</title>
+<h1>SQLite task repository browser checks</h1>
+<button id="run">Run browser storage checks</button>
+<p id="tab-status" role="status" hidden></p>
+<button id="save-tab-task" hidden>Save this tab’s task</button>
+<ol id="results" aria-live="polite"></ol>
+<script type="module">
+import { createDatabase } from '/src/data/sqlite/sqlWrapper.ts';
+import { openDatabase } from '/src/data/sqlite/openDatabase.ts';
+import { openWebDriver } from '/src/data/sqlite/drivers/webDriver.ts';
+import { migrateDatabase } from '/src/data/sqlite/migrations.ts';
+import { createTaskRepository } from '/src/features/tasks/data-access/taskRepository.ts';
+
+// Every test database name starts with this prefix so a run can remove them from OPFS afterwards.
+const testPrefix = 'check-';
+const results = document.querySelector('#results');
+const run = document.querySelector('#run');
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+const randomName = prefix => `${testPrefix}${prefix}-${crypto.randomUUID()}`;
+const task = (id, title = 'Write tutorial answers') => ({ id, title, createdAt: '2026-11-21T00:00:00.000Z' });
+
+async function databaseRows(name, sql, params = []) {
+  const database = await openDatabase(name);
+  try { return await database.query(sql, params); }
+  finally { await database.close(); }
+}
+
+// Removes test database files (and their journals) left in OPFS. Files still open in another tab stay.
+async function removeTestDatabases() {
+  if (typeof navigator.storage?.getDirectory !== 'function') return 0;
+  const root = await navigator.storage.getDirectory();
+  let kept = 0;
+  for await (const name of root.keys()) {
+    if (!name.startsWith(testPrefix)) continue;
+    try { await root.removeEntry(name); } catch { kept += 1; }
+  }
+  return kept;
+}
+
+function addCase(label, operation) {
+  cases.push([label, operation]);
+}
+
+const cases = [];
+addCase('SQLite save and exact payload survive worker close and reopen', async () => {
+  const name = randomName('task-reopen');
+  const repository = createTaskRepository(name);
+  assert(await repository.save(task('persisted', '  Keep this title  ')) === 1, 'save should return committed count');
+  await repository.close();
+  const reopened = createTaskRepository(name);
+  try { assert(await reopened.count() === 1, 'reopened worker should read task'); }
+  finally { await reopened.close(); }
+  const rows = await databaseRows(name, 'SELECT id, title, created_at FROM tasks');
+  const operations = await databaseRows(name, 'SELECT id, type, task_json FROM pending_operations');
+  assert(rows.length === 1 && rows[0].title === 'Keep this title', 'persist trimmed task data');
+  assert(operations.length === 1 && JSON.parse(operations[0].task_json).id === rows[0].id, 'persist matching outbox data');
+});
+
+addCase('SQLite rollback leaves no task and a retry commits both rows', async () => {
+  const name = randomName('task-rollback');
+  const database = await openDatabase(name);
+  const repository = createTaskRepository(name, { openDatabase: async () => database });
+  try {
+    await database.execute("CREATE TRIGGER reject_pending BEFORE INSERT ON pending_operations BEGIN SELECT RAISE(ABORT, 'injected full storage'); END");
+    let rejected = false;
+    try { await repository.save(task('retry')); } catch { rejected = true; }
+    assert(rejected, 'outbox failure should reject');
+    assert((await database.query('SELECT id FROM tasks')).length === 0, 'failed outbox insert must roll task back');
+    await database.execute('DROP TRIGGER reject_pending');
+    assert(await repository.save(task('retry')) === 1, 'retry after rollback should succeed');
+    assert((await database.query('SELECT id FROM pending_operations')).length === 1, 'retry has one outbox row');
+  } finally { await repository.close(); }
+});
+
+addCase('concurrent browser saves keep both SQLite records', async () => {
+  const name = randomName('task-concurrent');
+  const repository = createTaskRepository(name);
+  try {
+    await Promise.all([repository.save(task('first')), repository.save(task('second'))]);
+    assert(await repository.count() === 2, 'both task writes should survive');
+  } finally { await repository.close(); }
+  assert((await databaseRows(name, 'SELECT id FROM pending_operations')).length === 2, 'both queued writes should survive');
+});
+
+addCase('worker migration failure rolls back schema and version', async () => {
+  const driver = await openWebDriver(randomName('migration-failure'));
+  const database = createDatabase(driver);
+  try {
+    let rejected = false;
+    try {
+      await migrateDatabase(database, [{ version: 1, statements: ['CREATE TABLE should_rollback (id TEXT)', 'THIS IS NOT SQL'] }]);
+    } catch { rejected = true; }
+    assert(rejected, 'broken migration should reject');
+    assert((await database.query('PRAGMA user_version'))[0].user_version === 0, 'schema version should remain unchanged');
+    assert((await database.query("SELECT name FROM sqlite_master WHERE name = 'should_rollback'")).length === 0, 'partial schema should roll back');
+  } finally { await database.close(); }
+});
+
+addCase('full SQLite rejects a large task without a partial task/outbox', async () => {
+  const name = randomName('task-full');
+  const database = await openDatabase(name);
+  const repository = createTaskRepository(name, { openDatabase: async () => database });
+  try {
+    const pageCount = (await database.query('PRAGMA page_count'))[0].page_count;
+    assert(Number.isSafeInteger(pageCount) && pageCount > 0, 'read valid SQLite page count');
+    await database.execute(`PRAGMA max_page_count = ${pageCount}`);
+    let rejected = false;
+    try { await repository.save(task('too-large', 'x'.repeat(250_000))); } catch { rejected = true; }
+    assert(rejected, 'page limit should reject large task');
+    await repository.close();
+    const reopened = await openDatabase(name);
+    const retryRepository = createTaskRepository(name, { openDatabase: async () => reopened });
+    try {
+      assert((await reopened.query('SELECT id FROM tasks')).length === 0, 'failed large task must roll back');
+      assert((await reopened.query('SELECT id FROM pending_operations')).length === 0, 'failed large outbox must roll back');
+      await reopened.execute('PRAGMA max_page_count = 1073741823');
+      assert(await retryRepository.save(task('after-full-reopen', 'Retry after reopening')) === 1, 'fresh connection should accept a later task');
+    } finally { await retryRepository.close(); }
+  } finally { await repository.close(); }
+});
+
+addCase('OPFS support is explicit and unavailable browsers do not fall back', async () => {
+  const hasOpfs = typeof navigator.storage?.getDirectory === 'function';
+  let opened = false;
+  try {
+    const driver = await openWebDriver(randomName('opfs-availability'));
+    opened = true;
+    await driver.close();
+  } catch {
+    assert(!hasOpfs, 'a supported OPFS context should initialize SQLite');
+  }
+  if (!hasOpfs) assert(!opened, 'unsupported OPFS must not return an in-memory driver');
+});
+
+run.onclick = async () => {
+  run.disabled = true;
+  results.replaceChildren();
+  for (const [label, operation] of cases) {
+    const row = document.createElement('li');
+    try { await operation(); row.textContent = 'PASS: ' + label; }
+    catch (error) { row.textContent = 'FAIL: ' + label + ' — ' + error.message; }
+    results.append(row);
+  }
+  const cleanup = document.createElement('li');
+  try {
+    const kept = await removeTestDatabases();
+    cleanup.textContent = kept === 0
+      ? 'Cleanup: test databases removed.'
+      : `Cleanup: ${kept} test database files are still open (close other check tabs and run again).`;
+  } catch (error) { cleanup.textContent = 'Cleanup failed — ' + error.message; }
+  results.append(cleanup);
+  run.disabled = false;
+};
+
+const params = new URLSearchParams(location.search);
+const tabToken = params.get('two-tab');
+const tabRole = params.get('role');
+if (tabToken && (tabRole === 'a' || tabRole === 'b')) {
+  run.hidden = true;
+  const status = document.querySelector('#tab-status');
+  const save = document.querySelector('#save-tab-task');
+  status.hidden = false;
+  save.hidden = false;
+  const safeToken = tabToken.replace(/[^A-Za-z0-9_-]/g, '-');
+  const databaseName = `${testPrefix}two-tab-${safeToken}`;
+  const control = new BroadcastChannel(`moddue-test:${safeToken}`);
+  const repository = createTaskRepository(databaseName);
+  const refresh = async () => {
+    const count = await repository.count();
+    status.textContent = `${tabRole}: ${count} tasks visible`;
+    control.postMessage({ type: 'count', role: tabRole, count });
+  };
+  repository.subscribe(() => { void refresh(); });
+  control.onmessage = event => {
+    if (event.data?.type === 'ready' && event.data.role !== tabRole) status.textContent = `${tabRole}: peer connected`;
+    if (event.data?.type === 'count' && event.data.role !== tabRole) status.textContent = `${tabRole}: peer reports ${event.data.count} tasks`;
+  };
+  save.onclick = async () => {
+    save.disabled = true;
+    try {
+      await repository.save(task(`tab-${safeToken}-${tabRole}`, `Task from tab ${tabRole}`));
+      await refresh();
+    } catch (error) { status.textContent = `${tabRole}: save failed — ${error.message}`; }
+    finally { save.disabled = false; }
+  };
+  control.postMessage({ type: 'ready', role: tabRole });
+  void refresh();
+  window.addEventListener('pagehide', () => { control.close(); void repository.close(); }, { once: true });
+}
+</script>
+</html>
