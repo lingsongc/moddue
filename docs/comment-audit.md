@@ -1,5 +1,7 @@
 # Comment and documentation audit — 1 December 2026
 
+For current icon usage, see [the icon decision](ADL.md#icon-pack-and-personalised-assets).
+
 ## Decision consolidation
 
 Created [ADL.md](ADL.md) with 49 numbered records covering product scope, technology selections, sync/recovery, domain models, UI decisions, schema annotations, implementation rationale and historical review outcomes. Original documentation locations now link to it. Accepted, provisional, historical and prototype decisions are distinguished.
@@ -87,8 +89,8 @@ Removed 89 comment lines/blocks across 39 source/prototype files. Redundant file
 
 ### src/components/Icon.tsx
 
-- Shared Tabler icon defaults; callers can override size, stroke and SVG attributes.
-- Renders a Tabler icon with the agreed Moddue size and stroke.
+- Shared icon defaults; callers can override size, stroke and SVG attributes.
+- Renders an icon with the agreed Moddue size and stroke.
 
 ### src/components/InlineNotice/InlineNotice.module.css
 
@@ -128,7 +130,7 @@ Removed 89 comment lines/blocks across 39 source/prototype files. Redundant file
 
 ### src/components/StatusBadge/StatusBadge.tsx
 
-- Shared non-interactive status label with a tone-matched Tabler icon.
+- Shared non-interactive status label with a tone-matched icon.
 - Compact, non-interactive status label. Its visible text carries the status meaning.
 
 ### src/components/Switch/Switch.module.css
@@ -245,7 +247,7 @@ Moved 20 description/$comment annotations from 15 schema files into the ADL. Val
 
 ## Scope
 
-Reviewed all tracked project text files, ignored AGENTS.md, authored Drive/navigation spike sources and .kiro SQLite review documentation. Excluded dependency/build output, Git internals, IDE settings, credentials, lockfile package metadata and historical tool execution JSON from comment rewriting. Retained the two Tabler MIT attribution comments in ignored navigation references and all generated/template Android ignore-file explanations. Ignored local-file changes do not travel with tracked changes.
+Reviewed all tracked project text files, ignored AGENTS.md, authored Drive/navigation spike sources and .kiro SQLite review documentation. Excluded dependency/build output, Git internals, IDE settings, credentials, lockfile package metadata and historical tool execution JSON from comment rewriting. Retained licence attribution comments in ignored navigation references and all generated/template Android ignore-file explanations. Ignored local-file changes do not travel with tracked changes.
 
 ## Verification
 

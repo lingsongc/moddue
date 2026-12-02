@@ -1,17 +1,17 @@
 import { useState, type ReactNode, type Ref } from 'react';
 import { Tooltip, TooltipTrigger } from 'react-aria-components';
-import { IconApps, IconCalendar, IconHome, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconNotebook, IconPlus } from '@tabler/icons-react';
+import { PanelLeftClose, PanelLeftOpen, Plus } from '@keyline-icons/react';
 import { Button } from '../../components/Button/Button';
-import { Icon } from '../../components/Icon';
+import { Icon, type CustomIcon } from '../../components/Icon';
 import styles from './SidebarNavigation.module.css';
 
 type SidebarNavigationProps = { onAddTask(): void; onHome(): void; addTaskRef?: Ref<HTMLButtonElement> };
 
-const destinations = [
-  { label: 'Home', icon: IconHome },
-  { label: 'Calendar', icon: IconCalendar },
-  { label: 'Notes', icon: IconNotebook },
-  { label: 'More apps', icon: IconApps },
+const destinations: { label: string; icon: CustomIcon }[] = [
+  { label: 'Home', icon: 'home' },
+  { label: 'Calendar', icon: 'calendar' },
+  { label: 'Notes', icon: 'notebook' },
+  { label: 'More apps', icon: 'grid-squares' },
 ];
 
 export function SidebarNavigation({ onAddTask, onHome, addTaskRef }: SidebarNavigationProps) {
@@ -31,12 +31,12 @@ export function SidebarNavigation({ onAddTask, onHome, addTaskRef }: SidebarNavi
         {withTooltip('Expand sidebar', <Button variant="icon" iconSize={20} aria-label={compressed ? 'Expand sidebar' : 'Compress sidebar'}
           aria-expanded={!compressed} aria-controls="sidebar-navigation" className={styles.toggle}
           onPress={() => setCompressed(value => !value)}>
-          <Icon icon={compressed ? IconLayoutSidebarLeftExpand : IconLayoutSidebarLeftCollapse} />
+          <Icon icon={compressed ? PanelLeftOpen : PanelLeftClose} />
         </Button>)}
       </header>
       <div className={styles.actions}>
         {withTooltip('Add task', <Button variant={compressed ? 'icon' : 'primary'} iconSize={20}
-          ref={addTaskRef} aria-label="Add task" icon={<Icon icon={IconPlus} />} className={styles.action} onPress={onAddTask}>
+          ref={addTaskRef} aria-label="Add task" icon={<Icon icon={Plus} />} className={styles.action} onPress={onAddTask}>
           {!compressed && 'Add task'}
         </Button>)}
       </div>
@@ -44,7 +44,7 @@ export function SidebarNavigation({ onAddTask, onHome, addTaskRef }: SidebarNavi
         {destinations.map(({ label, icon }, index) => <div key={label} className={styles.item}>
           {withTooltip(index === 0 ? label : `${label} — coming soon`, <Button
             variant={compressed ? 'icon' : 'text'} iconSize={20} aria-label={label} aria-current={index === 0 ? 'page' : undefined}
-            aria-disabled={index !== 0 || undefined} icon={<Icon icon={icon} />}
+            aria-disabled={index !== 0 || undefined} icon={<Icon icon={icon} filled={index === 0} />}
             onPress={index === 0 ? onHome : undefined} className={styles.destination}>
             {!compressed && label}
           </Button>)}

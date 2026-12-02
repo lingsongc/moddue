@@ -1,16 +1,16 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
-import { IconApps, IconCalendar, IconHome, IconNotebook, IconPlus, IconX } from '@tabler/icons-react';
-import { Icon } from '../../components/Icon';
+import { Plus, X } from '@keyline-icons/react';
+import { Icon, type CustomIcon } from '../../components/Icon';
 import styles from './BottomNavigation.module.css';
 
 type BottomNavigationProps = { onAddTask: () => void; onCancelTask?: () => void };
 
-const destinations = [
-  { label: 'Home', icon: IconHome },
-  { label: 'Calendar', icon: IconCalendar },
-  { label: 'Notes', icon: IconNotebook },
-  { label: 'More', icon: IconApps },
+const destinations: { label: string; icon: CustomIcon }[] = [
+  { label: 'Home', icon: 'home' },
+  { label: 'Calendar', icon: 'calendar' },
+  { label: 'Notes', icon: 'notebook' },
+  { label: 'More', icon: 'grid-squares' },
 ];
 
 export function BottomNavigation({ onAddTask, onCancelTask }: BottomNavigationProps) {
@@ -39,7 +39,7 @@ export function BottomNavigation({ onAddTask, onCancelTask }: BottomNavigationPr
         </Button>)}
         <Button className={styles.addTask} aria-label={onCancelTask ? 'Cancel task' : 'Add task'}
           type="button" onPress={onCancelTask ?? onAddTask}>
-          <span><Icon icon={onCancelTask ? IconX : IconPlus} size={24} aria-hidden="true" /></span>
+          <span><Icon icon={onCancelTask ? X : Plus} size={24} aria-hidden="true" /></span>
         </Button>
       </div>
     </nav>

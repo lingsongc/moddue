@@ -5,7 +5,7 @@ import {
   CalendarGridHeader, CalendarHeaderCell, CalendarGridBody, CalendarCell,
   type DatePickerProps as AriaDatePickerProps, type DateValue,
 } from 'react-aria-components';
-import { IconCalendar, IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react';
+import { ChevronLeft, ChevronRight, X } from '@keyline-icons/react';
 import { Icon } from '../Icon';
 import { useFieldPopoverStyle } from './useFieldPopoverStyle';
 import { FieldSupport } from './FieldSupport';
@@ -34,11 +34,11 @@ export function DatePicker({ label, description, errorMessage, isRequired = true
               state.setValue(null);
               inputRef.current?.querySelector<HTMLElement>('[role="spinbutton"]')?.focus();
             }}>
-              <Icon size={20} icon={IconX} aria-hidden="true" />
+              <Icon size={20} icon={X} aria-hidden="true" />
             </Button>
           )}
           <Button className={styles.iconButton} aria-label={`Choose ${label}`}>
-            <Icon size={20} icon={IconCalendar} aria-hidden="true" />
+            <Icon size={20} icon="calendar" aria-hidden="true" />
           </Button>
         </Group>
         <FieldSupport description={description} errorMessage={errorMessage} />
@@ -64,9 +64,9 @@ function PickerCalendar() {
     }}>
       <Calendar>
       <header className={styles.calendarHeader}>
-        <Button slot="previous" className={styles.iconButton} aria-label="Previous month"><Icon size={20} icon={IconChevronLeft} aria-hidden="true" /></Button>
+        <Button slot="previous" className={styles.iconButton} aria-label="Previous month"><Icon size={20} icon={ChevronLeft} aria-hidden="true" /></Button>
         <Heading className={styles.calendarHeading} />
-        <Button slot="next" className={styles.iconButton} aria-label="Next month"><Icon size={20} icon={IconChevronRight} aria-hidden="true" /></Button>
+        <Button slot="next" className={styles.iconButton} aria-label="Next month"><Icon size={20} icon={ChevronRight} aria-hidden="true" /></Button>
       </header>
       <CalendarGrid className={styles.calendarGrid}>
         <CalendarGridHeader>{day => <CalendarHeaderCell className={styles.weekday}>{day}</CalendarHeaderCell>}</CalendarGridHeader>

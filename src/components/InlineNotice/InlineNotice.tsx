@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import {
-  IconAlertTriangle,
-  IconCircle,
-  IconCircleCheck,
-  IconCircleX,
-  IconInfoCircle,
-} from '@tabler/icons-react';
+  TriangleAlert,
+  Circle,
+  CircleCheck,
+  CircleX,
+  Info,
+} from '@keyline-icons/react';
 import { Icon } from '../Icon';
 import type { StatusTone } from '../StatusBadge/StatusBadge';
 import styles from './InlineNotice.module.css';
@@ -20,11 +20,11 @@ export type InlineNoticeProps = {
 };
 
 const toneIcons = {
-  neutral: IconCircle,
-  info: IconInfoCircle,
-  success: IconCircleCheck,
-  warning: IconAlertTriangle,
-  error: IconCircleX,
+  neutral: Circle,
+  info: Info,
+  success: CircleCheck,
+  warning: TriangleAlert,
+  error: CircleX,
 };
 export function InlineNotice({
   children, title, action, icon, tone = 'info', announcement = 'off',
@@ -41,7 +41,7 @@ export function InlineNotice({
   return (
     <div className={styles.notice} data-tone={tone} {...announcementProps}>
       <span className={styles.icon} aria-hidden="true">
-        {icon ?? <Icon icon={ToneIcon} size={20} stroke={2} />}
+        {icon ?? <Icon icon={ToneIcon} size={20} strokeWidth={2} />}
       </span>
       <div className={styles.content}>
         {title && <div className={styles.title}>{title}</div>}

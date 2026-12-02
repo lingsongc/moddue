@@ -5,7 +5,7 @@ import {
   DialogTrigger, Popover, Dialog,
   type TimeFieldProps, type TimeValue,
 } from 'react-aria-components';
-import { IconClock, IconX } from '@tabler/icons-react';
+import { Clock, X } from '@keyline-icons/react';
 import { Icon } from '../Icon';
 import { useFieldPopoverStyle } from './useFieldPopoverStyle';
 import { FieldSupport } from './FieldSupport';
@@ -39,12 +39,12 @@ export function TimePicker({ label, value, description, errorMessage, isRequired
             props.onChange?.(null);
             inputRef.current?.querySelector<HTMLElement>('[role="spinbutton"]')?.focus();
           }}>
-            <Icon size={20} icon={IconX} aria-hidden="true" />
+            <Icon size={20} icon={X} aria-hidden="true" />
           </Button>
         )}
         <DialogTrigger isOpen={open} onOpenChange={setOpen}>
           <Button className={styles.iconButton} aria-label={`Choose ${label}`} isDisabled={props.isDisabled || props.isReadOnly}>
-            <Icon size={20} icon={IconClock} aria-hidden="true" />
+            <Icon size={20} icon={Clock} aria-hidden="true" />
           </Button>
           <Popover className={styles.popover} style={popoverStyle} placement="bottom end">
             <Dialog className={styles.dialog} aria-label={`Choose ${label}`}>

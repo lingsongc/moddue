@@ -2,7 +2,7 @@ import {
   Select, Label, Button, SelectValue, Popover, ListBox, ListBoxItem,
   type SelectProps,
 } from 'react-aria-components';
-import { IconChevronDown, IconCheck } from '@tabler/icons-react';
+import { ChevronDown, Check } from '@keyline-icons/react';
 import { Icon } from '../Icon';
 import { useFieldPopoverStyle } from './useFieldPopoverStyle';
 import { FieldSupport } from './FieldSupport';
@@ -23,14 +23,14 @@ export function Selector({ label, options, description, errorMessage, isRequired
       <Label className={styles.label}>{label}{!isRequired && ' (optional)'}</Label>
       <Button className={`${styles.control} ${styles.selectTrigger}`}>
         <SelectValue className={styles.selectValue} />
-        <Icon size={20} icon={IconChevronDown} className={styles.selectArrow} aria-hidden="true" />
+        <Icon size={20} icon={ChevronDown} className={styles.selectArrow} aria-hidden="true" />
       </Button>
       <FieldSupport description={description} errorMessage={errorMessage} />
       <Popover className={`${styles.popover} ${styles.selectPopover}`} style={popoverStyle} placement="bottom start">
         <ListBox className={styles.list} items={options} aria-label={label}>
           {option => (
             <ListBoxItem id={option.id} textValue={option.label} isDisabled={option.isDisabled} className={styles.option}>
-              {({ isSelected }) => <><span>{option.label}</span>{isSelected && <Icon size={20} icon={IconCheck} aria-hidden="true" />}</>}
+              {({ isSelected }) => <><span>{option.label}</span>{isSelected && <Icon size={20} icon={Check} aria-hidden="true" />}</>}
             </ListBoxItem>
           )}
         </ListBox>

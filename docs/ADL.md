@@ -187,7 +187,7 @@ Task types are **Assignments, Quiz, Exam, Tutorial, Homework, Admin, Event**. Cl
 
 Below 768px use Home, Calendar, Add task, Notes and More (the More apps destination). The four destination controls are disabled/outlined in this increment. Only the centre action opens #/add-task from Home.
 
-The bar body is 64px plus safe-area inset with 24px top outer radii. Its 52px square has 19.5px radius and rotates 45 degrees with an upright icon; left/right tips meet the bar top. The cutout offsets the rounded diamond by 8px with 4px top-join fillets and a transparent gap. Semicircle and narrower-gap experiments were rejected. Use Tabler home/calendar/plus/notebook/apps at 24px and 2px strokes, 11px destination labels, and no visible centre label.
+The bar body is 64px plus safe-area inset with 24px top outer radii. Its 52px square has 19.5px radius and rotates 45 degrees with an upright icon; left/right tips meet the bar top. The cutout offsets the rounded diamond by 8px with 4px top-join fillets and a transparent gap. Semicircle and narrower-gap experiments were rejected. Use personalised home/calendar/notebook/grid-squares SVGs from `public/icons` and Keyline plus/cancel icons at 24px. Keyline strokes default to 2px. Destination labels are 11px; the centre button has no visible label. See [icon usage](#icon-pack-and-personalised-assets).
 
 On Add task, the centre becomes ×, accessible name “Cancel task”, and cancels/discards the draft. Submit with the sentence-case “Add task” button at the bottom of the form. Browser Back discards the draft; reopening starts fresh. The earlier accept tick, top-left Cancel and above-navbar Cancel trial are superseded.
 
@@ -248,7 +248,7 @@ The removed field preview used height 52px with a 48–64px slider and font 16px
 **Source:** docs/DESIGN.md. Consolidated sources: src/components/Dialog/Dialog.module.css; src/components/Dialog/Dialog.tsx; src/components/InlineNotice/InlineNotice.module.css; src/components/Loading/ProgressBar.tsx; src/components/Tabs/Tabs.module.css; src/components/Tabs/Tabs.tsx.
 
 - Dialogs: centred, 400px small/720px large maximum widths, 24px padding/radius, bounded scrolling and visible Close. The React Aria modal boundary matches the visible surface so backdrop dismissal works beside and above it. Footers may contain grouping wrappers/help text; expanded hit areas belong only to actual shared action buttons. This provisional shared example does not settle the calendar's mobile presentation. Dirty dismissal stays with the owner.
-- Action menu: 8px popup padding, 16px outer radius, 8px inner radius, at least 48px option rows. User refinement: use compact, vertically centred dots; replace the former Unicode ellipsis with Tabler IconDots through the shared Icon component.
+- Action menu: 8px popup padding, 16px outer radius, 8px inner radius, at least 48px option rows. User refinement: use compact, vertically centred dots; use Keyline MoreHorizontal through the shared Icon component.
 - Tabs: use one segmented treatment for all tabs; remove the underline treatment and its preview. User requested a more visible active background; primary fill with white text is the current review choice. The visible tab box is now 40px high with 15px radius (height × 3/8), with reserved, non-overlapping targets at least 48px high/wide. Missing selection falls back to the first enabled item; owners reconcile controlled selection.
 - Status badges: user requested coloured backgrounds instead of outlines and the same rounded-corner rule (3/8 of nominal height), with icons equally inset from the top, left and bottom. Current review dimensions are 32px nominal height, 12px radius, 16px icon, 2px transparent border, 6px top/bottom/left padding and 10px right padding, with 16px text line height. This places the icon 8px from the top/left/bottom at default single-line height. Semantic backgrounds use the existing tone background tokens; neutral uses the border colour as a fill with main-text foreground. Notices retain their separate plain icon/body/action layout.
 
@@ -395,7 +395,34 @@ Custom light fills may need an explicit dark `onColor` to maintain contrast.
 
 The visible 40px height and 3/8 radius are independent of the expanded app hit area required by [ADL-007](#adl-007). Every button variant, including icon-only and dialog Close, uses this height-derived radius; circular buttons are superseded.
 
-Use the shared `Icon` component from `src/components/Icon.tsx` for Tabler icons, including button icons: `<Button icon={<Icon icon={IconPlus} />}>Add</Button>`. It defaults to size 16 and stroke 2; pass `size` or `stroke` explicitly to override. Button icons remain optional and support left/right placement. Raw third-party icon elements retain their own defaults.
+### Icon pack and personalised assets
+
+**Accepted 2 December 2026:** Keyline is the main icon pack, using `@keyline-icons/react` 3.3.0. The [official React integration](https://keylineicons.com/install) documents the pack; the application continues to use React Aria directly, without introducing shadcn/ui.
+
+Render icons through `src/components/Icon.tsx`. Its defaults are 16px and `strokeWidth={2}`. Override `size` or `strokeWidth` as needed. Button `iconSize` still controls its icon slot (20px in the sidebar); mobile navigation uses 24px and field icons use 20px. Button icons remain optional and support left/right placement.
+
+```tsx
+import { Plus } from '@keyline-icons/react';
+import { Icon } from './components/Icon';
+import { Button } from './components/Button/Button';
+
+<Button icon={<Icon icon={Plus} />}>Add task</Button>
+<Icon icon="calendar" size={20} aria-hidden="true" />
+<Icon icon="home" filled size={20} aria-hidden="true" />
+```
+
+Personalised SVGs take precedence wherever the following icons are used. Pass their string key to `Icon`; `filled` selects the corresponding `-fill.svg` asset.
+
+| Usage | Icon key | Outlined asset | Filled asset |
+|---|---|---|---|
+| Home | `home` | `public/icons/home.svg` | `public/icons/home-fill.svg` |
+| Calendar / date picker | `calendar` | `public/icons/calendar.svg` | `public/icons/calendar-fill.svg` |
+| Notes | `notebook` | `public/icons/notebook.svg` | `public/icons/notebook-fill.svg` |
+| More apps | `grid-squares` | `public/icons/grid-squares.svg` | `public/icons/grid-squares-fill.svg` |
+
+The active sidebar Home icon uses its filled variant; other current navigation icons and the date-picker trigger use outlined assets. Other controls use Keyline's default stroke entry point, including Plus, X, ChevronDown/Left/Right, Check, Clock, PanelLeftOpen/Close, MoreHorizontal and status icons.
+
+Custom SVGs remain unchanged in `public/icons`. Alpha masks make their baked-in black follow `currentColor`, preserving the authored shapes in light/dark themes and interaction states. Asset URLs respect Vite's base path. `strokeWidth` changes Keyline strokes; it does not rewrite the custom artwork. Keep decorative icons hidden from assistive technology and give icon-only controls an accessible name.
 
 <a id="adl-019"></a>
 <a id="adl-026"></a>
@@ -410,7 +437,7 @@ Use the shared `Icon` component from `src/components/Icon.tsx` for Tabler icons,
 
 **Source:** docs/DESIGN.md. Consolidated sources: src/components/Fields/DatePicker.tsx; src/components/Fields/Fields.module.css; src/components/Fields/TextField.tsx; src/components/Fields/TimePicker.tsx; src/components/Fields/useFieldPopoverStyle.ts.
 
-Reusable components live in `src/components/Fields`: `TextField.tsx`, `Selector.tsx`, `DatePicker.tsx` and `TimePicker.tsx`. They use React Aria Components directly, shared CSS Module styles and Tabler icons.
+Reusable components live in `src/components/Fields`: `TextField.tsx`, `Selector.tsx`, `DatePicker.tsx` and `TimePicker.tsx`. They use React Aria Components directly, shared CSS Module styles and Keyline icons, with the personalised calendar SVG.
 
 | Property | Default / rule |
 |---|---|
@@ -424,7 +451,7 @@ Reusable components live in `src/components/Fields`: `TextField.tsx`, `Selector.
 | Hover border | #475569, 2px |
 | Focus border | Current accent, 2px, without an additional field outline |
 | Invalid border / error text | #B42318 |
-| Field and calendar-navigation icons | Tabler, 20×20px, 2px strokes |
+| Field and calendar-navigation icons | Keyline/custom calendar, 20×20px, 2px strokes |
 | Picker / clear icon buttons inside fields | Square: max(48px, field height − 4px), with no padding |
 | Supporting text | 12px, 18px line height; minimum 18px only while text is displayed |
 

@@ -5,11 +5,13 @@ import styles from './App.module.css';
 
 const taskFormId = 'add-task-form';
 const AddTaskPage = lazy(() => import('./features/tasks/pages/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
+const ComponentPreview = lazy(() => import('./features/home/components/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
 
 export default function App() {
   const [addingTask, setAddingTask] = useState(() => location.hash === '#/add-task');
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   const heading = useRef<HTMLHeadingElement>(null);
+  const page = useRef<HTMLElement>(null);
   const addTaskButton = useRef<HTMLButtonElement>(null);
   const previousPage = useRef(addingTask);
 
@@ -27,7 +29,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!desktop && previousPage.current !== addingTask) heading.current?.focus();
+    if (!desktop && previousPage.current !== addingTask) (heading.current ?? page.current)?.focus();
     if (desktop && previousPage.current && !addingTask) addTaskButton.current?.focus();
     previousPage.current = addingTask;
   }, [addingTask, desktop]);
@@ -37,10 +39,13 @@ export default function App() {
   return (
     <div className={styles.shell}>
       {desktop && <SidebarNavigation addTaskRef={addTaskButton} onAddTask={() => { location.hash = '/add-task'; }} onHome={closeTask} />}
-      <main className={styles.page}>
-        <header className={styles.header}>
-          <h1 ref={heading} tabIndex={-1}>{addingTask && !desktop ? 'Add task' : 'Home'}</h1>
-        </header>
+      <main ref={page} tabIndex={-1} aria-label={addingTask && !desktop ? undefined : 'Home'} className={styles.page}>
+        {addingTask && !desktop && <header className={styles.header}>
+          <h1 ref={heading} tabIndex={-1}>Add task</h1>
+        </header>}
+        {(!addingTask || desktop) && <Suspense fallback={<p role="status">Loading components…</p>}>
+          <ComponentPreview />
+        </Suspense>}
         {addingTask && <Suspense fallback={<p role="status">Loading task form…</p>}>
           <AddTaskPage formId={taskFormId} desktop={desktop} onClose={closeTask} />
         </Suspense>}

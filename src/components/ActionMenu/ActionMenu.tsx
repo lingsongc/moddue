@@ -5,7 +5,7 @@ import {
   MenuTrigger,
   Popover,
 } from 'react-aria-components';
-import { IconDots } from '@tabler/icons-react';
+import { MoreHorizontal } from '@keyline-icons/react';
 import { Button } from '../Button/Button';
 import { Icon } from '../Icon';
 import styles from './ActionMenu.module.css';
@@ -26,7 +26,7 @@ export type ActionMenuProps = {
 export function ActionMenu({ items, onAction, triggerLabel }: ActionMenuProps) {
   return (
     <MenuTrigger>
-      <Button variant="secondary" aria-label={triggerLabel} className={styles.trigger}><span className={styles.triggerIcon}><Icon icon={IconDots} size={16} stroke={2} /></span></Button>
+      <Button variant="secondary" aria-label={triggerLabel} className={styles.trigger}><span className={styles.triggerIcon}><Icon icon={MoreHorizontal} size={16} strokeWidth={2} /></span></Button>
       <Popover className={styles.popover}>
         <Menu aria-label={triggerLabel} className={styles.menu} onAction={(key) => onAction(String(key))}>
           {items.map((item) => (

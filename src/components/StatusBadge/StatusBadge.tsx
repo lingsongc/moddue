@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import {
-  IconAlertTriangle,
-  IconCircle,
-  IconCircleCheck,
-  IconCircleX,
-  IconInfoCircle,
-} from '@tabler/icons-react';
+  TriangleAlert,
+  Circle,
+  CircleCheck,
+  CircleX,
+  Info,
+} from '@keyline-icons/react';
 import { Icon } from '../Icon';
 import styles from './StatusBadge.module.css';
 
@@ -18,11 +18,11 @@ export type StatusBadgeProps = {
 };
 
 const toneIcons = {
-  neutral: IconCircle,
-  info: IconInfoCircle,
-  success: IconCircleCheck,
-  warning: IconAlertTriangle,
-  error: IconCircleX,
+  neutral: Circle,
+  info: Info,
+  success: CircleCheck,
+  warning: TriangleAlert,
+  error: CircleX,
 };
 export function StatusBadge({ children, icon, tone = 'neutral' }: StatusBadgeProps) {
   const ToneIcon = toneIcons[tone];
@@ -30,7 +30,7 @@ export function StatusBadge({ children, icon, tone = 'neutral' }: StatusBadgePro
   return (
     <span className={styles.badge} data-tone={tone}>
       <span className={styles.icon} aria-hidden="true">
-        {icon ?? <Icon icon={ToneIcon} size={16} stroke={2} />}
+        {icon ?? <Icon icon={ToneIcon} size={16} strokeWidth={2} />}
       </span>
       <span className={styles.label}>{children}</span>
     </span>

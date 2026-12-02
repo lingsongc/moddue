@@ -5,7 +5,7 @@ import {
   Modal,
   ModalOverlay,
 } from 'react-aria-components';
-import { IconX } from '@tabler/icons-react';
+import { X } from '@keyline-icons/react';
 import { Button } from '../Button/Button';
 import { Icon } from '../Icon';
 import styles from './Dialog.module.css';
@@ -33,7 +33,7 @@ export function Dialog({ isOpen, onOpenChange, title, children, footer, size = '
                 aria-label="Close dialog"
                 className={styles.close}
                 onPress={close}
-              ><Icon icon={IconX} /></Button>}
+              ><Icon icon={X} /></Button>}
             </header>
             <div className={styles.content}>{children}</div>
             {footer && <footer className={styles.footer}>{footer}</footer>}
