@@ -1,6 +1,8 @@
 # Sync contracts
 
-Selected sync design: operations, edit order, field conflicts, deletion recovery, note-body updates, local tables and Drive publication. It is not implemented yet. Generations (§7) and Drive publication (§9) still need protocol validation; the Drive transport itself has been shown to work on Android and in the browser. JSON Schemas for operations come before implementation. It builds on the sync rules in [ADL-009](../ADL.md#adl-009) and the record schemas in this folder.
+Selected sync design: operations, edit order, field conflicts, deletion recovery, note-body updates, local tables and Drive publication. The reusable task create/patch field core and deterministic simulation are implemented separately from the app's save path. Deletion/restoration, metadata generation, replacement, publication and account/disconnect workflows are not implemented. Generations (§7) and Drive publication (§9) still need protocol validation; the Drive transport itself has been shown to work on Android and in the browser. The [task operation schema](task-operation.schema.json) covers first-stage create/patch envelopes; schemas for later operation kinds/reset and recovery must precede their implementation. It builds on the sync rules in [ADL-009](../ADL.md#adl-009) and the record schemas in this folder.
+
+Current app persistence is narrower: task creation atomically writes a task and a `pending_operations` row keyed by task ID. It has no protocol operation identity, device sequence/HLC, field/lifecycle history, generations or account partitioning. The tables in §8 are the target design. Section 12 separates deferred choices and later-stage protocol gaps from the implemented first-stage field contract.
 
 ## 1. Identities
 
@@ -20,28 +22,39 @@ Every local change is one immutable operation, saved in the same SQLite transact
 ```json
 {
   "schemaVersion": 1,
-  "opId": "0b7f…",
-  "appDataId": "4c1e…",
+  "opId": "00000000-0000-4000-8000-000000000002",
+  "appDataId": "dataset",
   "generation": 1,
-  "deviceId": "9a2d…",
-  "seq": 418,
-  "clock": "2026-11-22T09:15:03.120Z/0003/9a2d…",
+  "deviceId": "00000000-0000-4000-8000-000000000384",
+  "seq": 2,
+  "clock": "2026-11-22T09:15:03.120Z/2/00000000-0000-4000-8000-000000000384",
   "editedAt": "2026-11-22T09:15:03.120Z",
   "entityType": "task",
-  "entityId": "7d31…",
+  "entityId": "task",
   "kind": "patch",
-  "lifecycleBase": ["c0de…"],
+  "lifecycleBase": [
+    "00000000-0000-4000-8000-000000000001"
+  ],
   "fields": {
-    "status": { "value": "done", "bases": ["5e11…"] }
+    "status": {
+      "value": "done",
+      "bases": [
+        "00000000-0000-4000-8000-000000000001"
+      ]
+    }
   }
 }
 ```
 
 - `kind` is one of: `create` (all initial fields), `patch` (changed fields only), `delete`, `restore`, `noteUpdate` (§6).
+- The implemented first stage decodes only `create` and `patch` for tasks. UUID metadata is canonical lowercase; clocks use canonical UTC milliseconds, an unpadded safe-integer counter and the matching device UUID. `editedAt` also includes milliseconds. Creates contain all five mutable fields and no bases; a first-stage patch names its create in `lifecycleBase` and uses field-version bases. Extra/invalid known fields are rejected as a unit. Other versions/types/kinds are preserved unsupported, not applied.
+- Exact semantic replay ignores object-key/base ordering. A reused operation ID with different content blocks all variants and their descendants. Missing dependencies are pending; invalid field/entity/stream references, cycles and competing create identities block affected operations. Projections are recomputed so late discovery cannot leave an arrival-order winner.
+- Equal concurrent field values retain all causal head IDs without a conflict warning. The visible winner among distinct concurrent values uses the parsed HLC tuple, with ordinal operation ID as a defensive final tie-break for identical clock tuples. Clock generation and stream-sequence allocation remain later work.
 - Commands set explicit values (`status: "done"`), never toggles or "next status", so replay is safe.
 - A deadline is one field whose value is the whole deadline object, so its date, time and timezone never mix across devices.
 - `editedAt` is the device's wall time at the edit, used for display ("edited on phone, 9:15"). It is never changed by upload or reconnect time.
 - Unknown `schemaVersion` values or entity types are stored untouched and not applied; the app asks for an update instead of overwriting them.
+- Backward compatibility is required for supported older records/operations. Version readers and migrations must preserve their meaning. The supported version range, conversion rules and behaviour of an older app receiving a newer format remain to be specified before release; the full compatibility policy is deferred during pre-release validation.
 
 ## 3. Edit order: hybrid logical clock
 
@@ -59,9 +72,11 @@ Each structured field is a **multi-value register**. Each field keeps a small se
 - The field's **heads** are the versions that no other known version lists as a base.
 - **One head:** no conflict; it is the value.
 - **Several heads:** concurrent edits. The head with the largest `clock` is shown and used everywhere (the calendar uses the winning deadline). The others are retained alternatives, and the record shows the small warning.
-- Resolving is an ordinary edit whose `bases` are all heads, whether the user keeps the winner or restores an alternative. Every device then sees one head, so the conflict is resolved everywhere and does not come back.
+- Editing a field from a view that knows of its conflict resolves that conflict: the new value's `bases` include all heads known to that view when the edit is made. The new value supersedes them, the field is no longer conflicted and the old values need not remain active alternatives. Keeping the winner or restoring an alternative also writes a fresh value based on those heads. Editing a different field does not resolve this field's conflict.
+- Resolution covers the versions known to the edited view, not an unseen concurrent edit. A later-arriving independent value can introduce another conflict. A later background update must not retrospectively change the edit's acknowledged bases.
 - Heads depend only on the set of versions received, not on arrival order, so all devices converge. A version whose base has not arrived yet is still handled: when the base arrives, it simply stops being a head.
 - Different fields have separate registers, so edits to different fields never conflict.
+- Merge uses shared record identities and causal history, like a three-way merge: an unchanged side accepts the other side's later change, independent field changes combine, and competing changes to the same field retain the conflict behaviour above. “Later” means causally later, not merely a larger wall-clock timestamp. Matching concurrent values do not need a warning. Separately created records without shared identity/history remain distinct; labels alone do not establish a common ancestor. Suggested handbook/module matches still require confirmation.
 
 Pruning: versions that are neither heads nor recent can be removed locally after the retention period (§11), only after shuffled/late-operation replay and stale-device recovery prove it safe. Until then keep the history; an unvalidated pruning rule must not lose causal information.
 
@@ -76,6 +91,7 @@ Pruning: versions that are neither heads nor recent can be removed locally after
 - A `patch` that did not see a `delete` (the delete is missing from its `lifecycleBase`) is a **concurrent edit to a deleted record**. The normal record stays deleted. The edit is applied to a recovery copy, and a warning offers restore.
 - `restore` is deliberate and lists the `delete` it undoes as its base. The restored record keeps the concurrent edits.
 - Deleted records stay as tombstones (ID, type and last field values) so late edits can be recognised. They are not removed before the retention and rebootstrap rules exist (§11).
+- Choosing merge does not restore an explicitly deleted record. A deletion after an unchanged common base is accepted without a conflict; a concurrent local edit leaves the record deleted and preserves the edit recoverably. Restoration remains a deliberate action. Mere absence without deletion history is not a deletion.
 
 ## 6. Note bodies (Yjs)
 
@@ -90,8 +106,18 @@ Pruning: versions that are neither heads nor recent can be removed locally after
 Draft; it needs validation before implementation.
 
 - "Replace cloud with local" publishes the local data as a new generation and records the generation in a small dataset descriptor file.
-- A device that finds a newer generation stops publishing. It keeps its pending operations as a recovery package, downloads the new generation and warns. Its old pending work can be reviewed but is never applied automatically, so an old device cannot undo a replacement.
+- A full-dataset replacement is confirmed against a specific cloud base. If another replacement has changed that base before this replacement commits, the attempted replacement stops and reopens the same merge/keep-cloud/keep-local dialogue against the latest cloud data. Preserve local work; require a fresh preview and confirmation rather than silently overwriting the competing replacement. The protocol must make the base check and commit safe against races; a read immediately before an unconditional write is not sufficient proof.
+- A device that finds a newer generation stops publishing its old-generation operations, preserves its local data/pending work and fetches the replacement for review. It shows the same local-versus-cloud dialogue as first connection: merge and sync, keep cloud (replace local), or keep local (replace cloud), with the same preview and recovery safeguards. Cancel keeps the local data and leaves old-generation publication paused. There is no automatic replacement or replay.
+- An explicitly selected merge must translate accepted local changes into valid current-generation operations; it must not replay the old outbox unchanged. Keeping local is a new deliberate cloud replacement. The identity mapping, deleted-record handling and generation transition still need protocol validation.
 - "Replace local with cloud" keeps the previous local data as a recovery package before switching.
+- Account switching preserves each account's local workspace and pending work separately. Work belonging to account A is never published to account B.
+
+### Disconnecting a device (sign-out)
+
+- Sign-out disconnects this device from Drive; it does not hide or delete its workspace. Attempt a final two-way sync: publish pending local edits and download/durably apply the latest structured data and note content, preserving local edits/conflicts, then disconnect. The user continues reading and editing the retained workspace locally without Google. Report the confirmed sync boundary truthfully; other devices may continue editing after it.
+- File binaries may optionally be downloaded before disconnecting. Clearly distinguish files available locally from remote-only references; disconnecting must not claim undownloaded bytes are available offline.
+- Preserve shared IDs/history so reconnecting to the same account can merge local-only changes. Retain account provenance so disconnecting cannot cause account A's records or pending work to upload automatically to B.
+- If the final sync fails or the device is offline, explain that cached data may be outdated and some local edits may not have uploaded. Offer retry, cancel or an explicit disconnect using cached data. The cached-data choice preserves all local work and unconfirmed pending edits for future reconnection; it must not mark them published or report that latest-data download succeeded. Account isolation still applies.
 
 ## 8. Local tables (SQLite)
 
@@ -134,4 +160,45 @@ The Drive spike proved the basic calls (app-data upload, download, listing and C
 | Old device after format upgrade | Unknown versions stored, not applied |
 
 ## 11. Retention
-Keep all alternatives, tombstones, recovery copies and revisions until retention periods are chosen; build no cleanup before then. Starting proposal, not yet agreed: 30 days for recovery copies and alternatives, 90 days for note revisions, tombstones until every known device has caught up.
+The provisional recovery period is **30 days**, subject to review, for deleted-item recovery, alternatives, replacement/merge recovery copies and note revisions. The expiry starting point, treatment of newly discovered old changes, storage limits and low-space behaviour still need definition before cleanup. Resolving a known conflict removes its old values from active alternatives (§4).
+
+User-visible recovery expiry does not by itself make sync history safe to delete. Keep the causal/deletion metadata required to prevent a stale device reviving superseded or deleted content. Validate checkpoint/rebootstrap and pruning safety before implementing cleanup; keep all history during protocol validation. The 30-day period does not authorize unsafe tombstone removal.
+
+## 12. Open decisions and validation gaps
+
+Product-level guarantees in ADL-009 still apply. Selected behaviour is stated in §§2, 4 and 7. Recommendations below remain proposals. Start with a task-only model; the model must not silently settle open questions.
+
+### First-stage simulation status
+
+The task-only create/patch simulation is implemented and tested; no further product decisions block this stage. Conflict resolution, merge/deletion behaviour, replacement/reconfirmation, account isolation and disconnect outcomes are selected. The protocol details below still need explicit specification and executable validation; this readiness statement is not evidence that the protocol works.
+
+Keep the first model independent of SQLite, Google credentials, UI and cleanup. Android storage checks remain required before persistence integration changes, but do not block this pure model. Carry deferred choices as explicit boundaries rather than silently selecting them.
+
+### User decisions that can remain open during the task simulation
+
+- The supported backward-compatibility range and upgrade policy. Compatibility is required; exact version conversions and handling of future formats must be specified before release. Preserving unknown payloads remains required; pausing publication is an unselected option.
+- The provisional 30-day recovery policy's expiry starting points, safe history pruning, storage limits and low-space behaviour. Keep everything during validation; agree details before cleanup or claiming bounded storage.
+- Production Google credential persistence/renewal and the permitted hosting/server boundary. The retained token spike is not a selected production sign-in solution.
+- Markdown-source merge behaviour and note-history recovery presentation. Tiptap/Yjs and explicit revision triggers are selected; the source-mode merge candidate in ADL-010 is not.
+- The recovery/export package format, attachment-byte coverage, disconnect file-download choices and destructive clearing controls. A structured-record snapshot alone is not a complete recoverable workspace.
+
+Merge follows shared identity/history and preserves explicit deletions (§§4–5). Exact identity mapping after replacement and confirmed matching of separately created handbook/module records still need specification and tests. Markdown-source merge review is deferred until editor integration.
+
+### Protocol details to specify and test
+
+These require engineering work; user approval of a desired outcome does not prove an algorithm safe.
+
+1. **Envelopes and validation:** define JSON Schemas for each operation kind, lifecycle bases, reset descriptors, batches, checkpoints and recovery manifests. Specify valid field paths/types, payload bounds, missing dependencies, duplicate IDs with different contents, malformed causal graphs and quarantine. Never silently ignore conflicting bytes solely because an `opId` already exists.
+2. **Identity and clock scope:** specify whether sequences belong to an installation or a dataset/generation stream, including account switches, local-only edits and multiple tabs. Align `sync_state` with that scope. Define HLC encoding/comparison and persisted send/receive rules; test clock rollback, far-future values, ties and counter limits.
+3. **Field causality:** prove head computation for missing/transitive bases and late ancestors. Test edits from a known conflicted view superseding its known heads, stale/unknown alternatives arriving around submission, explicit keep/restore actions and equal-value concurrent edits. Separate removal of resolved alternatives from the causal metadata needed to prevent replay from reviving them.
+4. **Lifecycle causality:** define the lifecycle graph and head-selection rule. “Latest lifecycle head” is ambiguous when heads are concurrent. Missing a delete from a patch's direct bases does not by itself distinguish a pre-delete edit from a concurrent one or an edit causally after a restore. Define recovery derivation for every arrival order; test concurrent deletes, restore versus an unseen delete, duplicate restores and late patches without accidental resurrection.
+5. **Replacement publication:** define an unambiguous replacement identity, parent/base, required snapshot/content coverage and the point at which a replacement is committed. Cover two replacers, interrupted staging, an offline publisher racing replacement and a crash during local switch. Prove that only a replacement based on the still-current cloud base can commit; another contender must stop and reopen the latest merge dialogue. A descriptor must not activate an incomplete dataset. Safety must hold even before a stale device discovers the replacement.
+6. **Bootstrap/discovery:** define how a fresh client combines listings, checkpoints and a change cursor without missing a concurrent upload; how expired cursors rebootstrap; and how paginated changes handle missing, updated or deleted batch files. Distinguish received, validated, durably applied and confirmed-published work.
+7. **Durability and compaction:** commit local sequence/clock, operation, materialized record and outbox together; commit remote durable progress consistently. Preserve unpublished note updates when merging local Yjs storage. Prove checkpoint coverage and stale-device handling before deleting history; define a safe stop/retry path for low storage.
+8. **Cross-record invariants:** specify how field merges interact with unique ownership, folder cycles and temporarily missing references. Per-field convergence alone does not guarantee a valid domain graph; never repair conflicts by silently deleting records or clearing IDs.
+
+### Next validation slices
+
+The first-stage core covers task create/patch decoding, causal field heads, known-conflict edits, equal-value heads, replay/collision handling, missing/invalid dependencies and three-replica delivery schedules. It is not connected to SQLite, Drive or UI.
+
+Continue in independently reviewable increments: metadata authoring/restart, deletion/restoration, replacement/reconnection, then publication/discovery/account/disconnect simulation. Define each stage's contracts before implementing it. The simulated replacement commit mechanism must be identified as an assumption and validated against real transport capabilities before integration. Integrate with transactional SQLite only once the model's applicable invariants pass, then validate the protocol through Drive. Note-body/attachment acceptance and safe pruning remain separate; passing field tests does not complete M04.

@@ -2,6 +2,10 @@
 
 Selected layers and responsibilities. Implemented today: the React UI shell, shared React Aria components, the SQLite wrapper, drivers and migrations, a task repository that the Add task form saves through, and the Capacitor Android wrapper. There is no task list yet. Drive sync, the notes editor and the parsing service are not implemented. Decisions and reasons are in the [ADL](../ADL.md).
 
+The task repository currently provides save/count/subscription/close. Task creation atomically writes a task and a `pending_operations` row; this initial payload does not implement the operation identities, ordering, field/lifecycle history, generations or account isolation described by the sync design. The diagram shows the selected architecture, including unimplemented layers.
+
+The standalone `src/sync` task create/patch core validates operations and derives causal field projections from immutable histories. Its three-replica simulation tests use no storage/network adapters. It is not yet called by the app's task repository; the full sync engine shown below remains unimplemented.
+
 ## Layered overview
 
 Arrows show calls/data exchange; dotted arrows show notifications or optional online paths. Each client device has its own local data. Browser and native database branches are alternatives for the platform running the app, not two databases required on each device.

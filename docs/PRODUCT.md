@@ -2,6 +2,10 @@
 
 What Moddue does and how its workflows behave. Technical decisions are in the [ADL](ADL.md); visual and interaction specifications are in [DESIGN.md](DESIGN.md).
 
+## Implementation status
+
+The current app has shared components, mobile/desktop navigation and General task capture saving to local SQLite. Home shows the component preview; Calendar, Notes and More apps are title placeholders. There is no task list, task editing/deletion, semester/module management, production account connection, sync engine, timetable, notes editor or file workflow yet. The workflows below describe the intended product; they are not claims of completed acceptance. Local milestone and acceptance details are maintained in `docs/plan/`.
+
 ## Platforms and audience
 
 - Targets are the browser and an Android APK, sharing one codebase ([ADL-001](ADL.md#adl-001)).
@@ -21,6 +25,14 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Editing never waits for the network. Sync status and conflict warnings are shown unobtrusively.
 - Connecting a device that has local data to an account that already has cloud data offers three choices: merge, keep cloud, or keep local ([ADL-009](ADL.md#adl-009)). Before acting, it shows what will be added, matched or replaced. Likely matching semesters and modules are suggested, never merged silently, and a record missing on one side is never treated as deleted.
 - The connected account is remembered across restarts. The app opens without waiting for Google, and the user is asked to reconnect only when access can't be renewed automatically.
+- A device returning after the cloud dataset was replaced preserves its local work and shows the same merge, keep cloud or keep local dialogue. Nothing is automatically replayed or replaced. Cancelling keeps local data with sync publication paused until the choice is resolved.
+- If another device replaces the cloud dataset while a full replacement is being confirmed or published, stop the outdated replacement and reopen the same dialogue with the latest cloud data. Preserve local work and ask for fresh confirmation; never silently replace data the user has not reviewed.
+- Switching Google accounts preserves each account's local workspace and pending work separately; one account's changes are never uploaded to another.
+- Signing out attempts a final two-way sync, uploading pending local edits and downloading the latest structured data and note content, then disconnects Drive. The workspace remains available for continued local-only use. If offline or sync fails, offer retry/cancel or explicit disconnect using cached data, with a warning about stale data and any unuploaded work. Preserve all local work for reconnection. File downloads can be optional; undownloaded files stay clearly unavailable offline.
+- Merge follows shared record identity and change history: accept a later change when the other side is unchanged, combine independent changes and retain genuine conflicts. Separately created records are not identical merely because their labels match; suggested semester/module matching still requires confirmation.
+- Explicitly deleted records stay deleted during merge. An unchanged stale copy does not create a conflict; concurrent local edits are recoverable and restoration is deliberate. Missing data alone is not proof of deletion.
+- Recovery for deleted items, alternatives, replacement/merge copies and note revisions provisionally lasts 30 days, subject to review. Safe sync metadata retention is separate; expiry rules and cleanup remain to be validated.
+- Editing a conflicted field from a view that knows of the conflict makes the new value supersede its known alternatives and clears that field's conflict. An unseen concurrent edit can still cause a later conflict. Editing another field does not dismiss the conflict.
 
 ## Academic structure
 

@@ -1,0 +1,445 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modulo.example/schemas/v1/task-operation.schema.json",
+  "title": "Task create and patch operation",
+  "description": "First-stage wire structure. Runtime checks additionally validate real timestamps, clock/device agreement, safe clock counters, self references, deadline consistency and causal relationships. Other operation kinds are not implemented by this contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "opId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "deviceId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "appDataId": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "clock": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z/(0|[1-9]\\d*)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "editedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "entityType": {
+      "const": "task"
+    },
+    "entityId": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "kind": {
+      "enum": [
+        "create",
+        "patch"
+      ]
+    },
+    "lifecycleBase": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "uniqueItems": true
+    },
+    "fields": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "opId",
+    "deviceId",
+    "schemaVersion",
+    "appDataId",
+    "generation",
+    "seq",
+    "clock",
+    "editedAt",
+    "entityType",
+    "entityId",
+    "kind",
+    "lifecycleBase",
+    "fields"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "kind": {
+          "const": "create"
+        },
+        "lifecycleBase": {
+          "maxItems": 0
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "bases"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "bases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "uniqueItems": true,
+                  "maxItems": 0
+                }
+              }
+            },
+            "moduleId": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "bases"
+              ],
+              "properties": {
+                "value": {
+                  "anyOf": [
+                    {
+                      "$ref": "common.schema.json#/$defs/id"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "uniqueItems": true,
+                  "maxItems": 0
+                }
+              }
+            },
+            "category": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "bases"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "bases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "uniqueItems": true,
+                  "maxItems": 0
+                }
+              }
+            },
+            "status": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "bases"
+              ],
+              "properties": {
+                "value": {
+                  "enum": [
+                    "pending",
+                    "ongoing",
+                    "done"
+                  ]
+                },
+                "bases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "uniqueItems": true,
+                  "maxItems": 0
+                }
+              }
+            },
+            "deadline": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "bases"
+              ],
+              "properties": {
+                "value": {
+                  "anyOf": [
+                    {
+                      "$ref": "deadline.schema.json"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "uniqueItems": true,
+                  "maxItems": 0
+                }
+              }
+            }
+          },
+          "required": [
+            "title",
+            "moduleId",
+            "category",
+            "status",
+            "deadline"
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "patch"
+        },
+        "lifecycleBase": {
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "bases"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "bases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "uniqueItems": true
+                }
+              }
+            },
+            "moduleId": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "bases"
+              ],
+              "properties": {
+                "value": {
+                  "anyOf": [
+                    {
+                      "$ref": "common.schema.json#/$defs/id"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "uniqueItems": true
+                }
+              }
+            },
+            "category": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "bases"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "bases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "uniqueItems": true
+                }
+              }
+            },
+            "status": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "bases"
+              ],
+              "properties": {
+                "value": {
+                  "enum": [
+                    "pending",
+                    "ongoing",
+                    "done"
+                  ]
+                },
+                "bases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "uniqueItems": true
+                }
+              }
+            },
+            "deadline": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "bases"
+              ],
+              "properties": {
+                "value": {
+                  "anyOf": [
+                    {
+                      "$ref": "deadline.schema.json"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "bases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "uniqueItems": true
+                }
+              }
+            }
+          },
+          "minProperties": 1
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "schemaVersion": 1,
+      "opId": "00000000-0000-4000-8000-000000000001",
+      "appDataId": "dataset",
+      "generation": 1,
+      "deviceId": "00000000-0000-4000-8000-000000000384",
+      "seq": 1,
+      "clock": "2026-11-22T09:15:03.120Z/1/00000000-0000-4000-8000-000000000384",
+      "editedAt": "2026-11-22T09:15:03.120Z",
+      "entityType": "task",
+      "entityId": "task",
+      "kind": "create",
+      "lifecycleBase": [],
+      "fields": {
+        "title": {
+          "value": "Tutorial",
+          "bases": []
+        },
+        "moduleId": {
+          "value": null,
+          "bases": []
+        },
+        "category": {
+          "value": "assignment",
+          "bases": []
+        },
+        "status": {
+          "value": "pending",
+          "bases": []
+        },
+        "deadline": {
+          "value": null,
+          "bases": []
+        }
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "opId": "00000000-0000-4000-8000-000000000002",
+      "appDataId": "dataset",
+      "generation": 1,
+      "deviceId": "00000000-0000-4000-8000-000000000384",
+      "seq": 2,
+      "clock": "2026-11-22T09:15:03.120Z/2/00000000-0000-4000-8000-000000000384",
+      "editedAt": "2026-11-22T09:15:03.120Z",
+      "entityType": "task",
+      "entityId": "task",
+      "kind": "patch",
+      "lifecycleBase": [
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "fields": {
+        "status": {
+          "value": "done",
+          "bases": [
+            "00000000-0000-4000-8000-000000000001"
+          ]
+        }
+      }
+    }
+  ]
+}
