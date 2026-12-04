@@ -151,23 +151,12 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 - **Atomic outbox:** a record change and its pending sync operation are written in one local transaction. Records have stable identities and operations are idempotent, so replays and retries never duplicate work.
 - **Sequence and clock scope:** sequence and hybrid logical clock (HLC) state belong to `(deviceId, appDataId, generation)`. Sequence starts at 1 per stream; HLC combines wall time with a logical counter. Both resume after restart and commit with the operation/history they describe. Received eligible operations advance HLC, not local sequence. Retried operations keep their identities and original metadata. A new generation has fresh stream state; missing/corrupt existing state requires trustworthy recovery or stops authoring rather than silently resetting. Exact transitions, receive eligibility and overflow rules are in [sync contracts §3](schemas/sync-contracts.md#3-edit-order-hybrid-logical-clock). Simulation validation precedes persistence integration.
-- **Structured fields:** changes to different fields merge. Competing values for the same field use last-write-wins, ordered by immutable edit-order metadata rather than upload or reconnect time. The losing value is preserved and shown through a small nonblocking warning.
-- **Resolving a known field conflict:** editing that field from a view that knows of the conflict supersedes all its known competing values and clears the conflict. Resolved values need not remain active alternatives; keep enough causal metadata for safe replay. A value not yet known to that view can still cause a later conflict.
-- **Note text:** merged automatically through the editor's CRDT ([ADL-010](#adl-010)), with recovery history. Never apply whole-document last-write-wins to a note body, and never use an untested custom text merge.
-- **Delete versus offline edit:** the record stays deleted, an edited copy is kept recoverably, and the user is warned. Restoring it is a deliberate action.
-- **Connecting existing local data to existing cloud data:** offer exactly three choices: merge and sync, replace local with cloud and sync, or replace cloud with local and sync. Cancel leaves local mode unchanged.
-- **Replacement and reset:** keep pre-change recovery data. Another device's stale pending changes must not undo a cloud replacement. Any undo must preserve later edits rather than blindly restoring an old snapshot. The reset/rebootstrap strategy needs explicit validation.
-- **Competing full-dataset replacements:** confirmation is tied to the reviewed cloud base. If another replacement changes that base before commit, stop and reopen the merge/keep-cloud/keep-local dialogue against the latest cloud data, preserving local work and requiring fresh confirmation. The protocol must prove race-safe base validation/publication.
-- **Returning after replacement:** pause old-generation publication, preserve local work and show the same merge/keep-cloud/keep-local dialogue as first connection. Applying a choice requires a preview and confirmation; cancel preserves local data with publication paused. A deliberate merge must produce valid current-generation operations rather than replaying the old outbox unchanged.
-- **History-aware merge:** use shared record identity and causal history to accept changes made after an unchanged base and combine independent fields. Keep genuine competing changes as conflicts. Choosing merge does not restore explicit deletions; preserve concurrent edits recoverably. Suggested matching of separately created records requires confirmation; labels alone are not identity.
-- **Account switching:** preserve each account's local workspace and pending work separately, with no cross-account publication.
-- **Sign-out:** attempt a final two-way sync, publishing pending local edits and downloading the latest structured data/note content, then disconnect Drive and continue using the retained workspace locally. Binary downloads may be optional. If sync fails or the device is offline, offer retry/cancel or explicit disconnect using cached data, warning about stale data/unuploaded work. Preserve unconfirmed edits and account provenance for safe reconnection/isolation.
-- **Recovery retention:** provisionally 30 days, subject to review, for deleted items, alternatives, replacement/merge recovery copies and note revisions. Expiry details and cleanup need validation. Retain sync metadata beyond user-visible expiry where necessary for safe stale-device handling.
+- **Conflict and recovery policy:** [CONFLICT.md](CONFLICT.md) owns structured-field conflicts, history-aware merge, lifecycle rules, the basic recovery bin, note/binary history, reconciliation/account safeguards and retention. Its task lifecycle protocol is proposed for review before implementation.
 - **Format compatibility:** support older data/operation formats through version readers/migrations. The supported version range and newer-format handling remain to be specified before release; the full policy is deferred during pre-release validation. Unknown payloads are retained rather than destructively rewritten.
 
 **Why:** Students edit on several devices, often offline. These rules make sure no work is silently lost and that conflicts stay visible without interrupting the user.
 
-**Protocol:** devices exchange immutable, bounded change batches through Drive, with checkpoints as disposable caches. Edit order uses hybrid logical clocks, and each structured field is a multi-value register whose losing heads are kept as alternatives. Child records own their membership (for example `Slot.timetableId`), so no shared list is overwritten. Each note has its own Yjs document. The full design is in [sync contracts](schemas/sync-contracts.md).
+**Protocol:** devices exchange immutable, bounded change batches through Drive, with checkpoints as disposable caches. Transport/clock mechanics are in [sync contracts](schemas/sync-contracts.md); field and lifecycle semantics are in [CONFLICT.md](CONFLICT.md). Child records own their membership (for example `Slot.timetableId`), so no shared list is overwritten. Each note has its own Yjs document.
 
 **Implementation:** `src/sync` contains the reusable pure task create/patch decoder, causal field projection, immutable receive state, scoped sequence/HLC authoring and validated snapshot restore/recovery. Deterministic three-replica tests cover field convergence and metadata/restart failure schedules through a serialized atomic-image simulator. That simulator does not prove real database durability or tab locking. The core is not connected to the local task repository or Drive. Deletion/restoration, replacement, publication/account/disconnect and note-body sync remain unimplemented. The [first-stage wire schema](schemas/task-operation.schema.json) is structural; runtime decoding also checks deadline/clock consistency and causal validation checks dependencies.
 
@@ -191,9 +180,9 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 **Constraints:**
 
 - Allow only formatting that survives the visual-to-Markdown round trip. Markdown follows CommonMark with GFM tables and task lists, plus `$…$`/`$$…$$` maths.
-- Keep note history around conversions. Source mode must not discard edits merged from another device.
+- Conversion and recovery safeguards follow the [note recovery contract](CONFLICT.md#7-notes-and-binary-versions).
 - Note bodies are stored separately from note metadata ([ADL-014](#adl-014)). Pasted images become attachments referenced as `attachment:<id>`, never inline base64.
-- History uses explicit revisions with Yjs garbage collection on: a revision is saved before a source-mode switch, before a restore, and at most hourly while editing.
+- Revision triggers and garbage-collection policy are owned by the [note recovery contract](CONFLICT.md#7-notes-and-binary-versions).
 
 **Implementation notes from the spike:**
 
@@ -324,7 +313,7 @@ Association diagrams show domain relationships, not object pointers. The record/
 - Treat AI output, Markdown, imported documents and synced payloads as untrusted. Validate structures and render content safely.
 - Do not log note text, attachments or tokens in routine diagnostics.
 - A free library does not imply free hosting or public-scale operation. Check licences and paid-feature limits before adopting a dependency.
-- Define retention, restore and sign-out/clearing behaviour before implementing destructive recovery operations. App-visible recovery periods and sync-history retention are separate concerns.
+- Destructive recovery operations must respect the [retention and cleanup boundary](CONFLICT.md#9-retention-and-cleanup-boundary).
 
 ## Open decisions
 
@@ -332,9 +321,9 @@ Association diagrams show domain relationships, not object pointers. The record/
 - **Parsing server:** where it runs (serverless function or small server), and how anonymous requests are admitted and rate-limited.
 - **Production Google credentials:** persistent sign-in and automatic renewal on web and Android. The browser token model used in the spike can't renew unattended; a server-assisted authorization-code flow is one candidate.
 - **Sync validation:** reset/rebootstrap with generations, and simulated multi-device convergence and replacement before building features on sync.
-- **Recovery expiry and pruning:** a provisional 30-day recovery period is selected in [sync contracts §11](schemas/sync-contracts.md#11-retention). Expiry starting points, safe causal/tombstone retention, storage limits and low-space behaviour remain open.
+- **Recovery contracts:** unresolved lifecycle protocol, expiry/pruning and recovery-interface decisions are tracked in [CONFLICT.md](CONFLICT.md#11-open-decisions).
 - **Note storage:** Yjs persistence and transport over Drive, how raw Markdown source mode merges with Yjs, and note recovery history.
-- **Disconnect files and clearing:** exact binary-download choices and destructive clearing controls. Sign-out attempts final two-way sync and permits explicit cached-data disconnect after failure, retaining a usable local workspace and unconfirmed work.
+- **Disconnect files and clearing:** see the open boundaries in [CONFLICT.md](CONFLICT.md#8-connection-replacement-and-account-safeguards).
 - **Export and restore:** package format, and attachment offline-content contracts.
 - **Query API:** task post-commit subscriptions and cross-tab refresh notifications are implemented. List/detail queries, resolved relationships and their screen-facing loading/error/refresh interface remain to be defined as features require them.
 - **End-of-day encoding:** how the first slot of a split overnight class encodes its end time. `localTime` currently stops at 23:59.

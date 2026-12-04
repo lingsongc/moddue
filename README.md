@@ -71,6 +71,7 @@ The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
 - [Product](docs/PRODUCT.md): features and workflows
 - [Design](docs/DESIGN.md): visual and interaction specifications
 - [Architecture decision log](docs/ADL.md): technical decisions and their reasons
+- [Conflict and recovery contracts](docs/CONFLICT.md): merge, deletion/restoration, the recovery bin and retention
 - [Architecture diagram](docs/diagrams/architecture.md)
 - [Storage schemas](docs/schemas/README.md) and [sync contracts](docs/schemas/sync-contracts.md)
 - [Class diagrams](docs/diagrams/README.md)

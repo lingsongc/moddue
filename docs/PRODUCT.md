@@ -1,6 +1,6 @@
 # Moddue Product
 
-What Moddue does and how its workflows behave. Technical decisions are in the [ADL](ADL.md); visual and interaction specifications are in [DESIGN.md](DESIGN.md).
+What Moddue does and how its workflows behave. Technical decisions are in the [ADL](ADL.md); visual and interaction specifications are in [DESIGN.md](DESIGN.md). Conflict, deletion and recovery rules are owned by [CONFLICT.md](CONFLICT.md).
 
 ## Implementation status
 
@@ -24,16 +24,9 @@ The current app has shared components, mobile/desktop navigation and General tas
 - The whole app works locally without signing in. Connecting a Google account turns on Drive sync ([ADL-007](ADL.md#adl-007), [ADL-008](ADL.md#adl-008)).
 - Editing never waits for the network. Sync status and conflict warnings are shown unobtrusively.
 - Saved edits and pending sync work survive restart. Retrying a saved edit reuses that edit rather than creating another one; moving the device clock backwards does not move later edits behind changes already observed in the same dataset generation. Unrecoverable sync-order metadata errors preserve local work and stop new edits in the affected stream until recovery is possible.
-- Connecting a device that has local data to an account that already has cloud data offers three choices: merge, keep cloud, or keep local ([ADL-009](ADL.md#adl-009)). Before acting, it shows what will be added, matched or replaced. Likely matching semesters and modules are suggested, never merged silently, and a record missing on one side is never treated as deleted.
-- The connected account is remembered across restarts. The app opens without waiting for Google, and the user is asked to reconnect only when access can't be renewed automatically.
-- A device returning after the cloud dataset was replaced preserves its local work and shows the same merge, keep cloud or keep local dialogue. Nothing is automatically replayed or replaced. Cancelling keeps local data with sync publication paused until the choice is resolved.
-- If another device replaces the cloud dataset while a full replacement is being confirmed or published, stop the outdated replacement and reopen the same dialogue with the latest cloud data. Preserve local work and ask for fresh confirmation; never silently replace data the user has not reviewed.
-- Switching Google accounts preserves each account's local workspace and pending work separately; one account's changes are never uploaded to another.
-- Signing out attempts a final two-way sync, uploading pending local edits and downloading the latest structured data and note content, then disconnects Drive. The workspace remains available for continued local-only use. If offline or sync fails, offer retry/cancel or explicit disconnect using cached data, with a warning about stale data and any unuploaded work. Preserve all local work for reconnection. File downloads can be optional; undownloaded files stay clearly unavailable offline.
-- Merge follows shared record identity and change history: accept a later change when the other side is unchanged, combine independent changes and retain genuine conflicts. Separately created records are not identical merely because their labels match; suggested semester/module matching still requires confirmation.
-- Explicitly deleted records stay deleted during merge. An unchanged stale copy does not create a conflict; concurrent local edits are recoverable and restoration is deliberate. Missing data alone is not proof of deletion.
-- Recovery for deleted items, alternatives, replacement/merge copies and note revisions provisionally lasts 30 days, subject to review. Safe sync metadata retention is separate; expiry rules and cleanup remain to be validated.
-- Editing a conflicted field from a view that knows of the conflict makes the new value supersede its known alternatives and clears that field's conflict. An unseen concurrent edit can still cause a later conflict. Editing another field does not dismiss the conflict.
+- The connected account is remembered across restarts. The app opens without waiting for Google, and the user is asked to reconnect only when access cannot be renewed automatically.
+- Connection reconciliation, account switching, replacement and sign-out follow [connection and account safeguards](CONFLICT.md#8-connection-replacement-and-account-safeguards).
+- All merge, conflict resolution, deletion/restoration, outdated-form and recovery-bin behaviour follows [CONFLICT.md](CONFLICT.md). Recovery retention and cleanup are defined [there](CONFLICT.md#9-retention-and-cleanup-boundary).
 
 ## Academic structure
 
@@ -92,7 +85,7 @@ The current app has shared components, mobile/desktop navigation and General tas
 
 - Each module has a notebook with nested folders, and there is one general notebook. Tags and backlinks can come later.
 - The editor supports visual editing and optional raw Markdown, including tables, code blocks, equations, images and checklists. Formatting is limited to what survives the Markdown round trip; advanced table formatting is left out at first ([ADL-010](ADL.md#adl-010)).
-- Notes edited on several devices merge automatically, with recovery history.
+- Multi-device note editing and history follow the [note recovery contract](CONFLICT.md#7-notes-and-binary-versions).
 - Notes can be read and edited on a phone, though long writing is mainly on desktop.
 - Pasted images become managed attachments.
 - Core search covers note titles, metadata and downloaded content by keyword.
@@ -101,8 +94,8 @@ The current app has shared components, mobile/desktop navigation and General tas
 
 - File contents download on demand. Individual files or whole modules can be pinned for offline use.
 - Files are separate from notes, and one file can link to several modules, tasks or notes without duplicating it. Files can be renamed, deleted, searched and filtered.
-- Replacing a file keeps the earlier version. Uploads show pending or failed states and can be retried; large uploads resume after interruption.
-- PDFs are annotated in an external app and re-imported as a new version, keeping the original. Saving back from every external editor is not promised. The browser uses download, edit and re-upload.
+- File replacement/version recovery follows [binary version rules](CONFLICT.md#7-notes-and-binary-versions). Uploads show pending or failed states and can be retried; large uploads resume after interruption.
+- PDFs are annotated in an external app and re-imported under the [binary version rules](CONFLICT.md#7-notes-and-binary-versions). Saving back from every external editor is not promised. The browser uses download, edit and re-upload.
 
 ## Navigation
 
@@ -126,7 +119,7 @@ The current app has shared components, mobile/desktop navigation and General tas
 - Light and dark themes, keyboard operation and screen-reader support.
 - Quick capture with sensible defaults; no mandatory setup for small tasks.
 - Skippable onboarding that can be revisited.
-- A recovery bin, export, storage usage and understandable error states.
+- Recovery and proposed export scope follow [CONFLICT.md](CONFLICT.md). Provide storage usage and understandable error states.
 
 ## Future features
 

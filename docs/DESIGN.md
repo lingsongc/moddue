@@ -1,6 +1,6 @@
 # Moddue Design
 
-Visual and interaction specifications. Product behaviour is in [PRODUCT.md](PRODUCT.md); technical decisions are in the [ADL](ADL.md). All values below are current defaults and may be tuned during implementation.
+Visual and interaction specifications. Product behaviour is in [PRODUCT.md](PRODUCT.md); technical decisions are in the [ADL](ADL.md). All values below are current defaults and may be tuned during implementation. Conflict/recovery behaviour is owned by [CONFLICT.md](CONFLICT.md); recovery-screen presentation remains to be designed.
 
 Shared components live in `src/components`. The browser entry point is `src/App.tsx`.
 
