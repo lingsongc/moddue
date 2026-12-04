@@ -7,6 +7,8 @@ export type FieldProjection<T> = {
 };
 export type TaskProjection = {
   task: TaskRecord | null;
+  deletedTask: TaskRecord | null;
+  lifecycle: { state: 'missing' | 'live' | 'deleted'; headIds: readonly string[] };
   fields: Partial<{ [K in TaskField]: FieldProjection<TaskValues[K]> }>;
   pendingIds: readonly string[]; blockedIds: readonly string[]; isTrusted: boolean;
 };
@@ -17,7 +19,7 @@ export function projectTask(operations: readonly TaskOperation[], identity: Task
   const ready = [...unique.values()].filter(operation => sameIdentity(operation, identity)
     && !blocked.has(operation.opId) && !pending.has(operation.opId));
   const result: TaskProjection = {
-    task: null, fields: {},
+    task: null, deletedTask: null, lifecycle: { state: 'missing', headIds: [] }, fields: {},
     pendingIds: [...new Set(own.map(op => op.opId).filter(id => pending.has(id)))].sort(),
     blockedIds: [...new Set(own.map(op => op.opId).filter(id => blocked.has(id)))].sort(),
     isTrusted: own.length > 0 && own.every(op => !blocked.has(op.opId) && !pending.has(op.opId)),
@@ -28,9 +30,13 @@ export function projectTask(operations: readonly TaskOperation[], identity: Task
     category: projectField(ready, 'category'), status: projectField(ready, 'status'), deadline: projectField(ready, 'deadline'),
   };
   result.fields = fields;
-  result.task = { schemaVersion: 1, id: identity.entityId, appDataId: identity.appDataId,
+  const task: TaskRecord = { schemaVersion: 1, id: identity.entityId, appDataId: identity.appDataId,
     title: fields.title.value, moduleId: fields.moduleId.value, category: fields.category.value,
     status: fields.status.value, deadline: fields.deadline.value };
+  const heads = lifecycleHeads(ready);
+  const deleted = heads.some(op => op.kind === 'delete');
+  result.lifecycle = { state: deleted ? 'deleted' : 'live', headIds: heads.map(op => op.opId).sort() };
+  if (deleted) result.deletedTask = task; else result.task = task;
   return structuredClone(result);
 }
 
@@ -82,20 +88,60 @@ function analyzeHistory(operations: readonly TaskOperation[], blockedIds: Readon
     for (const id of operation.lifecycleBase) deps.add(id);
     for (const field of taskFields) for (const id of operation.fields[field]?.bases ?? []) deps.add(id);
     dependencies.set(operation.opId, deps);
-    if (operation.kind === 'patch') {
-      const root = unique.get(operation.lifecycleBase[0]);
-      if (root && (root.kind !== 'create' || !sameIdentity(root, operation))) blocked.add(operation.opId);
-      for (const field of taskFields) for (const id of operation.fields[field]?.bases ?? []) {
-        const base = unique.get(id);
-        if (base && (!sameIdentity(base, operation) || !base.fields[field]
-          || (base.kind === 'create' ? base.opId !== operation.lifecycleBase[0]
-            : base.lifecycleBase[0] !== operation.lifecycleBase[0]))) blocked.add(operation.opId);
-      }
+    for (const id of operation.lifecycleBase) {
+      const base = unique.get(id);
+      if (base && (base.kind === 'patch' || !sameIdentity(base, operation))) blocked.add(operation.opId);
+    }
+    for (const field of taskFields) for (const id of operation.fields[field]?.bases ?? []) {
+      const base = unique.get(id);
+      if (base && (!sameIdentity(base, operation) || !base.fields[field])) blocked.add(operation.opId);
     }
     for (const id of deps) if (!unique.has(id) && !blocked.has(id)) pending.add(operation.opId);
   }
   markCycles(dependencies, blocked);
-  // Dependency failure is transitive; invalid history takes precedence over missing history.
+  propagateFailures(dependencies, blocked, pending);
+  const remaining = new Map([...unique].filter(([id]) => !blocked.has(id) && !pending.has(id)));
+  const checked = new Set<string>();
+  const ancestry = new Map<string, Set<string>>();
+  // Validate complete dependency closures in topological order. Field references may
+  // acknowledge later lifecycle state, but only lifecycle edges change visibility.
+  while (remaining.size) {
+    let progressed = false;
+    for (const [id, operation] of remaining) {
+      const deps = dependencies.get(id)!;
+      if ([...deps].some(base => !checked.has(base) && !blocked.has(base))) continue;
+      const ancestors = new Set<string>();
+      for (const base of deps) {
+        ancestors.add(base);
+        for (const ancestor of ancestry.get(base) ?? []) ancestors.add(ancestor);
+      }
+      ancestry.set(id, ancestors);
+      if ([...deps].some(base => blocked.has(base))) blocked.add(id);
+      else if (operation.kind !== 'create') {
+        const history = [...ancestors].map(base => unique.get(base)!);
+        const roots = history.filter(base => base.kind === 'create');
+        const heads = lifecycleHeads(history);
+        const captured = [...operation.lifecycleBase].sort();
+        const deleted = heads.some(head => head.kind === 'delete');
+        if (roots.length !== 1 || !sameIdentity(roots[0], operation)
+          || canonicalValue(captured) !== canonicalValue(heads.map(head => head.opId).sort())
+          || (operation.kind === 'restore' ? !deleted : deleted)) blocked.add(id);
+      }
+      checked.add(id); remaining.delete(id); progressed = true;
+    }
+    if (!progressed) break; // Missing/cyclic ancestry was classified above.
+  }
+  propagateFailures(dependencies, blocked, pending);
+  return { unique, blocked, pending };
+}
+
+function lifecycleHeads(operations: readonly TaskOperation[]): TaskOperation[] {
+  const lifecycle = operations.filter(operation => operation.kind !== 'patch');
+  const superseded = new Set(lifecycle.flatMap(operation => [...operation.lifecycleBase]));
+  return lifecycle.filter(operation => !superseded.has(operation.opId));
+}
+
+function propagateFailures(dependencies: ReadonlyMap<string, ReadonlySet<string>>, blocked: Set<string>, pending: Set<string>): void {
   let changed = true;
   while (changed) {
     changed = false;
@@ -105,7 +151,6 @@ function analyzeHistory(operations: readonly TaskOperation[], blockedIds: Readon
     }
   }
   for (const id of blocked) pending.delete(id);
-  return { unique, blocked, pending };
 }
 
 function markCycles(dependencies: ReadonlyMap<string, ReadonlySet<string>>, blocked: Set<string>): void {

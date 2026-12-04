@@ -10,7 +10,8 @@ type Envelope = {
 };
 export type TaskOperation = Envelope & (
   | { kind: 'create'; lifecycleBase: readonly []; fields: TaskFields }
-  | { kind: 'patch'; lifecycleBase: readonly [string]; fields: Partial<TaskFields> }
+  | { kind: 'patch'; lifecycleBase: readonly string[]; fields: Partial<TaskFields> }
+  | { kind: 'delete' | 'restore'; lifecycleBase: readonly string[]; fields: Partial<Record<TaskField, never>> }
 );
 export type OperationDecodeResult =
   | { kind: 'valid'; operation: TaskOperation; canonical: string }
@@ -29,7 +30,7 @@ export function decodeTaskOperation(json: string): OperationDecodeResult {
     || !nonblank(input.entityType) || !nonblank(input.kind)) {
     return { kind: 'invalid', raw: json, reason: 'invalid-envelope' };
   }
-  if (input.schemaVersion !== 1 || input.entityType !== 'task' || !['create', 'patch'].includes(input.kind)) {
+  if (input.schemaVersion !== 1 || input.entityType !== 'task' || !['create', 'patch', 'delete', 'restore'].includes(input.kind)) {
     return { kind: 'unsupported', raw: json, reason: 'unsupported-format' };
   }
   if (!exactKeys(input, envelopeKeys) || !isUuid(input.opId) || !isUuid(input.deviceId)
@@ -41,9 +42,10 @@ export function decodeTaskOperation(json: string): OperationDecodeResult {
   const fields = input.fields;
   const keys = Object.keys(fields);
   const creating = input.kind === 'create';
-  if (!keys.length || keys.some(key => !taskFields.includes(key as TaskField))
+  const lifecycle = input.kind === 'delete' || input.kind === 'restore';
+  if ((lifecycle ? keys.length !== 0 : !keys.length) || keys.some(key => !taskFields.includes(key as TaskField))
     || (creating && keys.length !== taskFields.length)
-    || input.lifecycleBase.length !== (creating ? 0 : 1)) {
+    || (creating ? input.lifecycleBase.length !== 0 : input.lifecycleBase.length === 0)) {
     return { kind: 'invalid', raw: json, reason: 'invalid-fields' };
   }
   for (const key of keys) {

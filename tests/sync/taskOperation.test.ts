@@ -12,9 +12,16 @@ test('complete creates and sparse patches decode without altering input values',
   }
 });
 
-test('wire schema carries executable create and patch examples', () => {
+test('version 1 wire schema carries executable examples for every task operation kind', () => {
   const schema = JSON.parse(readFileSync(new URL('../../docs/schemas/task-operation.schema.json', import.meta.url), 'utf8'));
-  assert.equal(schema.examples?.length, 2);
+  assert.equal(schema.examples?.length, 4);
+  assert.equal(schema.properties.schemaVersion.const, 1);
+  assert.deepEqual(schema.properties.kind.enum, ['create', 'patch', 'delete', 'restore']);
+  for (const kind of ['delete', 'restore']) {
+    const branch = schema.oneOf.find((entry: { properties: { kind: { const: string } } }) => entry.properties.kind.const === kind);
+    assert.equal(branch.properties.fields.maxProperties, 0);
+    assert.equal(branch.properties.lifecycleBase.minItems, 1);
+  }
   for (const example of schema.examples) assert.equal(decodeTaskOperation(raw(example)).kind, 'valid');
 });
 
@@ -49,12 +56,38 @@ for (const [name, input] of badInputs) test(`decoder rejects ${name}`, () => {
 });
 
 test('unsupported formats retain original input; malformed JSON is invalid', () => {
-  for (const change of [{ schemaVersion: 2 }, { entityType: 'note' }, { kind: 'delete' }]) {
+  for (const change of [{ schemaVersion: 2 }, { entityType: 'note' }, { kind: 'noteUpdate' }]) {
     const json = '  ' + raw({ ...create(), ...change });
     assert.deepEqual(decodeTaskOperation(json), { kind: 'unsupported', raw: json, reason: 'unsupported-format' });
   }
   assert.equal(decodeTaskOperation('{').kind, 'invalid');
   assert.equal(decodeTaskOperation('null').kind, 'invalid');
+});
+
+test('delete and restore decode with empty fields', () => {
+  for (const kind of ['delete', 'restore']) {
+    const operation = { ...create(3), kind, lifecycleBase: [uuid(2), uuid(1)], fields: {} };
+    const decoded = decodeTaskOperation(raw(operation));
+    assert.equal(decoded.kind, 'valid');
+  }
+});
+
+test('lifecycle operations reject field writes and malformed bases', () => {
+  for (const kind of ['delete', 'restore']) {
+    const operation = { ...create(3), kind, lifecycleBase: [uuid(1)], fields: {} };
+    for (const change of [
+      { fields: undefined }, { fields: create().fields }, { lifecycleBase: [] },
+      { lifecycleBase: [uuid(1), uuid(1)] }, { lifecycleBase: [uuid(3)] }, { observedBase: [uuid(1)] },
+    ]) assert.equal(decodeTaskOperation(raw({ ...operation, ...change })).kind, 'invalid');
+  }
+});
+
+test('lifecycle replay ignores base ordering', () => {
+  const operation = { ...create(3), kind: 'restore', fields: {}, lifecycleBase: [uuid(2), uuid(1)] };
+  const a = decodeTaskOperation(raw(operation));
+  const b = decodeTaskOperation(raw({ ...operation, lifecycleBase: [uuid(1), uuid(2)] }));
+  assert.equal(a.kind, 'valid'); assert.equal(b.kind, 'valid');
+  if (a.kind === 'valid' && b.kind === 'valid') assert.equal(a.canonical, b.canonical);
 });
 
 test('clock ordering compares numeric counters then ordinal devices, ignoring editedAt', () => {

@@ -10,7 +10,7 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [Timetable](timetable.schema.json) | A handbook's timetable; slots reference it through timetableId. |
 | [Slot](slot.schema.json) | Recurring class pattern: module, day, time, venue and weeks. |
 | [Task](task.schema.json) | Completable work with an optional module and deadline. |
-| [Task operation](task-operation.schema.json) | First-stage immutable task create/patch envelopes; runtime checks also enforce deadline, clock and causal consistency. |
+| [Task operation](task-operation.schema.json) | Version 1 immutable task create/patch/delete/restore envelopes; runtime checks also enforce deadline, clock and causal consistency. |
 | [Deadline](deadline.schema.json) | Due instant with its original timezone and entered date/time; embedded in a task. |
 | [Notebook](notebook.schema.json) | A module's note collection, or the general notebook. |
 | [NoteFolder](note-folder.schema.json) | A named folder within a notebook, optionally nested. |
@@ -21,6 +21,6 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [ContentLink](content-link.schema.json) | An additional connection between modules, tasks, notes or attachments. |
 | [Common](common.schema.json) | Reusable definitions for IDs, dates, times and timezones. |
 | [Sync contracts](sync-contracts.md) | Operation envelopes, clocks, note-update transport and local sync tables. |
-| [Conflict and recovery contracts](../CONFLICT.md) | Authoritative merge, conflict, deletion/restoration, warning, retention and reconciliation rules; proposed lifecycle protocol. |
+| [Conflict and recovery contracts](../CONFLICT.md) | Authoritative merge, conflict, deletion/restoration, warning, retention and reconciliation rules; task lifecycle protocol. |
 
 Cross-record invariants and storage rules are in [ADL-014](../ADL.md#adl-014). Register schemas locally by `$id`; the identifiers are not download endpoints. Enable date/date-time format checking in the validator. Each JSON file retains its validation keywords and examples.

@@ -23,12 +23,11 @@ export function authorPatch(sim: Simulation, replica: Replica, entityId: string,
   const view = readTaskProjection(state, entityId);
   // Missing remote ancestors do not block local work on the accepted projection.
   if (!view.task || view.blockedIds.length > 0) throw new Error('Cannot author from a missing or blocked task');
-  const root = state.operations.find(operation => operation.kind === 'create' && operation.entityId === entityId)!;
   const fields = Object.fromEntries(Object.entries(values).map(([field, value]) => [field, {
     value, bases: [...view.fields[field as keyof TaskValues]!.headIds],
   }])) as Partial<TaskFields>;
   const raw = JSON.stringify({ schemaVersion: 1, ...metadata, ...state.scope, entityType: 'task', entityId,
-    kind: 'patch', lifecycleBase: [root.opId], fields });
+    kind: 'patch', lifecycleBase: [...view.lifecycle.headIds], fields });
   const decoded = decodeTaskOperation(raw);
   if (decoded.kind !== 'valid') throw new Error(`Invalid authored patch: ${decoded.reason}`);
   const authored = { ...sim, trace: [...sim.trace, `author ${replica} ${metadata.opId} ${entityId} ${JSON.stringify(fields)}`] };

@@ -5,7 +5,8 @@ import { createTaskSyncState, readTaskProjection, receiveTaskOperation, type Tas
 export type StreamIdentity = { readonly deviceId: string; readonly appDataId: string; readonly generation: number };
 export type TaskEditRequest = { readonly opId: string; readonly entityId: string } & (
   | { readonly kind: 'create'; readonly values: TaskValues }
-  | { readonly kind: 'patch'; readonly lifecycleBase: readonly [string]; readonly fields: Partial<TaskFields> }
+  | { readonly kind: 'patch'; readonly lifecycleBase: readonly string[]; readonly fields: Partial<TaskFields> }
+  | { readonly kind: 'delete' | 'restore'; readonly lifecycleBase: readonly string[] }
 );
 export type AuthoringState = {
   readonly identity: StreamIdentity;
@@ -25,14 +26,20 @@ export function createAuthoringState(identity: StreamIdentity): AuthoringState {
     lastSeq: 0, lastClock: null, outboxIds: [], receipts: [], observedRemoteIds: [], clockObservations: [] });
 }
 
-export function captureTaskPatch(state: AuthoringState, opId: string, entityId: string, values: Partial<TaskValues>): TaskEditRequest {
+export function captureTaskPatch(state: AuthoringState, opId: string, entityId: string, values: Partial<TaskValues>): Extract<TaskEditRequest, { kind: 'patch' }> {
   const view = readTaskProjection(state.sync, entityId);
+  if (view.lifecycle.state === 'deleted') throw new Error('task-deleted');
   if (!view.task || view.blockedIds.length) throw new Error('invalid-request');
-  const root = state.sync.operations.find(op => op.kind === 'create' && op.entityId === entityId)!;
   const fields = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, {
     value, bases: [...(view.fields[key as keyof TaskValues]?.headIds ?? [])],
   }])) as Partial<TaskFields>;
-  return freeze(structuredClone({ opId, entityId, kind: 'patch', lifecycleBase: [root.opId], fields } as TaskEditRequest));
+  return freeze(structuredClone({ opId, entityId, kind: 'patch', lifecycleBase: [...view.lifecycle.headIds], fields } as Extract<TaskEditRequest, { kind: 'patch' }>));
+}
+
+export function captureTaskLifecycle(state: AuthoringState, opId: string, entityId: string, kind: 'delete' | 'restore'): Extract<TaskEditRequest, { kind: 'delete' | 'restore' }> {
+  const view = readTaskProjection(state.sync, entityId);
+  if (view.blockedIds.length || view.lifecycle.state !== (kind === 'delete' ? 'live' : 'deleted')) throw new Error('invalid-request');
+  return freeze({ opId, entityId, kind, lifecycleBase: [...view.lifecycle.headIds] });
 }
 
 export function authorTaskOperation(state: AuthoringState, request: TaskEditRequest, wallTime: string): { state: AuthoringState; raw: string } {
@@ -46,9 +53,8 @@ export function authorTaskOperation(state: AuthoringState, request: TaskEditRequ
   }
   if (request.kind === 'patch') {
     const view = readTaskProjection(state.sync, request.entityId);
-    const root = state.sync.operations.find(op => op.kind === 'create' && op.opId === request.lifecycleBase[0]
-      && op.entityId === request.entityId);
-    if (!view.task || !root || view.blockedIds.includes(root.opId)) throw new Error('invalid-request');
+    if (view.lifecycle.state === 'deleted') throw new Error('task-deleted');
+    if (!view.task || view.blockedIds.length) throw new Error('invalid-request');
   }
   if (!Number.isSafeInteger(state.lastSeq + 1) || state.lastSeq < 0) throw new Error('sequence-exhausted');
   const clock = nextLocalClock(state.lastClock, wallTime, state.identity.deviceId);
@@ -56,7 +62,8 @@ export function authorTaskOperation(state: AuthoringState, request: TaskEditRequ
   if ([...state.sync.operations, ...state.sync.foreign].some(op => op.opId === request.opId)) throw new Error('request-collision');
   const raw = JSON.stringify(operation);
   const sync = receiveTaskOperation(state.sync, raw);
-  if (readTaskProjection(sync, operation.entityId).blockedIds.includes(operation.opId)) throw new Error('invalid-request');
+  const projection = readTaskProjection(sync, operation.entityId);
+  if (projection.blockedIds.includes(operation.opId) || projection.pendingIds.includes(operation.opId)) throw new Error('invalid-request');
   return { raw, state: freeze({ ...state, sync, lastSeq: operation.seq, lastClock: clock,
     outboxIds: [...state.outboxIds, operation.opId],
     receipts: [...state.receipts, { request: requestFromOperation(operation), raw }] }) };
@@ -87,7 +94,9 @@ function requestFromOperation(operation: TaskOperation): TaskEditRequest {
   const identity = { opId: operation.opId, entityId: operation.entityId };
   return operation.kind === 'create'
     ? { ...identity, kind: 'create', values: Object.fromEntries(taskFields.map(key => [key, operation.fields[key].value])) as TaskValues }
-    : { ...identity, kind: 'patch', lifecycleBase: operation.lifecycleBase, fields: operation.fields };
+    : operation.kind === 'patch'
+      ? { ...identity, kind: 'patch', lifecycleBase: operation.lifecycleBase, fields: operation.fields }
+      : { ...identity, kind: operation.kind, lifecycleBase: operation.lifecycleBase };
 }
 
 function eligibleRemoteOperations(sync: TaskSyncState, localDeviceId: string): readonly TaskOperation[] {
@@ -101,10 +110,12 @@ function eligibleRemoteOperations(sync: TaskSyncState, localDeviceId: string): r
 function buildOperation(identity: StreamIdentity, request: TaskEditRequest, seq: number, clock: string, editedAt: string): TaskOperation {
   try {
     const keys = Object.keys(request).sort();
-    const expected = request.kind === 'create' ? ['entityId', 'kind', 'opId', 'values'] : ['entityId', 'fields', 'kind', 'lifecycleBase', 'opId'];
+    const expected = request.kind === 'create' ? ['entityId', 'kind', 'opId', 'values']
+      : request.kind === 'patch' ? ['entityId', 'fields', 'kind', 'lifecycleBase', 'opId']
+        : ['entityId', 'kind', 'lifecycleBase', 'opId'];
     if (canonicalValue(keys) !== canonicalValue(expected)) throw new Error();
     const fields = request.kind === 'create'
-      ? Object.fromEntries(Object.entries(request.values).map(([key, value]) => [key, { value, bases: [] }])) : request.fields;
+      ? Object.fromEntries(Object.entries(request.values).map(([key, value]) => [key, { value, bases: [] }])) : request.kind === 'patch' ? request.fields : {};
     const result = decodeTaskOperation(JSON.stringify({ schemaVersion: 1, ...identity, opId: request.opId, entityId: request.entityId,
       seq, clock, editedAt, entityType: 'task', kind: request.kind, lifecycleBase: request.kind === 'create' ? [] : request.lifecycleBase, fields }));
     if (result.kind !== 'valid') throw new Error();

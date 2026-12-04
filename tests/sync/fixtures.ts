@@ -7,7 +7,7 @@ export const scope = { appDataId: 'dataset', generation: 1 };
 export const identity = { ...scope, entityId: 'task' };
 export const values: TaskValues = { title: 'Tutorial', moduleId: null, category: 'assignment', status: 'pending', deadline: null };
 
-export function create(n = 1, taskValues: TaskValues = values, entityId = 'task'): TaskOperation {
+export function create(n = 1, taskValues: TaskValues = values, entityId = 'task'): Extract<TaskOperation, { kind: 'create' }> {
   return { schemaVersion: 1, opId: uuid(n), ...scope, deviceId: device, seq: n,
     clock: `${time}/${n}/${device}`, editedAt: time, entityType: 'task', entityId,
     kind: 'create', lifecycleBase: [], fields: {
@@ -17,9 +17,13 @@ export function create(n = 1, taskValues: TaskValues = values, entityId = 'task'
     } };
 }
 
-export function patch(n: number, changes: Partial<TaskValues>, bases: string[] = [uuid(1)], root = uuid(1), entityId = 'task'): TaskOperation {
+export function patch(n: number, changes: Partial<TaskValues>, bases: string[] = [uuid(1)], root = uuid(1), entityId = 'task'): Extract<TaskOperation, { kind: 'patch' }> {
   return { ...create(n, values, entityId), kind: 'patch', lifecycleBase: [root],
-    fields: Object.fromEntries(Object.entries(changes).map(([field, value]) => [field, { value: structuredClone(value), bases: [...bases] }])) } as TaskOperation;
+    fields: Object.fromEntries(Object.entries(changes).map(([field, value]) => [field, { value: structuredClone(value), bases: [...bases] }])) } as Extract<TaskOperation, { kind: 'patch' }>;
 }
 
 export const raw = (operation: unknown) => JSON.stringify(operation);
+
+export function lifecycle(n: number, kind: 'delete' | 'restore', bases = [uuid(1)], entityId = 'task'): Extract<TaskOperation, { kind: 'delete' | 'restore' }> {
+  return { ...create(n, values, entityId), kind, lifecycleBase: [...bases], fields: {} };
+}

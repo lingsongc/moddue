@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://modulo.example/schemas/v1/task-operation.schema.json",
-  "title": "Task create and patch operation",
-  "description": "First-stage wire structure. Runtime checks additionally validate real timestamps, clock/device agreement, safe clock counters, self references, deadline consistency and causal relationships. Other operation kinds are not implemented by this contract.",
+  "title": "Task create, patch, delete and restore operation",
+  "description": "Version 1 task operation structure. Runtime checks additionally validate real timestamps, clock/device agreement, safe counters, deadline consistency and causal relationships.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -48,7 +48,9 @@
     "kind": {
       "enum": [
         "create",
-        "patch"
+        "patch",
+        "delete",
+        "restore"
       ]
     },
     "lifecycleBase": {
@@ -240,8 +242,7 @@
           "const": "patch"
         },
         "lifecycleBase": {
-          "minItems": 1,
-          "maxItems": 1
+          "minItems": 1
         },
         "fields": {
           "type": "object",
@@ -378,6 +379,34 @@
           "minProperties": 1
         }
       }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "delete"
+        },
+        "lifecycleBase": {
+          "minItems": 1
+        },
+        "fields": {
+          "type": "object",
+          "maxProperties": 0
+        }
+      }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "restore"
+        },
+        "lifecycleBase": {
+          "minItems": 1
+        },
+        "fields": {
+          "type": "object",
+          "maxProperties": 0
+        }
+      }
     }
   ],
   "examples": [
@@ -440,6 +469,40 @@
           ]
         }
       }
+    },
+    {
+      "schemaVersion": 1,
+      "opId": "00000000-0000-4000-8000-000000000003",
+      "appDataId": "dataset",
+      "generation": 1,
+      "deviceId": "00000000-0000-4000-8000-000000000384",
+      "seq": 3,
+      "clock": "2026-11-22T09:15:03.120Z/3/00000000-0000-4000-8000-000000000384",
+      "editedAt": "2026-11-22T09:15:03.120Z",
+      "entityType": "task",
+      "entityId": "task",
+      "kind": "delete",
+      "lifecycleBase": [
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "fields": {}
+    },
+    {
+      "schemaVersion": 1,
+      "opId": "00000000-0000-4000-8000-000000000004",
+      "appDataId": "dataset",
+      "generation": 1,
+      "deviceId": "00000000-0000-4000-8000-000000000384",
+      "seq": 4,
+      "clock": "2026-11-22T09:15:03.120Z/4/00000000-0000-4000-8000-000000000384",
+      "editedAt": "2026-11-22T09:15:03.120Z",
+      "entityType": "task",
+      "entityId": "task",
+      "kind": "restore",
+      "lifecycleBase": [
+        "00000000-0000-4000-8000-000000000003"
+      ],
+      "fields": {}
     }
   ]
 }

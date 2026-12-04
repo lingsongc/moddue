@@ -4,11 +4,11 @@ This is the authoritative reference for conflict management, history-aware merge
 
 ## Status and scope
 
-The product rules below are agreed unless explicitly marked provisional, proposed or open. The task create/patch field core and metadata/restart simulator exist in `src/sync`, separately from app saves. Deletion/restoration, recovery screens, replacement, production account workflows and note sync are not implemented. A written contract is not passing validation evidence.
+The product rules below are agreed unless explicitly marked provisional, proposed or open. The task create/patch/delete/restore core and metadata/restart simulator exist in `src/sync`, separately from app saves. Task lifecycle, merged bin values and retry/restart behaviour have bounded pure-core validation. Recovery screens, SQLite/Drive integration, container cascades, replacement, production account workflows and note sync are not implemented.
 
 The conflict, deletion and recovery policy applies across Moddue records, including handbooks, modules, notebooks, folders, tasks, notes and files. Entity-specific content handling still follows section 7. Tasks are the first implementation/validation target, not the limit of the shared policy.
 
-The next simulation increment covers tasks in one dataset/generation, using the reusable pure core. It excludes SQLite/Drive integration, screens, note bodies, attachment bytes, cross-record cascading deletion and cleanup. The lifecycle formulation below is a technical proposal for review before implementation, because lifecycle causality is an open protocol decision. It does not select a wire-schema version or extend the current [create/patch schema](schemas/task-operation.schema.json).
+The implemented task lifecycle simulation covers tasks in one dataset/generation, using the reusable pure core. It excludes SQLite/Drive integration, screens, note bodies, attachment bytes, cross-record cascading deletion and cleanup. The [task operation schema](schemas/task-operation.schema.json) remains version 1 and covers create, patch, delete and restore. Bounded simulation evidence is recorded in the local delivery plan; real storage/transport acceptance remains separate.
 
 ## Interaction principle
 
@@ -58,9 +58,9 @@ Each structured field is a multi-value register. A version contains `{opId, cloc
 - Apply the same quiet bin behaviour to the container and affected contents: no separate edited recovery copies or cascade notification per child. Moving to the bin is recoverable deletion, not immediate physical removal of note bodies, file bytes or sync history.
 - Exact ownership mappings for ambiguous associations, concurrent moves/links and partial cross-record delivery require entity-specific protocol validation before implementation. The shared product rule above is agreed; this does not expand the first task-only increment.
 
-## 4. Proposed task lifecycle protocol
+## 4. Task lifecycle protocol
 
-This section makes the agreed outcomes precise for technical review. Its payload shape and causal evidence are proposals, not additional user-approved wire decisions. No product code or schema is changed by this document.
+This contract defines task operation payloads and causal validation in the pure core. It does not define container/note/file operation formats or establish production persistence/transport guarantees.
 
 ### Operation payloads and dependencies
 
@@ -70,8 +70,8 @@ Retain the common immutable operation envelope in [sync contracts §2](schemas/s
 |---|---|---|
 | `create` | Empty | Every initial task field, each with empty field bases |
 | `patch` | Lifecycle heads acknowledged by the edited view; its captured state must be live | One or more explicit field values and their field bases |
-| `delete` | All lifecycle heads in the deletion command's reviewed live state | No field writes or observed-field snapshot |
-| `restore` | All lifecycle heads in the reviewed deleted state, including at least one delete | No field writes; restoration derives fields from retained history |
+| `delete` | All lifecycle heads in the deletion command's reviewed live state | Required `fields: {}`; no field writes or observed-field snapshot |
+| `restore` | All lifecycle heads in the reviewed deleted state, including at least one delete | Required `fields: {}`; restoration derives fields from retained history |
 
 Delete and restore carry lifecycle references only. Neither needs an observed-field snapshot or a general observed-operation frontier. Pre-delete and concurrent edits receive the same quiet treatment: retain and merge valid field operations while lifecycle state controls visibility.
 
@@ -108,7 +108,7 @@ A stale patch captured from a live state remains valid even if deletion reaches 
 
 The agreed product approach is deletion taking precedence, deliberate restoration and merged recovery. Timestamp-based lifecycle selection cannot satisfy an unseen deletion taking precedence; frozen-snapshot restoration cannot satisfy merged recovery.
 
-Use the existing field bases and lifecycle references, with no added observation metadata for distinguishing pre-delete edits from concurrent edits. Both stay quietly preserved in the same deleted task. The remaining protocol review covers lifecycle validation and wire schema/versioning. Restore-with-draft grouping is outside the selected increment.
+Use the existing field bases and lifecycle references, with no added observation metadata for distinguishing pre-delete edits from concurrent edits. Both stay quietly preserved in the same deleted task. Version 1 decoding and runtime lifecycle validation implement this contract. Restore-with-draft grouping is outside the selected increment.
 
 ## 5. Outdated edit screens
 
@@ -194,11 +194,11 @@ Check every delivery permutation for bounded small histories and reproducible se
 
 ## 11. Open decisions
 
-- Review §4's lifecycle graph and command validation before implementation; select schema versioning and publish JSON Schemas/runtime validation for the lifecycle payloads.
+- Task lifecycle payloads and runtime graph validation are implemented in version 1. Production persistence and transport must validate the same contract before integration.
 - Restore-with-draft is deferred and does not block this increment. Revisit its interaction and operation grouping only if the feature is selected later.
 - Approve the basic bin's desktop/narrow interfaces and controls. No collision-warning or separate-copy workflow is required.
 - Set expiry/cleanup, storage pressure and safe stale-device rebootstrap rules before deleting any history.
 - Map the agreed container/shared-file policy to each entity's ownership rules and validate concurrent moves/links and cross-record delivery before extending the task-only implementation. Container deletion/restoration and preservation of files linked elsewhere are selected behaviour, not open product choices.
 - Validate replacement/reconciliation publication and identity mapping, export/recovery manifests, attachment coverage, disconnect files and destructive clearing separately. The separately retained local workspace after cloud-over-local replacement is selected; its storage format/location and recovery workflow still need design.
 
-Implementation of the lifecycle increment requires review of the proposed protocol and a focused implementation plan. This document does not authorise implementing later subsystems.
+The pure task lifecycle increment follows the focused local implementation plan. This document does not authorise implementing later subsystems.
