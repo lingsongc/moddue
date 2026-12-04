@@ -162,7 +162,7 @@ Check every delivery permutation for bounded small histories and reproducible se
 
 ## 11. Open decisions
 
-- Validate browser/Android persistence and the app-save migration before connecting the implemented native task model to app saves. Native merging does not replace domain validation or durable storage.
+- Extend app-save persistence acceptance to physical Android devices, updates and the supported browser matrix. Task creation uses the native model on fresh development databases; reset those databases instead of backfilling old task/pending rows. Native merging does not replace domain validation or durable storage.
 - Restore-with-draft is deferred and does not block this increment. Revisit its interaction and operation grouping only if the feature is selected later.
 - Approve the basic bin's desktop/narrow interfaces and controls. No collision-warning or separate-copy workflow is required.
 - Set expiry/cleanup, storage pressure and safe stale-device rebootstrap rules before deleting any history.

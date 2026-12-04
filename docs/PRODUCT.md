@@ -4,7 +4,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ## Implementation status
 
-The current app has shared components, mobile/desktop navigation and General task capture saving to local SQLite. Home shows the component preview; Calendar, Notes and More apps are title placeholders. There is no task list, task editing/deletion, semester/module management, production account connection, sync engine, timetable, notes editor or file workflow yet. The workflows below describe the intended product; they are not claims of completed acceptance. Local milestone and acceptance details are maintained in `docs/plan/`.
+The current app has shared components, mobile/desktop navigation and General task capture saving through the Automerge task core to local SQLite. A committed save whose confirmation was interrupted is reported on startup. Unsent drafts are not restored. Home shows the component preview; Calendar, Notes and More apps are title placeholders. There is no task list, task editing/deletion, semester/module management, production account connection, Drive transport, timetable, notes editor or file workflow yet. The workflows below describe the intended product; they are not claims of completed acceptance. Local milestone and acceptance details are maintained in `docs/plan/`.
 
 ## Platforms and audience
 

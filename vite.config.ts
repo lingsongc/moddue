@@ -5,6 +5,10 @@ export default defineConfig(({ command }) => ({
   // The web app lives at /app/. Builds use relative URLs so the same output also runs from Capacitor's root.
   base: command === 'serve' ? '/app/' : './',
   plugins: [react()],
+  resolve: {
+    // Explicit initialization keeps Automerge WASM failures inside the local save boundary.
+    alias: [{ find: /^@automerge\/automerge$/, replacement: '@automerge/automerge/slim' }],
+  },
   server: {
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin',

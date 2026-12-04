@@ -5,12 +5,14 @@ import {
   projectTaskDocument, saveTaskDocument, type TaskDocument, type TaskView,
 } from './taskDocument';
 import { prepareTaskChange, type TaskEdit } from './taskMutation';
+import { taskDocumentTables } from './taskDocumentSchema';
+import { initializeTaskRuntime } from './taskRuntime';
 
 export type TaskScope = { appDataId: string; generation: number };
 export type TaskSaveRequest = {
   requestId: string;
   taskId: string;
-  command: { kind: 'create'; record: TaskRecord } | { kind: 'change'; context: Uint8Array; edit: TaskEdit };
+  command: { kind: 'create'; record: TaskRecord; createdAt?: string } | { kind: 'change'; context: Uint8Array; edit: TaskEdit };
 };
 export interface TaskDocumentStore {
   read(taskId: string): Promise<{ bytes: Uint8Array; view: TaskView } | null>;
@@ -23,10 +25,11 @@ export interface TaskDocumentStore {
 export async function createTaskDocumentStore(db: Database, scope: TaskScope): Promise<TaskDocumentStore> {
   if (!scope || typeof scope.appDataId !== 'string' || !scope.appDataId.trim()
     || !Number.isSafeInteger(scope.generation) || scope.generation < 1) throw new Error('Invalid task scope');
+  await initializeTaskRuntime();
   const { appDataId, generation } = scope;
   const partition = [appDataId, generation];
   await db.transaction(async tx => {
-    for (const statement of tableStatements) await tx.execute(statement);
+    for (const statement of taskDocumentTables) await tx.execute(statement);
   });
 
   async function load(tx: SqlExecutor, taskId: string): Promise<TaskDocument | null> {
@@ -71,7 +74,8 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
         || typeof request.taskId !== 'string' || !request.taskId.trim() || !request.command) throw new Error('Invalid task request');
       const { taskId, requestId, command } = request;
       const commandKeys = Object.keys(command).sort().join(',');
-      if (command.kind === 'create' ? commandKeys !== 'kind,record'
+      if (command.kind === 'create' ? !['kind,record', 'createdAt,kind,record'].includes(commandKeys)
+        || ('createdAt' in command && (typeof command.createdAt !== 'string' || !Number.isFinite(Date.parse(command.createdAt))))
         : command.kind !== 'change' || commandKeys !== 'context,edit,kind' || !(command.context instanceof Uint8Array)) {
         throw new Error('Invalid task command');
       }
@@ -129,23 +133,6 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
     },
   };
 }
-
-const tableStatements = [
-  `CREATE TABLE IF NOT EXISTS sync_task_documents (
-    app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, task_id TEXT NOT NULL, body TEXT NOT NULL,
-    PRIMARY KEY(app_data_id, generation, task_id))`,
-  `CREATE TABLE IF NOT EXISTS sync_task_views (
-    app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, task_id TEXT NOT NULL,
-    title TEXT NOT NULL, module_id TEXT, category TEXT NOT NULL, status TEXT NOT NULL,
-    deadline_json TEXT, deleted INTEGER NOT NULL, conflicts_json TEXT NOT NULL, heads_json TEXT NOT NULL,
-    PRIMARY KEY(app_data_id, generation, task_id))`,
-  `CREATE TABLE IF NOT EXISTS sync_task_uploads (
-    app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, task_id TEXT NOT NULL, body TEXT NOT NULL, token TEXT NOT NULL,
-    PRIMARY KEY(app_data_id, generation, task_id))`,
-  `CREATE TABLE IF NOT EXISTS sync_task_receipts (
-    app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, request_id TEXT NOT NULL, task_id TEXT NOT NULL,
-    intent TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(app_data_id, generation, request_id))`,
-];
 
 function encode(bytes: Uint8Array): string {
   let binary = '';

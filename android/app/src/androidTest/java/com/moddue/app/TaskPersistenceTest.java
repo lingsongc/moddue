@@ -52,14 +52,14 @@ public class TaskPersistenceTest {
     }
 
     /**
-     * Counts saved tasks with this title through the SQLite plugin. Home does not open the database,
+     * Counts saved tasks with this title through the SQLite plugin. The repository may not yet have opened the database,
      * so after a relaunch the check opens its own connection and closes it again.
      */
     private String countTasks(ActivityScenario<MainActivity> app, String quotedTitle) throws Exception {
         evaluate(app,
             "(() => { window.__moddueCount = undefined;"
             + "const sqlite = Capacitor.Plugins.CapacitorSQLite; const database = " + JSONObject.quote(DATABASE) + ";"
-            + "const query = () => sqlite.query({ database, readonly: false, statement: 'SELECT COUNT(*) AS n FROM tasks WHERE title = ?', values: [" + quotedTitle + "] });"
+            + "const query = () => sqlite.query({ database, readonly: false, statement: 'SELECT COUNT(*) AS n FROM sync_task_views v JOIN sync_task_documents d USING(app_data_id,generation,task_id) JOIN sync_task_uploads u USING(app_data_id,generation,task_id) WHERE v.deleted=0 AND v.title = ? AND EXISTS (SELECT 1 FROM sync_task_receipts r WHERE r.app_data_id=v.app_data_id AND r.generation=v.generation AND r.task_id=v.task_id)', values: [" + quotedTitle + "] });"
             + "query().catch(async () => {"
             + "  await sqlite.createConnection({ database, encrypted: false, mode: 'no-encryption', version: 1, readonly: false });"
             + "  await sqlite.open({ database, readonly: false });"

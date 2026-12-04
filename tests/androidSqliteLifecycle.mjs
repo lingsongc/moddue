@@ -93,23 +93,11 @@ function canonicalize(value) {
   return value;
 }
 
-function sortById(rows) {
-  return [...rows].sort((left, right) => String(left.id).localeCompare(String(right.id)));
-}
-
 function assertSamePrivatePayload(actual, expected, message) {
   assert.ok(safeHash(actual) === safeHash(expected), message);
 }
 
-function sqlTaskSnapshot(rows) {
-  return sortById(rows.map((row) => ({ ...row })));
-}
-
-function sqlOperationSnapshot(rows) {
-  return sortById(rows.map((row) => ({ id: row.id, type: row.type, task_json: row.task_json })));
-}
-
-// Home does not open the database, so after a relaunch this opens its own plugin connection and closes it.
+// Read through the existing plugin connection, or open a temporary one after relaunch.
 async function readSqlStores(cdp) {
   return cdp.evaluate(`(async () => {
     const plugin = globalThis.Capacitor?.Plugins?.CapacitorSQLite;
@@ -121,12 +109,14 @@ async function readSqlStores(cdp) {
       return result.values;
     };
     const read = async () => {
-      // A fresh install has no tables until the app's first save runs the migrations.
-      const tables = await run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tasks'");
-      if (tables.length === 0) return { tasks: [], operations: [] };
+      // Startup migrations may still be creating these tables after a fresh install.
+      const tables = await run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sync_task_views'");
+      if (tables.length === 0) throw new Error('Native task schema is not initialized.');
       return {
-        tasks: await run('SELECT * FROM tasks ORDER BY id'),
-        operations: await run('SELECT id, type, task_json FROM pending_operations ORDER BY id'),
+        tasks: await run('SELECT * FROM sync_task_views ORDER BY task_id'),
+        documents: await run('SELECT * FROM sync_task_documents ORDER BY task_id'),
+        uploads: await run('SELECT * FROM sync_task_uploads ORDER BY task_id'),
+        receipts: await run('SELECT * FROM sync_task_receipts ORDER BY request_id'),
       };
     };
     try {
@@ -152,17 +142,12 @@ async function waitForAppReady(cdp) {
 }
 
 function assertExistingRowsPreserved(actual, original) {
-  const tasks = sqlTaskSnapshot(actual.tasks);
-  const operations = sqlOperationSnapshot(actual.operations);
-  for (const expected of original.tasks) {
-    const row = tasks.find((candidate) => candidate.id === expected.id);
-    assert.ok(row, 'An existing SQLite task disappeared after save.');
-    assertSamePrivatePayload(row, expected, 'An existing SQLite task changed after save.');
-  }
-  for (const expected of original.operations) {
-    const row = operations.find((candidate) => candidate.id === expected.id);
-    assert.ok(row, 'An existing SQLite pending operation disappeared after save.');
-    assertSamePrivatePayload(row, expected, 'An existing SQLite pending operation changed after save.');
+  for (const table of ['tasks', 'documents', 'uploads', 'receipts']) {
+    for (const expected of original[table]) {
+      const row = actual[table].find(candidate => candidate.task_id === expected.task_id && candidate.request_id === expected.request_id);
+      assert.ok(row, 'An existing SQLite row disappeared after save.');
+      assertSamePrivatePayload(row, expected, 'An existing SQLite row changed after save.');
+    }
   }
 }
 
@@ -172,8 +157,10 @@ async function findPid() {
 }
 
 async function launchApp() {
-  await adb('shell', 'am', 'start', '-n', `${packageId}/.MainActivity`);
-  return waitFor('Moddue process', findPid, (pid) => Boolean(pid));
+  return waitFor('Moddue activity and process', async () => {
+    await adb('shell', 'am', 'start', '-n', `${packageId}/.MainActivity`);
+    return findPid();
+  }, pid => Boolean(pid), bootTimeoutMs);
 }
 
 async function allocateLocalPort() {
@@ -285,9 +272,8 @@ async function saveUniqueTask(cdp, title) {
 }
 
 async function assertSqlUnchanged(cdp, expected) {
-  const actual = await readSqlStores(cdp);
-  assertSamePrivatePayload(sqlTaskSnapshot(actual.tasks), expected.tasks, 'SQLite tasks changed across restart.');
-  assertSamePrivatePayload(sqlOperationSnapshot(actual.operations), expected.operations, 'SQLite pending operations changed across restart.');
+  const actual = await waitFor('reopened native task stores', () => readSqlStores(cdp), value => Array.isArray(value.receipts));
+  assertSamePrivatePayload(actual, expected, 'Native state, view, uploads or receipts changed across restart.');
 }
 
 class CdpSession {
@@ -371,33 +357,27 @@ try {
   if (!initialPid) initialPid = await launchApp();
   cdp = await connectWebView(initialPid);
   await waitForAppReady(cdp);
-  const startingSql = await waitFor('SQLite task schema', () => readSqlStores(cdp), (value) => Array.isArray(value.tasks) && Array.isArray(value.operations));
-  originalSql = {
-    tasks: sqlTaskSnapshot(startingSql.tasks),
-    operations: sqlOperationSnapshot(startingSql.operations),
-  };
+  originalSql = await waitFor('SQLite task schema', () => readSqlStores(cdp), value => Array.isArray(value.receipts));
 
+  await disableNetwork();
+  await assertNetworkDisabled();
   const title = `Offline lifecycle ${randomUUID()}`;
   await saveUniqueTask(cdp, title);
   process.stdout.write('Local save committed; verifying exact SQLite snapshots.\n');
   const savedSql = await readSqlStores(cdp);
   assertExistingRowsPreserved(savedSql, originalSql);
-  const newTask = savedSql.tasks.find((row) => row.title === title);
+  const newTask = savedSql.tasks.find(row => row.title === title);
   assert.ok(newTask, 'New task is missing from SQLite after save.');
-  const newOperation = savedSql.operations.find((row) => row.id === newTask.id);
-  assert.ok(newOperation, 'New task pending operation is missing from SQLite.');
-  const operationTask = JSON.parse(newOperation.task_json);
-  assertSamePrivatePayload(
-    { id: operationTask.task.id, title: operationTask.task.title, status: operationTask.task.status, createdAt: operationTask.createdAt },
-    { id: newTask.id, title: newTask.title, status: newTask.status, createdAt: newTask.created_at },
-    'New task operation payload differs from task row.',
-  );
-  expectedSql = {
-    tasks: sqlTaskSnapshot(savedSql.tasks),
-    operations: sqlOperationSnapshot(savedSql.operations),
-  };
-  assert.ok(expectedSql.tasks.length === originalSql.tasks.length + 1, 'SQLite task count did not increase by one.');
-  assert.ok(expectedSql.operations.length === originalSql.operations.length + 1, 'SQLite operation count did not increase by one.');
+  const receipt = savedSql.receipts.find(row => row.task_id === newTask.task_id);
+  const upload = savedSql.uploads.find(row => row.task_id === newTask.task_id);
+  const document = savedSql.documents.find(row => row.task_id === newTask.task_id);
+  assert.ok(receipt && upload && document, 'Native state, upload candidate or receipt is missing.');
+  assertSamePrivatePayload(JSON.parse(receipt.result).record.title, title, 'Receipt differs from saved task.');
+  assert.ok(document.body === upload.body, 'Pending snapshot differs from native state.');
+  expectedSql = savedSql;
+  for (const table of ['tasks', 'documents', 'uploads', 'receipts']) {
+    assert.equal(expectedSql[table].length, originalSql[table].length + 1, 'Each native store must gain exactly one row.');
+  }
 
   await disableNetwork();
   await assertNetworkDisabled();

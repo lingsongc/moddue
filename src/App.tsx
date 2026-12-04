@@ -3,6 +3,7 @@ import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
 import { pages, type PageId } from './layout/pages';
 import { InlineNotice } from './components/InlineNotice/InlineNotice';
+import type { TaskRecord } from './features/tasks/domain/task';
 import styles from './App.module.css';
 
 const taskFormId = 'add-task-form';
@@ -25,10 +26,35 @@ export default function App() {
   const addTaskButton = useRef<HTMLButtonElement>(null);
   const previousPage = useRef(addingTask);
   const [saved, setSaved] = useState(false);
+  const [recovered, setRecovered] = useState(false);
+  const [recoveryFailed, setRecoveryFailed] = useState(false);
+  const [confirmations, setConfirmations] = useState<readonly string[]>([]);
   // The desktop dialog stays mounted while it exits. A new session key gives each opening a fresh form.
   const [taskMounted, setTaskMounted] = useState(addingTask);
   const [taskSession, setTaskSession] = useState(0);
   const latestSession = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    void import('./features/tasks/data-access/taskStore').then(async ({ taskRepository }) => {
+      const pending = await taskRepository.unconfirmedSaves();
+      if (active && pending.length) {
+        setRecovered(true);
+        setConfirmations(ids => [...new Set([...ids, ...pending.map(save => save.requestId)])]);
+      }
+    }).catch(() => { if (active) setRecoveryFailed(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (addingTask || !confirmations.length) return;
+    // Acknowledge only after the save confirmation has rendered. A failed acknowledgement
+    // leaves the receipt available on restart and never changes pending upload work.
+    void import('./features/tasks/data-access/taskStore').then(async ({ taskRepository }) => {
+      await Promise.all(confirmations.map(id => taskRepository.confirmSave(id)));
+      setConfirmations(ids => ids.filter(id => !confirmations.includes(id)));
+    }).catch(() => {});
+  }, [addingTask, confirmations]);
 
   useEffect(() => {
     const media = window.matchMedia(desktopQuery);
@@ -77,8 +103,10 @@ export default function App() {
     if (addingTask) location.replace(`#/${page}`);
     else location.hash = `#/${page}`;
   };
-  const taskSaved = () => {
+  const taskSaved = (task: TaskRecord) => {
     setSaved(true);
+    setRecoveryFailed(false);
+    setConfirmations(ids => [...new Set([...ids, `create:${task.id}`])]);
     // A save that finishes after its form was cancelled must not close a newer form.
     if (latestSession.current === taskSession) closeTask();
   };
@@ -98,6 +126,8 @@ export default function App() {
         {/* The live region stays mounted so screen readers announce the confirmation when it appears. */}
         <div role="status" aria-live="polite" className={styles.status}>
           {saved && !addingTask && <InlineNotice tone="success">Task saved on this device.</InlineNotice>}
+          {recovered && !saved && !addingTask && <InlineNotice tone="success">Previous task saves were recovered on this device.</InlineNotice>}
+          {recoveryFailed && !addingTask && <InlineNotice tone="error">Couldn’t check previous saves on this device. Try reopening the app.</InlineNotice>}
         </div>
         {currentPage === 'home' && !addTaskPage && <Suspense fallback={<p role="status">Loading components…</p>}>
           <ComponentPreview />

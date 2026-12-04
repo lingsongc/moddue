@@ -13,15 +13,9 @@ test('migrations create the current tables and record the schema version', async
   assert.deepEqual(version, [{ user_version: 1 }]);
   assert.deepEqual(tables, [
     { name: 'app_data' },
-    { name: 'pending_operations' },
-    { name: 'tasks' },
+    ...['sync_task_documents', 'sync_task_receipts', 'sync_task_uploads', 'sync_task_views', 'task_save_confirmations'].map(name => ({ name })),
   ]);
 
-  const taskColumns = await db.query('PRAGMA table_info(tasks)');
-  assert.deepEqual(taskColumns.map((column) => column.name), [
-    'id', 'app_data_id', 'module_id', 'title', 'category', 'status',
-    'deadline_instant', 'deadline_timezone', 'deadline_date', 'deadline_time', 'created_at',
-  ]);
   const dataset = await db.query('SELECT id FROM app_data');
   assert.equal(dataset.length, 1);
   assert.match(String(dataset[0].id), /^[0-9a-f]{32}$/);
@@ -52,8 +46,7 @@ test('concurrent startup migrations recheck schema version under the write lock'
   assert.deepEqual(await db.query('PRAGMA user_version'), [{ user_version: 1 }]);
   assert.deepEqual(await db.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"), [
     { name: 'app_data' },
-    { name: 'pending_operations' },
-    { name: 'tasks' },
+    ...['sync_task_documents', 'sync_task_receipts', 'sync_task_uploads', 'sync_task_views', 'task_save_confirmations'].map(name => ({ name })),
   ]);
   assert.equal((await db.query('SELECT id FROM app_data')).length, 1, 'only one dataset ID is created');
   await db.close();
@@ -98,7 +91,7 @@ test('the status column rejects values outside pending, ongoing and done', async
   const db = createDatabase(createTestDriver());
   await migrateDatabase(db);
   const insert = (status: string) => db.execute(
-    "INSERT INTO tasks (id, app_data_id, title, category, status, created_at) VALUES (?, 'dataset', 'X', 'assignment', ?, '2026-11-21T00:00:00.000Z')",
+    "INSERT INTO sync_task_views VALUES ('dataset', 1, ?, 'X', NULL, 'assignment', ?, NULL, 0, '{}', '[]')",
     [status, status],
   );
   await insert('ongoing');

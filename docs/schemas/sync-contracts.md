@@ -2,7 +2,7 @@
 
 Selected direction: Automerge owns structured-record causal history and merging; SQLite stores native state and query projections; Google Drive remains the optional transport. [CONFLICT.md](../CONFLICT.md) owns all conflict, deletion/restoration, recovery and replacement behaviour. Reasons and technology boundaries are in [ADL-009](../ADL.md#adl-009).
 
-The native task core and explicitly initialized SQLite boundary are implemented in `src/sync`, separately from app saves. App saves still write a task and an initial `pending_operations` row. Domain and file-backed Node tests exercise native merging, captured contexts, atomic state/projection/upload/receipt persistence and restart/concurrent-process cases. They do not establish app, browser/Android or Drive acceptance. Automerge 3.5.0 is installed; no Drive sync is installed.
+The native task core and SQLite boundary in `src/sync` serve app task creation and live counts. App saves atomically commit native state, its SQL view, a pending upload candidate and a retry receipt. Domain and file-backed Node tests exercise native merging, captured contexts and restart/concurrent-process cases; focused browser OPFS and Android emulator checks cover app saves and persistence. Physical-device and broader platform acceptance remain separate. Automerge 3.5.0 is installed; no Drive sync is installed.
 
 ## 1. Identities
 
@@ -54,12 +54,12 @@ Notes retain Tiptap/Yjs under [ADL-010](../ADL.md#adl-010); selecting Automerge 
 
 ## 8. Local tables (SQLite)
 
-Task storage is implemented in isolated `sync_task_documents`, `sync_task_views`, `sync_task_uploads` and `sync_task_receipts` tables. They are initialized only by explicitly constructing the injected store, with no app-startup migration. Broader sync/note tables remain target responsibilities:
+Task storage uses `sync_task_documents`, `sync_task_views`, `sync_task_uploads` and `sync_task_receipts`. Fresh app migrations and the isolated injected store share their table declarations. `app_data` persists the active local scope, initially generation 1. Development databases require an explicit reset, with no backfill or automatic deletion. `task_save_confirmations` separately acknowledges app-visible committed-save notices; it never acknowledges upload work. Broader sync/note tables remain target responsibilities:
 
 | Storage | Contents | Atomic boundary |
 |---|---|---|
 | Native documents | Serialized Automerge state, scoped identity and format metadata | Native state, SQL projection and pending upload together |
-| Record tables (`tasks`, ...) | Derived values, deleted state and conflict summary for existing SQL queries | Rebuilt from the same committed document |
+| SQL views (`sync_task_views` for tasks) | Derived values, deleted state and conflict summary for local queries | Rebuilt from the same committed document |
 | Pending uploads | Latest durable upload candidate/head token per record, or immutable publication payload | Saved with local mutation; acknowledgement removes only the matching candidate |
 | Mutation receipts | Request ID, original intent/context fingerprint and committed result | Saved with the user mutation; mismatched request reuse is rejected |
 | Sync state | Account/workspace/generation-partitioned discovery and publication progress | Cursor with its durable received page |
@@ -95,6 +95,6 @@ See [CONFLICT.md's retention boundary](../CONFLICT.md#9-retention-and-cleanup-bo
 
 The implemented replacement is task-only and preserves captured-view authoring and durable request receipts. Note bodies, containers, replacement and general repository frameworks remain outside this increment.
 
-Before app save integration: validate browser/Android loading and worker/WASM packaging, concurrent connections, storage failure behaviour, request-context lifetime and migration of existing tasks/pending rows without duplicate identities. No field/lifecycle history exists in those old rows to reconstruct.
+App task creation uses a stable create-request ID and preserves creation time in receipt intent. Startup recovers confirmation of committed creates from receipts, without re-authoring or resubmitting work. Unsent draft recovery is outside this increment. Captured contexts for future edit screens still need app integration. Browser/Android WASM, concurrent-tab and persistence checks are bounded evidence, with physical-device storage pressure, update retention and the wider compatibility matrix still open. Development databases are reset rather than backfilled.
 
 Before Drive integration: specify native payload envelopes and supported versions, bootstrap/discovery, publication acknowledgement, root/provenance checks, bounded malformed-input handling and replacement activation. User choices still open include production credential renewal/hosting, recovery package storage/coverage, expiry/pruning and note source mode; their owning documents remain [ADL open decisions](../ADL.md#open-decisions) and [CONFLICT.md](../CONFLICT.md#11-open-decisions).

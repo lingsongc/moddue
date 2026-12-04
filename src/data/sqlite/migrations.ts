@@ -1,4 +1,5 @@
 import type { Database } from './sqlTypes';
+import { taskDocumentTables } from '../../sync/taskDocumentSchema';
 
 export interface Migration {
   version: number;
@@ -13,27 +14,12 @@ export const schemaMigrations: readonly Migration[] = [
     version: 1,
     statements: [
       // One row: the local dataset ID that every record's appDataId refers to.
-      'CREATE TABLE app_data (id TEXT PRIMARY KEY NOT NULL)',
-      'INSERT INTO app_data (id) VALUES (lower(hex(randomblob(16))))',
-      // Columns follow docs/schemas/task.schema.json; the deadline is split into its four parts.
-      `CREATE TABLE tasks (
-        id TEXT PRIMARY KEY NOT NULL,
-        app_data_id TEXT NOT NULL,
-        module_id TEXT,
-        title TEXT NOT NULL,
-        category TEXT NOT NULL,
-        status TEXT NOT NULL CHECK (status IN ('pending', 'ongoing', 'done')),
-        deadline_instant TEXT,
-        deadline_timezone TEXT,
-        deadline_date TEXT,
-        deadline_time TEXT,
-        created_at TEXT NOT NULL
-      )`,
-      'CREATE INDEX tasks_deadline_instant ON tasks (deadline_instant)',
-      `CREATE TABLE pending_operations (
-        id TEXT PRIMARY KEY NOT NULL,
-        type TEXT NOT NULL,
-        task_json TEXT NOT NULL
+      'CREATE TABLE app_data (id TEXT PRIMARY KEY NOT NULL, generation INTEGER NOT NULL CHECK (generation >= 1))',
+      'INSERT INTO app_data (id, generation) VALUES (lower(hex(randomblob(16))), 1)',
+      ...taskDocumentTables,
+      `CREATE TABLE task_save_confirmations (
+        app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, request_id TEXT NOT NULL,
+        PRIMARY KEY(app_data_id, generation, request_id)
       )`,
     ],
   },
