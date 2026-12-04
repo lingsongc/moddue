@@ -1,10 +1,10 @@
 # Application architecture
 
-Selected layers and responsibilities. Implemented today: the React UI shell, shared React Aria components, the SQLite wrapper, drivers and migrations, a task repository that the Add task form saves through, and the Capacitor Android wrapper. There is no task list yet. Drive sync, the notes editor and the parsing service are not implemented. Decisions and reasons are in the [ADL](../ADL.md).
+Selected layers and responsibilities. Implemented today: the React UI shell, shared React Aria components, SQLite wrapper/drivers/migrations, task repository/native Automerge store, Capacitor wrapper and a controlled manual task-only Drive transport harness. There is no task list or ordinary-app Google connection/automatic sync. The notes editor and parsing service are not implemented. Decisions and reasons are in the [ADL](../ADL.md).
 
-The task repository currently provides save/count/subscription/close. Task creation atomically writes a task and a `pending_operations` row; this initial payload does not contain the native document history, generations or account isolation required by the selected sync design. The diagram shows the selected architecture, including unimplemented layers.
+The task repository provides create/count/subscription/close and committed-save confirmation recovery. Task creation atomically writes native state, its scoped SQL view, a pending upload candidate and a retry receipt. The diagram shows the selected architecture, including unimplemented layers.
 
-Automerge is the selected structured-record merge engine. The native core in `src/sync` stores document state and SQL read models through an explicitly initialized injected SQLite store; app saves do not call it yet. Domain and file-backed Node tests cover merge/restart/rollback and concurrent processes. Drive exchange of native changes/snapshots and browser/Android acceptance remain unimplemented.
+Automerge owns structured-record merging. The controlled transport in `src/sync/drive` freezes immutable publications and durably stages discovery/inbox progress under a verified account/dataset binding. Native store transaction primitives commit remote application with progress and publication acknowledgement with its matching pending token; notifications follow commit. General onboarding, replacement, renewal and pruning remain separate work. See the [manual transport contract](../schemas/drive-task-transport.md); platform and live-provider acceptance are distinct from domain/SQLite tests.
 
 ## Layered overview
 

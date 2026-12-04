@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modulo.example/schemas/v1/task-snapshot.schema.json",
+  "title": "Immutable Drive task snapshot envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "entity", "encoding", "applicationVersion", "publicationId", "appDataId", "generation", "taskId", "heads", "nativeLength", "digest", "native"],
+  "properties": {
+    "version": { "const": 1 },
+    "entity": { "const": "task" },
+    "encoding": { "const": "automerge-3.5.0" },
+    "applicationVersion": { "const": 1 },
+    "publicationId": { "type": "string", "minLength": 1 },
+    "appDataId": { "$ref": "common.schema.json#/$defs/id" },
+    "generation": { "type": "integer", "minimum": 1 },
+    "taskId": { "$ref": "common.schema.json#/$defs/id" },
+    "heads": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" } },
+    "nativeLength": { "type": "integer", "minimum": 1 },
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "native": { "type": "string", "minLength": 1, "contentEncoding": "base64", "contentMediaType": "application/octet-stream" }
+  }
+}

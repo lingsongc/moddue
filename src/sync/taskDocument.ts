@@ -10,6 +10,10 @@ export type TaskView = {
   heads: readonly string[];
 };
 
+export class IncompatibleTaskRootsError extends Error {
+  constructor() { super('Incompatible task roots'); }
+}
+
 export const taskFields: readonly TaskField[] = ['title', 'moduleId', 'category', 'status', 'deadline'];
 const identityFields = ['schemaVersion', 'id', 'appDataId'] as const;
 const keys = [...identityFields, ...taskFields, 'trashed'].sort();
@@ -34,7 +38,7 @@ export function loadTaskDocument(bytes: Uint8Array): TaskDocument {
 export function mergeTaskDocuments(left: TaskDocument, right: TaskDocument): TaskDocument {
   projectTaskDocument(left);
   projectTaskDocument(right);
-  if (taskRoot(left) !== taskRoot(right)) throw new Error('Incompatible task roots');
+  if (taskRoot(left) !== taskRoot(right)) throw new IncompatibleTaskRootsError();
   const doc = A.merge(A.clone(left), A.clone(right));
   projectTaskDocument(doc);
   return doc;

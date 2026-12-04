@@ -2,7 +2,7 @@
 
 Selected direction: Automerge owns structured-record causal history and merging; SQLite stores native state and query projections; Google Drive remains the optional transport. [CONFLICT.md](../CONFLICT.md) owns all conflict, deletion/restoration, recovery and replacement behaviour. Reasons and technology boundaries are in [ADL-009](../ADL.md#adl-009).
 
-The native task core and SQLite boundary in `src/sync` serve app task creation and live counts. App saves atomically commit native state, its SQL view, a pending upload candidate and a retry receipt. Domain and file-backed Node tests exercise native merging, captured contexts and restart/concurrent-process cases; focused browser OPFS and Android emulator checks cover app saves and persistence. Physical-device and broader platform acceptance remain separate. Automerge 3.5.0 is installed; no Drive sync is installed.
+The native task core and SQLite boundary in `src/sync` serve app task creation and live counts. App saves atomically commit native state, its SQL view, a pending upload candidate and a retry receipt. A controlled task-only manual transport in `src/sync/drive` implements immutable publication and durable discovery/application; see its [contract](drive-task-transport.md). It is not enabled in ordinary app builds. Domain/file-backed Node, browser OPFS, Android persistence and live Google checks are separate acceptance boundaries. Automerge 3.5.0 is installed; production account connection and automatic sync remain unimplemented.
 
 ## 1. Identities
 
@@ -71,6 +71,8 @@ Coalescing pending snapshots must not drop newer work: if upload A completes aft
 
 ## 9. Drive publication (outline)
 
+The [manual task transport](drive-task-transport.md) implements a bounded subset using immutable full snapshots and the [v1 envelope](task-snapshot.schema.json). It retains pre-generated file IDs and exact bytes before upload, verifies ambiguous creates and commits matching-token acknowledgement with publication success. Its durable inbox/page index keeps remote application restart-safe; received-only state does not queue an upload. Broader requirements below still govern later transport expansion.
+
 - Keep the hidden app-data folder and `drive.appdata` scope. Drive transports native Automerge snapshots/changes plus separately referenced note/file content; it does not merge them.
 - Prefer immutable, bounded upload objects so concurrent devices do not overwrite each other's only copy. Do not substitute one mutable last-writer-wins file per task for causal history.
 - Use scoped metadata to discover the right account/dataset/generation. Duplicate upload files must be harmless through native change identity and validated document scope.
@@ -97,4 +99,4 @@ The implemented replacement is task-only and preserves captured-view authoring a
 
 App task creation uses a stable create-request ID and preserves creation time in receipt intent. Startup recovers confirmation of committed creates from receipts, without re-authoring or resubmitting work. Unsent draft recovery is outside this increment. Captured contexts for future edit screens still need app integration. Browser/Android WASM, concurrent-tab and persistence checks are bounded evidence, with physical-device storage pressure, update retention and the wider compatibility matrix still open. Development databases are reset rather than backfilled.
 
-Before Drive integration: specify native payload envelopes and supported versions, bootstrap/discovery, publication acknowledgement, root/provenance checks, bounded malformed-input handling and replacement activation. User choices still open include production credential renewal/hosting, recovery package storage/coverage, expiry/pruning and note source mode; their owning documents remain [ADL open decisions](../ADL.md#open-decisions) and [CONFLICT.md](../CONFLICT.md#11-open-decisions).
+The controlled manual transport has a versioned task envelope, bootstrap/discovery, durable publication acknowledgement, account/scope fences and malformed-input classification. Live Google, cross-device and revoked-access acceptance must be recorded separately from its fake-transport tests. Before production account connection, specify race-safe dataset initialization, release compatibility/resource isolation and replacement activation. User choices still open include production credential renewal/hosting, recovery package storage/coverage, expiry/pruning and note source mode; their owning documents remain [ADL open decisions](../ADL.md#open-decisions) and [CONFLICT.md](../CONFLICT.md#11-open-decisions).

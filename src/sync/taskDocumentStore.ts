@@ -20,6 +20,8 @@ export interface TaskDocumentStore {
   merge(taskId: string, bytes: Uint8Array, source: TaskScope): Promise<TaskView>;
   pending(): Promise<readonly { taskId: string; bytes: Uint8Array; token: string }[]>;
   acknowledge(taskId: string, token: string): Promise<void>;
+  receive(tx: SqlExecutor, taskId: string, bytes: Uint8Array, source: TaskScope): Promise<TaskView>;
+  acknowledgeInTransaction(tx: SqlExecutor, taskId: string, token: string): Promise<void>;
 }
 
 export async function createTaskDocumentStore(db: Database, scope: TaskScope): Promise<TaskDocumentStore> {
@@ -44,7 +46,7 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
     if (doc.id !== taskId || doc.appDataId !== appDataId) throw new Error('Task identity mismatch');
   }
 
-  async function persist(tx: SqlExecutor, doc: TaskDocument): Promise<TaskView> {
+  async function persist(tx: SqlExecutor, doc: TaskDocument, queueUpload = true): Promise<TaskView> {
     const view = projectTaskDocument(doc), record = view.record;
     const body = encode(saveTaskDocument(doc)), token = JSON.stringify(view.heads);
     await tx.execute(`INSERT INTO sync_task_documents VALUES (?, ?, ?, ?)
@@ -56,10 +58,14 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
       conflicts_json=excluded.conflicts_json, heads_json=excluded.heads_json`,
     [...partition, record.id, record.title, record.moduleId, record.category, record.status,
       record.deadline === null ? null : JSON.stringify(record.deadline), Number(view.deleted), JSON.stringify(view.conflicts), token]);
-    await tx.execute(`INSERT INTO sync_task_uploads VALUES (?, ?, ?, ?, ?)
+    if (queueUpload) await tx.execute(`INSERT INTO sync_task_uploads VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(app_data_id, generation, task_id) DO UPDATE SET body=excluded.body, token=excluded.token`,
     [...partition, record.id, body, token]);
     return view;
+  }
+
+  function acknowledgeInTransaction(tx: SqlExecutor, taskId: string, token: string): Promise<void> {
+    return tx.execute('DELETE FROM sync_task_uploads WHERE app_data_id=? AND generation=? AND task_id=? AND token=?', [...partition, taskId, token]);
   }
 
   return {
@@ -129,7 +135,20 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
     },
 
     acknowledge(taskId, token) {
-      return db.execute('DELETE FROM sync_task_uploads WHERE app_data_id=? AND generation=? AND task_id=? AND token=?', [...partition, taskId, token]);
+      return acknowledgeInTransaction(db, taskId, token);
+    },
+    acknowledgeInTransaction,
+
+    // The caller commits this native update with its durable inbox/page progress.
+    async receive(tx, taskId, bytes, source) {
+      if (source.appDataId !== appDataId || source.generation !== generation) throw new Error('Task source scope mismatch');
+      const incoming = loadTaskDocument(bytes);
+      checkIdentity(incoming, taskId);
+      const current = await load(tx, taskId);
+      const next = current ? mergeTaskDocuments(current, incoming) : incoming;
+      if (current && canonicalTaskValue(projectTaskDocument(next).heads) === canonicalTaskValue(projectTaskDocument(current).heads)) return projectTaskDocument(current);
+      const pending = await tx.query('SELECT token FROM sync_task_uploads WHERE app_data_id=? AND generation=? AND task_id=?', [...partition, taskId]);
+      return persist(tx, next, pending.length > 0);
     },
   };
 }

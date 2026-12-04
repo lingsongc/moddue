@@ -20,6 +20,8 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [ContentLink](content-link.schema.json) | An additional connection between modules, tasks, notes or attachments. |
 | [Common](common.schema.json) | Reusable definitions for IDs, dates, times and timezones. |
 | [Sync contracts](sync-contracts.md) | Selected Automerge/SQLite/Drive boundaries, native history, persistence and transport validation. |
+| [Task snapshot](task-snapshot.schema.json) | Immutable v1 Drive envelope around a complete native task snapshot; cross-checks and harness caps are in the transport contract. |
+| [Manual Drive task transport](drive-task-transport.md) | Scoped publication, durable inbox/discovery, session fences and controlled harness. |
 | [Conflict and recovery contracts](../CONFLICT.md) | Authoritative merge, conflict, deletion/restoration, warning, retention and reconciliation rules; task lifecycle protocol. |
 
 Cross-record invariants and storage rules are in [ADL-014](../ADL.md#adl-014). Register schemas locally by `$id`; the identifiers are not download endpoints. Enable date/date-time format checking in the validator. Each JSON file retains its validation keywords and examples.
