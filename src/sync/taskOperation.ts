@@ -1,4 +1,5 @@
 import { isConsistentDeadline, isTaskStatus, type TaskRecord } from '../features/tasks/domain/task';
+import { compareHybridClocks, parseHybridClock } from './hybridClock';
 
 export type TaskValues = Pick<TaskRecord, 'title' | 'moduleId' | 'category' | 'status' | 'deadline'>;
 export type TaskField = keyof TaskValues;
@@ -60,10 +61,7 @@ export function decodeTaskOperation(json: string): OperationDecodeResult {
 }
 
 export function compareOperationClocks(a: TaskOperation, b: TaskOperation): -1 | 0 | 1 {
-  const left = a.clock.split('/');
-  const right = b.clock.split('/');
-  return order(Date.parse(left[0]), Date.parse(right[0])) || order(Number(left[1]), Number(right[1]))
-    || order(left[2], right[2]);
+  return compareHybridClocks(a.clock, b.clock);
 }
 
 // Used for JSON value equality, not as a numeric or locale-dependent sort order.
@@ -87,10 +85,7 @@ function validInstant(value: unknown): value is string {
   return new Date(value).toISOString() === value;
 }
 function validClock(value: unknown, deviceId: string): boolean {
-  if (typeof value !== 'string') return false;
-  const parts = value.split('/');
-  return parts.length === 3 && validInstant(parts[0]) && /^(0|[1-9]\d*)$/.test(parts[1])
-    && Number.isSafeInteger(Number(parts[1])) && parts[2] === deviceId;
+  return parseHybridClock(value)?.deviceId === deviceId;
 }
 function validBases(value: unknown, opId: string): value is string[] {
   return Array.isArray(value) && value.every(id => isUuid(id) && id !== opId) && new Set(value).size === value.length;
@@ -103,4 +98,3 @@ function validFieldValue(field: TaskField, value: unknown): boolean {
     case 'deadline': return value === null || isConsistentDeadline(value);
   }
 }
-function order<T extends number | string>(a: T, b: T): -1 | 0 | 1 { return a < b ? -1 : a > b ? 1 : 0; }

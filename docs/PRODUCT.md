@@ -23,6 +23,7 @@ The current app has shared components, mobile/desktop navigation and General tas
 
 - The whole app works locally without signing in. Connecting a Google account turns on Drive sync ([ADL-007](ADL.md#adl-007), [ADL-008](ADL.md#adl-008)).
 - Editing never waits for the network. Sync status and conflict warnings are shown unobtrusively.
+- Saved edits and pending sync work survive restart. Retrying a saved edit reuses that edit rather than creating another one; moving the device clock backwards does not move later edits behind changes already observed in the same dataset generation. Unrecoverable sync-order metadata errors preserve local work and stop new edits in the affected stream until recovery is possible.
 - Connecting a device that has local data to an account that already has cloud data offers three choices: merge, keep cloud, or keep local ([ADL-009](ADL.md#adl-009)). Before acting, it shows what will be added, matched or replaced. Likely matching semesters and modules are suggested, never merged silently, and a record missing on one side is never treated as deleted.
 - The connected account is remembered across restarts. The app opens without waiting for Google, and the user is asked to reconnect only when access can't be renewed automatically.
 - A device returning after the cloud dataset was replaced preserves its local work and shows the same merge, keep cloud or keep local dialogue. Nothing is automatically replayed or replaced. Cancelling keeps local data with sync publication paused until the choice is resolved.

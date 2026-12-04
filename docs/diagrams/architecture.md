@@ -4,7 +4,7 @@ Selected layers and responsibilities. Implemented today: the React UI shell, sha
 
 The task repository currently provides save/count/subscription/close. Task creation atomically writes a task and a `pending_operations` row; this initial payload does not implement the operation identities, ordering, field/lifecycle history, generations or account isolation described by the sync design. The diagram shows the selected architecture, including unimplemented layers.
 
-The standalone `src/sync` task create/patch core validates operations and derives causal field projections from immutable histories. Its three-replica simulation tests use no storage/network adapters. It is not yet called by the app's task repository; the full sync engine shown below remains unimplemented.
+The standalone `src/sync` task create/patch core validates operations, derives causal field projections from immutable histories, authors scoped sequence/HLC metadata and validates snapshot restore/recovery. Its three-replica tests include a test-only serialized durable-image simulator, with no real storage/network adapters. It is not yet called by the app's task repository; the full sync engine shown below remains unimplemented.
 
 ## Layered overview
 
