@@ -23,7 +23,7 @@ The current app has shared components, mobile/desktop navigation and General tas
 
 - The whole app works locally without signing in. Connecting a Google account turns on Drive sync ([ADL-007](ADL.md#adl-007), [ADL-008](ADL.md#adl-008)).
 - Editing never waits for the network. Sync status and conflict warnings are shown unobtrusively.
-- Saved edits and pending sync work survive restart. Retrying a saved edit reuses that edit rather than creating another one; moving the device clock backwards does not move later edits behind changes already observed in the same dataset generation. Unrecoverable sync-order metadata errors preserve local work and stop new edits in the affected stream until recovery is possible.
+- Saved edits and pending sync work survive restart. Retrying a saved edit reuses that edit rather than creating another one. Automerge merges structured records using causal history, independently of device clocks, while SQLite stores local data and Google Drive transports changes ([ADL-009](ADL.md#adl-009)). Failed storage or invalid sync data must preserve existing work and provide an actionable error.
 - The connected account is remembered across restarts. The app opens without waiting for Google, and the user is asked to reconnect only when access cannot be renewed automatically.
 - Connection reconciliation, account switching, replacement and sign-out follow [connection and account safeguards](CONFLICT.md#8-connection-replacement-and-account-safeguards).
 - All merge, conflict resolution, deletion/restoration, outdated-form and recovery-bin behaviour follows [CONFLICT.md](CONFLICT.md). Recovery retention and cleanup are defined [there](CONFLICT.md#9-retention-and-cleanup-boundary).

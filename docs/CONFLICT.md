@@ -1,14 +1,14 @@
 # Conflict, deletion and recovery contracts
 
-This is the authoritative reference for conflict management, history-aware merge, deletion, restoration, the basic recovery bin and retention. Other documents link here rather than restating these rules. Transport, clock allocation, durable restart and publication mechanics remain in [sync contracts](schemas/sync-contracts.md); architecture choices and their reasons remain in the [ADL](ADL.md).
+This is the authoritative reference for conflict management, history-aware merge, deletion, restoration, the basic recovery bin and retention. Other documents link here rather than restating these rules. Automerge persistence, durable restart and publication mechanics remain in [sync contracts](schemas/sync-contracts.md); architecture choices and their reasons remain in the [ADL](ADL.md).
 
 ## Status and scope
 
-The product rules below are agreed unless explicitly marked provisional, proposed or open. The task create/patch/delete/restore core and metadata/restart simulator exist in `src/sync`, separately from app saves. Task lifecycle, merged bin values and retry/restart behaviour have bounded pure-core validation. Recovery screens, SQLite/Drive integration, container cascades, replacement, production account workflows and note sync are not implemented.
+The product rules below are agreed unless explicitly marked provisional, proposed or open. Automerge is the selected merge engine for structured records, starting with tasks; SQLite remains the local database and Google Drive remains the optional sync transport. The task core in `src/sync` uses native Automerge documents and an explicitly initialized SQLite store; it is not called by app saves.
 
-The conflict, deletion and recovery policy applies across Moddue records, including handbooks, modules, notebooks, folders, tasks, notes and files. Entity-specific content handling still follows section 7. Tasks are the first implementation/validation target, not the limit of the shared policy.
+The policy applies across Moddue records, including handbooks, modules, notebooks, folders, tasks, notes and files. Entity-specific content handling follows section 7. Tasks are the first implementation/validation target, not the limit of the shared policy.
 
-The implemented task lifecycle simulation covers tasks in one dataset/generation, using the reusable pure core. It excludes SQLite/Drive integration, screens, note bodies, attachment bytes, cross-record cascading deletion and cleanup. The [task operation schema](schemas/task-operation.schema.json) remains version 1 and covers create, patch, delete and restore. Bounded simulation evidence is recorded in the local delivery plan; real storage/transport acceptance remains separate.
+Native task tests validate captured-view changes, merged bin values and deletion precedence. File-backed Node SQLite tests cover atomic persistence, durable retries, reopen/process interruption and concurrent processes through the existing SQL wrapper. These checks do not establish browser/Android durability, app integration, Drive sync or recovery UI. Container cascades, replacement, account workflows and note sync remain unimplemented.
 
 ## Interaction principle
 
@@ -24,19 +24,16 @@ Handle routine collisions automatically, preserve recoverable data and report pr
 
 ## 2. Structured field conflicts
 
-Each structured field is a multi-value register. A version contains `{opId, clock, value, bases}`. Task fields are `title`, `moduleId`, `category`, `status` and `deadline`.
+Use Automerge's native causal history, field assignments and conflict APIs. Do not maintain parallel field-version registers, application HLCs or custom winner ordering. Task fields are `title`, `moduleId`, `category`, `status` and `deadline`.
 
-- A field's `bases` identify the versions acknowledged by the edited view when the user makes the change. These bases are immutable after authoring. Background delivery cannot retrospectively acknowledge alternatives the user did not see.
-- A head is a version not superseded through the transitive field-base graph by another applicable version. Compute heads from history, independently of delivery order; a late ancestor cannot revive a superseded value.
-- One head supplies the value. Multiple heads with equal semantic values retain every head ID without a conflict indicator. Multiple distinct values are a conflict.
-- Among concurrent heads, display the largest parsed HLC tuple: timestamp, numeric counter, ordinal device UUID, then ordinal operation UUID as a defensive final tie-break. Exact clock encoding and allocation are in [sync contracts §3](schemas/sync-contracts.md#3-edit-order-hybrid-logical-clock). A fast device clock can win a concurrent comparison; it cannot erase alternatives or override causal supersession.
-- Use the displayed value consistently in ordinary views, including calendar deadlines. Retain distinct losing values for inspection/recovery. Show at most one small nonblocking indicator per live item with unresolved field conflicts, even if several fields conflict.
-- Opening the indicator makes alternatives available on demand. Do not show conflict popups, repeated alerts, per-field notifications or a separate conflict inbox, and never require resolution before the user can continue using the item. The selected value remains usable while the indicator is present.
-- Different fields have separate registers. Changes to different fields combine without a field conflict.
-- A deadline is one indivisible value: instant, originating timezone and entered date/time are never selected independently.
-- Editing a conflicted field from a view that knows its competing heads bases the new value on all those heads. It supersedes them and clears that known conflict. Keeping the displayed winner or selecting an alternative also creates a fresh value based on those heads.
-- Editing another field never resolves this field's conflict. An unseen concurrent value can introduce a later conflict, even after an explicit resolution.
-- Superseded values need not remain active alternatives. This does not authorise deleting the causal history needed to prevent replay from reviving them; see §9.
+- Capture the document version behind the edited view. Author changes from that context, then merge with the latest stored document. Background delivery must not make a save acknowledge competing values the user did not see.
+- Causally later assignments supersede known ancestors. Independent assignments to different fields combine. Reordered or repeated delivery does not revive superseded values.
+- Use Automerge's deterministic displayed value for concurrent assignments. It need not be the value with the latest wall-clock timestamp. Device clocks, upload time and reconnect time do not select winners.
+- Read native conflict alternatives. Equal semantic values do not show a conflict indicator; distinct alternatives remain available for inspection/recovery. Use the displayed value consistently in ordinary views, including calendar deadlines.
+- Show at most one small nonblocking indicator per live item with unresolved field conflicts. Opening it makes alternatives available on demand. No conflict popups, repeated alerts, per-field notifications, separate conflict inbox or forced resolution.
+- Treat a deadline as one indivisible assignment: instant, originating timezone and entered date/time are never selected independently. Replace the complete value instead of mutating its nested properties separately.
+- Resolving a field assigns a fresh value from the reviewed document context, including when keeping the displayed winner. It resolves the alternatives known in that context. Editing another field never resolves this field's conflict; an unseen concurrent assignment can introduce a later conflict.
+- Retain native causal history needed to prevent replay from reviving superseded values. An alternative no longer being active does not authorise history deletion; see section 9.
 
 ## 3. Deletion and deliberate restoration
 
@@ -60,61 +57,29 @@ Each structured field is a multi-value register. A version contains `{opId, cloc
 
 ## 4. Task lifecycle protocol
 
-This contract defines task operation payloads and causal validation in the pure core. It does not define container/note/file operation formats or establish production persistence/transport guarantees.
-
-### Operation payloads and dependencies
-
-Retain the common immutable operation envelope in [sync contracts §2](schemas/sync-contracts.md#2-operations). The entity identity is `(appDataId, generation, entityType, entityId)`; device streams remain separately scoped as described there.
-
-| Kind | `lifecycleBase` | Field payload |
-|---|---|---|
-| `create` | Empty | Every initial task field, each with empty field bases |
-| `patch` | Lifecycle heads acknowledged by the edited view; its captured state must be live | One or more explicit field values and their field bases |
-| `delete` | All lifecycle heads in the deletion command's reviewed live state | Required `fields: {}`; no field writes or observed-field snapshot |
-| `restore` | All lifecycle heads in the reviewed deleted state, including at least one delete | Required `fields: {}`; restoration derives fields from retained history |
-
-Delete and restore carry lifecycle references only. Neither needs an observed-field snapshot or a general observed-operation frontier. Pre-delete and concurrent edits receive the same quiet treatment: retain and merge valid field operations while lifecycle state controls visibility.
-
-All base collections are unordered sets with unique canonical operation UUIDs; order is not semantic. References must resolve to the same entity/dataset/generation and a single create root. Field references must name operations that write that field. Lifecycle references must name create/delete/restore operations, never patches. Nonempty lifecycle bases must be a frontier: no listed base is an ancestor of another listed base. They must also equal the lifecycle heads reachable in the command's complete captured dependency ancestry, including lifecycle knowledge reached through field references. A patch cannot reference a field version after a restore while naming only the original create. Validate this closure consistency once dependencies are complete; do not infer omitted knowledge merely from operations elsewhere on the receiving device.
-
-An operation depends on its lifecycle bases and any written fields' bases. Follow these edges transitively for validation and field supersession. There is no additional pre-delete-versus-concurrent classification for warnings or recovery copies. Device-wide observation for clock advancement remains distinct from the record/view history acknowledged by a command.
+Use one Automerge document per task, scoped by dataset, generation and stable task identity. Its application data contains the existing task fields plus a boolean `trashed` lifecycle property. Record schema version 1 remains the pre-release application schema; Automerge's binary format is separate. Do not encode a second operation graph, lifecycle-base list, device sequence or application clock alongside the native history.
 
 ### Lifecycle projection
 
-For each complete, valid entity history:
+- Creation sets `trashed` to false. Ordinary field edits never assign this property.
+- Delete assigns true from the reviewed live document context. Restore explicitly assigns false from the reviewed deleted context, even if Automerge's default displayed value is already false.
+- A task is deleted if any current native conflict alternative for `trashed` is true; otherwise use its single current boolean value. This small projection gives deletion precedence without a custom lifecycle graph or timestamp winner.
+- A restore supersedes the deletions it has observed. A concurrent unseen true assignment remains active and keeps the task deleted. Concurrent restores of the same deletions yield one live task; a later deletion can delete it again.
+- Delete and restore assign no task content fields. Project merged field values and alternatives from the same retained document whether live or deleted. A late valid edit is quietly preserved in the same bin entry, and restoration exposes those merged values.
 
-1. Lifecycle nodes are create, delete and restore. A lifecycle node supersedes its lifecycle ancestors through `lifecycleBase`; patches never supersede lifecycle nodes.
-2. Lifecycle heads are nodes with no lifecycle descendant. If any head is a delete, the record is deleted. Otherwise it is live. Concurrent restores can remain heads together without conflict or duplication.
-3. A restore consumes the reviewed frontier, including its known delete heads and any concurrent restore heads. It cannot consume an unseen deletion. A delete consumes a reviewed live frontier; another device's independent delete remains a separate head until a deliberate restore acknowledges it.
-4. Concurrent deletes are all retained. Restoring just one branch leaves another delete head active; restoring all current delete heads makes the record live unless another deletion is later discovered.
-5. Derive field values over all applicable create/patch operations using §2 regardless of visibility. Delete/restore operations contribute no field values. The deleted record's recovery view and its later restored view use this same merged projection.
+### Authoring, validation and persistence boundary
 
-### Field merging while deleted
-
-Apply the same valid field operations and field conflict rules whether the task is live or deleted. Deletion only hides the task from normal views. Keep merged values and unresolved alternatives with that one task in the bin; do not create another record or notification when a late edit arrives. Ordinary field-conflict presentation resumes if the task is deliberately restored with unresolved field conflicts.
-
-A stale patch captured from a live state remains valid even if deletion reaches the receiving device first. A patch authored against a known deleted state is not an ordinary save; it requires an explicit restoration action. Field and lifecycle dependencies still need validation, but the system does not need to establish whether an edit was included before deletion to decide how to notify the user.
-
-### Validation, incomplete history and replay
-
-- Reuse existing canonical envelope, field/domain, exact-replay and identity-collision validation. Same operation ID and semantic content is a replay; different content under one ID blocks all variants and dependent operations. Never accept the first arrival as an arbitrary winner.
-- Reject self-bases, duplicate bases, causal cycles, wrong entity/generation/field references, incompatible create roots, field writes on lifecycle operations, and payload keys not allowed for a supported kind. Validate the combined dependency graph as well as the lifecycle-only graph.
-- Validate command state against its captured ancestry. Delete requires a live lifecycle frontier; restore requires a deleted frontier; ordinary patch requires a live captured lifecycle frontier. Do not reject an otherwise valid stale patch solely because the receiver now knows another deletion.
-- Missing dependencies stay pending. Pending or blocked operations cannot supersede accepted heads, expose an unvalidated restore or discard recovery data. Expose incomplete/untrusted diagnostics rather than claiming final visibility or complete sync. Recompute dependent state when missing or conflicting ancestry arrives, including invalidity discovered late.
-- Local authoring captures bases once. A failed write consumes no sequence; an ambiguous-success retry reuses the same operation identity, payload and bases. Commit lifecycle history, field history/projection, the bin state, outbox and allocator metadata together under the existing transactional contract.
-- Restore-with-draft is deferred. The task lifecycle increment supports ordinary restoration from the bin and subsequent editing as separate actions; it does not introduce a combined restore/edit operation group or grouped request/retry protocol.
-
-### Approaches and review boundary
-
-The agreed product approach is deletion taking precedence, deliberate restoration and merged recovery. Timestamp-based lifecycle selection cannot satisfy an unseen deletion taking precedence; frozen-snapshot restoration cannot satisfy merged recovery.
-
-Use the existing field bases and lifecycle references, with no added observation metadata for distinguishing pre-delete edits from concurrent edits. Both stay quietly preserved in the same deleted task. Version 1 decoding and runtime lifecycle validation implement this contract. Restore-with-draft grouping is outside the selected increment.
+- Apply the captured-view rule in section 2 to edit/delete/restore commands. Ordinary edits captured while live can merge after a remote deletion; an ordinary save against a locally known deletion follows section 5.
+- Automerge owns change identity, dependencies, duplicate application and causal merging. Moddue still validates document identity/scope, supported application versions, allowed fields and domain values, including conflicting alternatives. Nested deadline conflicts are rejected: supported writes assign a whole deadline, so nested alternatives must not hide invalid components. Invalid or unsupported input must not overwrite trusted state or expose an unvalidated restoration.
+- Keep independent creations distinct; never combine unrelated document roots merely because labels or claimed IDs match. Scope/root acceptance and malformed-input handling need executable tests at the persistence/transport boundary.
+- Persist native state, its SQL projection, pending upload work and durable request receipt atomically. Exact retries return the committed result rather than authoring another change after background edits. Detailed storage, actor handling and acknowledgement rules belong in [sync contracts](schemas/sync-contracts.md).
+- Restore-with-draft remains deferred. Restore from the bin and edit afterwards as separate actions.
 
 ## 5. Outdated edit screens
 
 - If the device knows the task is deleted at save time, explain that it was deleted and keep the draft available to copy. Ordinary Save must not restore the task or discard the draft. The user can restore through the bin, then edit normally; combined restore-with-draft is deferred.
 - If deletion has not reached the device, save locally as usual. When deletion arrives, quietly keep the task deleted and merge the edit into the retained task in the bin. Do not show a collision warning or create a separate recovery copy.
-- The save check and local mutation must be coordinated transactionally so a locally known deletion cannot slip between checking and saving. The form's field/lifecycle knowledge remains distinct from background state; do not silently rewrite its bases to acknowledge newly received history.
+- The save check and local mutation must be coordinated transactionally so a locally known deletion cannot slip between checking and saving. The form's captured Automerge context remains distinct from background state; do not silently rebase its save to acknowledge newly received history.
 - Loading, save failure and interrupted confirmation retain the draft. Detailed screen layout and restart persistence of an unsaved draft are not selected by this contract.
 
 ## 6. Basic recovery bin
@@ -139,9 +104,12 @@ Use the existing field bases and lifecycle references, with no added observation
 
 - Connecting existing local data to existing cloud data offers three choices: **Merge and sync**, **Replace local with cloud and sync**, or **Replace cloud with local and sync**. Preview additions, matches, conflicts, meaningful counts and replacement scope before confirmation. Failed cloud retrieval is not an empty dataset. Cancel leaves local mode/data unchanged.
 - Keep pre-change recovery data for merge/replacement without creating another active cloud workspace. For **Replace local with cloud**, durably preserve the existing local workspace and pending work separately before activating the cloud workspace, retaining that local recovery copy for the provisional **30 days** under section 9. It is inactive recovery data and must not sync or overwrite the selected workspace automatically.
-- If the required local recovery copy cannot be saved, report the failure and leave the original local workspace intact instead of proceeding with replacement. Identify any missing attachment bytes; this copy is not a claim of a complete portable backup. Recovery package format, storage location and the workflow for recovering from it remain open.
+- For **Replace cloud with local**, preserve the previous cloud workspace separately for the same provisional **30 days**. Recovery copies in either direction are inactive backups, not additional syncing workspaces.
+- If a required recovery copy cannot be saved, report the failure and leave the existing workspace intact instead of proceeding with replacement. Identify any missing attachment bytes; a recovery copy is not a claim of a complete portable backup. Package format, storage location and detailed recovery UI remain open.
+- Recovering a retained workspace reuses the existing previewed merge/replace choices. Do not introduce a separate automatic undo engine.
+- Keep the existing workspace active until the replacement is complete. An interrupted attempt can retry safely without duplicate imports or activating partial data; report a failure when user action is needed.
 - **Replace cloud with local** creates a new cloud dataset generation. **Replace local with cloud** adopts the selected cloud generation; it does not create another cloud replacement. Old-generation operations never automatically apply to a new generation. Replacing local supersedes its old outbox for publication while preserving pending work recoverably. Repeated confirmations/retries must not duplicate imports or activate a partial replacement.
-- A returning device preserves local data/pending work, pauses old-generation publication and shows the same previewed three choices. Cancel keeps local data and publication paused. A confirmed merge translates accepted changes into valid current-generation operations; it never blindly replays the old outbox. Identity mapping and generation transition still need protocol validation.
+- A returning device preserves local data/pending work, pauses old-generation publication and shows the same previewed three choices. Cancel keeps local data and publication paused. A confirmed merge imports accepted data into the current generation under its validated reconciliation contract; it never blindly replays the old outbox or merges foreign-generation documents. Identity mapping and generation transition still need protocol validation.
 - Full replacement confirmation is tied to the reviewed cloud base. If another replacement changes that base before commit, stop, preserve local work and reopen the dialogue against the latest cloud data with fresh preview/confirmation. A read before an unconditional write does not establish race safety. An incomplete staged dataset must never become active.
 - Any eventual undo must preserve later edits rather than blindly reinstalling a snapshot. **Undo merge** remains proposed: preview reversal scoped to the merge operation group and show items that cannot safely reverse automatically. Portable export/restore is also proposed, including local-only backup and clean-device recovery with referenced binaries or a clear missing-file report. Neither proposal is a selected release requirement.
 - Keep each Google account's workspace, pending operations and provenance separate across account switching and disconnection. Never publish account A's work to account B implicitly.
@@ -157,7 +125,7 @@ User-visible expiry is separate from safe sync-history retention. Preserve causa
 
 ## 10. Lifecycle acceptance scenarios
 
-These are required expectations for the proposed task increment, not reports of executed tests. Extend the existing field/restart suites, keeping domain simulation separate from UI, database and transport acceptance.
+These are acceptance expectations for the Automerge replacement, not reports of completed integration. Port the behavioural scenarios to native documents; custom-core test results do not establish Automerge acceptance. Keep domain simulation separate from UI, database and transport acceptance.
 
 | Scenario | Expected result |
 |---|---|
@@ -166,16 +134,16 @@ These are required expectations for the proposed task increment, not reports of 
 | Delete concurrent with same-field or different-field patches | Deleted; merged edits/conflicts retained in one bin entry, without warnings or separate copies |
 | Two independent deletes; restore acknowledges only one | Deleted regardless of clocks or delivery order |
 | Restore acknowledges the complete deleted frontier | Live with merged fields and unresolved conflicts |
-| Two concurrent restores of the same deletions | One live task with both lifecycle heads retained |
+| Two concurrent restores of the same deletions | One live task with native restoration history retained |
 | Late patch before/after restore delivery | Same merged result; no superseded-value revival |
 | Known conflict resolved before delete/restore | Known alternatives stay resolved; unseen values may still conflict |
 | Fresh or unseen independent delete after restoration | Deleted again; one bin entry, without a collision warning |
 | Save from outdated form, deletion already local | Explain deletion; draft remains available to copy; restore from bin then edit normally |
 | Save from outdated form, deletion not yet local | Local save accepted; later deletion hides task with edit recoverable |
 | Duplicate operations or repeated bin discovery | Same merged task and one bin entry; no collision notification state |
-| Restore arrives before its delete/create dependencies | Pending; no unvalidated resurrection |
-| Cycles, wrong references, incompatible roots or ID collisions discovered late | Consistent pending/blocked diagnostics and recomputation; no trusted false restoration |
-| Restart/failed commit/ambiguous acknowledgement | Saved lifecycle/recovery work survives; failed writes consume no allocator state; retry identities unchanged |
+| Native changes arrive before their dependencies | No unvalidated resurrection; apply only when dependencies are complete |
+| Malformed bytes, wrong scope, invalid values or unrelated roots | Reject/preserve unsupported input without overwriting trusted state or falsely restoring |
+| Restart/failed commit/ambiguous acknowledgement | Committed native state/projection/upload work/receipt survive together; failed commits leave none; exact retry does not author another change |
 
 Container acceptance, before implementing cross-record deletion, must verify:
 
@@ -190,15 +158,15 @@ Separate UI and replacement acceptance must verify:
 - Cloud-over-local replacement preserves a separate local recovery copy and pending work under the provisional retention policy before switching; a backup failure leaves the original workspace active.
 - The inactive recovery copy never automatically republishes old local work or replaces the selected cloud workspace.
 
-Check every delivery permutation for bounded small histories and reproducible seeded schedules for larger histories. Compare lifecycle heads, visibility, merged fields, conflict alternatives, bin state and pending/blocked classifications. Assert that deletion collisions create no warnings or separate recovery copies. Include skewed/backwards clocks and duplicate/reordered delivery. Passing simulation does not establish real tab locking, database durability, Drive behaviour, UI acceptance or safe pruning.
+Check every delivery permutation for bounded small histories and reproducible seeded schedules for larger histories. Compare native document heads, visibility, merged fields, conflict alternatives and bin state. Assert that deletion collisions create no warnings or separate recovery copies. Include skewed/backwards clocks and duplicate/reordered delivery. Passing simulation does not establish real tab locking, database durability, Drive behaviour, UI acceptance or safe pruning.
 
 ## 11. Open decisions
 
-- Task lifecycle payloads and runtime graph validation are implemented in version 1. Production persistence and transport must validate the same contract before integration.
+- Validate browser/Android persistence and the app-save migration before connecting the implemented native task model to app saves. Native merging does not replace domain validation or durable storage.
 - Restore-with-draft is deferred and does not block this increment. Revisit its interaction and operation grouping only if the feature is selected later.
 - Approve the basic bin's desktop/narrow interfaces and controls. No collision-warning or separate-copy workflow is required.
 - Set expiry/cleanup, storage pressure and safe stale-device rebootstrap rules before deleting any history.
 - Map the agreed container/shared-file policy to each entity's ownership rules and validate concurrent moves/links and cross-record delivery before extending the task-only implementation. Container deletion/restoration and preservation of files linked elsewhere are selected behaviour, not open product choices.
-- Validate replacement/reconciliation publication and identity mapping, export/recovery manifests, attachment coverage, disconnect files and destructive clearing separately. The separately retained local workspace after cloud-over-local replacement is selected; its storage format/location and recovery workflow still need design.
+- Validate replacement/reconciliation publication and identity mapping, export/recovery manifests, attachment coverage, disconnect files and destructive clearing separately. Separately retained workspaces in both replacement directions and reuse of merge/replace for recovery are selected; storage format/location and detailed recovery UI still need design.
 
-The pure task lifecycle increment follows the focused local implementation plan. This document does not authorise implementing later subsystems.
+The task-core replacement follows the focused local implementation plan. This document does not authorise implementing later subsystems.

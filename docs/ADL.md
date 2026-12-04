@@ -104,7 +104,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 - On web, a write transaction starts with `BEGIN IMMEDIATE` and retries while another tab holds the write lock. On Android, opening a connection reconciles the plugin's connection registry and rolls back any leftover transaction before running migrations.
 - Each local database has one `app_data` row holding the dataset ID that every record's `appDataId` uses. It is generated once, inside the migration that creates it.
 - The task repository validates every record (including deadline consistency) before writing, and rejects an existing ID whose stored content differs. An identical retry returns the stored record without writing again.
-- Task creation writes the task and a `pending_operations` row atomically. This initial payload is keyed by task ID and is not the protocol operation log/outbox: device sequence, HLC, field/lifecycle versions, generation and account partitioning are not implemented. The repository currently exposes save, count, subscribe and close, with no task list/edit/delete API.
+- Task creation writes the task and a `pending_operations` row atomically. This initial payload is keyed by task ID; it does not contain the selected native Automerge state, generation or account partitioning. The repository currently exposes save, count, subscribe and close, with no task list/edit/delete API.
 - After a commit, repositories notify subscribers, and a BroadcastChannel tells other tabs to refresh. Messages carry only database and topic names, never record contents.
 - A failed save never notifies, and listener errors never undo a committed write.
 
@@ -149,18 +149,16 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Decision:**
 
-- **Atomic outbox:** a record change and its pending sync operation are written in one local transaction. Records have stable identities and operations are idempotent, so replays and retries never duplicate work.
-- **Sequence and clock scope:** sequence and hybrid logical clock (HLC) state belong to `(deviceId, appDataId, generation)`. Sequence starts at 1 per stream; HLC combines wall time with a logical counter. Both resume after restart and commit with the operation/history they describe. Received eligible operations advance HLC, not local sequence. Retried operations keep their identities and original metadata. A new generation has fresh stream state; missing/corrupt existing state requires trustworthy recovery or stops authoring rather than silently resetting. Exact transitions, receive eligibility and overflow rules are in [sync contracts §3](schemas/sync-contracts.md#3-edit-order-hybrid-logical-clock). Simulation validation precedes persistence integration.
-- **Conflict and recovery policy:** [CONFLICT.md](CONFLICT.md) owns structured-field conflicts, history-aware merge, lifecycle rules, the basic recovery bin, note/binary history, reconciliation/account safeguards and retention. Its task lifecycle protocol is implemented in the standalone pure core.
-- **Format compatibility:** support older data/operation formats through version readers/migrations. The supported version range and newer-format handling remain to be specified before release; the full policy is deferred during pre-release validation. Unknown payloads are retained rather than destructively rewritten.
+- **Merge engine:** use Automerge for structured records, starting with one document per task. Native changes, causal merging and conflict alternatives replace custom field registers, lifecycle graphs, sequence allocators and hybrid logical clocks. Use the core document API with our existing database wrapper; no paid SQLite adapter or additional repository framework is required for the first increment.
+- **Persistence and transport:** keep SQLite as the local database and Google Drive app-data as the optional transport. Persist native document state, derived SQL read models, pending publication and request receipts atomically. Never upload the whole SQLite database as routine sync.
+- **Conflict and recovery policy:** [CONFLICT.md](CONFLICT.md) owns the product rules and the small deletion-precedence projection over native history. Device wall time is display metadata, not merge order.
+- **Format compatibility:** preserve unknown/unsupported input without rewriting trusted data. Application schema versioning is separate from Automerge binary encoding. Specify supported versions and migration rules before release.
 
-**Why:** Students edit on several devices, often offline. These rules make sure no work is silently lost and that conflicts stay visible without interrupting the user.
+**Why:** Automerge removes the most complex custom merge/history machinery while retaining the database and cloud provider. SQLite transactions and SQL queries remain useful; Drive still needs application-owned publication/discovery and account/replacement safeguards. A CRDT alone does not provide those boundaries.
 
-**Protocol:** devices exchange immutable, bounded change batches through Drive, with checkpoints as disposable caches. Transport/clock mechanics are in [sync contracts](schemas/sync-contracts.md); field and lifecycle semantics are in [CONFLICT.md](CONFLICT.md). Child records own their membership (for example `Slot.timetableId`), so no shared list is overwritten. Each note has its own Yjs document.
+**Protocol:** exchange immutable, bounded native document snapshots or changes through Drive. Exact object packaging, bootstrap and publication confirmation must be specified and validated before transport implementation; no ready Drive adapter is assumed. [Sync contracts](schemas/sync-contracts.md) defines the persistence/transport boundary. Child records own membership (for example `Slot.timetableId`). Note bodies retain the separate Tiptap/Yjs decision in ADL-010.
 
-**Implementation:** `src/sync` contains the reusable pure task create/patch/delete/restore decoder, causal field/lifecycle projection and merged bin state, immutable receive state, scoped sequence/HLC authoring and validated snapshot restore/recovery. Deterministic three-replica tests cover field convergence and metadata/restart failure schedules through a serialized atomic-image simulator. That simulator does not prove real database durability or tab locking. The core is not connected to the local task repository or Drive. Recovery UI, SQLite/Drive integration, container cascades, replacement, publication/account/disconnect and note-body sync remain unimplemented. The [version 1 task operation schema](schemas/task-operation.schema.json) is structural; runtime decoding also checks deadline/clock consistency and causal validation checks dependencies.
-
-**Why this protocol:** immutable batches never overwrite each other, so concurrent uploads from several devices are safe without multi-file transactions, which Drive doesn't offer. Hybrid logical clocks give every device the same order even when device clocks disagree.
+**Implementation:** `src/sync/taskDocument.ts` owns native validation/merge/projection, `taskMutation.ts` authors changes from captured views, and `taskDocumentStore.ts` persists base64 native state, SQL query values, pending snapshots and exact-request receipts atomically through the existing wrapper. Its tables initialize only when explicitly invoked; app database startup and saves are unchanged. Native domain and file-backed Node tests cover merging, lifecycle precedence, restart/rollback, request retries and concurrent processes. App/Drive integration, browser/Android acceptance and recovery UI remain separate increments.
 
 <a id="adl-010"></a>
 
@@ -279,7 +277,7 @@ The [JSON schemas](schemas/README.md) define the v1 record contracts; the [diagr
 ### Content references
 
 - `contentRef` on note documents and attachment versions identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
-- Task create/patch/delete/restore envelopes have a [JSON schema](schemas/task-operation.schema.json), runtime decoding and causal field simulation. Other entity/note operations, reset generations and recovery manifests still need schemas and validation before implementation. Parsing drafts, academic-calendar records and device caches also need contracts before those behaviours are implemented. The broader protocol is in [sync contracts](schemas/sync-contracts.md).
+- Native Automerge documents use the task record contract plus the lifecycle property in CONFLICT.md; native bytes are separate from JSON record exports. Transport envelopes, note content, reset generations and recovery manifests need explicit versioned contracts and validation before implementation. Parsing drafts, academic-calendar records and device caches also need contracts before those behaviours are implemented. The broader protocol is in [sync contracts](schemas/sync-contracts.md).
 - An export/restore package needs referenced content and its own versioned manifest in addition to AppData.
 
 ### Queries
@@ -321,7 +319,7 @@ Association diagrams show domain relationships, not object pointers. The record/
 - **Parsing server:** where it runs (serverless function or small server), and how anonymous requests are admitted and rate-limited.
 - **Production Google credentials:** persistent sign-in and automatic renewal on web and Android. The browser token model used in the spike can't renew unattended; a server-assisted authorization-code flow is one candidate.
 - **Sync validation:** reset/rebootstrap with generations, and simulated multi-device convergence and replacement before building features on sync.
-- **Recovery contracts:** unresolved lifecycle protocol, expiry/pruning and recovery-interface decisions are tracked in [CONFLICT.md](CONFLICT.md#11-open-decisions).
+- **Recovery contracts:** expiry/pruning, container protocol and recovery-interface decisions are tracked in [CONFLICT.md](CONFLICT.md#11-open-decisions).
 - **Note storage:** Yjs persistence and transport over Drive, how raw Markdown source mode merges with Yjs, and note recovery history.
 - **Disconnect files and clearing:** see the open boundaries in [CONFLICT.md](CONFLICT.md#8-connection-replacement-and-account-safeguards).
 - **Export and restore:** package format, and attachment offline-content contracts.

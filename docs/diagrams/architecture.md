@@ -2,9 +2,9 @@
 
 Selected layers and responsibilities. Implemented today: the React UI shell, shared React Aria components, the SQLite wrapper, drivers and migrations, a task repository that the Add task form saves through, and the Capacitor Android wrapper. There is no task list yet. Drive sync, the notes editor and the parsing service are not implemented. Decisions and reasons are in the [ADL](../ADL.md).
 
-The task repository currently provides save/count/subscription/close. Task creation atomically writes a task and a `pending_operations` row; this initial payload does not implement the operation identities, ordering, field/lifecycle history, generations or account isolation described by the sync design. The diagram shows the selected architecture, including unimplemented layers.
+The task repository currently provides save/count/subscription/close. Task creation atomically writes a task and a `pending_operations` row; this initial payload does not contain the native document history, generations or account isolation required by the selected sync design. The diagram shows the selected architecture, including unimplemented layers.
 
-The standalone `src/sync` task create/patch/delete/restore core validates operations, derives causal field/lifecycle projections and merged bin values from immutable histories, authors scoped sequence/HLC metadata and validates snapshot restore/recovery. Its three-replica tests include a test-only serialized durable-image simulator, with no real storage/network adapters. It is not yet called by the app's task repository; the full sync engine shown below remains unimplemented.
+Automerge is the selected structured-record merge engine. The native core in `src/sync` stores document state and SQL read models through an explicitly initialized injected SQLite store; app saves do not call it yet. Domain and file-backed Node tests cover merge/restart/rollback and concurrent processes. Drive exchange of native changes/snapshots and browser/Android acceptance remain unimplemented.
 
 ## Layered overview
 
@@ -20,7 +20,7 @@ flowchart TB
         subgraph logicLayer ["2. Application and domain logic"]
             workflows["Feature workflows and domain rules"]
             review["Parsing draft validation and user review"]
-            sync["Sync engine - retries, merging and recovery"]
+            sync["Sync engine - Automerge, retries and recovery"]
         end
 
         subgraph accessLayer ["3. Local data access"]
@@ -71,7 +71,7 @@ flowchart TB
     sync -->|"Validate incoming changes"| workflows
     sync <--> fileAdapter
     sync -.-> googleAdapter
-    googleAdapter -.->|"Upload and download operations and files"| drive
+    googleAdapter -.->|"Upload and download native changes and files"| drive
 
     workflows --> review
     review -.-> parsingAdapter
@@ -89,7 +89,7 @@ flowchart TB
 | Repositories | Shared SQL, local read models, record mapping and atomic mutation/outbox operations | UI components and network requests inside save transactions |
 | Thin SQL wrapper | Parameterised execution, queries, connection lifecycle and scoped transactions; shared migration runner over drivers | A custom ORM, domain decisions and sync protocol |
 | Platform adapters | Browser WebAssembly/persistence or native SQLite connections; attachment byte storage | Duplicate feature implementations |
-| Sync engine | Durable outbox processing, immutable operation identity/order, field reconciliation, deletion recovery and retry state | Blocking ordinary local saves on cloud success |
+| Sync engine | Durable outbox processing, native document merging, publication progress, deletion recovery and retry state | Blocking ordinary local saves on cloud success |
 | Online adapters | OAuth/token boundaries, Drive transport and parsing API requests | UI ownership and final decisions about accepted user data |
 | Parsing server | Validate/limit requests, hold the developer API key and call Gemini | Becoming the canonical workspace database or a required intermediary for Drive sync |
 
@@ -99,8 +99,8 @@ Note editing and text merging sit within the UI/domain/sync boundaries using Tip
 
 ## Main journeys
 
-1. **Local save:** UI → workflow/domain validation → repository → SQL transaction → local SQLite. Save the record and its pending operation atomically. Report success and refresh relevant local queries only after durable commit. No cloud request is required.
-2. **Drive sync:** the client sync engine reads durable pending operations through repositories, exchanges immutable change batches through the Drive adapter, validates/merges downloaded changes and commits results locally. It runs while open/foregrounded, on reconnect or manual retry. Google connection is optional; local-only mode does not transmit to Drive. The selected protocol still needs validation; the whole SQLite database is not the normal upload unit.
+1. **Local save:** UI → workflow/domain validation → repository → SQL transaction → local SQLite. Save native state, its SQL projection, pending upload and request receipt atomically in the target design. Report success and refresh relevant local queries only after durable commit. No cloud request is required.
+2. **Drive sync:** the client sync engine reads durable pending native changes/snapshots through repositories, exchanges immutable change objects through the Drive adapter, validates/merges downloaded changes and commits results locally. It runs while open/foregrounded, on reconnect or manual retry. Google connection is optional; local-only mode does not transmit to Drive. The selected protocol still needs validation; the whole SQLite database is not the normal upload unit.
 3. **Image/document parsing:** a user starts parsing → client parsing adapter → protected server → Gemini → returned draft → validation and user review → normal local-save path when accepted. Rejected/unconfirmed output does not become canonical records. Parsing requires internet but not Google sign-in; manual entry remains available.
 
 The Drive and parsing paths are independent: personal workspace sync does not need to pass through our parsing server. Local saves and reads work without either online service. Local-save state and cloud-sync state remain distinct in the UI.
