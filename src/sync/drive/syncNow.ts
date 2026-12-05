@@ -1,4 +1,4 @@
-// Sync now: one manual run that picks the cloud dataset, syncs tasks with Drive and reports the result as a message-ready state.
+// Sync now: one run that picks the cloud dataset, syncs tasks with Drive and reports the result; also offers and runs a merge when this device and the account both have tasks.
 import { databaseThrough, type DatabaseConnection } from '../../data/sqlite/databaseConnection';
 import type { AccountConnection } from '../google/accountConnection';
 import type { GoogleGrant } from '../google/credentials';
@@ -6,18 +6,24 @@ import { createTaskDocumentStore } from '../taskDocumentStore';
 import { resolveCloudDataset } from './cloudDataset';
 import { createDriveTransport, DriveTransportError, type DatasetClaimTransport, type DriveTransport } from './driveTransport';
 import { createManualTaskSync } from './manualTaskSync';
+import { mergeIntoCloudDataset } from './mergeDataset';
 import { interimSnapshotLimits } from './snapshotLimits';
 
 export type SyncState =
   | { status: 'idle' }
   | { status: 'running' }
   | { status: 'done'; published: number; received: number; attention: number; more: boolean; localTasks: number }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string }
+  | { status: 'merge-offer'; claimId: string; localTasks: number; cloudTasks: number | null }
+  | { status: 'paused' };
 
 export interface SyncNow {
   getState(): SyncState;
   subscribe(listener: () => void): () => void;
   sync(): Promise<void>;
+  merge(claimId: string): Promise<void>;
+  cancelMerge(): void;
+  reset(): void;
 }
 
 interface SyncNowOptions {
@@ -30,8 +36,6 @@ interface SyncNowOptions {
 
 const messages = {
   reconnect: 'Reconnect Google to sync.',
-  localData: 'This Google account already has Moddue data from another device, and this device has its own tasks. Syncing is paused until merging is available. Your tasks stay on this device.',
-  lostRace: "Another device set up this Google account's cloud copy first. Syncing is paused until merging is available. Your tasks stay on this device.",
   otherAccount: 'This device’s tasks are linked to a different Google account. Syncing with this account is paused until switching accounts is available. Your tasks stay on this device.',
   cloudMissing: 'Moddue’s data in this Google account can’t be found. Syncing is paused. Your tasks stay on this device.',
   rejected: 'Google access ended. Reconnect to sync.',
@@ -51,14 +55,21 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
     for (const listener of listeners) listener();
   }
 
-  async function run(): Promise<SyncState> {
+  // Runs one sync; a merge, when given, happens first with the same Drive session.
+  async function run(mergeClaimId?: string): Promise<SyncState> {
     const grant = account.grant();
     if (!grant) return { status: 'error', message: messages.reconnect };
     const transport = await openTransport(grant);
     const database = databaseThrough(connection);
+    if (mergeClaimId) await mergeIntoCloudDataset(database, transport, mergeClaimId);
     const dataset = await resolveCloudDataset(database, transport);
     if (dataset.status === 'blocked') {
-      const reasons = { 'local-data': messages.localData, 'lost-race': messages.lostRace, 'other-account': messages.otherAccount, 'cloud-missing': messages.cloudMissing };
+      if (dataset.reason === 'local-data' || dataset.reason === 'lost-race') {
+        const { winner } = dataset;
+        const listing = await transport.listTaskIds({ accountSub: transport.accountSub, appDataId: winner.appDataId, generation: winner.generation });
+        return { status: 'merge-offer', claimId: winner.id, localTasks: await countTasks(), cloudTasks: listing.unlabelled ? null : listing.taskIds.length };
+      }
+      const reasons = { 'other-account': messages.otherAccount, 'cloud-missing': messages.cloudMissing };
       return { status: 'error', message: reasons[dataset.reason] };
     }
     const tasks = await createTaskDocumentStore(database, dataset.scope);
@@ -73,10 +84,20 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
     }
   }
 
-  async function failure(error: unknown): Promise<SyncState> {
+  function start(mergeClaimId?: string) {
+    pending ??= (async () => {
+      setState({ status: 'running' });
+      setState(await run(mergeClaimId).catch(error => failure(error, () => run().catch(retryError => failure(retryError)))));
+    })().finally(() => { pending = null; });
+    return pending;
+  }
+
+  // A 401 that silent renewal fixed gets one retry; otherwise the error becomes a message.
+  async function failure(error: unknown, retry?: () => Promise<SyncState>): Promise<SyncState> {
     if (!(error instanceof DriveTransportError)) return { status: 'error', message: messages.failed };
     if (error.status === 401) {
       await account.reportRejected();
+      if (retry && account.grant()) return retry();
       return { status: 'error', message: messages.rejected };
     }
     return { status: 'error', message: error.status === 0 ? messages.offline : error.message };
@@ -88,12 +109,13 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    sync() {
-      pending ??= (async () => {
-        setState({ status: 'running' });
-        setState(await run().catch(failure));
-      })().finally(() => { pending = null; });
-      return pending;
+    sync: () => start(),
+    merge: claimId => start(claimId),
+    cancelMerge() {
+      if (state.status === 'merge-offer') setState({ status: 'paused' });
+    },
+    reset() {
+      if (state.status !== 'running') setState({ status: 'idle' });
     },
   };
 }

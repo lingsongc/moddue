@@ -1,13 +1,20 @@
-// Google account section on the More page: connection status with Connect, Reconnect and Disconnect.
+// Google account section on the More page: connection status with Connect, Reconnect, and Disconnect after a final sync.
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
+import { taskRepository } from '../../tasks/data-access/taskStore';
+import { accountConnection } from '../accountConnectionStore';
+import { runFinalSync, type FinalSyncResult } from '../finalSync';
+import { syncNow } from '../syncNowStore';
 import { useAccountConnection } from '../useAccountConnection';
+import { DisconnectDialog } from './DisconnectDialog';
 import styles from './GoogleAccountSection.module.css';
 
 export function GoogleAccountSection() {
   const { state, connect, disconnect } = useAccountConnection();
-  const [pending, setPending] = useState<'connect' | 'disconnect' | null>(null);
+  const [pending, setPending] = useState<'connect' | 'final-sync' | 'disconnect' | null>(null);
+  const [unsynced, setUnsynced] = useState<Extract<FinalSyncResult, { ok: false }> | null>(null);
+  const [syncedFirst, setSyncedFirst] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const section = useRef<HTMLElement>(null);
   const actedFromSection = useRef(false);
@@ -21,12 +28,42 @@ export function GoogleAccountSection() {
 
   async function run(action: 'connect' | 'disconnect') {
     actedFromSection.current = true;
+    setSyncedFirst(false);
     setPending(action);
     try {
       await (action === 'connect' ? connect() : disconnect());
     } finally {
       setPending(null);
     }
+  }
+
+  async function disconnectAfterSync() {
+    actedFromSection.current = true;
+    setUnsynced(null);
+    setSyncedFirst(false);
+    setPending('final-sync');
+    try {
+      const result = await runFinalSync({
+        sync: syncNow, pendingUploads: () => taskRepository.pendingUploads(), canSync: () => accountConnection.grant() !== null,
+      });
+      if (!result.ok) { setUnsynced(result); return; }
+      await disconnect();
+      setSyncedFirst(accountConnection.getState().status === 'disconnected');
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function retry() {
+    const reconnect = unsynced?.reason === 'reconnect' || accountConnection.grant() === null;
+    setUnsynced(null);
+    if (reconnect) await run('connect');
+    if (accountConnection.grant()) await disconnectAfterSync();
+  }
+
+  function disconnectAnyway() {
+    setUnsynced(null);
+    void run('disconnect');
   }
 
   const account = state.status === 'connected' || state.status === 'reconnect' ? state.account : null;
@@ -43,17 +80,19 @@ export function GoogleAccountSection() {
       </p>
       <div role="status" aria-live="polite">
         {error && <InlineNotice tone="error">{error}</InlineNotice>}
+        {syncedFirst && state.status === 'disconnected' && <InlineNotice tone="success">Disconnected. All tasks on this device were synced first.</InlineNotice>}
       </div>
       {state.status !== 'loading' && <div className={styles.actions}>
         {state.status !== 'connected' && <Button onPress={() => void run('connect')}
-          isPending={pending === 'connect'} isDisabled={pending === 'disconnect'}>
+          isPending={pending === 'connect'} isDisabled={pending === 'disconnect' || pending === 'final-sync'}>
           {account ? 'Reconnect' : 'Connect Google'}
         </Button>}
-        {account && <Button variant="outline" onPress={() => void run('disconnect')}
-          isPending={pending === 'disconnect'} isDisabled={pending === 'connect'}>
-          Disconnect
+        {account && <Button variant="outline" onPress={() => void disconnectAfterSync()}
+          isPending={pending === 'disconnect' || pending === 'final-sync'} isDisabled={pending === 'connect'}>
+          {pending === 'final-sync' ? 'Syncing before disconnecting…' : 'Disconnect'}
         </Button>}
       </div>}
+      <DisconnectDialog result={unsynced} onRetry={() => void retry()} onCancel={() => setUnsynced(null)} onDisconnect={disconnectAnyway} />
     </section>
   );
 }

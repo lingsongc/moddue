@@ -1,11 +1,14 @@
-// Android Google credentials through the installed sign-in plugin, plus a native plugin that forgets a token Google rejected.
+// Android Google credentials through the installed sign-in plugin, plus the app's own native plugin that forgets a rejected token and renews access silently.
 import { registerPlugin } from '@capacitor/core';
 import { SocialLogin } from '@capgo/capacitor-social-login';
 import { GoogleSignInError, googleScopes, googleWebClientId, readGoogleAccount, signInFailureReason, type GoogleCredentials } from './credentials';
 
 // The plugin reports no expiry; Google access tokens last about an hour, so the app assumes slightly less.
 const assumedLifetime = 55 * 60_000;
-const tokenCache = registerPlugin<{ clear(options: { token: string }): Promise<void> }>('GoogleTokenCache');
+const authorization = registerPlugin<{
+  clear(options: { token: string }): Promise<void>;
+  authorizeSilently(options: { email: string; scopes: string[] }): Promise<{ accessToken: string }>;
+}>('GoogleAuthorization');
 
 export function createNativeCredentials(): GoogleCredentials {
   let initialized: Promise<void> | undefined;
@@ -35,6 +38,20 @@ export function createNativeCredentials(): GoogleCredentials {
       }
     },
     signOut: logout,
-    rejectGrant: grant => tokenCache.clear({ token: grant.accessToken }).catch(() => {}),
+    rejectGrant: grant => authorization.clear({ token: grant.accessToken }).catch(() => {}),
+    async renewSilently(account, previousToken) {
+      // Clearing the old token first makes Google issue a new one, so the assumed lifetime holds.
+      if (previousToken) await authorization.clear({ token: previousToken }).catch(() => {});
+      let accessToken: string;
+      try {
+        ({ accessToken } = await authorization.authorizeSilently({ email: account.email, scopes: [...googleScopes] }));
+      } catch {
+        throw new GoogleSignInError(navigator.onLine === false ? 'offline' : 'failed');
+      }
+      const expiresAt = Date.now() + assumedLifetime;
+      const renewed = await readGoogleAccount(accessToken);
+      if (renewed.sub !== account.sub) throw new GoogleSignInError('failed');
+      return { accessToken, expiresAt, account: renewed };
+    },
   };
 }

@@ -107,3 +107,12 @@ test('listeners hear status changes but not repeats of the same status', async (
   s.syncState.set({ status: 'running' });
   assert.equal(calls, 1);
 });
+
+test('a merge offer or a pause shows not synced', async () => {
+  const s = setup();
+  s.syncState.set({ status: 'merge-offer', claimId: 'c', localTasks: 1, cloudTasks: 1 });
+  await settle();
+  assert.deepEqual(s.status.getState(), { kind: 'unsynced', reason: 'pending' });
+  s.syncState.set({ status: 'paused' });
+  assert.deepEqual(s.status.getState(), { kind: 'unsynced', reason: 'pending' });
+});

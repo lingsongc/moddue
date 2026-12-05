@@ -187,3 +187,139 @@ test('connect refuses a different account stored after this page loaded', async 
   assert.equal(calls.signOut, 1);
   assert.equal(connection.grant(), null);
 });
+
+function renewingCredentials(renewals: (() => Promise<GoogleGrant>)[], signIns: (() => Promise<GoogleGrant>)[] = []) {
+  const fake = fakeCredentials(signIns);
+  const renewCalls: { account: GoogleAccount; previousToken?: string }[] = [];
+  fake.credentials.renewSilently = (account, previousToken) => {
+    renewCalls.push({ account, previousToken });
+    return (renewals.shift() ?? (() => Promise.reject(new GoogleSignInError('failed'))))();
+  };
+  return { ...fake, renewCalls };
+}
+
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test('a remembered account renews silently on load', async () => {
+  const { credentials, renewCalls } = renewingCredentials([grantFor(alice, 'renewed')]);
+  const connection = createAccountConnection({ credentials, store: fakeStore(alice) });
+  await connection.load();
+  assert.deepEqual(connection.getState(), { status: 'connected', account: alice });
+  assert.equal(connection.grant()?.accessToken, 'renewed');
+  assert.deepEqual(renewCalls.map(call => call.account), [alice]);
+  await connection.disconnect();
+});
+
+test('a failed silent renewal on load quietly asks to reconnect', async () => {
+  const { credentials } = renewingCredentials([]);
+  const connection = createAccountConnection({ credentials, store: fakeStore(alice) });
+  await connection.load();
+  assert.deepEqual(connection.getState(), { status: 'reconnect', account: alice });
+});
+
+test('a renewal for a different Google account is refused and stays reconnect', async () => {
+  const { credentials, calls } = renewingCredentials([grantFor(bob)]);
+  const connection = createAccountConnection({ credentials, store: fakeStore(alice) });
+  await connection.load();
+  assert.deepEqual(connection.getState(), { status: 'reconnect', account: alice });
+  assert.equal(connection.grant(), null);
+  assert.equal(calls.signOut, 1);
+});
+
+test('no silent renewal is tried while offline', async () => {
+  const { credentials, renewCalls } = renewingCredentials([grantFor(alice)]);
+  const connection = createAccountConnection({ credentials, store: fakeStore(alice), isOnline: () => false });
+  await connection.load();
+  assert.equal(connection.getState().status, 'reconnect');
+  assert.equal(renewCalls.length, 0);
+});
+
+test('access is renewed before it expires', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+  const { credentials, renewCalls } = renewingCredentials([grantFor(alice, 'second', 1_000_000 + 2 * hour)], [grantFor(alice, 'first', 1_000_000 + hour)]);
+  const connection = createAccountConnection({ credentials, store: fakeStore() });
+  await connection.load();
+  await connection.connect();
+  const states: string[] = [];
+  connection.subscribe(() => states.push(connection.getState().status));
+  t.mock.timers.tick(hour - 6 * 60_000);
+  await flush();
+  assert.equal(connection.grant()?.accessToken, 'second');
+  assert.equal(renewCalls[0].previousToken, 'first');
+  assert.ok(!states.includes('reconnect'));
+});
+
+test('a failed early renewal falls back to reconnect at expiry', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+  const { credentials } = renewingCredentials([], [grantFor(alice, 'first', 1_000_000 + hour)]);
+  const connection = createAccountConnection({ credentials, store: fakeStore() });
+  await connection.load();
+  await connection.connect();
+  t.mock.timers.tick(hour - 6 * 60_000);
+  await flush();
+  assert.equal(connection.grant()?.accessToken, 'first');
+  t.mock.timers.tick(5 * 60_000);
+  await flush();
+  assert.deepEqual(connection.getState(), { status: 'reconnect', account: alice });
+});
+
+test('a rejected token is renewed once before asking to reconnect', async () => {
+  const { credentials, calls, renewCalls } = renewingCredentials([grantFor(alice, 'fresh')], [grantFor(alice, 'stale')]);
+  const connection = createAccountConnection({ credentials, store: fakeStore() });
+  await connection.load();
+  await connection.connect();
+  await connection.reportRejected();
+  assert.deepEqual(calls.rejected, ['stale']);
+  assert.equal(renewCalls.length, 1);
+  assert.deepEqual(connection.getState(), { status: 'connected', account: alice });
+  assert.equal(connection.grant()?.accessToken, 'fresh');
+  await connection.disconnect();
+});
+
+test('a renewal finishing after disconnect is ignored', async () => {
+  let finish!: (grant: GoogleGrant) => void;
+  const { credentials } = renewingCredentials([() => new Promise(resolve => { finish = resolve; })]);
+  const connection = createAccountConnection({ credentials, store: fakeStore(alice) });
+  const loading = connection.load();
+  await flush();
+  await connection.disconnect();
+  finish({ accessToken: 'late', expiresAt: Date.now() + hour, account: alice });
+  await loading;
+  assert.deepEqual(connection.getState(), { status: 'disconnected' });
+  assert.equal(connection.grant(), null);
+});
+
+test('overdue renewal and expiry timers firing together still renew silently', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+  const { credentials } = renewingCredentials([grantFor(alice, 'second', 1_000_000 + 3 * hour)], [grantFor(alice, 'first', 1_000_000 + hour)]);
+  const connection = createAccountConnection({ credentials, store: fakeStore() });
+  await connection.load();
+  await connection.connect();
+  t.mock.timers.tick(hour);
+  await flush();
+  assert.deepEqual(connection.getState(), { status: 'connected', account: alice });
+  assert.equal(connection.grant()?.accessToken, 'second');
+  await connection.disconnect();
+});
+
+test('a remembered account that was offline at load renews once back online', async () => {
+  let online = false;
+  const { credentials } = renewingCredentials([grantFor(alice, 'later')]);
+  const connection = createAccountConnection({ credentials, store: fakeStore(alice), isOnline: () => online });
+  await connection.load();
+  assert.equal(connection.getState().status, 'reconnect');
+  online = true;
+  await connection.renewIfNeeded();
+  assert.deepEqual(connection.getState(), { status: 'connected', account: alice });
+  await connection.disconnect();
+});
+
+test('renewing when already connected does nothing', async () => {
+  const { credentials, renewCalls } = renewingCredentials([], [grantFor(alice)]);
+  const connection = createAccountConnection({ credentials, store: fakeStore() });
+  await connection.load();
+  await connection.connect();
+  await connection.renewIfNeeded();
+  assert.equal(renewCalls.length, 0);
+  await connection.disconnect();
+});

@@ -70,6 +70,7 @@ function deriveSyncStatus(account: AccountState, sync: SyncState, pending: numbe
   if (sync.status === 'running') return { kind: 'syncing' };
   if (account.status === 'reconnect') return { kind: 'unsynced', reason: 'reconnect' };
   if (sync.status === 'error') return { kind: 'unsynced', reason: 'failed' };
+  if (sync.status === 'merge-offer' || sync.status === 'paused') return { kind: 'unsynced', reason: 'pending' };
   if (pending !== 0 || (sync.status === 'done' && sync.more)) return { kind: 'unsynced', reason: 'pending' };
   return { kind: 'synced' };
 }

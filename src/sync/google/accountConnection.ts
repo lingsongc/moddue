@@ -1,4 +1,4 @@
-// Google account connection state for the page: connect, reconnect, disconnect, the in-memory grant and its expiry.
+// Google account connection state for the page: connect, reconnect, disconnect, the in-memory grant, its expiry and, where the platform allows, silent renewal.
 import type { ConnectedAccountStore } from './connectedAccountStore';
 import { GoogleSignInError, type GoogleAccount, type GoogleCredentials, type GoogleGrant } from './credentials';
 
@@ -16,6 +16,7 @@ export interface AccountConnection {
   disconnect(): Promise<void>;
   grant(): GoogleGrant | null;
   reportRejected(): Promise<void>;
+  renewIfNeeded(): Promise<void>;
 }
 
 interface AccountConnectionOptions {
@@ -27,6 +28,8 @@ interface AccountConnectionOptions {
 
 // Access is treated as ended this long before Google's expiry, so a request never starts on a dying token.
 const expiryMargin = 60_000;
+// Silent renewal starts this long before access is treated as ended.
+const renewLead = 5 * 60_000;
 const messages = {
   offline: "You're offline. Connect to the internet and try again.",
   cancelled: "Google sign-in was cancelled or access wasn't allowed. Nothing on this device changed.",
@@ -44,7 +47,9 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
   let state: AccountState = { status: 'loading' };
   let current: GoogleGrant | null = null;
   let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+  let renewTimer: ReturnType<typeof setTimeout> | undefined;
   let pending: Promise<void> | null = null;
+  let renewing: Promise<boolean> | null = null;
   // Bumped by disconnect, so a sign-in that finishes afterwards cannot bring the account back.
   let epoch = 0;
 
@@ -64,6 +69,7 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
 
   function dropGrant() {
     clearTimeout(expiryTimer);
+    clearTimeout(renewTimer);
     current = null;
   }
 
@@ -73,9 +79,40 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
     expiryTimer = setTimeout(() => {
       if (current !== grant) return;
       dropGrant();
-      setState({ status: 'reconnect', account: grant.account });
+      if (!credentials.renewSilently) { setState({ status: 'reconnect', account: grant.account }); return; }
+      const started = epoch;
+      void renewQuietly(grant.account).then(renewed => {
+        if (!renewed && started === epoch && current === null) setState({ status: 'reconnect', account: grant.account });
+      });
     }, Math.max(0, grant.expiresAt - expiryMargin - now()));
+    if (credentials.renewSilently) {
+      renewTimer = setTimeout(() => { if (current === grant) void renewQuietly(grant.account, grant); },
+        Math.max(0, grant.expiresAt - expiryMargin - renewLead - now()));
+    }
     setState({ status: 'connected', account: grant.account });
+  }
+
+  // Tries a silent renewal, sharing one in flight; a result for another account, or one arriving after a disconnect or a newer grant, is dropped.
+  function renewQuietly(known: GoogleAccount, previous: GoogleGrant | null = null): Promise<boolean> {
+    const renew = credentials.renewSilently;
+    if (!renew || !isOnline()) return Promise.resolve(false);
+    renewing ??= (async () => {
+      const started = epoch;
+      let grant: GoogleGrant;
+      try {
+        grant = await renew(known, previous?.accessToken);
+      } catch {
+        return false;
+      }
+      if (started !== epoch || (current !== previous && current !== null)) return false;
+      if (grant.account.sub !== known.sub) {
+        await credentials.signOut().catch(() => {});
+        return false;
+      }
+      accept(grant);
+      return true;
+    })().finally(() => { renewing = null; });
+    return renewing;
   }
 
   async function signIn() {
@@ -118,12 +155,17 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
     },
 
     async load() {
+      const started = epoch;
+      let stored: GoogleAccount | null;
       try {
-        const stored = await store.read();
-        setState(stored ? { status: 'reconnect', account: stored } : { status: 'disconnected' });
+        stored = await store.read();
       } catch {
         setState({ status: 'disconnected', error: messages.loadFailed });
+        return;
       }
+      if (stored && await renewQuietly(stored)) return;
+      if (started !== epoch) return;
+      setState(stored ? { status: 'reconnect', account: stored } : { status: 'disconnected' });
     },
 
     connect() {
@@ -155,6 +197,11 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
       dropGrant();
       setState({ status: 'reconnect', account: rejected.account });
       await credentials.rejectGrant(rejected).catch(() => {});
+      await renewQuietly(rejected.account);
+    },
+
+    async renewIfNeeded() {
+      if (state.status === 'reconnect') await renewQuietly(state.account);
     },
   };
 }

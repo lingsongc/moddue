@@ -2,21 +2,14 @@
 import { Capacitor } from '@capacitor/core';
 import { createAccountConnection } from '../../sync/google/accountConnection';
 import { connectedAccountStore } from '../../sync/google/connectedAccountStore';
-import type { GoogleCredentials } from '../../sync/google/credentials';
+import { lazyCredentials, type GoogleCredentials } from '../../sync/google/credentials';
 import { createWebCredentials } from '../../sync/google/webCredentials';
 
 // Web credentials load eagerly: the helper popup must open directly from the click, before any await.
-const credentials: GoogleCredentials = Capacitor.isNativePlatform() ? lazyNativeCredentials() : createWebCredentials();
+const credentials: GoogleCredentials = Capacitor.isNativePlatform()
+  ? lazyCredentials(() => import('../../sync/google/nativeCredentials').then(module => module.createNativeCredentials()))
+  : createWebCredentials();
 
 export const accountConnection = createAccountConnection({ credentials, store: connectedAccountStore });
 void accountConnection.load();
 
-function lazyNativeCredentials(): GoogleCredentials {
-  let loaded: Promise<GoogleCredentials> | undefined;
-  const load = () => loaded ??= import('../../sync/google/nativeCredentials').then(module => module.createNativeCredentials());
-  return {
-    signIn: async () => (await load()).signIn(),
-    signOut: async () => (await load()).signOut(),
-    rejectGrant: async grant => (await load()).rejectGrant(grant),
-  };
-}

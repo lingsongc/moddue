@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createDatabaseConnection } from '../../src/data/sqlite/databaseConnection';
+import { migrateDatabase } from '../../src/data/sqlite/migrations';
+import type { Database } from '../../src/data/sqlite/sqlTypes';
+import { createTaskRepository } from '../../src/features/tasks/data-access/taskRepository';
+import { DriveTransportError } from '../../src/sync/drive/driveTransport';
+import { mergeIntoCloudDataset } from '../../src/sync/drive/mergeDataset';
+import { createSyncNow } from '../../src/sync/drive/syncNow';
+import type { GoogleGrant } from '../../src/sync/google/credentials';
+import { FakeDrive } from '../helpers/fakeDrive';
+import { openTestDatabase } from '../helpers/sqliteDriver';
+
+const grant: GoogleGrant = { accessToken: 'tok', expiresAt: Date.now() + 3_600_000, account: { sub: 'account-a', email: 'a@x.com' } };
+const draft = (id: string) => ({ id, title: `Title ${id}`, moduleId: null, category: 'assignment', status: 'pending' as const, deadline: null });
+
+async function device(cloud: FakeDrive) {
+  const database = openTestDatabase(':memory:');
+  await migrateDatabase(database);
+  const connection = createDatabaseConnection(async () => database);
+  const repository = createTaskRepository('merge-dataset', { connection });
+  const sync = createSyncNow({
+    account: { grant: () => grant, reportRejected: async () => {} },
+    connection, countTasks: () => repository.count(), openTransport: async () => cloud,
+  });
+  return { database, repository, sync };
+}
+
+const appData = async (database: Database) => (await database.query('SELECT id, generation FROM app_data'))[0];
+const titles = async (database: Database) => {
+  const id = String((await appData(database)).id);
+  return (await database.query('SELECT task_id, title FROM sync_task_views WHERE app_data_id = ? AND deleted = 0 ORDER BY task_id', [id]))
+    .map(row => `${row.task_id}:${row.title}`);
+};
+
+// Device A owns the account's cloud data with two tasks; device B has three tasks of its own.
+async function twoDevices() {
+  const cloud = new FakeDrive();
+  const a = await device(cloud);
+  await a.repository.save(draft('a1'));
+  await a.repository.save(draft('a2'));
+  await a.sync.sync();
+  const b = await device(cloud);
+  for (const id of ['b1', 'b2', 'b3']) await b.repository.save(draft(id));
+  return { cloud, a, b, claimId: cloud.claims[0].id };
+}
+
+test('merge copies live local tasks into the cloud dataset and queues them for upload', async () => {
+  const { cloud, a, b, claimId } = await twoDevices();
+  const result = await mergeIntoCloudDataset(b.database, cloud, claimId);
+  assert.equal(result.status === 'merged' && result.copied, 3);
+  assert.deepEqual(await appData(b.database), await appData(a.database));
+  assert.equal(await b.repository.count(), 3);
+  assert.equal(await b.repository.pendingUploads(), 3);
+  assert.deepEqual(await titles(b.database), ['b1:Title b1', 'b2:Title b2', 'b3:Title b3']);
+});
+
+test('deleted local tasks are not copied', async () => {
+  const { cloud, b, claimId } = await twoDevices();
+  await b.database.execute("UPDATE sync_task_views SET deleted = 1 WHERE task_id = 'b2'");
+  const result = await mergeIntoCloudDataset(b.database, cloud, claimId);
+  assert.equal(result.status === 'merged' && result.copied, 2);
+  assert.deepEqual(await titles(b.database), ['b1:Title b1', 'b3:Title b3']);
+});
+
+test('a claim that changed since the preview merges nothing', async () => {
+  const { cloud, b } = await twoDevices();
+  const before = await appData(b.database);
+  assert.deepEqual(await mergeIntoCloudDataset(b.database, cloud, 'some-other-claim'), { status: 'changed' });
+  assert.deepEqual(await appData(b.database), before);
+  assert.equal(await b.repository.count(), 3);
+});
+
+test('merging again after success copies nothing twice', async () => {
+  const { cloud, b, claimId } = await twoDevices();
+  await mergeIntoCloudDataset(b.database, cloud, claimId);
+  const again = await mergeIntoCloudDataset(b.database, cloud, claimId);
+  assert.equal(again.status === 'merged' && again.copied, 0);
+  assert.equal(await b.repository.count(), 3);
+});
+
+test('a failed claim listing leaves the device unchanged', async () => {
+  const { cloud, b, claimId } = await twoDevices();
+  const before = await appData(b.database);
+  cloud.offline = true;
+  await assert.rejects(mergeIntoCloudDataset(b.database, cloud, claimId), DriveTransportError);
+  assert.deepEqual(await appData(b.database), before);
+});
+
+test('after merging, sync uploads the copied tasks and receives the cloud ones', async () => {
+  const { cloud, a, b, claimId } = await twoDevices();
+  await mergeIntoCloudDataset(b.database, cloud, claimId);
+  await b.sync.sync();
+  assert.partialDeepStrictEqual(b.sync.getState(), { status: 'done', published: 3, received: 2 });
+  assert.equal(await b.repository.count(), 5);
+  await a.sync.sync();
+  assert.equal(await a.repository.count(), 5);
+});

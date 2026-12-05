@@ -1,5 +1,5 @@
-// Sync section on the More page: the Sync now button and the result of the last run.
-import { useSyncExternalStore } from 'react';
+// Sync section on the More page: the Sync now button, the result of the last run, and the merge offer when this device and the account both have tasks.
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { syncNow } from '../syncNowStore';
@@ -7,25 +7,50 @@ import styles from './GoogleAccountSection.module.css';
 
 export function SyncNowSection({ canSync }: { canSync: boolean }) {
   const state = useSyncExternalStore(syncNow.subscribe, syncNow.getState);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const offering = state.status === 'merge-offer';
+  const wasOffering = useRef(offering);
+
+  // When the offer's buttons disappear, keep focus in the section instead of losing it to the page.
+  useEffect(() => {
+    if (wasOffering.current && !offering && !section.current?.contains(document.activeElement)) heading.current?.focus();
+    wasOffering.current = offering;
+  }, [offering]);
 
   return (
-    <section aria-labelledby="sync-heading" className={styles.section}>
-      <h2 id="sync-heading">Sync</h2>
-      <div className={styles.actions}>
+    <section ref={section} aria-labelledby="sync-heading" className={styles.section}>
+      <h2 ref={heading} id="sync-heading" tabIndex={-1}>Sync</h2>
+      {!offering && <div className={styles.actions}>
         <Button onPress={() => void syncNow.sync()} isPending={state.status === 'running'} isDisabled={!canSync}
           aria-describedby={canSync ? undefined : 'sync-help'}>
           Sync now
         </Button>
-      </div>
+      </div>}
       {!canSync && <p id="sync-help">Reconnect to sync.</p>}
       <div role="status" aria-live="polite">
+        {state.status === 'merge-offer' && <>
+          <p>This Google account already has tasks from another device.</p>
+          <p>
+            {tasks(state.localTasks)} on this device
+            {state.cloudTasks !== null && ` · ${tasks(state.cloudTasks)} in this Google account`}
+          </p>
+          <p>Merging adds this device’s tasks to the account. Nothing is removed.</p>
+        </>}
         {state.status === 'done' && <>
-          <p>Synced. Sent {state.published}, received {state.received}. {state.localTasks} tasks on this device.</p>
+          <p>Synced. Sent {state.published}, received {state.received}. {tasks(state.localTasks)} on this device.</p>
           {state.more && <p>There’s more to sync. Press Sync now again.</p>}
           {state.attention > 0 && <p>{state.attention} cloud files were set aside and kept for review.</p>}
         </>}
+        {state.status === 'paused' && <p>Syncing is paused. Your tasks stay on this device. Press Sync now to choose again.</p>}
         {state.status === 'error' && <InlineNotice tone="error">{state.message}</InlineNotice>}
       </div>
+      {state.status === 'merge-offer' && <div className={styles.actions}>
+        <Button onPress={() => void syncNow.merge(state.claimId)} isDisabled={!canSync}>Merge and sync</Button>
+        <Button variant="outline" onPress={() => syncNow.cancelMerge()}>Cancel</Button>
+      </div>}
     </section>
   );
 }
+
+const tasks = (count: number) => `${count} ${count === 1 ? 'task' : 'tasks'}`;

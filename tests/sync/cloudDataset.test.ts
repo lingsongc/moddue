@@ -85,7 +85,7 @@ test('a device with tasks is blocked by existing cloud data', async () => {
   await repository.save(draft('mine'));
   const cloud = fakeClaims();
   cloud.claims.push({ id: 'theirs', appDataId: 'other-id', generation: 1, createdTime: at(1) });
-  assert.deepEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'local-data' });
+  assert.partialDeepStrictEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'local-data' });
   assert.equal(await appDataId(database), localId);
   assert.equal(await repository.count(), 1);
   assert.deepEqual(await rows(database), []);
@@ -96,7 +96,7 @@ test('a task saved just before joining blocks the join', async () => {
   const cloud = fakeClaims();
   cloud.claims.push({ id: 'theirs', appDataId: 'other-id', generation: 1, createdTime: at(1) });
   cloud.beforeList = async () => { cloud.beforeList = undefined; await repository.save(draft('late')); };
-  assert.deepEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'local-data' });
+  assert.partialDeepStrictEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'local-data' });
   assert.equal(await appDataId(database), localId);
   assert.equal(await repository.count(), 1);
 });
@@ -111,7 +111,7 @@ test('losing a simultaneous claim blocks the device that has tasks', async () =>
     cloud.beforeList = undefined;
     cloud.claims.push({ id: 'theirs', appDataId: 'other-id', generation: 1, createdTime: at(1) });
   };
-  assert.deepEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'local-data' });
+  assert.partialDeepStrictEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'local-data' });
   assert.equal(await appDataId(database), localId);
   assert.deepEqual(await rows(database), []);
 });
@@ -122,7 +122,7 @@ test('a bound device that later sees an earlier claim stops with lost-race', asy
   const cloud = fakeClaims();
   assert.equal((await resolveCloudDataset(database, cloud)).status, 'ready');
   cloud.claims.push({ id: 'theirs', appDataId: 'other-id', generation: 1, createdTime: at(1) });
-  assert.deepEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'lost-race' });
+  assert.partialDeepStrictEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'lost-race' });
   assert.equal(await appDataId(database), localId);
   assert.equal((await rows(database)).length, 1);
 });
@@ -150,7 +150,7 @@ test('a workspace bound to another account is never claimed in a new account', a
   const { database, localId } = await device();
   await database.execute('INSERT INTO drive_task_bindings VALUES (?, 1, ?, NULL, NULL)', [localId, 'account-b']);
   const cloud = fakeClaims();
-  assert.deepEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'other-account' });
+  assert.partialDeepStrictEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'other-account' });
   assert.equal(cloud.createCalls, 0);
   assert.deepEqual(await rows(database), []);
 });
@@ -171,7 +171,7 @@ test('a bound device whose claims disappeared reports a missing cloud copy', asy
   const cloud = fakeClaims();
   assert.equal((await resolveCloudDataset(database, cloud)).status, 'ready');
   cloud.claims.length = 0;
-  assert.deepEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'cloud-missing' });
+  assert.partialDeepStrictEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'cloud-missing' });
 });
 
 test('a claim the listing does not show yet keeps its file ID for the retry', async () => {
@@ -184,4 +184,31 @@ test('a claim the listing does not show yet keeps its file ID for the retry', as
   await assert.rejects(resolveCloudDataset(database, cloud));
   assert.equal((await resolveCloudDataset(database, cloud)).status, 'ready');
   assert.deepEqual(cloud.claims.map(claim => claim.id), ['claim-1']);
+});
+
+test('local-data and lost-race results name the winning claim', async () => {
+  const joining = await device();
+  await joining.repository.save(draft('mine'));
+  const cloud = fakeClaims();
+  cloud.claims.push({ id: 'theirs', appDataId: 'other-id', generation: 1, createdTime: at(1) });
+  const blocked = await resolveCloudDataset(joining.database, cloud);
+  assert.equal(blocked.status === 'blocked' && blocked.reason === 'local-data' && blocked.winner.id, 'theirs');
+
+  const racing = await device();
+  await racing.repository.save(draft('mine'));
+  const later = fakeClaims();
+  assert.equal((await resolveCloudDataset(racing.database, later)).status, 'ready');
+  later.claims.push({ id: 'earlier', appDataId: 'other-id', generation: 1, createdTime: at(1) });
+  const lost = await resolveCloudDataset(racing.database, later);
+  assert.equal(lost.status === 'blocked' && lost.reason === 'lost-race' && lost.winner.id, 'earlier');
+});
+
+test('tasks left in an old local scope do not block joining', async () => {
+  const { database } = await device();
+  await database.execute("INSERT INTO sync_task_documents VALUES ('old-scope', 1, 'old-task', 'body')");
+  await database.execute("INSERT INTO sync_task_views VALUES ('old-scope', 1, 'old-task', 'Old', NULL, 'assignment', 'pending', NULL, 0, '{}', '[]')");
+  const cloud = fakeClaims();
+  cloud.claims.push({ id: 'theirs', appDataId: 'other-id', generation: 1, createdTime: at(1) });
+  assert.equal((await resolveCloudDataset(database, cloud)).status, 'ready');
+  assert.equal(await appDataId(database), 'other-id');
 });

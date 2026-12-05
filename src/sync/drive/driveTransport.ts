@@ -7,11 +7,12 @@ export type DriveFile = { id: string; removed: boolean };
 export interface DriveTransport {
   readonly accountSub: string;
   generateId(): Promise<string>;
-  create(id: string, scope: DriveScope, body: string): Promise<void>;
+  create(id: string, scope: DriveScope, body: string, taskId: string): Promise<void>;
   metadata(id: string): Promise<{ properties: Record<string, unknown>; size: number }>;
   download(id: string, maxBytes: number): Promise<string>;
   startCursor(): Promise<string>;
   list(scope: DriveScope, page?: string): Promise<{ files: string[]; next: string | null }>;
+  listTaskIds(scope: DriveScope): Promise<{ taskIds: string[]; unlabelled: number }>;
   changes(cursor: string): Promise<{ files: DriveFile[]; next: string | null; cursor: string | null }>;
 }
 
@@ -106,6 +107,20 @@ export async function createDriveTransport(
     if (scope.accountSub !== accountSub) throw new Error('Drive account scope mismatch');
   }
 
+  // One page of this dataset's task files, with their properties.
+  async function listPage(scope: DriveScope, page?: string): Promise<{ files: Record<string, unknown>[]; next: string | null }> {
+    checkAccount(scope);
+    const escape = (value: string) => value.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
+    const q = `trashed=false and appProperties has { key='moddueTransport' and value='${transportMarker}' }`
+      + ` and appProperties has { key='appDataId' and value='${escape(scope.appDataId)}' }`
+      + ` and appProperties has { key='generation' and value='${scope.generation}' }`;
+    const params = new URLSearchParams({ spaces: 'appDataFolder', q, pageSize: '100', fields: 'nextPageToken,files(id,appProperties)' });
+    if (page) params.set('pageToken', text(page));
+    const result = await json(`${base}files?${params}`);
+    if (!Array.isArray(result.files)) throw new Error('Drive returned an invalid file page');
+    return { files: result.files.map(value => object(value)), next: optionalText(result.nextPageToken) };
+  }
+
   return {
     accountSub,
 
@@ -115,9 +130,9 @@ export async function createDriveTransport(
       return text(result.ids[0]);
     },
 
-    async create(id, scope, body) {
+    async create(id, scope, body, taskId) {
       checkAccount(scope);
-      await upload(id, { moddueTransport: transportMarker, appDataId: scope.appDataId, generation: String(scope.generation) }, body);
+      await upload(id, { moddueTransport: transportMarker, appDataId: scope.appDataId, generation: String(scope.generation), taskId: text(taskId) }, body);
     },
 
     async createClaim(id, claim) {
@@ -166,16 +181,25 @@ export async function createDriveTransport(
     },
 
     async list(scope, page) {
-      checkAccount(scope);
-      const escape = (value: string) => value.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
-      const q = `trashed=false and appProperties has { key='moddueTransport' and value='${transportMarker}' }`
-        + ` and appProperties has { key='appDataId' and value='${escape(scope.appDataId)}' }`
-        + ` and appProperties has { key='generation' and value='${scope.generation}' }`;
-      const params = new URLSearchParams({ spaces: 'appDataFolder', q, pageSize: '100', fields: 'nextPageToken,files(id,appProperties)' });
-      if (page) params.set('pageToken', text(page));
-      const result = await json(`${base}files?${params}`);
-      if (!Array.isArray(result.files)) throw new Error('Drive returned an invalid file page');
-      return { files: result.files.map(value => text(object(value).id)), next: optionalText(result.nextPageToken) };
+      const result = await listPage(scope, page);
+      return { files: result.files.map(file => text(file.id)), next: result.next };
+    },
+
+    async listTaskIds(scope) {
+      const taskIds = new Set<string>();
+      let unlabelled = 0;
+      let page: string | null = null;
+      do {
+        const result = await listPage(scope, page ?? undefined);
+        if (result.next && result.next === page) throw new Error('Drive listing repeated its page token');
+        for (const file of result.files) {
+          const taskId = object(file.appProperties ?? {}).taskId;
+          if (typeof taskId === 'string' && taskId.trim()) taskIds.add(taskId);
+          else unlabelled += 1;
+        }
+        page = result.next;
+      } while (page);
+      return { taskIds: [...taskIds].sort(), unlabelled };
     },
 
     async changes(cursor) {

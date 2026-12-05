@@ -11,7 +11,7 @@ import ee.forgr.capacitor.social.login.SocialLoginPlugin;
 public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(GoogleTokenCachePlugin.class);
+        registerPlugin(GoogleAuthorizationPlugin.class);
         super.onCreate(savedInstanceState);
     }
 

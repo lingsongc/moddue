@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GoogleSignInError, readGoogleAccount, signInFailureReason } from '../../src/sync/google/credentials';
+import { GoogleSignInError, lazyCredentials, readGoogleAccount, signInFailureReason, type GoogleCredentials } from '../../src/sync/google/credentials';
 
 function fakeFetch(respond: () => Response, seen: { auth?: string } = {}): typeof fetch {
   return (async (_url: string | URL | Request, init?: RequestInit) => {
@@ -49,4 +49,22 @@ test('signInFailureReason separates cancel, offline and other failures', () => {
   assert.equal(signInFailureReason(new Error('Network error'), false), 'offline');
   assert.equal(signInFailureReason(new Error('Developer console is not set up correctly.'), true), 'failed');
   assert.equal(signInFailureReason(new GoogleSignInError('offline'), true), 'offline');
+});
+
+test('lazily loaded credentials still offer silent renewal', async () => {
+  const account = { sub: 'sub-1', email: 'a@x.com' };
+  const renewed = { accessToken: 'new', expiresAt: 1, account };
+  let loads = 0;
+  const credentials = lazyCredentials(async (): Promise<GoogleCredentials> => {
+    loads += 1;
+    return {
+      signIn: async () => renewed, signOut: async () => {}, rejectGrant: async () => {},
+      renewSilently: async (known, previous) => ({ ...renewed, accessToken: `${known.sub}:${previous}` }),
+    };
+  });
+  assert.equal(loads, 0);
+  assert.ok(credentials.renewSilently);
+  assert.equal((await credentials.renewSilently(account, 'old')).accessToken, 'sub-1:old');
+  await credentials.signOut();
+  assert.equal(loads, 1);
 });

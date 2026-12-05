@@ -26,6 +26,8 @@ export interface GoogleCredentials {
   signIn(): Promise<GoogleGrant>;
   signOut(): Promise<void>;
   rejectGrant(grant: GoogleGrant): Promise<void>;
+  // Android only: a fresh token for the remembered account without showing any Google screen; rejects when that isn't possible.
+  renewSilently?(account: GoogleAccount, previousToken?: string): Promise<GoogleGrant>;
 }
 
 const userInfoSchema = v.object({
@@ -51,4 +53,20 @@ export async function readGoogleAccount(accessToken: string, send: typeof fetch 
   } catch {
     throw new GoogleSignInError('failed');
   }
+}
+
+// Loads a platform adapter on first use and forwards every call to it, silent renewal included.
+export function lazyCredentials(load: () => Promise<GoogleCredentials>): GoogleCredentials {
+  let loaded: Promise<GoogleCredentials> | undefined;
+  const get = () => loaded ??= load();
+  return {
+    signIn: async () => (await get()).signIn(),
+    signOut: async () => (await get()).signOut(),
+    rejectGrant: async grant => (await get()).rejectGrant(grant),
+    async renewSilently(account, previousToken) {
+      const credentials = await get();
+      if (!credentials.renewSilently) throw new GoogleSignInError('failed');
+      return credentials.renewSilently(account, previousToken);
+    },
+  };
 }

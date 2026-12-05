@@ -3,7 +3,7 @@ import { DriveTransportError, transportMarker, type ClaimFile, type DatasetClaim
 // In-memory Drive for sync tests: objects, a Changes log, dataset claims and switchable failures.
 export class FakeDrive implements DriveTransport, DatasetClaimTransport {
   constructor(public accountSub = 'account-a') {}
-  objects = new Map<string, { body: string; scope: DriveScope }>();
+  objects = new Map<string, { body: string; scope: DriveScope; taskId?: string }>();
   events: { id: string; removed: boolean }[] = [];
   creates: string[] = [];
   downloads = 0;
@@ -15,10 +15,10 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport {
   beforeDownload?: () => Promise<void>;
   check() { if (this.offline) throw new DriveTransportError(0); }
   async generateId() { this.check(); return `file-${++this.ids}`; }
-  async create(id: string, source: DriveScope, body: string) {
+  async create(id: string, source: DriveScope, body: string, taskId?: string) {
     this.check(); this.creates.push(id);
     if (this.objects.has(id)) throw new DriveTransportError(409);
-    this.objects.set(id, { body, scope: source }); this.events.push({ id, removed: false });
+    this.objects.set(id, { body, scope: source, taskId }); this.events.push({ id, removed: false });
     await this.afterCreate?.();
     if (this.loseReply) { this.loseReply = false; this.offline = true; throw new DriveTransportError(0); }
   }
@@ -33,6 +33,11 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport {
     this.check(); const all = [...this.objects].filter(([, value]) => value.scope.appDataId === source.appDataId && value.scope.generation === source.generation).map(([id]) => id);
     const offset = Number(token?.slice(1) ?? 0), end = offset + this.pageSize;
     return { files: all.slice(offset, end), next: end < all.length ? `l${end}` : null };
+  }
+  async listTaskIds(source: DriveScope) {
+    this.check();
+    const files = [...this.objects.values()].filter(value => value.scope.appDataId === source.appDataId && value.scope.generation === source.generation);
+    return { taskIds: [...new Set(files.flatMap(file => file.taskId ? [file.taskId] : []))].sort(), unlabelled: files.filter(file => !file.taskId).length };
   }
   claims: ClaimFile[] = [];
   async createClaim(id: string, claim: DatasetClaim) {

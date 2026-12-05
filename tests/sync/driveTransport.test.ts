@@ -18,7 +18,7 @@ test('Drive adapter verifies identity and uses app-data scope and pre-generated 
     },
   });
   assert.equal(await api.generateId(), 'file-1');
-  await api.create('file-1', scope, '{"fixture":true}');
+  await api.create('file-1', scope, '{"fixture":true}', 'task-1');
   assert.deepEqual(await api.list(scope), { files: ['file-1'], next: 'next' });
   assert.deepEqual(await api.changes('cursor-1'), { files: [{ id: 'file-1', removed: true }], next: null, cursor: 'cursor-2' });
   assert.equal(calls[1].url.searchParams.get('space'), 'appDataFolder');
@@ -110,4 +110,42 @@ test('createClaim tags the file as a dataset claim', async () => {
   assert.match(body, /"appProperties":\{"moddueDataset":"dataset-claim-v1","appDataId":"ws","generation":"1"\}/);
   assert.match(body, /"parents":\["appDataFolder"\]/);
   assert.match(body, /\{"appDataId":"ws","generation":1,"schemaVersion":1\}/);
+});
+
+async function stubbedTransport(responses: unknown[], calls: { url: URL; init?: RequestInit }[] = []) {
+  return createDriveTransport({ accessToken: 'token', expiresAt: Date.now() + 60_000 }, 'account-a', {
+    fetch: async (url, init) => {
+      calls.push({ url: new URL(String(url)), init });
+      if (String(url).includes('userinfo')) return Response.json({ sub: 'account-a', email_verified: true });
+      const next = responses.shift();
+      return next instanceof Response ? next : Response.json(next);
+    },
+  });
+}
+
+test('task uploads carry the task ID as a file property', async () => {
+  const calls: { url: URL; init?: RequestInit }[] = [];
+  const api = await stubbedTransport([{ id: 'f1' }], calls);
+  await api.create('f1', scope, '{"fixture":true}', 'task-1');
+  assert.match(String(calls.at(-1)?.init?.body), /"taskId":"task-1"/);
+});
+
+test('listing task IDs pages through files and counts unlabelled ones', async () => {
+  const calls: { url: URL; init?: RequestInit }[] = [];
+  const file = (id: string, taskId?: string) => ({ id, appProperties: { moddueTransport: 'task-snapshot-v1', appDataId: 'dataset-a', generation: '1', ...(taskId ? { taskId } : {}) } });
+  const api = await stubbedTransport([
+    { files: [file('1', 'b'), file('2', 'a')], nextPageToken: 'p2' },
+    { files: [file('3', 'a'), file('4')] },
+  ], calls);
+  assert.deepEqual(await api.listTaskIds(scope), { taskIds: ['a', 'b'], unlabelled: 1 });
+  const query = calls.find(call => call.url.pathname.endsWith('/files'))!.url.searchParams.get('q')!;
+  assert.match(query, /moddueTransport/);
+  assert.match(query, /dataset-a/);
+  assert.match(query, /'generation' and value='1'/);
+  assert.equal(calls.at(-1)?.url.searchParams.get('pageToken'), 'p2');
+});
+
+test('a failing task-ID listing throws instead of reporting none', async () => {
+  const api = await stubbedTransport([new Response('server', { status: 500 })]);
+  await assert.rejects(api.listTaskIds(scope), DriveTransportError);
 });

@@ -1,4 +1,4 @@
-// Starts the page's automatic sync: on open, on (re)connecting Google, when the app returns to the foreground or comes back online, and after local task saves.
+// Starts the page's automatic sync: on open, on (re)connecting Google, when the app returns to the foreground or comes back online, and after local task saves; an open merge offer or a cancelled merge holds it until the user acts, and disconnecting clears the pause.
 import { createAutoSync } from '../../sync/drive/autoSync';
 import { taskRepository } from '../tasks/data-access/taskStore';
 import { accountConnection } from './accountConnectionStore';
@@ -7,18 +7,23 @@ import { syncNow } from './syncNowStore';
 export function startAutoSync(): () => void {
   const autoSync = createAutoSync({
     sync: syncNow,
-    canSync: () => navigator.onLine !== false && accountConnection.grant() !== null,
+    canSync: () => navigator.onLine !== false && accountConnection.grant() !== null
+      && syncNow.getState().status !== 'paused' && syncNow.getState().status !== 'merge-offer',
   });
 
   let connected = accountConnection.getState().status === 'connected';
   const unsubscribeAccount = accountConnection.subscribe(() => {
-    const nowConnected = accountConnection.getState().status === 'connected';
+    const status = accountConnection.getState().status;
+    const nowConnected = status === 'connected';
+    if (status === 'disconnected') syncNow.reset();
     if (nowConnected && !connected) autoSync.request();
     connected = nowConnected;
   });
   const unsubscribeSaves = taskRepository.subscribeSaves(autoSync.requestAfterSave);
-  const foreground = () => { if (document.visibilityState === 'visible') autoSync.request(); };
-  window.addEventListener('online', autoSync.request);
+  // Coming back may also let Android renew access that lapsed while the app was away or offline.
+  const resume = () => { void accountConnection.renewIfNeeded(); autoSync.request(); };
+  const foreground = () => { if (document.visibilityState === 'visible') resume(); };
+  window.addEventListener('online', resume);
   document.addEventListener('visibilitychange', foreground);
   autoSync.request();
 
@@ -26,7 +31,7 @@ export function startAutoSync(): () => void {
     autoSync.stop();
     unsubscribeAccount();
     unsubscribeSaves();
-    window.removeEventListener('online', autoSync.request);
+    window.removeEventListener('online', resume);
     document.removeEventListener('visibilitychange', foreground);
   };
 }

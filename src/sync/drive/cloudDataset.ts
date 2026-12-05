@@ -4,7 +4,8 @@ import { DriveTransportError, type ClaimFile, type DatasetClaimTransport, type D
 
 export type CloudDatasetResult =
   | { status: 'ready'; scope: DriveScope }
-  | { status: 'blocked'; reason: 'local-data' | 'lost-race' | 'other-account' | 'cloud-missing' };
+  | { status: 'blocked'; reason: 'local-data' | 'lost-race'; winner: ClaimFile }
+  | { status: 'blocked'; reason: 'other-account' | 'cloud-missing' };
 
 type Binding = { appDataId: string; generation: number; claimFileId: string; status: 'claiming' | 'bound' };
 
@@ -25,7 +26,7 @@ export async function resolveCloudDataset(database: Database, transport: Dataset
     if (!winner) return { status: 'blocked', reason: 'cloud-missing' };
     if (winner.id === binding.claimFileId) return ready(binding);
     const joined = await adopt(database, accountSub, winner);
-    return joined.status === 'ready' ? joined : { status: 'blocked', reason: 'lost-race' };
+    return joined.status === 'ready' ? joined : { status: 'blocked', reason: 'lost-race', winner };
   }
   if (!binding) {
     // A listing that fails throws here, so an unreachable cloud is never mistaken for an empty one.
@@ -58,8 +59,7 @@ async function adopt(database: Database, accountSub: string, winner: ClaimFile):
   return database.transaction(async tx => {
     const local = await readWorkspace(tx);
     if (local.appDataId !== winner.appDataId || local.generation !== winner.generation) {
-      const [{ n }] = await tx.query('SELECT COUNT(*) AS n FROM sync_task_documents');
-      if (Number(n) !== 0) return { status: 'blocked', reason: 'local-data' } as const;
+      if (await countLiveLocalTasks(tx) !== 0) return { status: 'blocked', reason: 'local-data', winner } as const;
       await tx.execute('UPDATE app_data SET id = ?, generation = ?', [winner.appDataId, winner.generation]);
     }
     await tx.execute(`INSERT INTO cloud_datasets VALUES (?, ?, ?, ?, 'bound')
@@ -68,6 +68,14 @@ async function adopt(database: Database, accountSub: string, winner: ClaimFile):
     [accountSub, winner.appDataId, winner.generation, winner.id]);
     return { status: 'ready', scope: { accountSub, appDataId: winner.appDataId, generation: winner.generation } } as const;
   });
+}
+
+// Live tasks in the current local dataset; rows left in an earlier dataset after a merge don't count.
+export async function countLiveLocalTasks(executor: SqlExecutor): Promise<number> {
+  const local = await readWorkspace(executor);
+  const [{ n }] = await executor.query('SELECT COUNT(*) AS n FROM sync_task_views WHERE app_data_id = ? AND generation = ? AND deleted = 0',
+    [local.appDataId, local.generation]);
+  return Number(n);
 }
 
 async function readWorkspace(executor: SqlExecutor): Promise<{ appDataId: string; generation: number }> {

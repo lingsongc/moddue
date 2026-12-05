@@ -33,6 +33,7 @@ export interface TaskDocumentStore {
   acknowledge(taskId: string, token: string): Promise<void>;
   receive(tx: SqlExecutor, taskId: string, bytes: Uint8Array, source: TaskScope): Promise<TaskView>;
   acknowledgeInTransaction(tx: SqlExecutor, taskId: string, token: string): Promise<void>;
+  createInTransaction(tx: SqlExecutor, record: TaskRecord): Promise<TaskView | null>;
 }
 
 export async function createTaskDocumentStore(db: Database, scope: TaskScope): Promise<TaskDocumentStore> {
@@ -147,6 +148,14 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
       return acknowledgeInTransaction(db, taskId, token);
     },
     acknowledgeInTransaction,
+
+    // A new document queued for upload, written in the caller's transaction; an existing task ID is left alone.
+    async createInTransaction(tx, record) {
+      if (await load(tx, record.id)) return null;
+      const doc = createTaskDocument(record);
+      checkIdentity(doc, record.id);
+      return persist(tx, doc, projectTaskDocument(doc));
+    },
 
     // The caller commits this native update with its durable inbox/page progress.
     // A received task is queued for upload only when it already had unsent local changes.

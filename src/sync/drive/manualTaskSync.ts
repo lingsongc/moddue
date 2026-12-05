@@ -58,7 +58,7 @@ export async function createManualTaskSync(options: {
     for (const publication of (await state.publications()).slice(0, budget)) {
       await current();
       try {
-        await transport.create(publication.fileId, scope, publication.body);
+        await transport.create(publication.fileId, scope, publication.body, publication.taskId);
       } catch (error) {
         // A timeout, conflict or server error may hide a committed create, so the read-back below decides.
         const ambiguous = error instanceof DriveTransportError && (error.status === 0 || error.status === 409 || error.status >= 500);
