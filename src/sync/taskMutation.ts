@@ -1,3 +1,4 @@
+// Builds a patch, delete or restore change on a task document.
 import * as A from '@automerge/automerge';
 import type { TaskRecord } from '../features/tasks/domain/task';
 import { loadTaskDocument, projectTaskDocument, taskFields, type TaskDocument, type TaskField } from './taskDocument';

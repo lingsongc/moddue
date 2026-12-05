@@ -1,3 +1,4 @@
+// Capacitor app settings for the Android build.
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const driveSpike = process.env.MODDUE_DRIVE_SPIKE === '1';

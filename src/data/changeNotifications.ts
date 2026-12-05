@@ -1,3 +1,4 @@
+// Change notifications after a commit, delivered to listeners on this page and to other tabs.
 type ChangeListener = (topic: string) => void;
 type ChangeMessage = { databaseName: string; topic: string };
 

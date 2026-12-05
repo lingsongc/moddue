@@ -1,3 +1,4 @@
+// Shared switch built on React Aria.
 import type { ReactNode } from 'react';
 import {
   Switch as AriaSwitch,

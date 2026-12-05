@@ -1,3 +1,4 @@
+// Shared button built on React Aria, with variants, an optional icon and a pending spinner.
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import { Spinner } from '../Loading/Spinner';

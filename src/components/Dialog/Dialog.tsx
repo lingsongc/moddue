@@ -1,3 +1,4 @@
+// Shared modal dialog and confirmation dialog built on React Aria.
 import type { ReactNode } from 'react';
 import {
   Dialog as AriaDialog,

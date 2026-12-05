@@ -1,3 +1,4 @@
+// Shared single-line or multiline text field.
 import type { CSSProperties } from 'react';
 import {
   TextField as AriaTextField, Label, Input, TextArea,

@@ -1,3 +1,4 @@
+// Shared inline notice with a tone icon and optional live announcement.
 import type { ReactNode } from 'react';
 import { Icon } from '../Icon';
 import { statusToneIcons, type StatusTone } from '../StatusBadge/StatusBadge';

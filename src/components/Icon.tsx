@@ -1,3 +1,4 @@
+// Renders a Keyline icon, or one of the custom SVG icons coloured by the theme.
 import { useId, type ComponentType } from 'react';
 import type { IconProps as KeylineIconProps } from '@keyline-icons/react';
 

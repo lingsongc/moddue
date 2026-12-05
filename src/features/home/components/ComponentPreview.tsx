@@ -1,3 +1,4 @@
+// Temporary Home preview of the shared components with their measured sizes.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus } from '@keyline-icons/react';
 import type { TimeValue } from 'react-aria-components';

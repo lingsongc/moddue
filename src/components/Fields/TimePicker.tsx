@@ -1,3 +1,4 @@
+// Shared 24-hour time field with a popover of looping hour and minute wheels.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Time } from '@internationalized/date';
 import {
@@ -14,6 +15,8 @@ import styles from './Fields.module.css';
 type TimePickerProps = Omit<TimeFieldProps<TimeValue>, 'children' | 'className' | 'value' | 'defaultValue'> & {
   label: string;
   value: TimeValue | null;
+  /** Where the wheels start while the field is empty. */
+  wheelDefault?: TimeValue;
   description?: string;
   errorMessage?: string;
 };
@@ -21,12 +24,12 @@ type TimePickerProps = Omit<TimeFieldProps<TimeValue>, 'children' | 'className' 
 type TimeWheelProps = { label: string; value: number; count: number; onChange: (value: number) => void; onConfirm: () => void };
 const wheelRowHeight = 48;
 const wheelCopies = 5;
-export function TimePicker({ label, value, description, errorMessage, isRequired = true, ...props }: TimePickerProps) {
+export function TimePicker({ label, value, wheelDefault, description, errorMessage, isRequired = true, ...props }: TimePickerProps) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLDivElement>(null);
   const controlRef = useRef<HTMLDivElement>(null);
   const { fieldRef, onOpenChange, popoverStyle } = useFieldPopoverStyle();
-  const base = value ?? new Time(23, 59);
+  const base = value ?? wheelDefault ?? new Time();
 
   return (
     <TimeField {...props} isRequired={isRequired} ref={fieldRef} value={value} granularity="minute" hourCycle={24} className={styles.field}>

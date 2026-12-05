@@ -1,18 +1,19 @@
+// Stores Automerge task documents, saving each document with its query row, pending upload and receipt in one transaction.
 import type { Database, SqlExecutor } from '../data/sqlite/sqlTypes';
 import type { TaskRecord } from '../features/tasks/domain/task';
+import { canonicalJson, decodeBytes, encodeBytes } from './encoding';
 import {
-  canonicalTaskValue, createTaskDocument, loadTaskDocument, mergeTaskDocuments,
+  createTaskDocument, loadTaskDocument, mergeTaskDocuments,
   projectTaskDocument, saveTaskDocument, type TaskDocument, type TaskView,
 } from './taskDocument';
 import { prepareTaskChange, type TaskEdit } from './taskMutation';
-import { taskDocumentTables } from './taskDocumentSchema';
 import { initializeTaskRuntime } from './taskRuntime';
 
 export type TaskScope = { appDataId: string; generation: number };
 export type TaskSaveRequest = {
   requestId: string;
   taskId: string;
-  command: { kind: 'create'; record: TaskRecord; createdAt?: string } | { kind: 'change'; context: Uint8Array; edit: TaskEdit };
+  command: { kind: 'create'; record: TaskRecord } | { kind: 'change'; context: Uint8Array; edit: TaskEdit };
 };
 export interface TaskDocumentStore {
   read(taskId: string): Promise<{ bytes: Uint8Array; view: TaskView } | null>;
@@ -30,14 +31,11 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
   await initializeTaskRuntime();
   const { appDataId, generation } = scope;
   const partition = [appDataId, generation];
-  await db.transaction(async tx => {
-    for (const statement of taskDocumentTables) await tx.execute(statement);
-  });
 
   async function load(tx: SqlExecutor, taskId: string): Promise<TaskDocument | null> {
     const [row] = await tx.query('SELECT body FROM sync_task_documents WHERE app_data_id=? AND generation=? AND task_id=?', [...partition, taskId]);
     if (!row) return null;
-    const doc = loadTaskDocument(decode(String(row.body)));
+    const doc = loadTaskDocument(decodeBytes(String(row.body)));
     checkIdentity(doc, taskId);
     return doc;
   }
@@ -46,9 +44,13 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
     if (doc.id !== taskId || doc.appDataId !== appDataId) throw new Error('Task identity mismatch');
   }
 
-  async function persist(tx: SqlExecutor, doc: TaskDocument, queueUpload = true): Promise<TaskView> {
-    const view = projectTaskDocument(doc), record = view.record;
-    const body = encode(saveTaskDocument(doc)), token = JSON.stringify(view.heads);
+  function checkSource(source: TaskScope): void {
+    if (!source || source.appDataId !== appDataId || source.generation !== generation) throw new Error('Task source scope mismatch');
+  }
+
+  async function persist(tx: SqlExecutor, doc: TaskDocument, view: TaskView, queueUpload = true): Promise<TaskView> {
+    const record = view.record;
+    const body = encodeBytes(saveTaskDocument(doc)), token = JSON.stringify(view.heads);
     await tx.execute(`INSERT INTO sync_task_documents VALUES (?, ?, ?, ?)
       ON CONFLICT(app_data_id, generation, task_id) DO UPDATE SET body=excluded.body`, [...partition, record.id, body]);
     await tx.execute(`INSERT INTO sync_task_views VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -62,6 +64,15 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
       ON CONFLICT(app_data_id, generation, task_id) DO UPDATE SET body=excluded.body, token=excluded.token`,
     [...partition, record.id, body, token]);
     return view;
+  }
+
+  // Merges an incoming document into the stored one; an incoming document that adds nothing changes nothing.
+  async function mergeIncoming(tx: SqlExecutor, taskId: string, incoming: TaskDocument, queueUpload: (tx: SqlExecutor) => Promise<boolean>) {
+    const current = await load(tx, taskId);
+    const next = current ? mergeTaskDocuments(current, incoming) : incoming;
+    const view = projectTaskDocument(next);
+    if (current && sameHeads(projectTaskDocument(current), view)) return view;
+    return persist(tx, next, view, await queueUpload(tx));
   }
 
   function acknowledgeInTransaction(tx: SqlExecutor, taskId: string, token: string): Promise<void> {
@@ -80,13 +91,12 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
         || typeof request.taskId !== 'string' || !request.taskId.trim() || !request.command) throw new Error('Invalid task request');
       const { taskId, requestId, command } = request;
       const commandKeys = Object.keys(command).sort().join(',');
-      if (command.kind === 'create' ? !['kind,record', 'createdAt,kind,record'].includes(commandKeys)
-        || ('createdAt' in command && (typeof command.createdAt !== 'string' || !Number.isFinite(Date.parse(command.createdAt))))
+      if (command.kind === 'create' ? commandKeys !== 'kind,record'
         : command.kind !== 'change' || commandKeys !== 'context,edit,kind' || !(command.context instanceof Uint8Array)) {
         throw new Error('Invalid task command');
       }
-      const intent = canonicalTaskValue({ taskId, command: command.kind === 'create' ? command
-        : { ...command, context: encode(command.context) } });
+      const intent = canonicalJson({ taskId, command: command.kind === 'create' ? command
+        : { ...command, context: encodeBytes(command.context) } });
       return db.transaction(async tx => {
         // Receipts precede current-state guards: a committed edit can retry after deletion.
         const [receipt] = await tx.query('SELECT intent, result FROM sync_task_receipts WHERE app_data_id=? AND generation=? AND request_id=?', [...partition, requestId]);
@@ -95,20 +105,21 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
           return JSON.parse(String(receipt.result)) as TaskView;
         }
         const current = await load(tx, taskId);
+        const currentView = current && projectTaskDocument(current);
         let next: TaskDocument;
         if (command.kind === 'create') {
           next = createTaskDocument(command.record);
           checkIdentity(next, taskId);
           if (current) throw new Error('Task already exists');
         } else {
-          if (!current) throw new Error('Missing task');
-          if (command.edit?.kind === 'patch' && projectTaskDocument(current).deleted) throw new Error('Task is deleted');
+          if (!current || !currentView) throw new Error('Missing task');
+          if (command.edit?.kind === 'patch' && currentView.deleted) throw new Error('Task is deleted');
           const branch = prepareTaskChange(command.context, command.edit);
           checkIdentity(branch, taskId);
           next = mergeTaskDocuments(current, branch);
         }
-        const view = current && canonicalTaskValue(projectTaskDocument(current).heads) === canonicalTaskValue(projectTaskDocument(next).heads)
-          ? projectTaskDocument(current) : await persist(tx, next);
+        const nextView = projectTaskDocument(next);
+        const view = currentView && sameHeads(currentView, nextView) ? currentView : await persist(tx, next, nextView);
         await tx.execute('INSERT INTO sync_task_receipts VALUES (?, ?, ?, ?, ?, ?)',
           [...partition, requestId, taskId, intent, JSON.stringify(view)]);
         return view;
@@ -116,22 +127,15 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
     },
 
     async merge(taskId, bytes, source) {
-      if (!source || source.appDataId !== appDataId || source.generation !== generation) throw new Error('Task source scope mismatch');
+      checkSource(source);
       const incoming = loadTaskDocument(bytes);
       checkIdentity(incoming, taskId);
-      return db.transaction(async tx => {
-        const current = await load(tx, taskId);
-        const next = current ? mergeTaskDocuments(current, incoming) : incoming;
-        if (current && canonicalTaskValue(projectTaskDocument(next).heads) === canonicalTaskValue(projectTaskDocument(current).heads)) {
-          return projectTaskDocument(current);
-        }
-        return persist(tx, next);
-      });
+      return db.transaction(tx => mergeIncoming(tx, taskId, incoming, async () => true));
     },
 
     async pending() {
       const rows = await db.query('SELECT task_id, body, token FROM sync_task_uploads WHERE app_data_id=? AND generation=? ORDER BY task_id', partition);
-      return rows.map(row => ({ taskId: String(row.task_id), bytes: decode(String(row.body)), token: String(row.token) }));
+      return rows.map(row => ({ taskId: String(row.task_id), bytes: decodeBytes(String(row.body)), token: String(row.token) }));
     },
 
     acknowledge(taskId, token) {
@@ -140,25 +144,19 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
     acknowledgeInTransaction,
 
     // The caller commits this native update with its durable inbox/page progress.
+    // A received task is queued for upload only when it already had unsent local changes.
     async receive(tx, taskId, bytes, source) {
-      if (source.appDataId !== appDataId || source.generation !== generation) throw new Error('Task source scope mismatch');
+      checkSource(source);
       const incoming = loadTaskDocument(bytes);
       checkIdentity(incoming, taskId);
-      const current = await load(tx, taskId);
-      const next = current ? mergeTaskDocuments(current, incoming) : incoming;
-      if (current && canonicalTaskValue(projectTaskDocument(next).heads) === canonicalTaskValue(projectTaskDocument(current).heads)) return projectTaskDocument(current);
-      const pending = await tx.query('SELECT token FROM sync_task_uploads WHERE app_data_id=? AND generation=? AND task_id=?', [...partition, taskId]);
-      return persist(tx, next, pending.length > 0);
+      return mergeIncoming(tx, taskId, incoming, async executor => {
+        const pending = await executor.query('SELECT token FROM sync_task_uploads WHERE app_data_id=? AND generation=? AND task_id=?', [...partition, taskId]);
+        return pending.length > 0;
+      });
     },
   };
 }
 
-function encode(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
-function decode(body: string): Uint8Array {
-  return Uint8Array.from(atob(body), character => character.charCodeAt(0));
+function sameHeads(left: TaskView, right: TaskView): boolean {
+  return canonicalJson(left.heads) === canonicalJson(right.heads);
 }

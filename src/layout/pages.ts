@@ -1,3 +1,4 @@
+// Top-level pages shown in both navigation bars.
 import type { CustomIcon } from '../components/Icon';
 
 export type PageId = 'home' | 'calendar' | 'notes' | 'more';

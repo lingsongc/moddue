@@ -1,3 +1,4 @@
+// Tabs shown as icons only.
 import type { ReactNode } from 'react';
 import { Tabs, type TabItem, type TabsProps } from '../Tabs/Tabs';
 

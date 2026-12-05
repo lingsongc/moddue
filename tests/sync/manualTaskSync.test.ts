@@ -11,11 +11,11 @@ import { createManualTaskSync } from '../../src/sync/drive/manualTaskSync';
 import { encodeTaskSnapshot } from '../../src/sync/drive/taskSnapshot';
 import { harnessSnapshotLimits } from '../helpers/driveLimits';
 import { createDriveTransport, DriveTransportError, transportMarker, type DriveScope, type DriveTransport } from '../../src/sync/drive/driveTransport';
-import { openTestDatabase } from './sqliteDriver';
+import { openTestDatabase } from '../helpers/sqliteDriver';
 import { task } from './taskDocumentFixtures';
 
 const scope: DriveScope = { accountSub: 'account-a', appDataId: task.appDataId, generation: 1 };
-const draft = (id: string) => ({ id, title: id, moduleId: null, category: 'assignment', status: 'pending' as const, deadline: null, createdAt: '2026-12-04T00:00:00Z' });
+const draft = (id: string) => ({ id, title: id, moduleId: null, category: 'assignment', status: 'pending' as const, deadline: null });
 
 class FakeDrive implements DriveTransport {
   accountSub = scope.accountSub;

@@ -1,9 +1,11 @@
+// Task repository over the local database: saves new tasks, counts live tasks and tracks which saves the user has seen confirmed.
 import { notifyChange, subscribeToChanges } from '../../../data/changeNotifications';
 import { createDatabaseConnection } from '../../../data/sqlite/databaseConnection';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { createTaskDocumentStore, type TaskScope } from '../../../sync/taskDocumentStore';
 import type { TaskView } from '../../../sync/taskDocument';
 import { isConsistentDeadline, isTaskStatus, type Deadline, type TaskRecord, type TaskStatus } from '../domain/task';
+
 /** What a caller supplies; the repository adds the schema version and the local dataset ID. */
 export type NewTask = {
   id: string;
@@ -12,7 +14,6 @@ export type NewTask = {
   category: string;
   status: TaskStatus;
   deadline: Deadline | null;
-  createdAt: string;
 };
 interface TaskRepositoryOptions {
   openDatabase?: (name: string) => Promise<Database>;
@@ -42,10 +43,9 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
       return connection.run(async (database) => {
         const scope = await readScope(database);
         const store = await createTaskDocumentStore(database, scope);
-        const { createdAt, ...fields } = record;
         const saved = await store.save({
           requestId: `create:${record.id}`, taskId: record.id,
-          command: { kind: 'create', record: { schemaVersion: 1, appDataId: scope.appDataId, ...fields }, createdAt },
+          command: { kind: 'create', record: { schemaVersion: 1, appDataId: scope.appDataId, ...record } },
         });
         // Notify on every successful save, including exact retries: an earlier commit may
         // have landed without its notification reaching the caller or other tabs.
@@ -97,30 +97,27 @@ async function openDefaultDatabase(name: string): Promise<Database> {
 
 function normalizeTask(task: NewTask): NewTask {
   if (typeof task !== 'object' || task === null) throw new Error('Invalid task');
-  const { id, title, moduleId, category, status, deadline, createdAt } = task;
+  const { id, title, moduleId, category, status, deadline } = task;
   if (typeof id !== 'string' || !id.trim()) throw new Error('Invalid task ID');
   if (typeof title !== 'string' || !title.trim()) throw new Error('Enter a valid task title.');
   if (moduleId !== null && (typeof moduleId !== 'string' || !moduleId.trim())) throw new Error('Invalid module ID');
   if (typeof category !== 'string' || !category.trim()) throw new Error('Invalid task type');
   if (!isTaskStatus(status)) throw new Error('Invalid task status');
   if (deadline !== null && !isConsistentDeadline(deadline)) throw new Error('Invalid task deadline');
-  if (typeof createdAt !== 'string' || !Number.isFinite(Date.parse(createdAt))) throw new Error('Invalid creation time');
   const normalizedDeadline = deadline && {
     instant: deadline.instant, originalTimezone: deadline.originalTimezone,
     enteredDate: deadline.enteredDate, enteredTime: deadline.enteredTime,
   };
-  return { id, title: title.trim(), moduleId, category, status, deadline: normalizedDeadline, createdAt };
+  return { id, title: title.trim(), moduleId, category, status, deadline: normalizedDeadline };
 }
+
 async function readScope(executor: SqlExecutor): Promise<TaskScope> {
-  const columns = await executor.query('PRAGMA table_info(app_data)');
-  if (!columns.some(column => column.name === 'generation')) {
-    throw new Error('Reset the development database to use the current task storage schema.');
-  }
   const rows = await executor.query('SELECT id, generation FROM app_data');
   if (rows.length !== 1 || typeof rows[0].id !== 'string' || !rows[0].id.trim()
     || !Number.isSafeInteger(rows[0].generation) || Number(rows[0].generation) < 1) throw new Error('Local dataset scope is missing or invalid');
   return { appDataId: rows[0].id, generation: Number(rows[0].generation) };
 }
+
 async function readCount(executor: SqlExecutor): Promise<number> {
   const scope = await readScope(executor);
   const rows = await executor.query('SELECT COUNT(*) AS count FROM sync_task_views WHERE app_data_id=? AND generation=? AND deleted=0',

@@ -1,3 +1,4 @@
+// Phone bottom navigation bar with the centre Add task button.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
 import { Plus, X } from '@keyline-icons/react';

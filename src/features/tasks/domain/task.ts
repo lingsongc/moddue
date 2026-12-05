@@ -1,3 +1,4 @@
+// Task record types, task categories and deadline rules (entered local time, its timezone and the matching UTC instant).
 import { CalendarDateTime, parseDate, toCalendarDateTime, toZoned } from '@internationalized/date';
 
 export type TaskStatus = 'pending' | 'ongoing' | 'done';
@@ -20,7 +21,7 @@ export type TaskRecord = {
   deadline: Deadline | null;
 };
 
-export const taskStatuses: readonly TaskStatus[] = ['pending', 'ongoing', 'done'];
+const taskStatuses: readonly TaskStatus[] = ['pending', 'ongoing', 'done'];
 
 // Master list; each education level will offer a subset, and the list can grow.
 export const taskCategories = [

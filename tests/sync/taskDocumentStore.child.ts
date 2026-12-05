@@ -1,6 +1,7 @@
+import { migrateDatabase } from '../../src/data/sqlite/migrations';
 import { createTaskDocumentStore } from '../../src/sync/taskDocumentStore';
 import { task } from './taskDocumentFixtures';
-import { openTestDatabase } from './sqliteDriver';
+import { openTestDatabase } from '../helpers/sqliteDriver';
 
 const [file, mode, context] = process.argv.slice(2);
 const db = openTestDatabase(file, sql => {
@@ -9,6 +10,7 @@ const db = openTestDatabase(file, sql => {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
   }
 });
+await migrateDatabase(db);
 const store = await createTaskDocumentStore(db, { appDataId: task.appDataId, generation: 1 });
 if (mode === 'create') {
   await store.save({ requestId: 'create', taskId: task.id, command: { kind: 'create', record: task } });

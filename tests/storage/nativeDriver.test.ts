@@ -4,7 +4,6 @@ import { SQLiteConnection } from '@capacitor-community/sqlite';
 import { openNativeDriver } from '../../src/data/sqlite/drivers/nativeDriver';
 import { createDatabase } from '../../src/data/sqlite/sqlWrapper';
 
-// A mock native connection that records every call in order.
 function createRecordingConnection(log: string[], options: { isOpen: boolean; openError?: Error }) {
   return {
     async isDBOpen() { log.push('isDBOpen'); return { result: options.isOpen }; },
@@ -19,7 +18,7 @@ function createRecordingConnection(log: string[], options: { isOpen: boolean; op
   };
 }
 
-test('native open reuses a connection the plugin already holds and rolls back a leftover transaction', async (context) => {
+test('native open reuses a held connection without reopening it and rolls back a leftover transaction', async (context) => {
   const log: string[] = [];
   const connection = createRecordingConnection(log, { isOpen: true });
   context.mock.method(SQLiteConnection.prototype, 'checkConnectionsConsistency', async () => { log.push('checkConnectionsConsistency'); return { result: false }; });
@@ -35,7 +34,6 @@ test('native open reuses a connection the plugin already holds and rolls back a 
 
   const driver = await openNativeDriver('reuse-test');
   await driver.query('SELECT 1');
-  // The database is already open, so open() is skipped.
   assert.deepEqual(log, [
     'checkConnectionsConsistency',
     'isConnection',

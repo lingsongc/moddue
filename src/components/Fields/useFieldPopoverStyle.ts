@@ -1,3 +1,4 @@
+// Copies a field's corner radius and font size onto its popover, which renders outside the field.
 import { useRef, useState, type CSSProperties } from 'react';
 
 export function useFieldPopoverStyle() {

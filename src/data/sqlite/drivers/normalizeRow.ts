@@ -1,3 +1,4 @@
+// Converts a driver row into plain SQL values.
 import type { SqlRow } from '../sqlTypes';
 
 export function normalizeRow(row: unknown): SqlRow {

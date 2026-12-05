@@ -5,7 +5,6 @@ import { openWebDriver } from '../../src/data/sqlite/drivers/webDriver';
 type Request = { id: number; type: string; sql?: string };
 type Reply = { result?: unknown; error?: { name: string; message: string; code?: number } };
 
-// Installs a fake global Worker that reports ready and answers each request through respond().
 function installFakeWorker(context: TestContext, respond: (request: Request) => Reply) {
   const requests: Request[] = [];
   class FakeWorker {

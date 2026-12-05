@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDatabase } from '../../src/data/sqlite/sqlWrapper';
 import { migrateDatabase, schemaMigrations, type Migration } from '../../src/data/sqlite/migrations';
-import { createTestDriver } from './sqliteTestDriver';
+import { createTestDriver } from '../helpers/sqliteDriver';
 
 test('migrations create the current tables and record the schema version', async () => {
   const db = createDatabase(createTestDriver());
@@ -13,6 +13,7 @@ test('migrations create the current tables and record the schema version', async
   assert.deepEqual(version, [{ user_version: 1 }]);
   assert.deepEqual(tables, [
     { name: 'app_data' },
+    ...['drive_task_bindings', 'drive_task_inbox', 'drive_task_publications'].map(name => ({ name })),
     ...['sync_task_documents', 'sync_task_receipts', 'sync_task_uploads', 'sync_task_views', 'task_save_confirmations'].map(name => ({ name })),
   ]);
 
@@ -46,6 +47,7 @@ test('concurrent startup migrations recheck schema version under the write lock'
   assert.deepEqual(await db.query('PRAGMA user_version'), [{ user_version: 1 }]);
   assert.deepEqual(await db.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"), [
     { name: 'app_data' },
+    ...['drive_task_bindings', 'drive_task_inbox', 'drive_task_publications'].map(name => ({ name })),
     ...['sync_task_documents', 'sync_task_receipts', 'sync_task_uploads', 'sync_task_views', 'task_save_confirmations'].map(name => ({ name })),
   ]);
   assert.equal((await db.query('SELECT id FROM app_data')).length, 1, 'only one dataset ID is created');

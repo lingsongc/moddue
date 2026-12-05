@@ -1,5 +1,7 @@
+// Automerge task documents: create, load, merge, and validate them into a projected view with conflicts.
 import * as A from '@automerge/automerge';
 import { isConsistentDeadline, isTaskStatus, type TaskRecord } from '../features/tasks/domain/task';
+import { canonicalJson } from './encoding';
 
 export type TaskDocument = A.Doc<TaskRecord & { trashed: boolean }>;
 export type TaskField = 'title' | 'moduleId' | 'category' | 'status' | 'deadline';
@@ -17,6 +19,9 @@ export class IncompatibleTaskRootsError extends Error {
 export const taskFields: readonly TaskField[] = ['title', 'moduleId', 'category', 'status', 'deadline'];
 const identityFields = ['schemaVersion', 'id', 'appDataId'] as const;
 const keys = [...identityFields, ...taskFields, 'trashed'].sort();
+// Automerge documents are immutable snapshots, so a projection or root hash never changes for one object.
+const views = new WeakMap<TaskDocument, TaskView>();
+const roots = new WeakMap<TaskDocument, string>();
 
 export function createTaskDocument(record: TaskRecord): TaskDocument {
   const doc = A.from({ ...structuredClone(record), trashed: false });
@@ -38,13 +43,25 @@ export function loadTaskDocument(bytes: Uint8Array): TaskDocument {
 export function mergeTaskDocuments(left: TaskDocument, right: TaskDocument): TaskDocument {
   projectTaskDocument(left);
   projectTaskDocument(right);
-  if (taskRoot(left) !== taskRoot(right)) throw new IncompatibleTaskRootsError();
+  const root = taskRoot(left);
+  if (root !== taskRoot(right)) throw new IncompatibleTaskRootsError();
   const doc = A.merge(A.clone(left), A.clone(right));
+  roots.set(doc, root);
   projectTaskDocument(doc);
   return doc;
 }
 
+/** Validates the document and returns a detached view; callers may mutate the result. */
 export function projectTaskDocument(doc: TaskDocument): TaskView {
+  let view = views.get(doc);
+  if (!view) {
+    view = computeView(doc);
+    views.set(doc, view);
+  }
+  return structuredClone(view);
+}
+
+function computeView(doc: TaskDocument): TaskView {
   if (A.getMissingDeps(doc, []).length) throw new Error('Incomplete task document');
   const root = A.view(doc, [taskRoot(doc)]);
   validateValues(A.toJS(root));
@@ -64,7 +81,7 @@ export function projectTaskDocument(doc: TaskDocument): TaskView {
     for (const value of values) {
       validateValues({ ...current, [key]: value });
       const plain = structuredClone(value);
-      distinct.set(canonicalTaskValue(plain), plain);
+      distinct.set(canonicalJson(plain), plain);
     }
     if (distinct.size > 1) conflicts[key] = [...distinct].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, value]) => value);
   }
@@ -90,9 +107,12 @@ function validateDeadlineConflicts(doc: TaskDocument): void {
 
 // Native root hashes distinguish unrelated creations without a second causal graph.
 function taskRoot(doc: TaskDocument): string {
-  const roots = A.getAllChanges(doc).map(A.decodeChange).filter(change => change.deps.length === 0);
-  if (roots.length !== 1) throw new Error('Invalid task root');
-  return roots[0].hash;
+  const cached = roots.get(doc);
+  if (cached) return cached;
+  const found = A.getAllChanges(doc).map(A.decodeChange).filter(change => change.deps.length === 0);
+  if (found.length !== 1) throw new Error('Invalid task root');
+  roots.set(doc, found[0].hash);
+  return found[0].hash;
 }
 
 function validateValues(value: TaskRecord & { trashed: boolean }): void {
@@ -102,12 +122,4 @@ function validateValues(value: TaskRecord & { trashed: boolean }): void {
     || !text(value.title) || !text(value.category) || !isTaskStatus(value.status)
     || (value.moduleId !== null && !text(value.moduleId)) || typeof value.trashed !== 'boolean'
     || (value.deadline !== null && !isConsistentDeadline(value.deadline))) throw new Error('Invalid task data');
-}
-
-export function canonicalTaskValue(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalTaskValue).join(',')}]`;
-  if (value !== null && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonicalTaskValue((value as Record<string, unknown>)[key])}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
 }

@@ -6,6 +6,7 @@ dist/
 # Local tools, instructions and developement files
 .idea/
 .kiro/
+.claude/
 spikes/
 /AGENTS.md
 docs/plan/

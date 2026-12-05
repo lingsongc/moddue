@@ -16,8 +16,7 @@ export async function createHarnessReplica(replica: string, datasetId: string, o
         (SELECT COUNT(*) FROM sync_task_documents)+(SELECT COUNT(*) FROM sync_task_views)+
         (SELECT COUNT(*) FROM sync_task_uploads)+(SELECT COUNT(*) FROM sync_task_receipts)+
         (SELECT COUNT(*) FROM task_save_confirmations) AS n`);
-      const bindingTable = await tx.query("SELECT name FROM sqlite_master WHERE type='table' AND name='drive_task_bindings'");
-      const bindings = bindingTable.length ? await tx.query('SELECT account_sub FROM drive_task_bindings') : [];
+      const bindings = await tx.query('SELECT account_sub FROM drive_task_bindings');
       if (records !== 0 || bindings.length) throw new Error('Cannot retarget a populated or account-bound fixture. Choose another replica label.');
       await tx.execute('UPDATE app_data SET id=?,generation=1', [datasetId]);
     });

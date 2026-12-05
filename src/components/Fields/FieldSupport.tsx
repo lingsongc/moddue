@@ -1,3 +1,4 @@
+// Description and error text shown under a form field.
 import { FieldError, Text } from 'react-aria-components';
 import styles from './Fields.module.css';
 

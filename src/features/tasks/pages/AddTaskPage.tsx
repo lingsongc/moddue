@@ -1,5 +1,6 @@
+// Add task form: checks the title and deadline, then saves on this device with retries that never duplicate a task.
 import { useRef, useState, type FormEvent } from 'react';
-import { getLocalTimeZone, Time } from '@internationalized/date';
+import { getLocalTimeZone, parseTime } from '@internationalized/date';
 import type { DateValue, TimeValue } from 'react-aria-components';
 import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
@@ -11,17 +12,17 @@ import { Button } from '../../../components/Button/Button';
 import { AddTaskDialog } from '../components/AddTaskDialog';
 import { taskRepository } from '../data-access/taskStore';
 import type { NewTask } from '../data-access/taskRepository';
-import { createDeadline, DeadlineTimeError, taskCategories, type TaskRecord } from '../domain/task';
+import { createDeadline, defaultDeadlineTime, DeadlineTimeError, taskCategories, type TaskRecord } from '../domain/task';
 import styles from './AddTaskPage.module.css';
 
 type AddTaskPageProps = {
   formId: string; desktop?: boolean; isOpen: boolean;
   onClose(): void; onExited(): void; onSaved(task: TaskRecord): void;
 };
-type SaveAttempt = { id: string; createdAt: string; draft: string };
 
 const generalModule = 'general';
 const moduleOptions = [{ id: generalModule, label: 'General' }];
+const defaultTime = parseTime(defaultDeadlineTime);
 const typeOptions = taskCategories.map(category => ({ id: category.id, label: category.label }));
 const saveError = 'Couldn’t save on this device. Your task is still here. Check available storage and try again.';
 const earliestYear = 2000;
@@ -41,7 +42,7 @@ export function AddTaskPage({ formId, desktop = false, isOpen, onClose, onExited
   const [taskType, setTaskType] = useState<string | number | null>('assignment');
   const [hasDeadline, setHasDeadline] = useState(true);
   const [date, setDate] = useState<DateValue | null>(null);
-  const [time, setTime] = useState<TimeValue | null>(() => new Time(23, 59));
+  const [time, setTime] = useState<TimeValue | null>(defaultTime);
   const [submitted, setSubmitted] = useState(false);
   const [dateInvalid, setDateInvalid] = useState(false);
   const [timeProblem, setTimeProblem] = useState<keyof typeof timeErrors | null>(null);
@@ -49,8 +50,9 @@ export function AddTaskPage({ formId, desktop = false, isOpen, onClose, onExited
   const [saving, setSaving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const savingRef = useRef(false);
-  // Reusing the ID while the draft is unchanged makes a retry after an unclear failure idempotent.
-  const attempt = useRef<SaveAttempt | null>(null);
+  // Each distinct draft keeps one task ID for this form, so retrying after an unclear failure
+  // never creates a duplicate, even when an edit was undone in between.
+  const attemptIds = useRef(new Map<string, string>());
   const invalidTitle = submitted && !title.trim();
   const dateError = submitted && hasDeadline && !date ? 'required' : dateInvalid ? 'invalid' : null;
   const timeError = submitted && hasDeadline && !time ? 'required' : timeProblem;
@@ -84,15 +86,16 @@ export function AddTaskPage({ formId, desktop = false, isOpen, onClose, onExited
     const draft = { title: title.trim(), moduleId: module === generalModule ? null : String(module),
       category: String(taskType), status: 'pending' as const, deadline };
     const draftKey = JSON.stringify(draft);
-    if (attempt.current?.draft !== draftKey) {
-      attempt.current = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), draft: draftKey };
+    let id = attemptIds.current.get(draftKey);
+    if (!id) {
+      id = crypto.randomUUID();
+      attemptIds.current.set(draftKey, id);
     }
-    const { id, createdAt } = attempt.current;
 
     savingRef.current = true;
     setSaving(true);
     try {
-      const saved = await taskRepository.save({ id, createdAt, ...draft });
+      const saved = await taskRepository.save({ id, ...draft });
       onSaved(saved);
     } catch {
       setFailed(true);
@@ -132,7 +135,7 @@ export function AddTaskPage({ formId, desktop = false, isOpen, onClose, onExited
           <DatePicker id="task-deadline-date" label="Date" value={date}
             onChange={edited(value => { setDate(value); setDateInvalid(false); setTimeProblem(null); })}
             validationBehavior="aria" isInvalid={dateError !== null} errorMessage={dateError ? dateErrors[dateError] : undefined} />
-          <TimePicker id="task-deadline-time" label="Time" value={time}
+          <TimePicker id="task-deadline-time" label="Time" value={time} wheelDefault={defaultTime}
             onChange={edited(value => { setTime(value); setTimeProblem(null); })}
             validationBehavior="aria" isInvalid={timeError !== null} errorMessage={timeError ? timeErrors[timeError] : undefined} />
         </div>}

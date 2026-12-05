@@ -1,3 +1,4 @@
+// Opens the SQLite database for the current platform and applies migrations.
 import { Capacitor } from '@capacitor/core';
 import { createDatabase } from './sqlWrapper';
 import { openNativeDriver } from './drivers/nativeDriver';

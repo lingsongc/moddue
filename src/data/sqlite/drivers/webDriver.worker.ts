@@ -1,3 +1,4 @@
+// Worker that owns the browser OPFS SQLite database and runs requests from webDriver.ts.
 import initSqlite from '@sqlite.org/sqlite-wasm';
 import type { Sqlite3Static } from '@sqlite.org/sqlite-wasm';
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';

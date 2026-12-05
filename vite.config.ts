@@ -1,3 +1,4 @@
+// Vite build and dev-server settings, including the cross-origin isolation headers SQLite OPFS needs.
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 

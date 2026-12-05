@@ -1,3 +1,4 @@
+// Desktop sidebar navigation that can collapse to icons.
 import { useState, type ReactNode, type Ref } from 'react';
 import { Tooltip, TooltipTrigger } from 'react-aria-components';
 import { PanelLeftClose, PanelLeftOpen, Plus } from '@keyline-icons/react';

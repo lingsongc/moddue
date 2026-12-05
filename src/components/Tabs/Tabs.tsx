@@ -1,3 +1,4 @@
+// Shared tabs with an indicator that follows the selected tab.
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import {

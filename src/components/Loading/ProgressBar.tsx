@@ -1,3 +1,4 @@
+// Shared determinate or indeterminate progress bar.
 import {
   Label,
   ProgressBar as AriaProgressBar,

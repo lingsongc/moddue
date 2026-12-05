@@ -1,3 +1,4 @@
+// Browser SQLite driver: talks to the OPFS database worker, with timeouts and retries while another tab holds the write lock.
 import { BEGIN_TRANSACTION } from '../sqlWrapper';
 import type { SqlDriver, SqlRow, SqlValue } from '../sqlTypes';
 

@@ -7,11 +7,11 @@ import { migrateDatabase } from '../../src/data/sqlite/migrations';
 import { createTaskRepository, type NewTask } from '../../src/features/tasks/data-access/taskRepository';
 import { createTaskDocumentStore } from '../../src/sync/taskDocumentStore';
 import { loadTaskDocument, projectTaskDocument } from '../../src/sync/taskDocument';
-import { openTestDatabase } from '../sync/sqliteDriver';
+import { openTestDatabase } from '../helpers/sqliteDriver';
 
 const input: NewTask = {
   id: 'app-task', title: '  Offline task  ', moduleId: null, category: 'assignment',
-  status: 'pending', deadline: null, createdAt: '2026-12-04T01:00:00Z',
+  status: 'pending', deadline: null,
 };
 
 test('app save survives reopen with native state, projection, pending candidate and original receipt', async () => {
@@ -37,7 +37,6 @@ test('app save survives reopen with native state, projection, pending candidate 
     assert.deepEqual(await repo.save(input), saved, 'retry returns the original receipt');
     assert.equal((await store.read(input.id))!.view.record.title, 'Edited elsewhere');
     assert.notDeepEqual((await store.read(input.id))!.view.heads, originalHeads);
-    await assert.rejects(repo.save({ ...input, createdAt: '2026-12-05T01:00:00Z' }), /intent|conflict/i);
     const recovered = await repo.unconfirmedSaves();
     assert.deepEqual(recovered, [{ requestId: 'create:app-task', record: saved }]);
     await repo.confirmSave(recovered[0].requestId);
@@ -68,17 +67,5 @@ test('app count reads only live projections in the local dataset and generation'
       await isolated.save({ requestId: 'other', taskId: 'other', command: { kind: 'create', record: { ...record, id: 'other', appDataId: other.appDataId } } });
     }
     assert.equal(await repo.count(), 0);
-  } finally { await repo.close(); }
-});
-
-test('an old development schema requires an explicit reset instead of creating a parallel store', async () => {
-  const db = openTestDatabase(':memory:');
-  await db.execute('CREATE TABLE app_data (id TEXT PRIMARY KEY)');
-  await db.execute("INSERT INTO app_data VALUES ('old-dataset')");
-  await db.execute('PRAGMA user_version=1');
-  const repo = createTaskRepository('old-schema', { openDatabase: async () => db });
-  try {
-    await assert.rejects(repo.save(input), /reset.*development|development.*reset/i);
-    assert.deepEqual(await db.query("SELECT name FROM sqlite_master WHERE name='sync_task_documents'"), []);
   } finally { await repo.close(); }
 });

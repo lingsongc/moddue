@@ -1,5 +1,7 @@
+// Durable Drive transport state for one account binding: session fencing, discovery progress, publications and the inbox.
 import type { Database, SqlExecutor } from '../../data/sqlite/sqlTypes';
-import { canonicalTaskValue, IncompatibleTaskRootsError } from '../taskDocument';
+import { canonicalJson } from '../encoding';
+import { IncompatibleTaskRootsError } from '../taskDocument';
 import type { TaskDocumentStore } from '../taskDocumentStore';
 import type { DriveFile, DriveScope } from './driveTransport';
 import type { ValidatedTaskSnapshot } from './taskSnapshot';
@@ -17,7 +19,6 @@ export async function createTaskTransportStore(database: Database, tasks: TaskDo
   const session = crypto.randomUUID();
   if (!scope.accountSub?.trim() || !scope.appDataId?.trim() || !Number.isSafeInteger(scope.generation) || scope.generation < 1) throw new Error('Invalid transport binding');
   await database.transaction(async tx => {
-    for (const sql of tables) await tx.execute(sql);
     const rows = await tx.query('SELECT id,generation FROM app_data');
     if (rows.length !== 1 || rows[0].id !== scope.appDataId || rows[0].generation !== scope.generation) throw new Error('Transport dataset does not match the local workspace');
     const [binding] = await tx.query('SELECT account_sub FROM drive_task_bindings WHERE app_data_id=? AND generation=?', [scope.appDataId, scope.generation]);
@@ -38,7 +39,7 @@ export async function createTaskTransportStore(database: Database, tasks: TaskDo
     return row?.progress_json ? JSON.parse(String(row.progress_json)) as Progress : null;
   }
   async function replace(tx: SqlExecutor, expected: Progress | null, next: Progress): Promise<void> {
-    if (canonicalTaskValue(await state(tx)) !== canonicalTaskValue(expected)) throw new Error('Transport discovery progress changed');
+    if (canonicalJson(await state(tx)) !== canonicalJson(expected)) throw new Error('Transport discovery progress changed');
     await tx.execute('UPDATE drive_task_bindings SET progress_json=? WHERE app_data_id=? AND generation=?', [JSON.stringify(next), scope.appDataId, scope.generation]);
   }
 
@@ -120,13 +121,3 @@ export async function createTaskTransportStore(database: Database, tasks: TaskDo
     },
   };
 }
-
-const tables = [
-  `CREATE TABLE IF NOT EXISTS drive_task_bindings (app_data_id TEXT NOT NULL,generation INTEGER NOT NULL,
-    account_sub TEXT NOT NULL,session_id TEXT,progress_json TEXT,PRIMARY KEY(app_data_id,generation))`,
-  `CREATE TABLE IF NOT EXISTS drive_task_publications (account_sub TEXT NOT NULL,app_data_id TEXT NOT NULL,generation INTEGER NOT NULL,
-    file_id TEXT NOT NULL,task_id TEXT NOT NULL,token TEXT NOT NULL,body TEXT NOT NULL,published INTEGER NOT NULL,
-    PRIMARY KEY(account_sub,app_data_id,generation,file_id),UNIQUE(account_sub,app_data_id,generation,task_id,token))`,
-  `CREATE TABLE IF NOT EXISTS drive_task_inbox (account_sub TEXT NOT NULL,app_data_id TEXT NOT NULL,generation INTEGER NOT NULL,
-    file_id TEXT NOT NULL,body TEXT,classification TEXT NOT NULL,PRIMARY KEY(account_sub,app_data_id,generation,file_id))`,
-];

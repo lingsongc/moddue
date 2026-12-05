@@ -1,3 +1,4 @@
+// Shared overflow action menu built on React Aria.
 import type { ReactNode } from 'react';
 import {
   Menu,

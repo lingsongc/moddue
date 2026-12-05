@@ -29,7 +29,7 @@ const run = document.querySelector('#run');
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const randomName = prefix => `${testPrefix}${prefix}-${crypto.randomUUID()}`;
 const task = (id, title = 'Write tutorial answers') => ({
-  id, title, moduleId: null, category: 'assignment', status: 'pending', deadline: null, createdAt: '2026-11-21T00:00:00.000Z',
+  id, title, moduleId: null, category: 'assignment', status: 'pending', deadline: null,
 });
 
 async function databaseRows(name, sql, params = []) {

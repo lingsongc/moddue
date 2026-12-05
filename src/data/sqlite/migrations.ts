@@ -1,5 +1,6 @@
+// Numbered schema migrations and the runner that applies them in one transaction.
 import type { Database } from './sqlTypes';
-import { taskDocumentTables } from '../../sync/taskDocumentSchema';
+import { driveTaskTables, taskDocumentTables } from '../../sync/taskDocumentSchema';
 
 export interface Migration {
   version: number;
@@ -17,6 +18,7 @@ export const schemaMigrations: readonly Migration[] = [
       'CREATE TABLE app_data (id TEXT PRIMARY KEY NOT NULL, generation INTEGER NOT NULL CHECK (generation >= 1))',
       'INSERT INTO app_data (id, generation) VALUES (lower(hex(randomblob(16))), 1)',
       ...taskDocumentTables,
+      ...driveTaskTables,
       `CREATE TABLE task_save_confirmations (
         app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, request_id TEXT NOT NULL,
         PRIMARY KEY(app_data_id, generation, request_id)
@@ -24,6 +26,7 @@ export const schemaMigrations: readonly Migration[] = [
     ],
   },
 ];
+
 export async function migrateDatabase(db: Database, migrations: readonly Migration[] = schemaMigrations): Promise<void> {
   validateMigrations(migrations);
   await db.transaction(async (tx) => {

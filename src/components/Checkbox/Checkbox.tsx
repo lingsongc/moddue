@@ -1,3 +1,4 @@
+// Shared checkbox built on React Aria.
 import type { ReactNode } from 'react';
 import {
   Checkbox as AriaCheckbox,

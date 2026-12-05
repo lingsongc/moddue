@@ -1,3 +1,4 @@
+// SQLite driver for Android, through the Capacitor SQLite plugin.
 import { BEGIN_TRANSACTION, COMMIT_TRANSACTION, ROLLBACK_TRANSACTION } from '../sqlWrapper';
 import { normalizeRow } from './normalizeRow';
 import type { SqlDriver, SqlRow, SqlValue } from '../sqlTypes';

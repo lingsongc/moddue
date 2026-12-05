@@ -6,7 +6,7 @@ import { createTaskRepository, type NewTask } from '../../src/features/tasks/dat
 import type { SqlDriver, SqlValue } from '../../src/data/sqlite/sqlTypes';
 
 import { createDeadline } from '../../src/features/tasks/domain/task';
-import { createTestDriver } from './sqliteTestDriver';
+import { createTestDriver } from '../helpers/sqliteDriver';
 
 async function setup(name = 'tasks-test') {
   const db = createDatabase(createTestDriver());
@@ -16,7 +16,7 @@ async function setup(name = 'tasks-test') {
 }
 
 const task = (id: string, title = 'Write tutorial answers'): NewTask => ({
-  id, title, moduleId: null, category: 'assignment', status: 'pending', deadline: null, createdAt: '2026-11-21T00:00:00.000Z',
+  id, title, moduleId: null, category: 'assignment', status: 'pending', deadline: null,
 });
 
 function createLifecycleDatabase(options: { closeFailures?: number; rollbackFailures?: number } = {}) {
@@ -67,9 +67,8 @@ test('save commits native state, view, upload and create receipt atomically', as
     for (const table of ['sync_task_documents', 'sync_task_views', 'sync_task_uploads', 'sync_task_receipts']) {
       assert.equal((await db.query('SELECT * FROM ' + table)).length, 1);
     }
-    const [receipt] = await db.query('SELECT intent, result FROM sync_task_receipts');
+    const [receipt] = await db.query('SELECT result FROM sync_task_receipts');
     assert.deepEqual(JSON.parse(String(receipt.result)).record, saved);
-    assert.equal(JSON.parse(String(receipt.intent)).command.createdAt, '2026-11-21T00:00:00.000Z');
   } finally { await repo.close(); }
 });
 
@@ -212,13 +211,11 @@ test('a mixed save sequence keeps one native document per accepted task and noti
   try {
     const a = await repo.save(task('a'));
     await repo.save(task('b'));
-    // An exact retry returns the stored record and notifies, since its first notification may have been lost.
     assert.deepEqual(await repo.save(task('a')), a);
     await assert.rejects(repo.save(task('b', 'Different title')), /intent|conflict/i);
-    await assert.rejects(repo.save({ ...task('a'), createdAt: '2026-11-22T00:00:00.000Z' }), /intent|conflict/i);
     await repo.save(task('c'));
     assert.equal(await repo.count(), 3);
-    assert.equal(notifications, 4, 'three new saves and one exact retry notify; the two conflicts do not');
+    assert.equal(notifications, 4, 'three new saves and one exact retry notify; the conflict does not');
     assert.deepEqual(await db.query('SELECT task_id AS id, title FROM sync_task_views ORDER BY task_id'), [
       { id: 'a', title: 'Write tutorial answers' },
       { id: 'b', title: 'Write tutorial answers' },

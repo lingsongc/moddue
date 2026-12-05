@@ -1,3 +1,4 @@
+// Shared status badge and the icon for each status tone.
 import type { ReactNode } from 'react';
 import {
   TriangleAlert,

@@ -1,3 +1,4 @@
+// App shell: hash-based pages, opening and closing Add task, and save confirmation notices.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';

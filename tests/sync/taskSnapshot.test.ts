@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createTaskDocument, projectTaskDocument, saveTaskDocument } from '../../src/sync/taskDocument';
+import { createTaskDocument, saveTaskDocument } from '../../src/sync/taskDocument';
 import { encodeTaskSnapshot, decodeTaskSnapshot } from '../../src/sync/drive/taskSnapshot';
 import { harnessSnapshotLimits } from '../helpers/driveLimits';
 import { task } from './taskDocumentFixtures';
@@ -32,5 +32,4 @@ test('future/invalid/oversized snapshots never become trusted native data', asyn
   await assert.rejects(decodeTaskSnapshot('{', 'file-1', scope, harnessSnapshotLimits), /invalid/i);
   const corrupt = { ...JSON.parse(body), native: '!!!!' };
   await assert.rejects(decodeTaskSnapshot(JSON.stringify(corrupt), 'file-1', scope, harnessSnapshotLimits));
-  assert.equal(projectTaskDocument(createTaskDocument(task)).record.title, 'Read chapter');
 });

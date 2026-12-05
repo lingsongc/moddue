@@ -1,3 +1,4 @@
+// Shared radio group built on React Aria.
 import {
   Label,
   Radio,

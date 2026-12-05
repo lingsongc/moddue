@@ -1,3 +1,4 @@
+// Shared loading spinner, hidden from assistive technology unless labelled.
 import type { CSSProperties } from 'react';
 import styles from './Loading.module.css';
 

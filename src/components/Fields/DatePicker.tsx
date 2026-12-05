@@ -1,3 +1,4 @@
+// Shared date field with a calendar popover.
 import { useRef, useState } from 'react';
 import {
   DatePicker as AriaDatePicker, Label, Group, DateInput, DateSegment,

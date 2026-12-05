@@ -1,3 +1,4 @@
+// Desktop dialog wrapper for the Add task form.
 import type { ReactNode } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { Dialog } from '../../../components/Dialog/Dialog';

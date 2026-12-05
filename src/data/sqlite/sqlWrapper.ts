@@ -1,3 +1,4 @@
+// Database over a driver: runs one operation at a time, with scoped transactions and a single close.
 import type { Database, SqlDriver, SqlExecutor, SqlValue } from './sqlTypes';
 
 // Drivers recognise these exact strings, because only this module issues transaction commands.

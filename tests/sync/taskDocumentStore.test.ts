@@ -9,7 +9,8 @@ import { createTaskDocument, loadTaskDocument, saveTaskDocument } from '../../sr
 import { prepareTaskChange } from '../../src/sync/taskMutation';
 import { createTaskDocumentStore, type TaskScope } from '../../src/sync/taskDocumentStore';
 import type { Database } from '../../src/data/sqlite/sqlTypes';
-import { openTestDatabase } from './sqliteDriver';
+import { migrateDatabase } from '../../src/data/sqlite/migrations';
+import { openTestDatabase } from '../helpers/sqliteDriver';
 import { deadlineA, task } from './taskDocumentFixtures';
 
 const scope: TaskScope = { appDataId: 'workspace-a', generation: 1 };
@@ -27,6 +28,7 @@ async function setup(t: TestContext) {
   const open = async (before?: (sql: string) => void) => {
     const db = openTestDatabase(file, before);
     connections.push(db);
+    await migrateDatabase(db);
     return { db, store: await createTaskDocumentStore(db, scope) };
   };
   t.after(async () => {

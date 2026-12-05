@@ -1,3 +1,4 @@
+// Contracts for SQL drivers, executors and databases.
 export type SqlValue = string | number | null;
 
 export type SqlRow = Record<string, unknown>;
