@@ -1,12 +1,15 @@
 // Change notifications after a commit, delivered to listeners on this page and to other tabs.
+import * as v from 'valibot';
+
 type ChangeListener = (topic: string) => void;
-type ChangeMessage = { databaseName: string; topic: string };
+type ChangeMessage = v.InferOutput<typeof changeMessageSchema>;
 
 interface ChangeChannel {
   listeners: Set<ChangeListener>;
   channel?: BroadcastChannel;
 }
 
+const changeMessageSchema = v.object({ databaseName: v.string(), topic: v.string() });
 const channels = new Map<string, ChangeChannel>();
 
 export function subscribeToChanges(databaseName: string, listener: ChangeListener): () => void {
@@ -47,7 +50,7 @@ function getChannel(databaseName: string): ChangeChannel {
   if (entry.channel) {
     entry.channel.onmessage = (event: MessageEvent<unknown>) => {
       const data = event.data;
-      if (!isChangeMessage(data) || data.databaseName !== databaseName) return;
+      if (!v.is(changeMessageSchema, data) || data.databaseName !== databaseName) return;
       for (const listener of entry.listeners) {
         try { listener(data.topic); } catch { /* One tab listener cannot block another. */ }
       }
@@ -64,10 +67,4 @@ function openChannel(databaseName: string): BroadcastChannel | undefined {
   } catch {
     return undefined; // The local subscription still works without BroadcastChannel.
   }
-}
-
-function isChangeMessage(value: unknown): value is ChangeMessage {
-  if (typeof value !== 'object' || value === null) return false;
-  const message = value as Record<string, unknown>;
-  return typeof message.databaseName === 'string' && typeof message.topic === 'string';
 }

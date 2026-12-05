@@ -17,17 +17,20 @@ A chosen technology may not be installed yet; check `package.json`. How the piec
 - [ADL-009: Sync and conflict rules](#adl-009)
 - [ADL-010: Tiptap, Markdown and Yjs for notes](#adl-010)
 - [ADL-011: Gemini for timetable parsing](#adl-011)
+- [ADL-012: Valibot for runtime validation](#adl-012)
 - [Open decisions](#open-decisions)
 
 <a id="adl-001"></a>
 
 ## ADL-001: Shared web codebase
 
-**Decision:** Build one TypeScript + React application with Vite. The browser and the Android APK share it, with thin platform adapters where needed. Develop with Node.js 24 LTS and npm.
+**Decision:** Build one TypeScript + React application with Vite. The browser and the Android APK share it, with thin platform adapters where needed. Develop with Node.js 26 LTS and npm.
 
 **Why:** The initial targets are the browser and Android ([PRODUCT.md](PRODUCT.md#platforms-and-audience)). One web codebase serves both, and Vite's static `dist/` output is what the Android wrapper bundles ([ADL-005](#adl-005)).
 
 **Web addresses:** the app is served from `/app/` and uses hash routes (`/app/#/home`), so the web host needs no per-page rewrites and Android uses the same routes. Vite's dev and preview servers use `/app/`. Builds use relative asset URLs, so one `dist/` works both at `/app/` and at Capacitor's root. The web host must redirect `/app` to `/app/`. The rest of `moddue.com` is for public pages such as the landing and login pages.
+
+**Browser floor:** builds target Chrome and Edge 140, Firefox 133 and Safari 18.2, the first versions with native `Uint8Array` base64 and hex methods. The code uses current platform features directly, with no fallbacks for older engines.
 
 iOS and Windows are design considerations only. Supporting them needs a separate decision.
 
@@ -69,6 +72,7 @@ Date and time values use React Aria types with `@internationalized/date`.
 
 - The APK contains the web assets, so it starts offline and needs no dev server. Builds need Java 21 and Android SDK platform 36.
 - Native Google sign-in uses `@capgo/capacitor-social-login` 8.7.13, configured for Google only. `capacitor.config.ts` sets `loggingBehavior: 'none'` so OAuth responses are never copied into WebView logs.
+- The minimum is Android 7.0 (API 24) with an Android System WebView of version 140 or newer, matching the browser floor in [ADL-001](#adl-001). An older WebView gets Capacitor's prompt to update it instead of a blank screen.
 - Android Auto Backup is disabled. Reinstalling the app or moving to a new phone never restores an old database whose pending changes could conflict with the cloud.
 
 <a id="adl-006"></a>
@@ -141,7 +145,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Why:** Automerge replaces the hardest part, merging, with a tested library, while keeping SQLite and Drive. SQLite still gives transactions and queries. Drive still needs Moddue's own rules for uploading, finding new files and protecting accounts; a merge library doesn't provide those.
 
-**Drive sync:** each task is uploaded as a file that never changes afterwards, so devices can't overwrite each other's copies; new files are found through Drive's change list. Details are in the [sync contracts](schemas/sync-contracts.md) and the [manual transport contract](schemas/drive-task-transport.md). Child records name their parent (for example `Slot.timetableId`). Note text follows ADL-010.
+**Drive sync:** each task is uploaded as a file that never changes afterwards, so devices can't overwrite each other's copies; new files are found through Drive's change list. Details are in the [sync contracts](schemas/sync-contracts.md) and the [manual transport contract](schemas/drive-task-transport.md). Snapshot files and comparisons of sync values use RFC 8785 canonical JSON (`canonicalize` 5.1.0), so equal values always have identical bytes on every device and in any future export. Child records name their parent (for example `Slot.timetableId`). Note text follows ADL-010.
 
 <a id="adl-010"></a>
 
@@ -191,6 +195,16 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 - Treat model output as untrusted. Validate it, and let the user review and correct it before saving.
 - Parsing results are review drafts, separate from canonical records. Accepting a draft has a stable import ID, so retries never duplicate modules, slots or tasks.
+
+<a id="adl-012"></a>
+
+## ADL-012: Valibot for runtime validation
+
+**Decision:** Validate untrusted data with Valibot 1.6.0 schemas written in TypeScript: user input, stored records read back, synced documents, Drive snapshot files and cross-tab messages. Record types such as `TaskRecord` are inferred from these schemas rather than declared separately.
+
+**Why:** One definition gives both the runtime check and the TypeScript type, so they can't drift apart. Valibot only bundles the checks a schema uses, needs no code generation and doesn't evaluate code at runtime, so it works under a strict content security policy. Rules that need domain logic, such as a deadline's instant matching its entered local time, run as checks inside the schema.
+
+**Consequences:** the JSON files in [schemas](schemas/README.md) document the record contracts; the Valibot schemas in `src` enforce them. A contract change updates both.
 
 ## Open decisions
 

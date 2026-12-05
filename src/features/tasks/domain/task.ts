@@ -1,27 +1,40 @@
-// Task record types, task categories and deadline rules (entered local time, its timezone and the matching UTC instant).
+// Task record schemas and types, task categories and deadline rules (entered local time, its timezone and the matching UTC instant).
 import { CalendarDateTime, parseDate, toCalendarDateTime, toZoned } from '@internationalized/date';
+import * as v from 'valibot';
 
-export type TaskStatus = 'pending' | 'ongoing' | 'done';
+export const deadlineSchema = v.pipe(
+  v.strictObject({ instant: v.string(), originalTimezone: v.string(), enteredDate: v.string(), enteredTime: v.string() }, 'Invalid task deadline'),
+  v.check(matchesEnteredTime, 'Invalid task deadline'),
+);
+export const taskStatusSchema = v.picklist(['pending', 'ongoing', 'done'], 'Invalid task status');
 
-export type Deadline = {
-  instant: string;
-  originalTimezone: string;
-  enteredDate: string;
-  enteredTime: string;
-};
+/** The editable task fields as stored; text values must not be blank. */
+export const taskFieldsSchema = v.strictObject({
+  title: nonBlank('Enter a valid task title.'),
+  moduleId: v.nullable(nonBlank('Invalid module ID')),
+  category: nonBlank('Invalid task type'),
+  status: taskStatusSchema,
+  deadline: v.nullable(deadlineSchema),
+});
 
-export type TaskRecord = {
-  schemaVersion: 1;
-  id: string;
-  appDataId: string;
-  moduleId: string | null;
-  title: string;
-  category: string;
-  status: TaskStatus;
-  deadline: Deadline | null;
-};
+export const taskRecordSchema = v.strictObject({
+  schemaVersion: v.literal(1, 'Unsupported task version'),
+  id: nonBlank('Invalid task ID'),
+  appDataId: nonBlank('Invalid dataset ID'),
+  ...taskFieldsSchema.entries,
+}, 'Invalid task');
 
-const taskStatuses: readonly TaskStatus[] = ['pending', 'ongoing', 'done'];
+/** What a caller supplies to create a task; unknown keys are dropped and the title is trimmed. */
+export const newTaskSchema = v.object({
+  ...taskFieldsSchema.entries,
+  id: nonBlank('Invalid task ID'),
+  title: v.pipe(v.string('Enter a valid task title.'), v.trim(), v.nonEmpty('Enter a valid task title.')),
+}, 'Invalid task');
+
+export type Deadline = v.InferOutput<typeof deadlineSchema>;
+export type TaskStatus = v.InferOutput<typeof taskStatusSchema>;
+export type TaskRecord = v.InferOutput<typeof taskRecordSchema>;
+export type NewTask = v.InferInput<typeof newTaskSchema>;
 
 // Master list; each education level will offer a subset, and the list can grow.
 export const taskCategories = [
@@ -68,21 +81,19 @@ export function createDeadline(enteredDate: string, enteredTime: string | null |
 
 /** True when the stored instant is exactly what the entered local date/time means in its timezone. */
 export function isConsistentDeadline(value: unknown): value is Deadline {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  const deadline = value as Record<string, unknown>;
-  if (Object.keys(deadline).length !== 4) return false;
-  const { instant, originalTimezone, enteredDate, enteredTime } = deadline;
-  if (typeof instant !== 'string' || typeof originalTimezone !== 'string'
-    || typeof enteredDate !== 'string' || typeof enteredTime !== 'string') return false;
+  return v.is(deadlineSchema, value);
+}
+
+function matchesEnteredTime(deadline: { instant: string; originalTimezone: string; enteredDate: string; enteredTime: string }): boolean {
   try {
-    return createDeadline(enteredDate, enteredTime, originalTimezone).instant === instant;
+    return createDeadline(deadline.enteredDate, deadline.enteredTime, deadline.originalTimezone).instant === deadline.instant;
   } catch {
     return false;
   }
 }
 
-export function isTaskStatus(value: unknown): value is TaskStatus {
-  return typeof value === 'string' && (taskStatuses as readonly string[]).includes(value);
+function nonBlank(message: string) {
+  return v.pipe(v.string(message), v.check(value => value.trim() !== '', message));
 }
 
 function parseRealDate(value: string) {

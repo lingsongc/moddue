@@ -4,17 +4,10 @@ import { createDatabaseConnection } from '../../../data/sqlite/databaseConnectio
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { createTaskDocumentStore, type TaskScope } from '../../../sync/taskDocumentStore';
 import type { TaskView } from '../../../sync/taskDocument';
-import { isConsistentDeadline, isTaskStatus, type Deadline, type TaskRecord, type TaskStatus } from '../domain/task';
+import * as v from 'valibot';
+import { newTaskSchema, type NewTask, type TaskRecord } from '../domain/task';
 
-/** What a caller supplies; the repository adds the schema version and the local dataset ID. */
-export type NewTask = {
-  id: string;
-  title: string;
-  moduleId: string | null;
-  category: string;
-  status: TaskStatus;
-  deadline: Deadline | null;
-};
+export type { NewTask } from '../domain/task';
 interface TaskRepositoryOptions {
   openDatabase?: (name: string) => Promise<Database>;
 }
@@ -36,7 +29,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
     save(task): Promise<TaskRecord> {
       let record: NewTask;
       try {
-        record = normalizeTask(task);
+        record = v.parse(newTaskSchema, task);
       } catch (error) {
         return Promise.reject(error);
       }
@@ -93,22 +86,6 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
 async function openDefaultDatabase(name: string): Promise<Database> {
   const module = await import('../../../data/sqlite/openDatabase');
   return module.openDatabase(name);
-}
-
-function normalizeTask(task: NewTask): NewTask {
-  if (typeof task !== 'object' || task === null) throw new Error('Invalid task');
-  const { id, title, moduleId, category, status, deadline } = task;
-  if (typeof id !== 'string' || !id.trim()) throw new Error('Invalid task ID');
-  if (typeof title !== 'string' || !title.trim()) throw new Error('Enter a valid task title.');
-  if (moduleId !== null && (typeof moduleId !== 'string' || !moduleId.trim())) throw new Error('Invalid module ID');
-  if (typeof category !== 'string' || !category.trim()) throw new Error('Invalid task type');
-  if (!isTaskStatus(status)) throw new Error('Invalid task status');
-  if (deadline !== null && !isConsistentDeadline(deadline)) throw new Error('Invalid task deadline');
-  const normalizedDeadline = deadline && {
-    instant: deadline.instant, originalTimezone: deadline.originalTimezone,
-    enteredDate: deadline.enteredDate, enteredTime: deadline.enteredTime,
-  };
-  return { id, title: title.trim(), moduleId, category, status, deadline: normalizedDeadline };
 }
 
 async function readScope(executor: SqlExecutor): Promise<TaskScope> {

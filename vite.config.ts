@@ -6,6 +6,10 @@ export default defineConfig(({ command }) => ({
   // The web app lives at /app/. Builds use relative URLs so the same output also runs from Capacitor's root.
   base: command === 'serve' ? '/app/' : './',
   plugins: [react()],
+  build: {
+    // The oldest engines with native Uint8Array base64 and hex; Android enforces the same floor.
+    target: ['chrome140', 'edge140', 'firefox133', 'safari18.2'],
+  },
   resolve: {
     // Explicit initialization keeps Automerge WASM failures inside the local save boundary.
     alias: [{ find: /^@automerge\/automerge$/, replacement: '@automerge/automerge/slim' }],

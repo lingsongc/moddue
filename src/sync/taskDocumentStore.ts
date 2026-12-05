@@ -1,4 +1,5 @@
 // Stores Automerge task documents, saving each document with its query row, pending upload and receipt in one transaction.
+import * as v from 'valibot';
 import type { Database, SqlExecutor } from '../data/sqlite/sqlTypes';
 import type { TaskRecord } from '../features/tasks/domain/task';
 import { canonicalJson, decodeBytes, encodeBytes } from './encoding';
@@ -15,6 +16,15 @@ export type TaskSaveRequest = {
   taskId: string;
   command: { kind: 'create'; record: TaskRecord } | { kind: 'change'; context: Uint8Array; edit: TaskEdit };
 };
+// Only the request's shape is checked here; createTaskDocument and prepareTaskChange check the record and edit.
+const saveRequestSchema = v.object({
+  requestId: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+  taskId: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+  command: v.variant('kind', [
+    v.strictObject({ kind: v.literal('create'), record: v.unknown() }),
+    v.strictObject({ kind: v.literal('change'), context: v.instance(Uint8Array), edit: v.unknown() }),
+  ]),
+});
 export interface TaskDocumentStore {
   read(taskId: string): Promise<{ bytes: Uint8Array; view: TaskView } | null>;
   save(request: TaskSaveRequest): Promise<TaskView>;
@@ -87,14 +97,9 @@ export async function createTaskDocumentStore(db: Database, scope: TaskScope): P
 
     async save(input) {
       const request = structuredClone(input);
-      if (!request || typeof request.requestId !== 'string' || !request.requestId.trim()
-        || typeof request.taskId !== 'string' || !request.taskId.trim() || !request.command) throw new Error('Invalid task request');
+      const checked = v.safeParse(saveRequestSchema, request);
+      if (!checked.success) throw new Error(checked.issues[0].path?.[0]?.key === 'command' ? 'Invalid task command' : 'Invalid task request');
       const { taskId, requestId, command } = request;
-      const commandKeys = Object.keys(command).sort().join(',');
-      if (command.kind === 'create' ? commandKeys !== 'kind,record'
-        : command.kind !== 'change' || commandKeys !== 'context,edit,kind' || !(command.context instanceof Uint8Array)) {
-        throw new Error('Invalid task command');
-      }
       const intent = canonicalJson({ taskId, command: command.kind === 'create' ? command
         : { ...command, context: encodeBytes(command.context) } });
       return db.transaction(async tx => {

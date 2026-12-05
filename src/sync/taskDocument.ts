@@ -1,6 +1,7 @@
 // Automerge task documents: create, load, merge, and validate them into a projected view with conflicts.
 import * as A from '@automerge/automerge';
-import { isConsistentDeadline, isTaskStatus, type TaskRecord } from '../features/tasks/domain/task';
+import * as v from 'valibot';
+import { taskRecordSchema, type TaskRecord } from '../features/tasks/domain/task';
 import { canonicalJson } from './encoding';
 
 export type TaskDocument = A.Doc<TaskRecord & { trashed: boolean }>;
@@ -16,9 +17,9 @@ export class IncompatibleTaskRootsError extends Error {
   constructor() { super('Incompatible task roots'); }
 }
 
-export const taskFields: readonly TaskField[] = ['title', 'moduleId', 'category', 'status', 'deadline'];
+const taskFields: readonly TaskField[] = ['title', 'moduleId', 'category', 'status', 'deadline'];
 const identityFields = ['schemaVersion', 'id', 'appDataId'] as const;
-const keys = [...identityFields, ...taskFields, 'trashed'].sort();
+const taskDocumentSchema = v.strictObject({ ...taskRecordSchema.entries, trashed: v.boolean() });
 // Automerge documents are immutable snapshots, so a projection or root hash never changes for one object.
 const views = new WeakMap<TaskDocument, TaskView>();
 const roots = new WeakMap<TaskDocument, string>();
@@ -115,11 +116,6 @@ function taskRoot(doc: TaskDocument): string {
   return found[0].hash;
 }
 
-function validateValues(value: TaskRecord & { trashed: boolean }): void {
-  const text = (v: unknown): v is string => typeof v === 'string' && !!v.trim();
-  if (JSON.stringify(Object.keys(value).sort()) !== JSON.stringify(keys)
-    || value.schemaVersion !== 1 || !text(value.id) || !text(value.appDataId)
-    || !text(value.title) || !text(value.category) || !isTaskStatus(value.status)
-    || (value.moduleId !== null && !text(value.moduleId)) || typeof value.trashed !== 'boolean'
-    || (value.deadline !== null && !isConsistentDeadline(value.deadline))) throw new Error('Invalid task data');
+function validateValues(value: unknown): void {
+  if (!v.is(taskDocumentSchema, value)) throw new Error('Invalid task data');
 }

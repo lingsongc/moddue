@@ -1,23 +1,23 @@
 // Builds a patch, delete or restore change on a task document.
 import * as A from '@automerge/automerge';
-import type { TaskRecord } from '../features/tasks/domain/task';
-import { loadTaskDocument, projectTaskDocument, taskFields, type TaskDocument, type TaskField } from './taskDocument';
+import * as v from 'valibot';
+import { taskFieldsSchema } from '../features/tasks/domain/task';
+import { loadTaskDocument, projectTaskDocument, type TaskDocument } from './taskDocument';
 
-export type TaskEdit =
-  | { kind: 'patch'; fields: Partial<Pick<TaskRecord, TaskField>> }
-  | { kind: 'delete' }
-  | { kind: 'restore' };
+const taskEditSchema = v.variant('kind', [
+  v.strictObject({
+    kind: v.literal('patch'),
+    fields: v.pipe(v.partial(taskFieldsSchema), v.check(fields => Object.keys(fields).length > 0, 'Invalid task patch')),
+  }),
+  v.strictObject({ kind: v.literal('delete') }),
+  v.strictObject({ kind: v.literal('restore') }),
+], 'Invalid task edit');
+
+export type TaskEdit = v.InferOutput<typeof taskEditSchema>;
 
 export function prepareTaskChange(context: Uint8Array, edit: TaskEdit): TaskDocument {
-  if (!edit || typeof edit !== 'object' || Array.isArray(edit)) throw new Error('Invalid task edit');
+  if (!v.is(taskEditSchema, edit)) throw new Error('Invalid task edit');
   const doc = loadTaskDocument(context), view = projectTaskDocument(doc);
-  const keys = Object.keys(edit).sort().join(',');
-  if (edit.kind === 'patch') {
-    if (keys !== 'fields,kind' || !edit.fields || typeof edit.fields !== 'object' || Array.isArray(edit.fields)
-      || !Object.keys(edit.fields).length || Object.keys(edit.fields).some(key => !taskFields.includes(key as TaskField))) {
-      throw new Error('Invalid task patch');
-    }
-  } else if (!['delete', 'restore'].includes(edit.kind) || keys !== 'kind') throw new Error('Invalid task edit');
   if (edit.kind === 'restore' ? !view.deleted : view.deleted) {
     throw new Error(view.deleted ? 'Task is deleted' : 'Task is live');
   }

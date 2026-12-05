@@ -1,24 +1,20 @@
-// Encodings shared by sync storage and Drive snapshots: stable JSON and base64 bytes.
+// Encodings shared by sync storage and Drive snapshots: RFC 8785 canonical JSON and base64 bytes.
+import canonicalize from 'canonicalize';
 
-/** JSON with object keys sorted, so equal values always produce the same text. */
+/** JSON in RFC 8785 canonical form, so equal values always produce the same text. */
 export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value !== null && typeof value === 'object') {
-    const record = value as Record<string, unknown>;
-    return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
+  const text = canonicalize(value);
+  if (text === undefined) throw new Error('Value has no JSON representation');
+  return text;
 }
 
 export function encodeBytes(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
+  return bytes.toBase64();
 }
 
 /** Accepts only the exact text encodeBytes produces, so one byte sequence has one encoding. */
 export function decodeBytes(value: string): Uint8Array {
-  const bytes = Uint8Array.from(atob(value), character => character.charCodeAt(0));
-  if (encodeBytes(bytes) !== value) throw new Error('Invalid base64 bytes');
+  const bytes = Uint8Array.fromBase64(value, { lastChunkHandling: 'strict' });
+  if (bytes.toBase64() !== value) throw new Error('Invalid base64 bytes');
   return bytes;
 }

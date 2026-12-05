@@ -24,7 +24,7 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [Manual Drive task transport](drive-task-transport.md) | How the manual task sync uploads, finds and applies files. |
 | [Conflict and recovery contracts](../CONFLICT.md) | What happens on conflicts, deletion, restore, the bin and account changes. |
 
-Each JSON file retains its validation keywords and examples. The [diagrams](../diagrams/README.md) show the relationships.
+Each JSON file retains its validation keywords and examples. The app enforces these contracts with Valibot schemas in `src` ([ADL-012](../ADL.md#adl-012)); a contract change updates both. The [diagrams](../diagrams/README.md) show the relationships.
 
 Synced tasks are stored as Automerge documents holding the task fields plus the `trashed` flag described in [CONFLICT.md](../CONFLICT.md#4-task-lifecycle-protocol).
 
@@ -38,7 +38,7 @@ Synced tasks are stored as Automerge documents holding the task fields plus the 
 - AppData is a collection model. It is not a load/upload unit, not a Drive file layout, not a database index plan and not a complete backup. It excludes separately stored note bodies and file bytes, as well as sync and recovery history.
 - Schemas reject unknown properties and unknown versions. Keep unsupported incoming payloads separately and ask for a compatible app version; never strip fields and overwrite newer data.
 - Schema validation does not fill defaults, check references or persist anything. Those checks belong at explicit domain/storage boundaries.
-- Register schemas locally by `$id`; the `modulo.example` identifiers are not download endpoints. Enable `date`/`date-time` format checking in the validator.
+- The `modulo.example` `$id` values are identifiers, not download endpoints.
 
 ### Cross-record rules
 
