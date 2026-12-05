@@ -1,6 +1,6 @@
 # Manual Drive task transport
 
-How the task-only manual sync in `src/sync/drive` uploads and downloads tasks. Connecting an account, choosing or setting up a cloud dataset, replacement, renewing sign-in and trimming history are not part of it. The wider rules are in the [sync contracts](sync-contracts.md) and [CONFLICT.md](../CONFLICT.md).
+How the task-only manual sync in `src/sync/drive` uploads and downloads tasks. Replacement, renewing sign-in and trimming history are not part of it. The wider rules are in the [sync contracts](sync-contracts.md) and [CONFLICT.md](../CONFLICT.md).
 
 ## File format and checks
 
@@ -16,6 +16,16 @@ The Google account ID is kept on the device to separate accounts; it is not stor
 When a file is received, the app checks: no unexpected fields, valid base64, matching hash, length and heads, a complete history, valid task values (including every conflicting value), an unchanged task ID, and that the document is compatible with any copy already on the device. The hash only detects corruption; it doesn't prove who made the file.
 
 Size limits for testing are **1 MiB** of document bytes, **2 MiB** for the whole file and **256 KiB** for the task as shown on screen, including conflicts and heads. The last is checked after loading the document. These are test limits, not release limits, and they don't bound the memory or time Automerge needs to load a hostile file; that is still open. A local task over the limit stays pending. An oversized or unreadable download is recorded so it can be recovered; a small malformed or newer-version file keeps its original contents. Nothing is cut short, trimmed or deleted.
+
+## Cloud dataset
+
+Each Google account has one active cloud dataset. Before the first sync, this device decides which one it uses:
+
+1. List the dataset claims in `appDataFolder`: small files that never change, tagged `moddueDataset = dataset-claim-v1` with the dataset and generation. The claim Google timestamped first wins; on a tie, the lowest file ID. Claims with invalid tags are ignored. A listing that fails stops the sync; it never counts as an empty cloud.
+2. With no claims, record a claim for this device's dataset in `cloud_datasets` with a Drive ID chosen in advance, upload it, then list again. An unclear upload reply is settled by that listing, and a retry reuses the same ID. If this claim wins, the device is bound to it.
+3. If another claim wins, this device joins that dataset only when it has no task documents, checked in the same transaction that switches the local dataset ID. Otherwise it stops and keeps its tasks; merging them is a later contract. A losing claim file stays in Drive and is harmless.
+4. Every later sync lists the claims again. If a different claim now wins (a race seen late), the device joins it under the same no-tasks rule, or otherwise stops without uploading and keeps its local data. If no claims are found at all, it stops rather than claiming again.
+5. A local workspace already bound to another Google account is never claimed in, or synced with, a different account.
 
 ## Account binding and sessions
 

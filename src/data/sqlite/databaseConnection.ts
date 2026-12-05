@@ -56,3 +56,14 @@ export function createDatabaseConnection(open: () => Promise<Database>): Databas
     close: () => enqueue(closeDatabase),
   };
 }
+
+/** A Database view that runs each call as its own connection operation, so long work never holds the connection between steps. */
+export function databaseThrough(connection: DatabaseConnection): Database {
+  return {
+    execute: (sql, params) => connection.run(database => database.execute(sql, params)),
+    query: (sql, params) => connection.run(database => database.query(sql, params)),
+    transaction: operation => connection.run(database => database.transaction(operation)),
+    // The connection belongs to the page, so this view never closes it.
+    close: () => Promise.resolve(),
+  };
+}

@@ -64,3 +64,50 @@ test('malformed UTF-8 is classified as invalid content rather than a retryable c
   });
   await assert.rejects(api.download('malformed', 100), error => error instanceof Error && error.constructor.name === 'DriveContentError');
 });
+
+function claimApi(pages: unknown[], calls: { url: URL; init?: RequestInit }[] = []) {
+  return createDriveTransport({ accessToken: 'token', expiresAt: Date.now() + 60_000 }, 'account-a', {
+    fetch: async (url, init) => {
+      if (String(url).includes('userinfo')) return Response.json({ sub: 'account-a', email_verified: true });
+      calls.push({ url: new URL(String(url)), init });
+      return Response.json(pages.shift());
+    },
+  });
+}
+const claimProps = (appDataId: string, generation = '1') => ({ moddueDataset: 'dataset-claim-v1', appDataId, generation });
+
+test('listClaims follows pages and orders by createdTime then id', async () => {
+  const calls: { url: URL }[] = [];
+  const api = await claimApi([
+    { files: [{ id: 'b', appProperties: claimProps('ws-b'), createdTime: '2026-12-05T10:00:00.000Z' }], nextPageToken: 'p2' },
+    { files: [
+      { id: 'a', appProperties: claimProps('ws-a'), createdTime: '2026-12-05T10:00:00.000Z' },
+      { id: 'c', appProperties: claimProps('ws-c'), createdTime: '2026-12-05T09:00:00.000Z' },
+    ] },
+  ], calls);
+  assert.deepEqual((await api.listClaims()).map(claim => claim.id), ['c', 'a', 'b']);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url.searchParams.get('pageToken'), 'p2');
+  assert.equal(calls[0].url.searchParams.get('spaces'), 'appDataFolder');
+  assert.match(calls[0].url.searchParams.get('q') ?? '', /dataset-claim-v1/);
+});
+
+test('listClaims ignores claims with invalid properties', async () => {
+  const api = await claimApi([{ files: [
+    { id: 'ok', appProperties: claimProps('ws'), createdTime: '2026-12-05T10:00:00.000Z' },
+    { id: 'no-id', appProperties: { moddueDataset: 'dataset-claim-v1', generation: '1' }, createdTime: '2026-12-05T09:00:00.000Z' },
+    { id: 'bad-gen', appProperties: claimProps('ws', 'x'), createdTime: '2026-12-05T09:00:00.000Z' },
+    { id: 'bad-time', appProperties: claimProps('ws'), createdTime: 'not a date' },
+  ] }]);
+  assert.deepEqual(await api.listClaims(), [{ id: 'ok', appDataId: 'ws', generation: 1, createdTime: '2026-12-05T10:00:00.000Z' }]);
+});
+
+test('createClaim tags the file as a dataset claim', async () => {
+  const calls: { url: URL; init?: RequestInit }[] = [];
+  const api = await claimApi([{ id: 'claim-1' }], calls);
+  await api.createClaim('claim-1', { appDataId: 'ws', generation: 1 });
+  const body = String(calls[0].init?.body);
+  assert.match(body, /"appProperties":\{"moddueDataset":"dataset-claim-v1","appDataId":"ws","generation":"1"\}/);
+  assert.match(body, /"parents":\["appDataFolder"\]/);
+  assert.match(body, /\{"appDataId":"ws","generation":1,"schemaVersion":1\}/);
+});

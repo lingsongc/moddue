@@ -1,4 +1,6 @@
 // Drive HTTP adapter for the hidden appDataFolder: verifies the signed-in account and caps every response it reads.
+import { canonicalJson } from '../encoding';
+
 export type DriveScope = { accountSub: string; appDataId: string; generation: number };
 export type DriveGrant = { accessToken: string; expiresAt: number };
 export type DriveFile = { id: string; removed: boolean };
@@ -14,6 +16,15 @@ export interface DriveTransport {
 }
 
 export const transportMarker = 'task-snapshot-v1';
+export const claimMarker = 'dataset-claim-v1';
+export type DatasetClaim = { appDataId: string; generation: number };
+export type ClaimFile = DatasetClaim & { id: string; createdTime: string };
+export interface DatasetClaimTransport {
+  readonly accountSub: string;
+  generateId(): Promise<string>;
+  createClaim(id: string, claim: DatasetClaim): Promise<void>;
+  listClaims(): Promise<ClaimFile[]>;
+}
 const base = 'https://www.googleapis.com/drive/v3/';
 const responseLimit = 1024 * 1024;
 const knownReasons = ['storageQuotaExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'];
@@ -42,7 +53,7 @@ export class DriveContentError extends Error {
 
 export async function createDriveTransport(
   input: DriveGrant, expectedSub?: string, options: { fetch?: typeof fetch } = {},
-): Promise<DriveTransport> {
+): Promise<DriveTransport & DatasetClaimTransport> {
   const grant = { ...input };
   const send = options.fetch ?? fetch;
   if (!grant.accessToken || typeof grant.accessToken !== 'string' || !Number.isFinite(grant.expiresAt)) throw new Error('Invalid Google grant');
@@ -80,6 +91,17 @@ export async function createDriveTransport(
   const accountSub = text(profile.sub);
   if (profile.email_verified !== true || (expectedSub !== undefined && accountSub !== expectedSub)) throw new Error('Google account identity mismatch');
 
+  async function upload(id: string, appProperties: Record<string, string>, body: string): Promise<void> {
+    const boundary = `moddue_${crypto.randomUUID()}`;
+    const metadata = { id: text(id), name: `${id}.json`, mimeType: 'application/json', parents: ['appDataFolder'], appProperties };
+    const payload = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`
+      + `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
+    const file = await json('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+      method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body: payload,
+    });
+    if (file.id !== id) throw new Error('Drive created an unexpected file identity');
+  }
+
   function checkAccount(scope: DriveScope): void {
     if (scope.accountSub !== accountSub) throw new Error('Drive account scope mismatch');
   }
@@ -95,17 +117,35 @@ export async function createDriveTransport(
 
     async create(id, scope, body) {
       checkAccount(scope);
-      const boundary = `moddue_${crypto.randomUUID()}`;
-      const metadata = {
-        id: text(id), name: `${id}.json`, mimeType: 'application/json', parents: ['appDataFolder'],
-        appProperties: { moddueTransport: transportMarker, appDataId: scope.appDataId, generation: String(scope.generation) },
-      };
-      const payload = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`
-        + `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
-      const file = await json('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
-        method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body: payload,
-      });
-      if (file.id !== id) throw new Error('Drive created an unexpected file identity');
+      await upload(id, { moddueTransport: transportMarker, appDataId: scope.appDataId, generation: String(scope.generation) }, body);
+    },
+
+    async createClaim(id, claim) {
+      const body = canonicalJson({ appDataId: claim.appDataId, generation: claim.generation, schemaVersion: 1 });
+      await upload(id, { moddueDataset: claimMarker, appDataId: text(claim.appDataId), generation: String(claim.generation) }, body);
+    },
+
+    async listClaims() {
+      const claims: ClaimFile[] = [];
+      let page: string | null = null;
+      do {
+        const params = new URLSearchParams({
+          spaces: 'appDataFolder', orderBy: 'createdTime', pageSize: '100',
+          q: `trashed=false and appProperties has { key='moddueDataset' and value='${claimMarker}' }`,
+          fields: 'nextPageToken,files(id,appProperties,createdTime)',
+        });
+        if (page) params.set('pageToken', page);
+        const result = await json(`${base}files?${params}`);
+        if (!Array.isArray(result.files)) throw new Error('Drive returned an invalid file page');
+        const next = optionalText(result.nextPageToken);
+        if (next && next === page) throw new Error('Drive listing repeated its page token');
+        for (const value of result.files) {
+          const claim = readClaim(object(value));
+          if (claim) claims.push(claim);
+        }
+        page = next;
+      } while (page);
+      return claims.sort((a, b) => Date.parse(a.createdTime) - Date.parse(b.createdTime) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     },
 
     async metadata(id) {
@@ -155,6 +195,16 @@ export async function createDriveTransport(
       return { files, next, cursor: end };
     },
   };
+}
+
+// A claim another app version or a damaged upload wrote is ignored rather than trusted.
+function readClaim(file: Record<string, unknown>): ClaimFile | null {
+  const properties = file.appProperties && typeof file.appProperties === 'object' ? file.appProperties as Record<string, unknown> : {};
+  const generation = Number(properties.generation);
+  if (typeof file.id !== 'string' || !file.id || typeof file.createdTime !== 'string' || Number.isNaN(Date.parse(file.createdTime))
+    || properties.moddueDataset !== claimMarker || typeof properties.appDataId !== 'string' || !properties.appDataId.trim()
+    || String(generation) !== properties.generation || !Number.isSafeInteger(generation) || generation < 1) return null;
+  return { id: file.id, appDataId: properties.appDataId, generation, createdTime: file.createdTime };
 }
 
 // Reads only the known reason codes; provider response bodies never become user-visible errors.

@@ -1,6 +1,6 @@
 # Moddue
 
-React + TypeScript application using Vite and React Aria Components, packaged for Android with Capacitor. The current shell has mobile bottom navigation, a desktop sidebar and a component preview on Home. Calendar and Notes are blank title pages; More apps has the Google account connection (Connect, Reconnect, Disconnect). Add task saves tasks to local SQLite storage. There is no task list yet, and Google sync is built but does not run in the app yet.
+React + TypeScript application using Vite and React Aria Components, packaged for Android with Capacitor. The current shell has mobile bottom navigation, a desktop sidebar and a component preview on Home. Calendar and Notes are blank title pages; More apps has the Google account connection (Connect, Reconnect, Disconnect) and a Sync now button that syncs tasks with the account's Google Drive. Add task saves tasks to local SQLite storage. There is no task list yet, and sync runs only when Sync now is pressed.
 
 ## Development
 

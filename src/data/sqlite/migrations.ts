@@ -28,6 +28,12 @@ export const schemaMigrations: readonly Migration[] = [
         id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
         account_sub TEXT NOT NULL CHECK (length(account_sub) > 0), email TEXT NOT NULL
       )`,
+      // Per account: the cloud dataset this device syncs with and the claim file that decides it.
+      `CREATE TABLE cloud_datasets (
+        account_sub TEXT PRIMARY KEY NOT NULL CHECK (length(account_sub) > 0),
+        app_data_id TEXT NOT NULL, generation INTEGER NOT NULL CHECK (generation >= 1),
+        claim_file_id TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('claiming', 'bound'))
+      )`,
     ],
   },
 ];

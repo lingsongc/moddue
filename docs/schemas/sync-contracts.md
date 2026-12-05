@@ -44,7 +44,7 @@ Connection, replacement, backup copies, account separation and disconnect are de
 
 ## 6. Local tables (SQLite)
 
-Tasks are stored in `sync_task_documents`, `sync_task_views`, `sync_task_uploads` and `sync_task_receipts`. The app's migration and the task store share these table definitions. `app_data` holds the active dataset and generation (1 for a new local database). Before the first release, development databases are reset rather than upgraded. `task_save_confirmations` records that a "task saved" notice was shown; it has nothing to do with uploads. `connected_google_account` holds the one Google account remembered on this device (`sub` and email); access tokens are never stored. Tables for sync progress and notes come later:
+Tasks are stored in `sync_task_documents`, `sync_task_views`, `sync_task_uploads` and `sync_task_receipts`. The app's migration and the task store share these table definitions. `app_data` holds the active dataset and generation (1 for a new local database). Before the first release, development databases are reset rather than upgraded. `task_save_confirmations` records that a "task saved" notice was shown; it has nothing to do with uploads. `connected_google_account` holds the one Google account remembered on this device (`sub` and email); access tokens are never stored. `cloud_datasets` records, per account, which cloud dataset this device syncs with and the claim file that decided it ([manual task transport](drive-task-transport.md#cloud-dataset)). Tables for sync progress and notes come later:
 
 | Storage | Contents | Saved together with |
 |---|---|---|
@@ -72,6 +72,6 @@ The [manual task transport](drive-task-transport.md) is the current implementati
 
 ## 8. Open decisions and validation gaps
 
-- Still to design before the app connects to an account: setting up a new cloud dataset safely when two devices race, supported versions and size limits for release, and switching over during replacement.
+- A new cloud dataset is set up with claim files, and the earliest claim wins ([manual task transport](drive-task-transport.md#cloud-dataset)). Still to design: supported versions and size limits for release, and switching over during replacement.
 - How note updates are sent over Drive (section 4).
 - Choices still open for the user are tracked in the [ADL open decisions](../ADL.md#open-decisions) and [CONFLICT.md](../CONFLICT.md#10-open-decisions).
