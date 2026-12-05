@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createSyncStatus } from '../../src/features/account/syncStatus';
+import type { AccountState } from '../../src/sync/google/accountConnection';
+import type { SyncState } from '../../src/sync/drive/syncNow';
+
+const account = { sub: 'account-a', email: 'a@x.com' };
+const done = (more = false): SyncState => ({ status: 'done', published: 1, received: 0, attention: 0, more, localTasks: 1 });
+
+function observable<T>(initial: T) {
+  let value = initial;
+  const listeners = new Set<() => void>();
+  return {
+    getState: () => value,
+    subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    set(next: T) { value = next; for (const listener of listeners) listener(); },
+  };
+}
+
+function setup(options: { account?: AccountState; pending?: number | Error } = {}) {
+  const accountState = observable<AccountState>(options.account ?? { status: 'connected', account });
+  const syncState = observable<SyncState>({ status: 'idle' });
+  const tasks = observable(0);
+  let pending: number | Error = options.pending ?? 0;
+  const status = createSyncStatus({
+    account: accountState, sync: syncState,
+    pendingUploads: async () => { if (pending instanceof Error) throw pending; return pending; },
+    subscribeTasks: tasks.subscribe,
+  });
+  return {
+    status, accountState, syncState,
+    setPending(next: number | Error) { pending = next; },
+    taskChanged() { tasks.set(tasks.getState() + 1); },
+  };
+}
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('without a connected account the status is local mode', async () => {
+  const { status } = setup({ account: { status: 'disconnected' } });
+  await settle();
+  assert.deepEqual(status.getState(), { kind: 'local' });
+});
+
+test('nothing is decided while the saved account is still loading', async () => {
+  const { status } = setup({ account: { status: 'loading' } });
+  await settle();
+  assert.deepEqual(status.getState(), { kind: 'loading' });
+});
+
+test('a connected account with nothing waiting to upload is synced', async () => {
+  const { status } = setup();
+  await settle();
+  assert.deepEqual(status.getState(), { kind: 'synced' });
+});
+
+test('a local save waiting to upload shows not synced until a sync sends it', async () => {
+  const s = setup();
+  await settle();
+  s.setPending(1);
+  s.taskChanged();
+  await settle();
+  assert.deepEqual(s.status.getState(), { kind: 'unsynced', reason: 'pending' });
+  s.syncState.set({ status: 'running' });
+  assert.deepEqual(s.status.getState(), { kind: 'syncing' });
+  s.setPending(0);
+  s.syncState.set(done());
+  await settle();
+  assert.deepEqual(s.status.getState(), { kind: 'synced' });
+});
+
+test('a run that leaves more to sync is not shown as synced', async () => {
+  const s = setup();
+  s.syncState.set(done(true));
+  await settle();
+  assert.deepEqual(s.status.getState(), { kind: 'unsynced', reason: 'pending' });
+});
+
+test('a failed sync shows not synced', async () => {
+  const s = setup();
+  s.syncState.set({ status: 'error', message: 'offline' });
+  await settle();
+  assert.deepEqual(s.status.getState(), { kind: 'unsynced', reason: 'failed' });
+});
+
+test('ended access asks to reconnect', async () => {
+  const s = setup();
+  await settle();
+  s.accountState.set({ status: 'reconnect', account });
+  assert.deepEqual(s.status.getState(), { kind: 'unsynced', reason: 'reconnect' });
+});
+
+test('an unreadable upload queue is never reported as synced', async () => {
+  const { status } = setup({ pending: new Error('database closed') });
+  await settle();
+  assert.deepEqual(status.getState(), { kind: 'unsynced', reason: 'pending' });
+});
+
+test('listeners hear status changes but not repeats of the same status', async () => {
+  const s = setup();
+  await settle();
+  let calls = 0;
+  s.status.subscribe(() => { calls += 1; });
+  s.taskChanged();
+  await settle();
+  assert.equal(calls, 0);
+  s.syncState.set({ status: 'running' });
+  assert.equal(calls, 1);
+});

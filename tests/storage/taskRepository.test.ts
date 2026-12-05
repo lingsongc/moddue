@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { notifyChange } from '../../src/data/changeNotifications';
 import { createDatabase } from '../../src/data/sqlite/sqlWrapper';
 import { migrateDatabase } from '../../src/data/sqlite/migrations';
 import { createTaskRepository, type NewTask } from '../../src/features/tasks/data-access/taskRepository';
@@ -227,4 +228,26 @@ test('a mixed save sequence keeps one native document per accepted task and noti
     unsubscribe();
     await repo.close();
   }
+});
+
+test('save listeners hear saves made on this page but not changes announced from elsewhere', async () => {
+  const { repo } = await setup('tasks-save-listeners');
+  let saves = 0;
+  const unsubscribe = repo.subscribeSaves(() => { saves += 1; });
+  await repo.save(task('listened'));
+  notifyChange('tasks-save-listeners', 'tasks');
+  assert.equal(saves, 1);
+  unsubscribe();
+  await repo.save(task('unlistened'));
+  assert.equal(saves, 1);
+  await repo.close();
+});
+
+test('pending uploads count saved tasks not yet sent', async () => {
+  const { repo } = await setup('tasks-pending-uploads');
+  assert.equal(await repo.pendingUploads(), 0);
+  await repo.save(task('first'));
+  await repo.save(task('second'));
+  assert.equal(await repo.pendingUploads(), 2);
+  await repo.close();
 });

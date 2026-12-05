@@ -284,6 +284,14 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - **Row states:** default rows are transparent. Hover and the current page use `--primary-container` with a `--primary-foreground` foreground.
 - **Tooltips:** compressed controls show tooltips on the right.
 
+### Sync status
+
+- **Placement:** at the bottom of the desktop sidebar, and at the right of the page header on mobile. Pressing it opens More, whose Sync section holds the details and Sync now.
+- **States and Keyline icons:** `CloudOff` for local mode (no Google account connected), `CloudSync` while syncing, `CloudCheck` when synced, and `CloudAlert` when changes are not synced yet, the last sync failed or access has ended (Reconnect). None of these block local use.
+- **Labels:** the expanded sidebar shows the icon with a short label. The compressed sidebar and the mobile header show the icon only, with the label in its accessible name; the compressed sidebar also shows it as a tooltip.
+- **Look:** transparent like other sidebar rows, in `--text-secondary`, with `--primary-container` on hover and press. 20px icon in the sidebar, 24px in the mobile header.
+- **Announcements:** state changes are not announced; the accessible name stays current.
+
 ## Open questions
 
 - Larger visual defaults for mobile, to be settled during device testing.

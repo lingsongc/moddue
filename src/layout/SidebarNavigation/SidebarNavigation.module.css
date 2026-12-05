@@ -7,6 +7,8 @@
   height: 100dvh;
   overflow-y: auto;
   padding: 24px 12px;
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
 }
 .sidebar[data-compressed='true'] { flex-basis: 72px; width: 72px; }
@@ -19,6 +21,7 @@
 .actions { margin: 0 4px 4px; }
 .navigation { display: flex; flex-direction: column; }
 .item { padding: 4px; }
+.status { margin-top: auto; padding: 4px; }
 .action, .destination { width: 100%; padding-inline: 8px; }
 .action > span:first-child, .destination > span:first-child { flex: 0 0 28px; }
 .action > span:nth-child(2), .destination > span:nth-child(2) { flex: 1; text-align: left; }

@@ -5,7 +5,10 @@
   padding: 0 24px calc(120px + env(safe-area-inset-bottom, 0px));
 }
 
-.header { margin-bottom: 32px; }
+.header { display: flex; align-items: center; gap: 16px; margin-bottom: 32px; }
+.headerStatus { margin-left: auto; }
+.statusButton[data-variant] { background: transparent; color: var(--text-secondary); }
+.statusButton[data-hovered], .statusButton[data-pressed] { background: var(--primary-container); color: var(--primary-foreground); }
 .status:not(:empty) { margin-bottom: 28px; }
 .header h1 { margin: 0; font: var(--type-page); }
 .header h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }

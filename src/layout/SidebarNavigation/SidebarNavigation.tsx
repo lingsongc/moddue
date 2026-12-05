@@ -1,4 +1,4 @@
-// Desktop sidebar navigation that can collapse to icons.
+// Desktop sidebar navigation that can collapse to icons, with an optional status control at the bottom.
 import { useState, type ReactNode, type Ref } from 'react';
 import { Tooltip, TooltipTrigger } from 'react-aria-components';
 import { PanelLeftClose, PanelLeftOpen, Plus } from '@keyline-icons/react';
@@ -12,9 +12,10 @@ type SidebarNavigationProps = {
   onNavigate(page: PageId): void;
   onAddTask(): void;
   addTaskRef?: Ref<HTMLButtonElement>;
+  renderStatus?(options: { compressed: boolean; className: string; tooltipClassName: string }): ReactNode;
 };
 
-export function SidebarNavigation({ currentPage, onNavigate, onAddTask, addTaskRef }: SidebarNavigationProps) {
+export function SidebarNavigation({ currentPage, onNavigate, onAddTask, addTaskRef, renderStatus }: SidebarNavigationProps) {
   const [compressed, setCompressed] = useState(false);
 
   function withTooltip(label: string, button: ReactNode) {
@@ -50,6 +51,9 @@ export function SidebarNavigation({ currentPage, onNavigate, onAddTask, addTaskR
           </Button>)}
         </div>)}
       </nav>
+      {renderStatus && <div className={styles.status}>
+        {renderStatus({ compressed, className: styles.destination, tooltipClassName: styles.tooltip })}
+      </div>}
     </aside>
   );
 }

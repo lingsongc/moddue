@@ -16,10 +16,12 @@ interface TaskRepositoryOptions {
 interface TaskRepository {
   save(task: NewTask): Promise<TaskRecord>;
   count(): Promise<number>;
+  pendingUploads(): Promise<number>;
   unconfirmedSaves(): Promise<readonly { requestId: string; record: TaskRecord }[]>;
   confirmSave(requestId: string): Promise<void>;
   close(): Promise<void>;
   subscribe(listener: () => void): () => void;
+  subscribeSaves(listener: () => void): () => void;
 }
 
 const defaultDatabaseName = 'moddue';
@@ -27,6 +29,7 @@ const defaultDatabaseName = 'moddue';
 export function createTaskRepository(databaseName = defaultDatabaseName, options: TaskRepositoryOptions = {}): TaskRepository {
   const connection = options.connection
     ?? createDatabaseConnection(() => (options.openDatabase ?? openDefaultDatabase)(databaseName));
+  const saveListeners = new Set<() => void>();
 
   return {
     save(task): Promise<TaskRecord> {
@@ -46,12 +49,19 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
         // Notify on every successful save, including exact retries: an earlier commit may
         // have landed without its notification reaching the caller or other tabs.
         notifyChange(databaseName, 'tasks');
+        for (const listener of saveListeners) {
+          try { listener(); } catch { /* A save listener cannot undo a committed write. */ }
+        }
         return saved.record;
       });
     },
 
     count(): Promise<number> {
       return connection.run(readCount);
+    },
+
+    pendingUploads(): Promise<number> {
+      return connection.run(readPendingUploads);
     },
 
     unconfirmedSaves() {
@@ -80,6 +90,11 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
       return subscribeToChanges(databaseName, listener);
     },
 
+    subscribeSaves(listener) {
+      saveListeners.add(listener);
+      return () => { saveListeners.delete(listener); };
+    },
+
     close(): Promise<void> {
       return connection.close();
     },
@@ -99,9 +114,16 @@ async function readScope(executor: SqlExecutor): Promise<TaskScope> {
 }
 
 async function readCount(executor: SqlExecutor): Promise<number> {
+  return countInScope(executor, 'SELECT COUNT(*) AS count FROM sync_task_views WHERE app_data_id=? AND generation=? AND deleted=0');
+}
+
+async function readPendingUploads(executor: SqlExecutor): Promise<number> {
+  return countInScope(executor, 'SELECT COUNT(*) AS count FROM sync_task_uploads WHERE app_data_id=? AND generation=?');
+}
+
+async function countInScope(executor: SqlExecutor, sql: string): Promise<number> {
   const scope = await readScope(executor);
-  const rows = await executor.query('SELECT COUNT(*) AS count FROM sync_task_views WHERE app_data_id=? AND generation=? AND deleted=0',
-    [scope.appDataId, scope.generation]);
+  const rows = await executor.query(sql, [scope.appDataId, scope.generation]);
   const count = rows[0]?.count;
   if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
     throw new Error('SQLite returned an invalid task count');

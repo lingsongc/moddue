@@ -1,6 +1,6 @@
 # Manual Drive task transport
 
-How the task-only manual sync in `src/sync/drive` uploads and downloads tasks. Replacement, renewing sign-in and trimming history are not part of it. The wider rules are in the [sync contracts](sync-contracts.md) and [CONFLICT.md](../CONFLICT.md).
+How the task-only sync in `src/sync/drive` uploads and downloads tasks. Replacement, renewing sign-in and trimming history are not part of it. The wider rules are in the [sync contracts](sync-contracts.md) and [CONFLICT.md](../CONFLICT.md).
 
 ## File format and checks
 
@@ -36,7 +36,7 @@ A request already sent may still complete in its original account after a discon
 ## Publication
 
 1. Save the exact file, the document version it contains and a Drive ID chosen in advance in `drive_task_publications`, separated by account, dataset and generation. Each task version gets only one prepared file, so a retry reuses it.
-2. Upload it as a file in the hidden `appDataFolder`, tagged with this format, dataset and generation. Each manual run tries the upload at most once per prepared file; there is no automatic retry loop.
+2. Upload it as a file in the hidden `appDataFolder`, tagged with this format, dataset and generation. Each run tries the upload at most once per prepared file. Runs start from Sync now or from the automatic triggers (open, reconnect, foreground, coming online, shortly after a local save), one at a time; a failed run is not retried until the next trigger.
 3. After success, a timeout, an unclear server error or an "ID already exists" reply, download the file's details and contents and compare them with the prepared file. "Already exists" alone doesn't count as success. Permission and quota errors stay failures.
 4. Mark the file as published and clear the matching pending version in one transaction. A newer pending version is kept. The "task saved" notices on screen are separate.
 

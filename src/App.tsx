@@ -1,4 +1,4 @@
-// App shell: hash-based pages, opening and closing Add task, and save confirmation notices.
+// App shell: hash-based pages, opening and closing Add task, save confirmation notices and starting automatic sync.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
@@ -12,6 +12,7 @@ const desktopQuery = '(min-width: 768px)';
 const addTaskHash = '#/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/pages/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const ComponentPreview = lazy(() => import('./features/home/components/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
+const SyncStatusIndicator = lazy(() => import('./features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const MorePage = lazy(() => import('./features/account/pages/MorePage').then(module => ({ default: module.MorePage })));
 
 function readPage(): PageId | null {
@@ -46,6 +47,15 @@ export default function App() {
       }
     }).catch(() => { if (active) setRecoveryFailed(true); });
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let active = true;
+    void import('./features/account/autoSyncStore').then(({ startAutoSync }) => {
+      if (active) stop = startAutoSync();
+    }).catch(() => {});
+    return () => { active = false; stop?.(); };
   }, []);
 
   useEffect(() => {
@@ -120,10 +130,16 @@ export default function App() {
   return (
     <div className={styles.shell}>
       {desktop && <SidebarNavigation addTaskRef={addTaskButton} currentPage={currentPage}
-        onAddTask={openTask} onNavigate={navigate} />}
+        onAddTask={openTask} onNavigate={navigate}
+        renderStatus={({ compressed, className, tooltipClassName }) => <Suspense fallback={null}>
+          <SyncStatusIndicator compact={compressed} className={className} tooltipClassName={tooltipClassName} onPress={() => navigate('more')} />
+        </Suspense>} />}
       <main ref={page} tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}>
-        {title && <header className={styles.header}>
-          <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        {(title || !desktop) && <header className={styles.header}>
+          {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
+          {!desktop && <span className={styles.headerStatus}><Suspense fallback={null}>
+            <SyncStatusIndicator compact iconSize={24} className={styles.statusButton} onPress={() => navigate('more')} />
+          </Suspense></span>}
         </header>}
         {/* The live region stays mounted so screen readers announce the confirmation when it appears. */}
         <div role="status" aria-live="polite" className={styles.status}>
