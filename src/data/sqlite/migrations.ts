@@ -23,6 +23,11 @@ export const schemaMigrations: readonly Migration[] = [
         app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, request_id TEXT NOT NULL,
         PRIMARY KEY(app_data_id, generation, request_id)
       )`,
+      // At most one row: the Google account remembered on this device. Access tokens are never stored.
+      `CREATE TABLE connected_google_account (
+        id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+        account_sub TEXT NOT NULL CHECK (length(account_sub) > 0), email TEXT NOT NULL
+      )`,
     ],
   },
 ];

@@ -44,7 +44,7 @@ Connection, replacement, backup copies, account separation and disconnect are de
 
 ## 6. Local tables (SQLite)
 
-Tasks are stored in `sync_task_documents`, `sync_task_views`, `sync_task_uploads` and `sync_task_receipts`. The app's migration and the task store share these table definitions. `app_data` holds the active dataset and generation (1 for a new local database). Before the first release, development databases are reset rather than upgraded. `task_save_confirmations` records that a "task saved" notice was shown; it has nothing to do with uploads. Tables for sync progress and notes come later:
+Tasks are stored in `sync_task_documents`, `sync_task_views`, `sync_task_uploads` and `sync_task_receipts`. The app's migration and the task store share these table definitions. `app_data` holds the active dataset and generation (1 for a new local database). Before the first release, development databases are reset rather than upgraded. `task_save_confirmations` records that a "task saved" notice was shown; it has nothing to do with uploads. `connected_google_account` holds the one Google account remembered on this device (`sub` and email); access tokens are never stored. Tables for sync progress and notes come later:
 
 | Storage | Contents | Saved together with |
 |---|---|---|

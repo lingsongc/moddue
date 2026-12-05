@@ -12,6 +12,7 @@ const desktopQuery = '(min-width: 768px)';
 const addTaskHash = '#/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/pages/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const ComponentPreview = lazy(() => import('./features/home/components/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
+const MorePage = lazy(() => import('./features/account/pages/MorePage').then(module => ({ default: module.MorePage })));
 
 function readPage(): PageId | null {
   return pages.find(({ id }) => location.hash === `#/${id}`)?.id ?? null;
@@ -132,6 +133,9 @@ export default function App() {
         </div>
         {currentPage === 'home' && !addTaskPage && <Suspense fallback={<p role="status">Loading components…</p>}>
           <ComponentPreview />
+        </Suspense>}
+        {currentPage === 'more' && !addTaskPage && <Suspense fallback={<p role="status">Loading…</p>}>
+          <MorePage />
         </Suspense>}
         {(addingTask || (taskMounted && desktop)) && <Suspense fallback={<p role="status">Loading task form…</p>}>
           <AddTaskPage key={taskSession} formId={taskFormId} desktop={desktop} isOpen={addingTask}

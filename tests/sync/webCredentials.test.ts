@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { driveAppDataScope, GoogleSignInError } from '../../src/sync/google/credentials';
+import { createWebCredentials, helperChannelName, parseHelperMessage } from '../../src/sync/google/webCredentials';
+
+const scope = `openid email ${driveAppDataScope}`;
+const verified = (async () => new Response(JSON.stringify({ sub: 's1', email: 'a@x.com', email_verified: true }))) as typeof fetch;
+
+function opener() {
+  const opened: string[] = [];
+  return { opened, openWindow: (url: string) => { opened.push(url); } };
+}
+
+function post(url: string, message: unknown) {
+  const channel = new BroadcastChannel(helperChannelName(new URL(url).hash.slice(1)));
+  channel.postMessage(message);
+  channel.close();
+}
+
+async function failureReason(promise: Promise<unknown>) {
+  try {
+    await promise;
+  } catch (error) {
+    assert.ok(error instanceof GoogleSignInError);
+    return error.reason;
+  }
+  assert.fail('expected a sign-in failure');
+}
+
+test('parseHelperMessage treats a grant without the Drive scope as cancelled', () => {
+  assert.deepEqual(parseHelperMessage({ type: 'grant', accessToken: 't', expiresAt: 2_000, scope: 'openid email' }, 1_000), { type: 'error', reason: 'cancelled' });
+  assert.equal(parseHelperMessage({ type: 'grant', accessToken: 't', expiresAt: 2_000, scope }, 1_000)?.type, 'grant');
+});
+
+test('parseHelperMessage treats an expired grant as cancelled and ignores malformed messages', () => {
+  assert.deepEqual(parseHelperMessage({ type: 'grant', accessToken: 't', expiresAt: 1_000, scope }, 1_000), { type: 'error', reason: 'cancelled' });
+  assert.equal(parseHelperMessage({ type: 'grant', token: 't' }, 1_000), null);
+});
+
+test('signIn ends at once when the grant lacks Drive access', async () => {
+  const { opened, openWindow } = opener();
+  const signIn = createWebCredentials({ openWindow, send: verified, baseUrl: 'http://localhost/app/' }).signIn();
+  post(opened[0], { type: 'grant', accessToken: 'tok', expiresAt: Date.now() + 60_000, scope: 'openid email' });
+  assert.equal(await failureReason(signIn), 'cancelled');
+});
+
+test('signIn resolves with the account after a grant message', async () => {
+  const { opened, openWindow } = opener();
+  const signIn = createWebCredentials({ openWindow, send: verified, baseUrl: 'http://localhost/app/' }).signIn();
+  const expiresAt = Date.now() + 3_600_000;
+  post(opened[0], { type: 'grant', accessToken: 'tok', expiresAt, scope });
+  assert.deepEqual(await signIn, { accessToken: 'tok', expiresAt, account: { sub: 's1', email: 'a@x.com' } });
+});
+
+test('signIn ignores messages on another nonce and times out as cancelled', async () => {
+  const { openWindow } = opener();
+  const signIn = createWebCredentials({ openWindow, send: verified, baseUrl: 'http://localhost/app/', timeoutMs: 50 }).signIn();
+  post(`http://localhost/app/connect.html#${crypto.randomUUID()}`, { type: 'grant', accessToken: 'tok', expiresAt: Date.now() + 60_000, scope });
+  assert.equal(await failureReason(signIn), 'cancelled');
+});
+
+test("signIn rejects with the helper's error reason", async () => {
+  const { opened, openWindow } = opener();
+  const signIn = createWebCredentials({ openWindow, send: verified, baseUrl: 'http://localhost/app/' }).signIn();
+  post(opened[0], { type: 'error', reason: 'offline' });
+  assert.equal(await failureReason(signIn), 'offline');
+});
+
+test('the opened helper URL carries only the nonce', async () => {
+  const { opened, openWindow } = opener();
+  const signIn = createWebCredentials({ openWindow, send: verified, baseUrl: 'http://localhost/app/' }).signIn();
+  const url = new URL(opened[0]);
+  assert.equal(url.pathname, '/app/connect.html');
+  assert.equal(url.search, '');
+  assert.match(url.hash, /^#[0-9a-f-]{36}$/);
+  post(opened[0], { type: 'error', reason: 'cancelled' });
+  await failureReason(signIn);
+});

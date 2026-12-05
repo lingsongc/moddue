@@ -1,6 +1,6 @@
 import type { Database } from './sqlTypes';
 
-interface DatabaseConnection {
+export interface DatabaseConnection {
   run<T>(operation: (database: Database) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }

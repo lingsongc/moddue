@@ -1,6 +1,6 @@
 // Task repository over the local database: saves new tasks, counts live tasks and tracks which saves the user has seen confirmed.
 import { notifyChange, subscribeToChanges } from '../../../data/changeNotifications';
-import { createDatabaseConnection } from '../../../data/sqlite/databaseConnection';
+import { createDatabaseConnection, type DatabaseConnection } from '../../../data/sqlite/databaseConnection';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { createTaskDocumentStore, type TaskScope } from '../../../sync/taskDocumentStore';
 import type { TaskView } from '../../../sync/taskDocument';
@@ -10,6 +10,8 @@ import { newTaskSchema, type NewTask, type TaskRecord } from '../domain/task';
 export type { NewTask } from '../domain/task';
 interface TaskRepositoryOptions {
   openDatabase?: (name: string) => Promise<Database>;
+  // An existing connection to share, so one page never holds two connections to the same database.
+  connection?: DatabaseConnection;
 }
 interface TaskRepository {
   save(task: NewTask): Promise<TaskRecord>;
@@ -23,7 +25,8 @@ interface TaskRepository {
 const defaultDatabaseName = 'moddue';
 
 export function createTaskRepository(databaseName = defaultDatabaseName, options: TaskRepositoryOptions = {}): TaskRepository {
-  const connection = createDatabaseConnection(() => (options.openDatabase ?? openDefaultDatabase)(databaseName));
+  const connection = options.connection
+    ?? createDatabaseConnection(() => (options.openDatabase ?? openDefaultDatabase)(databaseName));
 
   return {
     save(task): Promise<TaskRecord> {

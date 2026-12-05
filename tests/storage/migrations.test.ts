@@ -13,6 +13,7 @@ test('migrations create the current tables and record the schema version', async
   assert.deepEqual(version, [{ user_version: 1 }]);
   assert.deepEqual(tables, [
     { name: 'app_data' },
+    { name: 'connected_google_account' },
     ...['drive_task_bindings', 'drive_task_inbox', 'drive_task_publications'].map(name => ({ name })),
     ...['sync_task_documents', 'sync_task_receipts', 'sync_task_uploads', 'sync_task_views', 'task_save_confirmations'].map(name => ({ name })),
   ]);
@@ -47,6 +48,7 @@ test('concurrent startup migrations recheck schema version under the write lock'
   assert.deepEqual(await db.query('PRAGMA user_version'), [{ user_version: 1 }]);
   assert.deepEqual(await db.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"), [
     { name: 'app_data' },
+    { name: 'connected_google_account' },
     ...['drive_task_bindings', 'drive_task_inbox', 'drive_task_publications'].map(name => ({ name })),
     ...['sync_task_documents', 'sync_task_receipts', 'sync_task_uploads', 'sync_task_views', 'task_save_confirmations'].map(name => ({ name })),
   ]);
