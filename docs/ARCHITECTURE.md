@@ -1,0 +1,122 @@
+# Moddue architecture
+
+How Moddue is built: its layers, what each owns, and how data moves between them. This is the starting point for technical work; it links to the detailed contracts rather than repeating them. Why each technology was chosen is in the [ADL](ADL.md). The diagram shows the planned design, including parts not built yet.
+
+## Where details live
+
+| Topic | Document |
+|---|---|
+| Record formats and data model rules | [Schemas](schemas/README.md) |
+| How records relate | [Class diagrams](diagrams/README.md) |
+| How synced data is identified, stored and sent | [Sync contracts](schemas/sync-contracts.md) |
+| How the manual Drive task sync works | [Manual transport contract](schemas/drive-task-transport.md) |
+| What happens on conflicts, deletion, restore and account changes | [CONFLICT.md](CONFLICT.md) |
+
+## Layered overview
+
+Arrows show calls/data exchange; dotted arrows show notifications or optional online paths. Each client device has its own local data. Browser and native database branches are alternatives for the platform running the app, not two databases required on each device.
+
+```mermaid
+flowchart TB
+    subgraph clientApp ["Moddue client"]
+        subgraph uiLayer ["1. UI layer"]
+            ui["React screens"]
+        end
+
+        subgraph logicLayer ["2. Application and domain logic"]
+            workflows["Feature workflows and domain rules"]
+            review["Parsing draft validation and user review"]
+            sync["Sync engine - Automerge, retries and recovery"]
+        end
+
+        subgraph accessLayer ["3. Local data access"]
+            repositories["Shared repositories and SQL queries"]
+            sqlWrapper["Thin SQL wrapper - connections and transactions"]
+            fileAdapter["Attachment storage adapter"]
+        end
+
+        subgraph storageLayer ["4. Platform adapters and local storage"]
+            browserDriver["Browser SQLite WebAssembly driver"]
+            nativeDriver["Native SQLite driver"]
+            browserDb[("SQLite in browser-managed storage")]
+            nativeDb[("SQLite in app-private storage")]
+            fileStore[("Attachment bytes and offline files")]
+        end
+
+        subgraph integrationLayer ["5. Online integration adapters"]
+            googleAdapter["Google OAuth and Drive transport"]
+            parsingAdapter["Parsing API client"]
+        end
+    end
+
+    subgraph googleCloud ["Google services"]
+        drive[("Drive - change batches, checkpoints and attachments")]
+    end
+
+    subgraph parsingBackend ["Protected parsing server"]
+        parsingServer["Request validation, service limits and protected Gemini key"]
+    end
+
+    subgraph aiProvider ["AI provider"]
+        gemini["Gemini image and document parsing"]
+    end
+
+    ui --> workflows
+    workflows <--> repositories
+    repositories --> sqlWrapper
+    ui -.->|"Subscribe to query changes after commit"| repositories
+    ui -.->|"Observe sync status and request retry"| sync
+    sqlWrapper --> browserDriver
+    sqlWrapper --> nativeDriver
+    browserDriver --> browserDb
+    nativeDriver --> nativeDb
+    workflows --> fileAdapter
+    fileAdapter --> fileStore
+
+    sync <--> repositories
+    sync -->|"Validate incoming changes"| workflows
+    sync <--> fileAdapter
+    sync -.-> googleAdapter
+    googleAdapter -.->|"Upload and download native changes and files"| drive
+
+    workflows --> review
+    review -.-> parsingAdapter
+    parsingAdapter -.->|"HTTPS request and draft response"| parsingServer
+    parsingServer -.->|"Server-side API call and result"| gemini
+    review -->|"User accepts validated draft"| workflows
+```
+
+## Boundaries
+
+- Separate feature UI, domain rules, local repositories, the sync protocol, provider integrations and platform adapters.
+- UI components never call Drive directly or own reconciliation rules.
+- Keep storage and network boundaries explicit, so persistence and sync can be tested without rendering React or calling real services.
+- Keep externally derived data and indexes distinct from canonical user records. A failed refresh must not erase user changes.
+- Shared product-neutral UI lives in `src/components`. Feature-owned components live in `src/features/<feature>/components` with colocated styles. Reuse across screens does not by itself move a component into shared UI.
+- Keep files focused, but do not create a module for every trivial helper.
+- Add only dependencies with a concrete role, reviewed for licence, cost and maintenance.
+
+## Responsibilities
+
+| Layer | Owns | Keeps outside this layer |
+|---|---|---|
+| UI | Rendering, input, accessibility, local interaction state and review decisions | SQL, Drive calls and reconciliation rules |
+| Application/domain logic | Use cases, validation, relationships, deadline rules and acceptance of parsing drafts | Driver-specific database APIs and provider credentials |
+| Repositories | Shared SQL, local read models, record mapping and atomic mutation/outbox operations | UI components and network requests inside save transactions |
+| Thin SQL wrapper | Parameterised execution, queries, connection lifecycle and scoped transactions; shared migration runner over drivers | A custom ORM, domain decisions and sync protocol |
+| Platform adapters | Browser WebAssembly/persistence or native SQLite connections; attachment byte storage | Duplicate feature implementations |
+| Sync engine | Durable outbox processing, native document merging, publication progress, deletion recovery and retry state | Blocking ordinary local saves on cloud success |
+| Online adapters | OAuth/token boundaries, Drive transport and parsing API requests | UI ownership and final decisions about accepted user data |
+| Parsing server | Validate/limit requests, hold the developer API key and call Gemini | Becoming the canonical workspace database or a required intermediary for Drive sync |
+
+After a save, repositories notify listeners on the page, and a BroadcastChannel tells other tabs to refresh. Messages carry only database and topic names, never record contents. The SQL wrapper runs one operation at a time per connection, so transactions never interleave. Screens read from the local database; there is no second in-memory copy of every record.
+
+Notes use Tiptap for editing and Yjs for merging text; SQLite only stores the Yjs updates. Attachment file contents are stored separately from records; exactly where is still open.
+
+## Main journeys
+
+1. **Local save:** UI → validation → repository → one SQL transaction → local SQLite. The transaction saves the record, its query row, the pending upload and the save receipt together. Success is reported, and screens refresh, only after it is saved. No network is involved.
+2. **Drive sync:** the sync engine reads pending uploads, uploads them to Drive as files that never change, downloads other devices' files, checks and merges them, and saves the result locally. It runs while the app is open, when it returns to the foreground, on reconnect and on manual retry. Without a connected Google account nothing is sent. The whole database is never uploaded.
+3. **Image parsing:** the user starts parsing → parsing client → protected server → Gemini → draft → checks and user review → the normal local save once accepted. A rejected or unconfirmed draft never becomes a record.
+
+Drive sync and parsing are independent: sync never goes through the parsing server, and local saves and reads work without either.

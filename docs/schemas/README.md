@@ -19,11 +19,57 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [AttachmentVersion](attachment-version.schema.json) | One immutable file version, including content reference, hash and size. |
 | [ContentLink](content-link.schema.json) | An additional connection between modules, tasks, notes or attachments. |
 | [Common](common.schema.json) | Reusable definitions for IDs, dates, times and timezones. |
-| [Sync contracts](sync-contracts.md) | Selected Automerge/SQLite/Drive boundaries, native history, persistence and transport validation. |
-| [Task snapshot](task-snapshot.schema.json) | Immutable v1 Drive envelope around a complete native task snapshot; cross-checks and harness caps are in the transport contract. |
-| [Manual Drive task transport](drive-task-transport.md) | Scoped publication, durable inbox/discovery, session fences and controlled harness. |
-| [Conflict and recovery contracts](../CONFLICT.md) | Authoritative merge, conflict, deletion/restoration, warning, retention and reconciliation rules; task lifecycle protocol. |
+| [Sync contracts](sync-contracts.md) | How synced data is identified, stored and sent. |
+| [Task snapshot](task-snapshot.schema.json) | Version 1 file format for one task uploaded to Drive. |
+| [Manual Drive task transport](drive-task-transport.md) | How the manual task sync uploads, finds and applies files. |
+| [Conflict and recovery contracts](../CONFLICT.md) | What happens on conflicts, deletion, restore, the bin and account changes. |
 
-Cross-record invariants and storage rules are in [ADL-014](../ADL.md#adl-014). Register schemas locally by `$id`; the identifiers are not download endpoints. Enable date/date-time format checking in the validator. Each JSON file retains its validation keywords and examples.
+Each JSON file retains its validation keywords and examples. The [diagrams](../diagrams/README.md) show the relationships.
 
-Native task history uses Automerge binary documents with the application fields and lifecycle property defined in [CONFLICT.md](../CONFLICT.md#4-task-lifecycle-protocol). No custom JSON task-operation format is used.
+Synced tasks are stored as Automerge documents holding the task fields plus the `trashed` flag described in [CONFLICT.md](../CONFLICT.md#4-task-lifecycle-protocol).
+
+## Data model rules
+
+### Representation
+
+- AppData has `schemaVersion: 1` and an `id`. Every child record carries `appDataId`, which refers to the enclosing AppData: the complete local/account dataset across all handbooks, not a handbook or Google account ID.
+- Optional values are explicit `null`, and empty lists are `[]`. Every AppData collection is required, including the single general notebook.
+- AppData holds flat typed collections. Module tasks and general-inbox tasks share `tasks`; module notebooks and the general notebook share `notebooks`. Relationships use IDs, never nested duplicates, and resolved query results are not stored.
+- AppData is a collection model. It is not a load/upload unit, not a Drive file layout, not a database index plan and not a complete backup. It excludes separately stored note bodies and file bytes, as well as sync and recovery history.
+- Schemas reject unknown properties and unknown versions. Keep unsupported incoming payloads separately and ask for a compatible app version; never strip fields and overwrite newer data.
+- Schema validation does not fill defaults, check references or persist anything. Those checks belong at explicit domain/storage boundaries.
+- Register schemas locally by `$id`; the `modulo.example` identifiers are not download endpoints. Enable `date`/`date-time` format checking in the validator.
+
+### Cross-record rules
+
+- Every child record has `appDataId === AppData.id`. Reject duplicate record IDs, even on non-identical objects. IDs are opaque, generated offline and globally unique; module codes and names are editable labels.
+- Each module belongs to one handbook through `handbookId`. What handbooks and modules mean to the user is in [PRODUCT.md](../PRODUCT.md#academic-structure).
+- Each handbook has one timetable. Each slot names its timetable through `timetableId`, and its module belongs to that timetable's handbook. The timetable stores no slot list, so slots added on different devices never overwrite each other.
+- `Task.moduleId: null` means intentionally unassigned (general inbox). A non-null ID that is temporarily unresolved during partial sync is a different state and must not be cleared.
+- Each module has one notebook. Each dataset has one general notebook (`moduleId: null`), which is outside handbook filtering. Folders and their notes belong to the same notebook; reject folder cycles. `Note.folderId: null` places a note at the notebook root. Each note owns one note document.
+- Each attachment has at least one local version, which may still be waiting to upload. Versions are immutable. Verify byte size and SHA-256 against the actual bytes. Re-importing an annotated PDF creates a new version.
+- Content links connect modules, tasks, notes and attachments through typed `{ type, id }` references. Their endpoints must exist (or stay visibly unresolved during partial sync). Reject self-links and duplicate directed pairs. Links confer no ownership and no cascading deletion.
+
+### Tasks and deadlines
+
+- Task status is `pending`, `ongoing` or `done`. Turning the Ongoing setting off never rewrites stored values.
+- The task type is stored in `Task.category` as one of `assignment`, `quiz`, `exam`, `tutorial`, `homework`, `admin` or `event`. The list can grow.
+- A deadline is one atomic value. An omitted input time resolves to `23:59` before storage, and stored times have minute precision. The deadline stores the originating IANA timezone, the entered local date/time and the UTC instant, which must agree. Resolve ambiguous or nonexistent local times explicitly. Changing the viewer's timezone never edits a stored deadline.
+
+### Timetable
+
+- Slots store local times for any of the seven weekdays. There are no weekday, time-of-day or institution-specific restrictions.
+- A class that crosses midnight is stored as two slots: one ending at the end of its start day, and one starting at 00:00 on the next day.
+- Week patterns are all, odd, even or an explicit list of positive teaching-week numbers. `weekPattern: null` means unknown and needs review; it never silently means all weeks. Validate week numbers against the academic calendar.
+- Missing source details (venue, class type, group) stay `null`; never fabricate them.
+- Validate real dates, timezones and ordered ranges.
+
+### Content references
+
+- `contentRef` on note documents and attachment versions identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
+- Automerge task documents use the task schema plus the `trashed` flag; they are separate from JSON exports. Note content, generation changes, backup packages, parsing drafts, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
+- An export/restore package needs referenced content and its own versioned manifest in addition to AppData.
+
+### Queries
+
+Shared queries assemble ID-linked records for screens, for example a task with its resolved module. Query results are never stored or synced. The selected handbook is a device preference.

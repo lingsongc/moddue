@@ -1,6 +1,6 @@
 # AppData overview
 
-Rules and the legend are in [ADL-014](../ADL.md#adl-014).
+Rules are in the [data model rules](../schemas/README.md#data-model-rules); the legend is in the [diagrams README](README.md#diagram-legend).
 
 ```mermaid
 classDiagram

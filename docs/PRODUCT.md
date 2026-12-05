@@ -2,10 +2,6 @@
 
 What Moddue does and how its workflows behave. Technical decisions are in the [ADL](ADL.md); visual and interaction specifications are in [DESIGN.md](DESIGN.md). Conflict, deletion and recovery rules are owned by [CONFLICT.md](CONFLICT.md).
 
-## Implementation status
-
-The current app has shared components, mobile/desktop navigation and General task capture saving through the Automerge task core to local SQLite. A committed save whose confirmation was interrupted is reported on startup. Unsent drafts are not restored. A separate controlled harness exercises task-only manual Drive transport; it is not the product's Google connection workflow. Home shows the component preview; Calendar, Notes and More apps are title placeholders. There is no task list, task editing/deletion, semester/module management, production account connection, automatic sync, timetable, notes editor or file workflow yet. The workflows below describe the intended product; they are not claims of completed acceptance. Local milestone and acceptance details are maintained in `docs/plan/`.
-
 ## Platforms and audience
 
 - Targets are the browser and an Android APK, sharing one codebase ([ADL-001](ADL.md#adl-001)).
@@ -23,10 +19,10 @@ The current app has shared components, mobile/desktop navigation and General tas
 
 - The whole app works locally without signing in. Connecting a Google account turns on Drive sync ([ADL-007](ADL.md#adl-007), [ADL-008](ADL.md#adl-008)).
 - Editing never waits for the network. Sync status and conflict warnings are shown unobtrusively.
-- Saved edits and pending sync work survive restart. Retrying a saved edit reuses that edit rather than creating another one. Automerge merges structured records using causal history, independently of device clocks, while SQLite stores local data and Google Drive transports changes ([ADL-009](ADL.md#adl-009)). Failed storage or invalid sync data must preserve existing work and provide an actionable error.
+- Saved edits and changes waiting to sync survive a restart. Retrying a save never creates a duplicate. Edits from different devices are merged by what each device had seen, not by device clocks ([ADL-009](ADL.md#adl-009)). If storage fails or sync data is invalid, existing work is kept and the user gets an error they can act on.
 - The connected account is remembered across restarts. The app opens without waiting for Google, and the user is asked to reconnect only when access cannot be renewed automatically.
 - Connection reconciliation, account switching, replacement and sign-out follow [connection and account safeguards](CONFLICT.md#8-connection-replacement-and-account-safeguards).
-- All merge, conflict resolution, deletion/restoration, outdated-form and recovery-bin behaviour follows [CONFLICT.md](CONFLICT.md). Recovery retention and cleanup are defined [there](CONFLICT.md#9-retention-and-cleanup-boundary).
+- Merging, conflicts, deleting and restoring, outdated forms, the recovery bin and how long recovery lasts all follow [CONFLICT.md](CONFLICT.md).
 
 ## Academic structure
 
@@ -41,7 +37,7 @@ The current app has shared components, mobile/desktop navigation and General tas
 - A task has a title, a module (or **General**, the inbox for unassigned tasks), a type, an optional deadline and a status. Capturing a task never requires setting up a module first.
 - Tasks can be created, edited, completed, reopened and deleted (recoverably). Opening a task shows its details with edit options.
 - Tasks sort by deadline or by module. There is no manual ordering.
-- **Types:** the master list is Assignment, Quiz, Exam, Tutorial, Homework, Admin and Event. Each education level offers a subset, and the list may grow. The Add task form currently shows the full list.
+- **Types:** the master list is Assignment, Quiz, Exam, Tutorial, Homework, Admin and Event. Each education level offers a subset, and the list may grow.
 - **Statuses:** Pending, Ongoing and Done (`pending`, `ongoing`, `done`). Ongoing can be turned off. While it is off, ongoing tasks appear under Pending and keep their stored status; turning it back on shows them under Ongoing again.
 - **Deadlines:** a task may have no deadline. If a time isn't given it defaults to 23:59. Deadlines are shown in the viewer's current timezone.
 
@@ -73,7 +69,7 @@ The current app has shared components, mobile/desktop navigation and General tas
 
 ## Timetable
 
-- Timetables come from image parsing, followed by review and correction, or from manual entry. Parsing needs internet access, and manual entry always remains available ([ADL-011](ADL.md#adl-011)).
+- Timetables come from image parsing, followed by review and correction, or from manual entry. Parsing needs internet access but not a Google account, and shows clear messages when it fails or runs out of quota. Manual entry always remains available ([ADL-011](ADL.md#adl-011)).
 - **Class types:** the starting list is Lab, Tutorial, Recitation, Lecture and Sectional. Each education level uses a subset.
 - Odd/even weeks, explicit week lists, weekends and late-night classes are supported. A class crossing midnight is split into two slots.
 - Never silently drop a class (including weekend classes) or invent missing details.
@@ -102,24 +98,23 @@ The current app has shared components, mobile/desktop navigation and General tas
 - **Mobile (below 768px):** a bottom bar with Home, Calendar, a centre Add task action, Notes and More. Choosing a destination while Add task is open discards the draft, like Cancel task.
 - **Desktop (768px and wider):** a sidebar with Add task followed by Home, Calendar, Notes and More apps. It can be expanded or compressed, and starts expanded.
 - **More apps:** lists every internal feature, whether or not it has a fixed navigation slot.
-- **Placeholder pages:** Calendar, Notes and More apps show only their titles until they are built.
-- **Web addresses:** the app is at `moddue.com/app/`, with pages at `#/home`, `#/calendar`, `#/notes` and `#/more`. An unknown page opens Home. `moddue.com` is for the landing page, with other public pages such as `moddue.com/login` beside the app ([ADL-001](ADL.md#adl-001)). The landing and login pages are not built yet.
-- **Layouts:** web and mobile page layouts differ substantially while sharing components and domain behaviour. A stretched phone layout is not the web design.
+- **Web addresses:** the app is at `moddue.com/app/`, with pages at `#/home`, `#/calendar`, `#/notes` and `#/more`. An unknown page opens Home ([ADL-001](ADL.md#adl-001)).
 - The app opens on Home.
 
 ## Home
 
-- Home is the landing page, navigation label and page title. It shows HomeWidgets: unboxed sections with a tool title, a button that opens that feature, and content.
+- Home is the landing page, navigation label and page title. It shows widgets, each with a tool title, a button that opens that feature, and content.
 - **Default widget order:** Study statistics, Timetable, Quick links, Tasks, Modules. Study statistics content is not yet specified and does not add a study-tracking feature.
 - Widgets and items will be reorderable. Quick links reach the same destinations as More apps.
-- Home is one of the last features to be built. Until then, the Home page shows the shared component preview.
 
 ## General usability
 
 - Light and dark themes, keyboard operation and screen-reader support.
 - Quick capture with sensible defaults; no mandatory setup for small tasks.
 - Skippable onboarding that can be revisited.
-- Recovery and proposed export scope follow [CONFLICT.md](CONFLICT.md). Provide storage usage and understandable error states.
+- A recovery bin keeps deleted and replaced items for 30 days ([CONFLICT.md section 6](CONFLICT.md#6-basic-recovery-bin)).
+- Portable backup and restore works without Google and is part of the first release ([CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards)).
+- Show storage usage and understandable error messages.
 
 ## Future features
 
@@ -129,19 +124,16 @@ The current app has shared components, mobile/desktop navigation and General tas
 - **Syllabus parsing:** extract assessment components and weights for review, with source references. Never rescale totals that don't add up to 100%. Scores are stored separately from weights, and manual entry stays available.
 - **GPA and study tracking:** explicit grading schemes (including S/U), never assuming NUS rules elsewhere. A study timer and history that survive backgrounding, and the optional study city with sync-safe rewards.
 - **In-app PDF annotation.**
-
 - **Semantic search:** covers the user's own authored notes across modules and semesters. Attached PDFs, OCR and generated answers are not assumed to be included. Keep stable note IDs and a clean text-extraction boundary, without adding a vector service early.
 - **Campus shuttle buses:** NUS is the first candidate provider. Confirm API access before promising live arrivals. Never present cached estimates as live, and never sync arrival data through personal Drive storage.
 
 ## Open questions
 
-- Whether Ongoing is a user setting, and whether it is on by default.
+- Whether Ongoing is a user setting, whether it is on by default, and whether it syncs or is per device.
 - Which subset of task and class types each education level uses.
 - Calendar day view presentation: a bottom drawer on phones and a dialog on web is preferred, pending review of the implementation.
-- Home header actions, spacing, layouts, resizing, layout sync and whether the widget order is final.
+- Home header actions, spacing, layouts, resizing, editing controls, whether layout syncs or is per device, and whether the widget order is final.
 - Swipe thresholds and feedback, taken from the chosen gesture implementation and tuned on device.
 - Task sort direction, tie-breaking and where undated tasks appear.
-- Whether the Ongoing setting syncs or is per device.
 - Supported file formats, maximum size, and in-app preview versus opening externally.
-- Home editing controls, and whether layout syncs or is per device.
 - Internship stages (fixed or custom), syllabus input formats, and recurrence patterns.

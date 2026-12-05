@@ -1,10 +1,14 @@
-# Architecture and class diagrams
+# Class diagrams
 
-- [Application architecture](architecture.md): selected layers, local SQLite boundaries, optional Drive sync and protected image/document parsing. Includes implementation status and open adapter choices.
+How Moddue's records relate. The app's layers are in [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 - [AppData overview](app-data.md)
 - [Academic structure and tasks](academic.md)
 - [Notes and attachments](notes.md)
 - [Records and shared queries](records-and-queries.md)
 
-The data model rules and diagram legend are in [ADL-014](../ADL.md#adl-014). Record fields are defined in the [schemas](../schemas/README.md).
+Record fields are defined in the [schemas](../schemas/README.md); the data model rules are in [its rules section](../schemas/README.md#data-model-rules).
+
+## Diagram legend
+
+Association diagrams show domain relationships, not object pointers. The record/query diagram shows storage IDs. Fields are partial. `0..1` is optional and `0..*` is any number. Composition means ownership, not immediate physical deletion of recovery data.

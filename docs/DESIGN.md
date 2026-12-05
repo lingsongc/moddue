@@ -1,12 +1,12 @@
 # Moddue Design
 
-Visual and interaction specifications. Product behaviour is in [PRODUCT.md](PRODUCT.md); technical decisions are in the [ADL](ADL.md). All values below are current defaults and may be tuned during implementation. Conflict/recovery behaviour is owned by [CONFLICT.md](CONFLICT.md); recovery-screen presentation remains to be designed.
+Visual and interaction specifications. Product behaviour is in [PRODUCT.md](PRODUCT.md); technical decisions are in the [ADL](ADL.md). All values below are current defaults and may be tuned during implementation.
 
 Shared components live in `src/components`. The browser entry point is `src/App.tsx`.
 
 ## Principles
 
-- **No nested cards.** Group content with spacing, headings and dividers. Home widgets and kanban columns are unboxed groups; only task cards are cards.
+- **No nested cards.** Group content with spacing, headings and dividers. Home widgets and kanban columns are unboxed groups with no card background, border or shadow; only task cards are cards.
 - **Separate web and mobile layouts.** Web and mobile have different page compositions built from the same components. A stretched phone layout is not the web design.
 - **Shared components are product-neutral.** Feature-specific designs belong to their feature.
 
@@ -17,8 +17,6 @@ Shared components live in `src/components`. The browser entry point is `src/App.
 - **Focus and borders:** keyboard focus is always visible. Focus indicators and component borders are 2px.
 - **Semantics:** controls have accessible labels and useful error announcements, and colour contrast is adequate. Decorative icons are hidden from assistive technology, and icon-only controls have an accessible name.
 - **Motion:** every animation is disabled under `prefers-reduced-motion: reduce`. State changes still apply immediately.
-- **Status:** offline, sync and conflict status is shown unobtrusively.
-- **Device testing:** check real narrow layouts, text scaling, on-screen keyboards and screen readers. Browser resizing does not replace Android or hybrid-input testing.
 - **Inputs by platform:** desktop supports full keyboard use and comfortable note writing. Mobile supports touch, on-screen keyboards, quick task capture and readable timetable/deadline views.
 - **Text scaling:** respect the browser's font-size preference; never fix the root at 16px.
 
@@ -286,10 +284,6 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - **Row states:** default rows are transparent. Hover and the current page use `--primary-container` with a `--primary-foreground` foreground.
 - **Tooltips:** compressed controls show tooltips on the right.
 
-## Home
-
-Home widgets are unboxed sections separated by spacing, with no card background, border or shadow. Until Home is built, the Home page shows the component preview (`src/features/home/components/ComponentPreview.tsx`). It lists each shared component with its measured dimensions.
-
 ## Open questions
 
 - Larger visual defaults for mobile, to be settled during device testing.
@@ -297,3 +291,4 @@ Home widgets are unboxed sections separated by spacing, with no card background,
 - Home widget header actions, spacing and content layouts.
 - Spinner placement beyond buttons.
 - Colours for task and class types.
+- Layouts for the bin, backup/restore and account screens. Their behaviour is in [CONFLICT.md](CONFLICT.md).

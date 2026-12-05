@@ -2,7 +2,7 @@
 
 Technical decisions for Moddue and the reasons behind them. Product behaviour is in [PRODUCT.md](PRODUCT.md); visual and interaction specifications are in [DESIGN.md](DESIGN.md). Record contracts are in [schemas](schemas/README.md) and [diagrams](diagrams/README.md).
 
-A selected technology is not necessarily installed yet. Installed today: the React UI shell and shared components, Capacitor for Android, SQLite storage with its tests, and the Google sign-in plugin. Not installed: Drive sync, the notes editor (Tiptap/Yjs) and the parsing service. The [architecture diagram](diagrams/architecture.md) shows how the layers fit together.
+A chosen technology may not be installed yet; check `package.json`. How the pieces fit together is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Index
 
@@ -17,11 +17,6 @@ A selected technology is not necessarily installed yet. Installed today: the Rea
 - [ADL-009: Sync and conflict rules](#adl-009)
 - [ADL-010: Tiptap, Markdown and Yjs for notes](#adl-010)
 - [ADL-011: Gemini for timetable parsing](#adl-011)
-- [ADL-012: Architecture boundaries](#adl-012)
-- [ADL-013: Code conventions](#adl-013)
-- [ADL-014: v1 data model and invariants](#adl-014)
-- [ADL-015: Testing](#adl-015)
-- [ADL-016: Security, privacy and cost](#adl-016)
 - [Open decisions](#open-decisions)
 
 <a id="adl-001"></a>
@@ -91,24 +86,11 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Consequences:**
 
-- OPFS persistence requires the web app to be served cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). The Vite dev and preview servers send these headers, and the web host must too.
+- OPFS storage only works when the web app is served with cross-origin isolation headers (listed in the README). The Vite servers send them; the web host must too.
 - If storage can't start, the app shows an error. It never falls back to in-memory storage, which would silently lose work.
 - The local database is the normal data source for screens. Do not keep a second mutable global copy of every record without a demonstrated need.
-- **Before the first public release**, the schema stays at version 1 and is edited in place. Reset local development databases after changing it; an old database at the same version is not upgraded. App integration requires a fresh database, with no backfill or automatic deletion of old task/pending rows. The local database is named `moddue`.
+- **Before the first public release**, the schema stays at version 1 and is edited in place. Reset local development databases after changing it; an old database at the same version is not upgraded or cleaned up. The local database is named `moddue`.
 - **From the first release on**, every schema change is a new numbered migration that preserves saved data and rolls back on failure. A database newer than the app supports is refused rather than overwritten.
-
-**Implementation:**
-
-- A thin wrapper (`src/data/sqlite`) runs parameterised queries and scoped transactions, and serialises connection use across awaits. No ORM.
-- `databaseConnection.ts` opens the database on first use and runs a repository's operations one at a time. It closes a connection that stops working, retries a failed close before anything else runs, and then reopens. Repositories own their SQL and validation, not the connection.
-- On web, a write transaction starts with `BEGIN IMMEDIATE` and retries while another tab holds the write lock. On Android, opening a connection reconciles the plugin's connection registry and rolls back any leftover transaction before running migrations.
-- Each local database has one `app_data` row holding the dataset ID and active generation. A fresh local-only database starts at generation 1, initialized with its dataset ID in the migration. Account connection and replacement remain separate work.
-- The task repository validates every record (including deadline consistency) before writing through the native Automerge store. A create uses stable request identity `create:<taskId>`; its canonical intent includes `createdAt` as request metadata outside the native task record. An identical retry returns the original durable receipt even after intervening changes; changed intent with the same request ID is rejected.
-- Task creation commits native state, its scoped SQL view, a pending upload snapshot/head token and the retry receipt atomically. Count reads live views in the active dataset/generation. There is no second writable task table or legacy pending-operation log. The repository also exposes subscription/close and recovery/confirmation of committed app saves; task list/edit/delete APIs remain outside this increment.
-- Startup checks for committed create receipts without a `task_save_confirmations` acknowledgement and shows a local-save recovery notice. Acknowledgement follows rendering and does not remove pending upload candidates. Unsent drafts are not persisted; a failed save retains the form while it remains open.
-- Browser and Capacitor bundles use Automerge's slim entrypoint with explicit initialization of a bundled WASM URL before constructing the store, following its [initialization API](https://automerge.org/docs/reference/library-initialization/). Concurrent initialization shares a promise; failure can retry through the save boundary. Node uses the default initialized entrypoint. No extra WASM plugin is installed.
-- After a commit, repositories notify subscribers, and a BroadcastChannel tells other tabs to refresh. Messages carry only database and topic names, never record contents.
-- A failed save never notifies, and listener errors never undo a committed write.
 
 <a id="adl-007"></a>
 
@@ -137,11 +119,12 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 **Rules:**
 
 - Data lives in the hidden app-data folder (`drive.appdata` scope), so the app never reads the user's other Drive files. Sign-in also requests `openid` and `email`.
-- Each Google account has one active cloud dataset. Recovery snapshots are backups, not parallel workspaces.
-- Data is split across multiple Drive files, not one all-data JSON file ([sync contracts](schemas/sync-contracts.md#9-drive-publication-outline)). Splitting files alone does not make concurrent writes safe; validate the sync protocol before expanding features.
-- Keep accounts, their credentials and their pending edits isolated. A failed or unauthorised request never means the cloud is empty.
+- Data is split across multiple Drive files, not one all-data JSON file ([sync contracts](schemas/sync-contracts.md#7-drive-publication-outline)). Splitting files alone does not make concurrent writes safe; validate the sync protocol before expanding features.
+- Account separation, replacement and disconnect follow [CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards).
 - Remember the connected account across restarts. The app opens the local workspace without waiting for Google and does not ask for sign-in on every launch. Expired access pauses sync, not local use: pending work is kept and access is renewed when online, and the user is asked to reconnect only when they must act.
 - Never blindly retry a create after a timeout, because the write may have committed. Operations are deduplicated by ID instead.
+
+**Interim sign-in:** until the production renewal method is chosen, the app signs in with Google's browser token flow on the web and the installed sign-in plugin on Android. Access tokens are short-lived and are not renewed unattended. The connected account and its dataset binding are remembered locally; when access expires, sync pauses and the app offers Reconnect while local use continues. Tokens stay in memory and are never logged or stored in URLs. Sign-in sits behind a credentials interface so the production method replaces only that implementation.
 
 **Feasibility:** a spike (kept locally in `spikes/drive/`) proved the basic transport: Google sign-in, app-data upload/download, listing and Changes discovery with pagination. On Android it also covered revoked access and isolation between two accounts. It does not prove the sync protocol itself.
 
@@ -151,16 +134,14 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Decision:**
 
-- **Merge engine:** use Automerge for structured records, starting with one document per task. Native changes, causal merging and conflict alternatives replace custom field registers, lifecycle graphs, sequence allocators and hybrid logical clocks. Use the core document API with our existing database wrapper; no paid SQLite adapter or additional repository framework is required for the first increment.
-- **Persistence and transport:** keep SQLite as the local database and Google Drive app-data as the optional transport. Persist native document state, derived SQL read models, pending publication and request receipts atomically. Never upload the whole SQLite database as routine sync.
-- **Conflict and recovery policy:** [CONFLICT.md](CONFLICT.md) owns the product rules and the small deletion-precedence projection over native history. Device wall time is display metadata, not merge order.
-- **Format compatibility:** preserve unknown/unsupported input without rewriting trusted data. Application schema versioning is separate from Automerge binary encoding. Specify supported versions and migration rules before release.
+- **Merging:** use Automerge for structured records, starting with one document per task. Automerge tracks the history of every change, merges edits from different devices and keeps conflicting values, so Moddue needs no merge logic, version counters or clocks of its own. Use its core API with the existing database wrapper; no paid adapter or extra framework.
+- **Storage and transport:** SQLite stays the local database and Drive's hidden app-data folder stays the optional transport. Save the Automerge document, its query row, the pending upload and the save receipt in one transaction. Never upload the whole database as routine sync.
+- **Conflict and recovery rules:** decided in [CONFLICT.md](CONFLICT.md), including the one small rule that makes deletion win. Device clock time is only shown to the user; it never decides which change wins.
+- **Versions:** keep data from unknown or unsupported versions instead of overwriting good data. The task record's version is separate from Automerge's file format. Decide supported versions and migration rules before release.
 
-**Why:** Automerge removes the most complex custom merge/history machinery while retaining the database and cloud provider. SQLite transactions and SQL queries remain useful; Drive still needs application-owned publication/discovery and account/replacement safeguards. A CRDT alone does not provide those boundaries.
+**Why:** Automerge replaces the hardest part, merging, with a tested library, while keeping SQLite and Drive. SQLite still gives transactions and queries. Drive still needs Moddue's own rules for uploading, finding new files and protecting accounts; a merge library doesn't provide those.
 
-**Protocol:** the controlled manual task transport exchanges immutable full native snapshots in a [versioned envelope](schemas/task-snapshot.schema.json). Persist pre-generated Drive file IDs and exact publication bytes before sending; verify remote bytes before atomically marking publication and acknowledging the matching pending token. Bootstrap listing is fenced by a starting Changes token, with durable inbox application/progress. The [manual transport contract](schemas/drive-task-transport.md) defines this bounded implementation and harness-only admission caps. General account initialization/replacement and release compatibility/resource limits remain open. Child records own membership (for example `Slot.timetableId`). Note bodies retain the separate Tiptap/Yjs decision in ADL-010.
-
-**Implementation:** `taskDocument.ts` owns native validation/merge/projection, `taskMutation.ts` authors changes from captured views, and `taskDocumentStore.ts` persists base64 native state, SQL query values, pending snapshots and exact-request receipts atomically. App creation/count and confirmation recovery use this store. `src/sync/drive` adds the bounded HTTP adapter, snapshot codec, durable scoped transport state and manual runner. Transaction-scoped remote application avoids upload echoes while retaining local pending edits. The controlled browser/Android harness and its test-only wiring stay locally in ignored `spikes/manual-drive/`; reusable automated regressions and fixtures remain in Git. App builds and tests do not depend on the harness. Ordinary app builds expose no Google connection or automatic sync. Fake-transport/SQLite checks and packaging do not establish live Google acceptance. See [sync contracts](schemas/sync-contracts.md) for the boundaries.
+**Drive sync:** each task is uploaded as a file that never changes afterwards, so devices can't overwrite each other's copies; new files are found through Drive's change list. Details are in the [sync contracts](schemas/sync-contracts.md) and the [manual transport contract](schemas/drive-task-transport.md). Child records name their parent (for example `Slot.timetableId`). Note text follows ADL-010.
 
 <a id="adl-010"></a>
 
@@ -181,7 +162,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 - Allow only formatting that survives the visual-to-Markdown round trip. Markdown follows CommonMark with GFM tables and task lists, plus `$…$`/`$$…$$` maths.
 - Conversion and recovery safeguards follow the [note recovery contract](CONFLICT.md#7-notes-and-binary-versions).
-- Note bodies are stored separately from note metadata ([ADL-014](#adl-014)). Pasted images become attachments referenced as `attachment:<id>`, never inline base64.
+- Note bodies are stored separately from note metadata ([data model rules](schemas/README.md#content-references)). Pasted images become attachments referenced as `attachment:<id>`, never inline base64.
 - Revision triggers and garbage-collection policy are owned by the [note recovery contract](CONFLICT.md#7-notes-and-binary-versions).
 
 **Implementation notes from the spike:**
@@ -208,122 +189,17 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Constraints:**
 
-- Parsing works without Google sign-in, but requires internet access.
-- Show actionable quota and error states. Manual entry always remains available.
 - Treat model output as untrusted. Validate it, and let the user review and correct it before saving.
 - Parsing results are review drafts, separate from canonical records. Accepting a draft has a stable import ID, so retries never duplicate modules, slots or tasks.
-
-<a id="adl-012"></a>
-
-## ADL-012: Architecture boundaries
-
-- Separate feature UI, domain rules, local repositories, the sync protocol, provider integrations and platform adapters.
-- UI components never call Drive directly or own reconciliation rules.
-- Keep storage and network boundaries explicit, so persistence and sync can be tested without rendering React or calling real services.
-- Keep externally derived data and indexes distinct from canonical user records. A failed refresh must not erase user changes.
-- Shared product-neutral UI lives in `src/components`. Feature-owned components live in `src/features/<feature>/components` with colocated styles. Reuse across screens does not by itself move a component into shared UI.
-- Keep files focused, but do not create a module for every trivial helper.
-- Add only dependencies with a concrete role, reviewed for licence, cost and maintenance.
-
-<a id="adl-013"></a>
-
-## ADL-013: Code conventions
-
-- In a module with one primary export, put imports, types and static configuration above it. Private helpers may follow it.
-- Keep state- or ref-dependent callbacks near their use.
-- Use explicit domain types at persistence, sync, import and integration boundaries. Validate untrusted runtime input instead of trusting a type annotation.
-- Comment only where intent, ownership, conflict handling, failure recovery, platform behaviour or a non-obvious choice needs explaining. Do not narrate ordinary code.
-- Preserve existing names and formatting. Avoid broad renames or reformatting without a reason.
-
-<a id="adl-014"></a>
-
-## ADL-014: v1 data model and invariants
-
-The [JSON schemas](schemas/README.md) define the v1 record contracts; the [diagrams](diagrams/README.md) show the relationships.
-
-### Representation
-
-- AppData has `schemaVersion: 1` and an `id`. Every child record carries `appDataId`, which refers to the enclosing AppData: the complete local/account dataset across all handbooks, not a handbook or Google account ID.
-- Optional values are explicit `null`, and empty lists are `[]`. Every AppData collection is required, including the single general notebook.
-- AppData holds flat typed collections. Module tasks and general-inbox tasks share `tasks`; module notebooks and the general notebook share `notebooks`. Relationships use IDs, never nested duplicates, and resolved query results are not stored.
-- AppData is a collection model. It is not a load/upload unit, not a Drive file layout, not a database index plan and not a complete backup. It excludes separately stored note bodies and file bytes, as well as sync and recovery history.
-- Schemas reject unknown properties and unknown versions. Keep unsupported incoming payloads separately and ask for a compatible app version; never strip fields and overwrite newer data.
-- Schema validation does not fill defaults, check references or persist anything. Those checks belong at explicit domain/storage boundaries.
-- Register schemas locally by `$id`; the `modulo.example` identifiers are not download endpoints. Enable `date`/`date-time` format checking in the validator.
-
-### Cross-record rules
-
-- Every child record has `appDataId === AppData.id`. Reject duplicate record IDs, even on non-identical objects. IDs are opaque, generated offline and globally unique; module codes and names are editable labels.
-- A handbook is one semester. Each module belongs to one handbook; retaking a course creates a new module record. Switching handbooks changes the view and keeps older notes.
-- Each handbook has one timetable. Each slot names its timetable through `timetableId`, and its module belongs to that timetable's handbook. The timetable stores no slot list, so slots added on different devices never overwrite each other.
-- `Task.moduleId: null` means intentionally unassigned (general inbox). A non-null ID that is temporarily unresolved during partial sync is a different state and must not be cleared.
-- Each module has one notebook. Each dataset has one general notebook (`moduleId: null`), which is outside handbook filtering. Folders and their notes belong to the same notebook; reject folder cycles. `Note.folderId: null` places a note at the notebook root. Each note owns one note document.
-- Each attachment has at least one local version, which may still be waiting to upload. Versions are immutable. Verify byte size and SHA-256 against the actual bytes. Re-importing an annotated PDF creates a new version.
-- Content links connect modules, tasks, notes and attachments through typed `{ type, id }` references. Their endpoints must exist (or stay visibly unresolved during partial sync). Reject self-links and duplicate directed pairs. Links confer no ownership and no cascading deletion.
-
-### Tasks and deadlines
-
-- Task status is `pending`, `ongoing` or `done`. Turning Ongoing off changes only how tasks are displayed; it never rewrites stored `ongoing` values.
-- The task type is stored in `Task.category` (shown as "Type" in the UI). The master list has the identifiers `assignment`, `quiz`, `exam`, `tutorial`, `homework`, `admin` and `event`. Each education level offers a subset ([PRODUCT.md](PRODUCT.md#tasks)). The list can grow.
-- A deadline is one atomic value. An omitted input time resolves to `23:59` before storage, and stored times have minute precision. The deadline stores the originating IANA timezone, the entered local date/time and the UTC instant, which must agree. Resolve ambiguous or nonexistent local times explicitly. Display uses the viewer's current timezone; changing it does not edit the deadline.
-
-### Timetable
-
-- Slots store local times for any of the seven weekdays. There are no weekday, time-of-day or institution-specific restrictions.
-- A class that crosses midnight is stored as two slots: one ending at the end of its start day, and one starting at 00:00 on the next day.
-- Week patterns are all, odd, even or an explicit list of positive teaching-week numbers. `weekPattern: null` means unknown and needs review; it never silently means all weeks. Validate week numbers against the academic calendar.
-- Breaks, reading/exam periods and single-day exceptions are academic-calendar rules that apply to every class. There are no per-class date cancellations or overrides.
-- Missing source details (venue, class type, group) stay `null`; never fabricate them.
-- Validate real dates, timezones and ordered ranges. Do not impose one institution's calendar rules globally.
-
-### Content references
-
-- `contentRef` on note documents and attachment versions identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
-- Native Automerge documents use the task record contract plus the lifecycle property in CONFLICT.md; native bytes are separate from JSON record exports. Transport envelopes, note content, reset generations and recovery manifests need explicit versioned contracts and validation before implementation. Parsing drafts, academic-calendar records and device caches also need contracts before those behaviours are implemented. The broader protocol is in [sync contracts](schemas/sync-contracts.md).
-- An export/restore package needs referenced content and its own versioned manifest in addition to AppData.
-
-### Queries
-
-Shared queries assemble ID-linked records for screens, for example a task with its resolved module. Query results are never stored or synced. The selected handbook is a device preference.
-
-### Diagram legend
-
-Association diagrams show domain relationships, not object pointers. The record/query diagram shows storage IDs. Fields are partial. `0..1` is optional and `0..*` is any number. Composition means ownership, not immediate physical deletion of recovery data.
-
-<a id="adl-015"></a>
-
-## ADL-015: Testing
-
-**Decision:** Domain and storage tests use Node's built-in test runner with `tsx` (`npm test`). Shared transaction and repository tests use real Node SQLite; native and worker driver tests mock only their platform boundary. `npm run typecheck` checks the tests too, because `tsx` doesn't check types.
-
-**Why:** Node's runner needs no extra framework. Running repositories against real SQLite catches transaction and migration bugs that mocks would hide.
-
-- Keep pure domain/sync tests separate from rendering, browser and native checks.
-- Real browser storage is checked with `tests/taskRepository.browser.html`, including two tabs.
-- Android storage is checked with an instrumentation test and `tests/androidSqliteLifecycle.mjs`, which covers an offline force-stop and reboot. Both save an undated task through the Add task form, then read the rows through the SQLite plugin.
-- Full-storage checks use a deterministic SQLite size limit rather than filling the disk.
-- Never use uninstall or clearing app data as an upgrade or retention test.
-- No rendering-test framework is selected; add one only for a concrete need.
-
-<a id="adl-016"></a>
-
-## ADL-016: Security, privacy and cost
-
-- Keep developer API keys and OAuth secrets out of distributed code, exports and logs. Use the platform's credential storage and the minimum necessary permissions.
-- Treat AI output, Markdown, imported documents and synced payloads as untrusted. Validate structures and render content safely.
-- Do not log note text, attachments or tokens in routine diagnostics.
-- A free library does not imply free hosting or public-scale operation. Check licences and paid-feature limits before adopting a dependency.
-- Destructive recovery operations must respect the [retention and cleanup boundary](CONFLICT.md#9-retention-and-cleanup-boundary).
 
 ## Open decisions
 
 - **Web hosting:** which provider. It must serve COOP/COEP headers for SQLite OPFS and work with the Google sign-in flow.
 - **Parsing server:** where it runs (serverless function or small server), and how anonymous requests are admitted and rate-limited.
-- **Production Google credentials:** persistent sign-in and automatic renewal on web and Android. The browser token model used in the spike can't renew unattended; a server-assisted authorization-code flow is one candidate.
-- **Sync validation:** reset/rebootstrap with generations, and simulated multi-device convergence and replacement before building features on sync.
-- **Recovery contracts:** expiry/pruning, container protocol and recovery-interface decisions are tracked in [CONFLICT.md](CONFLICT.md#11-open-decisions).
-- **Note storage:** Yjs persistence and transport over Drive, how raw Markdown source mode merges with Yjs, and note recovery history.
-- **Disconnect files and clearing:** see the open boundaries in [CONFLICT.md](CONFLICT.md#8-connection-replacement-and-account-safeguards).
-- **Export and restore:** package format, and attachment offline-content contracts.
-- **Query API:** task post-commit subscriptions and cross-tab refresh notifications are implemented. List/detail queries, resolved relationships and their screen-facing loading/error/refresh interface remain to be defined as features require them.
+- **Production Google credentials:** persistent sign-in and automatic renewal on web and Android, replacing the interim sign-in in ADL-008. The browser token model can't renew unattended; a server-assisted authorization-code flow is one candidate.
+- **Generations and rebuilding:** how a device rebuilds its data from scratch, and how datasets switch generation during replacement, tested with several simulated devices.
+- **Recovery storage:** how bin expiry and Empty bin are coordinated across devices, when sync history can be trimmed safely, and how bin copies are stored. The user-facing rules are decided in [CONFLICT.md](CONFLICT.md).
+- **Note storage:** how Yjs note data is stored and sent over Drive, how Markdown source mode merges with Yjs, and how note history is kept.
+- **Backup format:** the file format, version label and checks for portable backups, and how attached files are included. What a backup contains is decided in [CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards).
+- **Query API:** how screens ask for lists and details, including linked records and loading/error/refresh states. Change notifications are already built.
 - **End-of-day encoding:** how the first slot of a split overnight class encodes its end time. `localTime` currently stops at 23:59.

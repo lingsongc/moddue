@@ -1,172 +1,147 @@
-# Conflict, deletion and recovery contracts
+# Conflict, deletion and recovery rules
 
-This is the authoritative reference for conflict management, history-aware merge, deletion, restoration, the basic recovery bin and retention. Other documents link here rather than restating these rules. Automerge persistence, durable restart and publication mechanics remain in [sync contracts](schemas/sync-contracts.md); architecture choices and their reasons remain in the [ADL](ADL.md).
+This document is the single source for what happens when devices disagree: merging edits, conflicting values, deleting and restoring, the recovery bin, how long recovery lasts, and what happens when an account is connected, replaced or disconnected. Other documents link here instead of repeating these rules. How data is stored and sent is in the [sync contracts](schemas/sync-contracts.md); why the technologies were chosen is in the [ADL](ADL.md).
 
 ## Status and scope
 
-The product rules below are agreed unless explicitly marked provisional, proposed or open. Automerge is the selected merge engine for structured records, starting with tasks; SQLite remains the local database and Google Drive remains the optional sync transport. The task core in `src/sync` uses native Automerge documents and an explicitly initialized SQLite store; it is not called by app saves.
+Everything below is agreed unless it is marked as open or deferred.
 
-The policy applies across Moddue records, including handbooks, modules, notebooks, folders, tasks, notes and files. Entity-specific content handling follows section 7. Tasks are the first implementation/validation target, not the limit of the shared policy.
+The rules apply to every kind of Moddue record: handbooks, modules, notebooks, folders, tasks, notes and files. Tasks are built first. Notes and files have extra rules in section 7.
 
-Native task tests validate captured-view changes, merged bin values and deletion precedence. File-backed Node SQLite tests cover atomic persistence, durable retries, reopen/process interruption and concurrent processes through the existing SQL wrapper. These checks do not establish browser/Android durability, app integration, Drive sync or recovery UI. Container cascades, replacement, account workflows and note sync remain unimplemented.
+### Terms
+
+- **Automerge:** the library that merges edits from different devices. It records the history of every change, so it knows which edits were made after seeing others.
+- **Causal history:** that record of which change came after which. "Later" in this document means "made after seeing the earlier change", not "has a later clock time".
+- **Conflict:** two devices set the same field to different values without seeing each other's change. Automerge keeps both values; one is shown and the other stays available.
+- **Tombstone:** what remains of a deleted record: its ID, its history and its last values. It keeps the record recoverable and stops old devices bringing it back.
+- **Dataset:** one complete Moddue workspace (all handbooks, tasks, notes and files).
+- **Generation:** a number that goes up when a cloud dataset is wholly replaced. Data from an old generation is never merged into a new one automatically.
 
 ## Interaction principle
 
-Handle routine collisions automatically, preserve recoverable data and report problems when the user can usefully act. Same-field conflicts use a small item indicator; deletion collisions stay quiet. Failed saves and destructive workspace choices still need clear feedback. Recovery history is available on demand, without reporting every sync event.
+Deal with ordinary collisions automatically, keep anything that might be wanted later, and only interrupt the user when they can do something useful. A conflicting field shows a small indicator on the item. A collision between an edit and a deletion stays silent. Failed saves and risky workspace choices still get clear messages. Recovery history is there when the user looks for it; the app doesn't announce every sync event.
 
 ## 1. Identity and history-aware merge
 
-- Merge records by stable identity and causal history. A causally later change supersedes an unchanged ancestor; independent changes combine. Upload time, reconnect time and a larger wall-clock timestamp do not establish causality.
-- Missing data is not evidence of deletion. Only explicit deletion history establishes a deleted record. An unchanged stale copy accepts a known deletion without a false conflict.
-- Separately created records remain distinct even if their labels match. Suggested handbook/module matching requires confirmation; labels alone never establish a common ancestor.
-- Choosing merge never restores an explicitly deleted record. Concurrent edited work remains recoverable under the lifecycle rules below.
-- Record references and ownership follow [ADL-014](ADL.md#adl-014). Content links confer no ownership or cascading deletion. Conflicts involving ownership, folder cycles or missing references must not be repaired by silently deleting records or clearing IDs; their detailed reconciliation remains open.
+- Records are matched by their ID and merged using their change history. A change made after seeing an older value replaces it; changes made without seeing each other are combined. Upload time, reconnect time and clock time never decide which change is newer.
+- A missing record is not a deleted record. Only an explicit delete counts. An old, unchanged copy simply accepts a known deletion without reporting a conflict.
+- Records created separately stay separate, even if they have the same name. The app may suggest that two handbooks or modules match, but only merges them if the user confirms.
+- Merging never brings back a record that was explicitly deleted. Edits made at the same time stay recoverable under the rules below.
+- How records reference and own each other is in the [data model rules](schemas/README.md#data-model-rules). Content links don't own anything and never cause deletions. Problems such as broken ownership, folder loops or missing references are never fixed by silently deleting records or clearing IDs; exactly how they are reconciled is still open.
 
 ## 2. Structured field conflicts
 
-Use Automerge's native causal history, field assignments and conflict APIs. Do not maintain parallel field-version registers, application HLCs or custom winner ordering. Task fields are `title`, `moduleId`, `category`, `status` and `deadline`.
+Field merging uses Automerge's own history and conflict tracking. Moddue does not keep its own version counters, clocks or winner rules. Task fields are `title`, `moduleId`, `category`, `status` and `deadline`.
 
-- Capture the document version behind the edited view. Author changes from that context, then merge with the latest stored document. Background delivery must not make a save acknowledge competing values the user did not see.
-- Causally later assignments supersede known ancestors. Independent assignments to different fields combine. Reordered or repeated delivery does not revive superseded values.
-- Use Automerge's deterministic displayed value for concurrent assignments. It need not be the value with the latest wall-clock timestamp. Device clocks, upload time and reconnect time do not select winners.
-- Read native conflict alternatives. Equal semantic values do not show a conflict indicator; distinct alternatives remain available for inspection/recovery. Use the displayed value consistently in ordinary views, including calendar deadlines.
-- Show at most one small nonblocking indicator per live item with unresolved field conflicts. Opening it makes alternatives available on demand. No conflict popups, repeated alerts, per-field notifications, separate conflict inbox or forced resolution.
-- Treat a deadline as one indivisible assignment: instant, originating timezone and entered date/time are never selected independently. Replace the complete value instead of mutating its nested properties separately.
-- Resolving a field assigns a fresh value from the reviewed document context, including when keeping the displayed winner. It resolves the alternatives known in that context. Editing another field never resolves this field's conflict; an unseen concurrent assignment can introduce a later conflict.
-- Retain native causal history needed to prevent replay from reviving superseded values. An alternative no longer being active does not authorise history deletion; see section 9.
+- When a form opens, remember the exact version of the record it shows. Apply the user's change to that version, then merge it with the latest stored version. Changes that arrived in the background must not count as seen just because the user saved.
+- A change made after seeing a value replaces it. Changes to different fields are combined. Receiving changes twice or out of order never brings back a replaced value.
+- When two values conflict, show the one Automerge picks. Its choice is consistent on every device but is not based on clock time.
+- If both devices chose the same value, there is no conflict to show. Different values stay available to inspect and recover. Every normal view, including calendar deadlines, uses the displayed value.
+- A live item with unresolved conflicts shows one small indicator, however many fields conflict. Opening it shows the other values. No popups, repeated alerts, per-field notifications, conflict inbox or forced choice.
+- A deadline is one value: its instant, timezone and entered date/time are always written and chosen together, never separately.
+- Resolving a conflict writes a fresh value based on what the user reviewed, even if they keep the displayed one. It resolves only the values they saw. Editing a different field doesn't resolve it, and a change the user hasn't seen yet can create a new conflict later.
+- Keep the history needed to stop old values coming back. A value no longer being shown is not permission to delete history (see section 9).
 
 ## 3. Deletion and deliberate restoration
 
-- Deletion takes precedence over overlapping edits regardless of device clocks. Field edits do not change lifecycle state. Keep the record deleted and quietly merge valid edits into its retained field history.
-- Keep one deleted record in a basic recovery bin under its existing identity. Do not create separate edited recovery copies, edit-versus-delete warnings, review prompts or unread/dismissal state for this collision.
-- A restore only undoes deletions it explicitly acknowledges. An unseen independent deletion keeps the task deleted, even if a device previously showed a successful local restoration. Lifecycle state never uses a clock winner.
-- Restoration keeps the same record identity and brings back the merged record, including preserved edits and unresolved field conflicts. It does not reset fields to a frozen deletion-time snapshot or silently resolve alternatives.
-- A late offline edit joins the same field history before or after restoration. Field causality still applies: an already superseded value cannot replace its descendant merely by arriving late. A genuinely concurrent value can add a conflict.
-- Concurrent restorations of the same known deletions do not duplicate the record. A later deliberate deletion can delete the restored record again.
-- Retain a tombstone with identity, type, lifecycle history and merged field values/history to support the bin and prevent stale devices resurrecting the record. An absent normal-view record is not a physically erased record.
-- Recovery is managed by Moddue; hidden Drive app-data files and Drive trash are not the application recovery bin.
+- A deletion wins over edits made at the same time, whatever the device clocks say. Editing a field never undeletes a record. The record stays deleted and the edits are quietly kept in its history.
+- A deleted record has one entry in the recovery bin, with its existing ID. No separate copy for the edits, no edit-versus-delete warning, no review prompt and no unread state.
+- A restore only cancels the deletions it knew about. If another device deleted the task without this device knowing, the task stays deleted, even if this device briefly showed it restored. Clock time never decides.
+- Restoring keeps the same ID and brings back the merged record, including edits made while it was deleted and any unresolved conflicts. It doesn't roll fields back to how they were at deletion or quietly resolve conflicts.
+- An edit that arrives late joins the field history, before or after a restore. A value that was already replaced can't win just by arriving late; a genuinely simultaneous value can add a conflict.
+- Two devices restoring the same deletion produce one record, not two. Deleting it again later works normally.
+- Keep a tombstone for every deleted record so the bin works and old devices can't bring the record back. Not appearing in normal views doesn't mean the record has been erased.
+- Moddue manages its own recovery. Hidden Drive files and the Drive trash are not the app's recovery bin.
 
 ### Containers and shared files
 
-- Deleting a container moves the container and its owned contents, recursively, into the bin. Restoring the container brings back the contents moved there by that deletion, with their existing identities and retained merged data.
-- This applies to nested ownership, such as a folder's subfolders and notes, and a note's owned document. Use the domain's ownership relationships, not every reference or content link, to determine the cascade.
-- Restoration reverses the container's deletion of its contents; it does not revive items independently deleted before that action or override a separate deletion that remains active under the lifecycle rules.
-- A shared file stays available if it is still linked from an item outside the deleted container's contents. Deleting a container must not delete that file or its versions from the other linked items. Preserve the deleted container's file associations for restoration without duplicating the shared file.
-- Apply the same quiet bin behaviour to the container and affected contents: no separate edited recovery copies or cascade notification per child. Moving to the bin is recoverable deletion, not immediate physical removal of note bodies, file bytes or sync history.
-- Exact ownership mappings for ambiguous associations, concurrent moves/links and partial cross-record delivery require entity-specific protocol validation before implementation. The shared product rule above is agreed; this does not expand the first task-only increment.
+- Deleting a container (such as a folder) moves it and everything it owns, at every level, into the bin. Restoring it brings back what that deletion moved, with the same IDs and merged data.
+- Ownership follows the data model (a folder owns its subfolders and notes; a note owns its document). Content links and other references don't count.
+- Restoring a container only reverses its own deletion. Items deleted separately before it stay deleted, and so does anything another active deletion still covers.
+- A file shared with an item outside the deleted container stays available through that item. Deleting the container never removes the file or its versions from the other item. The container keeps its link to the file for restoring, without copying the file.
+- Deleting a container is as quiet as deleting one item: no separate copies and no notice for each child. Moving to the bin doesn't erase note text, file contents or sync history.
+- Exact ownership for unclear links, simultaneous moves and records that arrive in pieces needs testing for each record type before it is built. The rule above is agreed; tasks come first.
 
 ## 4. Task lifecycle protocol
 
-Use one Automerge document per task, scoped by dataset, generation and stable task identity. Its application data contains the existing task fields plus a boolean `trashed` lifecycle property. Record schema version 1 remains the pre-release application schema; Automerge's binary format is separate. Do not encode a second operation graph, lifecycle-base list, device sequence or application clock alongside the native history.
+Each task has a true/false `trashed` field alongside its other fields. How task documents are stored is in the [sync contracts](schemas/sync-contracts.md#2-documents-and-changes).
 
 ### Lifecycle projection
 
-- Creation sets `trashed` to false. Ordinary field edits never assign this property.
-- Delete assigns true from the reviewed live document context. Restore explicitly assigns false from the reviewed deleted context, even if Automerge's default displayed value is already false.
-- A task is deleted if any current native conflict alternative for `trashed` is true; otherwise use its single current boolean value. This small projection gives deletion precedence without a custom lifecycle graph or timestamp winner.
-- A restore supersedes the deletions it has observed. A concurrent unseen true assignment remains active and keeps the task deleted. Concurrent restores of the same deletions yield one live task; a later deletion can delete it again.
-- Delete and restore assign no task content fields. Project merged field values and alternatives from the same retained document whether live or deleted. A late valid edit is quietly preserved in the same bin entry, and restoration exposes those merged values.
+- A new task has `trashed` set to false. Ordinary edits never touch it.
+- Delete sets it to true, based on the version the user saw. Restore explicitly sets it to false, based on the deleted version the user saw, even if it already displays as false.
+- A task counts as deleted if any of its current conflicting `trashed` values is true. This one rule makes deletion win without timestamps or extra bookkeeping.
+- A restore cancels the deletions it saw. A deletion it didn't see stays and keeps the task deleted. Two restores of the same deletion give one live task, which can be deleted again later.
+- Delete and restore don't change any other field. A deleted task keeps its merged values and conflicts, a late edit updates the same bin entry, and restoring shows those merged values.
 
-### Authoring, validation and persistence boundary
+### Editing a deleted or live task
 
-- Apply the captured-view rule in section 2 to edit/delete/restore commands. Ordinary edits captured while live can merge after a remote deletion; an ordinary save against a locally known deletion follows section 5.
-- Automerge owns change identity, dependencies, duplicate application and causal merging. Moddue still validates document identity/scope, supported application versions, allowed fields and domain values, including conflicting alternatives. Nested deadline conflicts are rejected: supported writes assign a whole deadline, so nested alternatives must not hide invalid components. Invalid or unsupported input must not overwrite trusted state or expose an unvalidated restoration.
-- Keep independent creations distinct; never combine unrelated document roots merely because labels or claimed IDs match. Scope/root acceptance and malformed-input handling need executable tests at the persistence/transport boundary.
-- Persist native state, its SQL projection, pending upload work and durable request receipt atomically. Exact retries return the committed result rather than authoring another change after background edits. Detailed storage, actor handling and acknowledgement rules belong in [sync contracts](schemas/sync-contracts.md).
-- Restore-with-draft remains deferred. Restore from the bin and edit afterwards as separate actions.
+- Edit, delete and restore all follow the "remember the version the form showed" rule in section 2. An edit made while the task was live can still merge after another device deletes it. Saving against a deletion this device already knows about follows section 5.
+- Invalid or unsupported data never overwrites good data or restores a task by accident. How incoming data is checked is in the [sync contracts](schemas/sync-contracts.md#2-documents-and-changes).
 
 ## 5. Outdated edit screens
 
-- If the device knows the task is deleted at save time, explain that it was deleted and keep the draft available to copy. Ordinary Save must not restore the task or discard the draft. The user can restore through the bin, then edit normally; combined restore-with-draft is deferred.
-- If deletion has not reached the device, save locally as usual. When deletion arrives, quietly keep the task deleted and merge the edit into the retained task in the bin. Do not show a collision warning or create a separate recovery copy.
-- The save check and local mutation must be coordinated transactionally so a locally known deletion cannot slip between checking and saving. The form's captured Automerge context remains distinct from background state; do not silently rebase its save to acknowledge newly received history.
-- Loading, save failure and interrupted confirmation retain the draft. Detailed screen layout and restart persistence of an unsaved draft are not selected by this contract.
+- If the device already knows the task was deleted when the user saves, say it was deleted and keep the draft so it can be copied. Save doesn't restore the task or throw away the draft. The user can restore from the bin and then edit.
+- If the deletion hasn't reached the device yet, save as normal. When the deletion arrives, the task quietly stays deleted with the edit kept in its bin entry. No warning and no extra copy.
+- Checking for deletion and saving must happen in one transaction, so a deletion can't slip in between. The form's remembered version stays separate from changes that arrived in the background.
+- Loading, a failed save and an interrupted confirmation all keep the draft. Screen layout and keeping unsaved drafts across a restart aren't decided by this document.
 
 ## 6. Basic recovery bin
 
-- Show one bin entry per deleted record, using its existing identity and retained merged values. Duplicate deliveries and concurrent deletes do not create more entries.
-- Overlapping or late edits update that retained record quietly. There are no edit-versus-delete warnings, separate edited copies, recovery-review prompts or related unread/dismissal tracking.
-- If an unseen deletion hides a restored record again, it returns to the bin quietly. Restoration remains explicit and follows the lifecycle rule in section 3.
-- Opening the bin and choosing Restore brings back the merged record with its unresolved field conflicts. Restoration does not manufacture a new record or silently choose new field values.
-- If an open edit form tries to save a task already known to be deleted, explain that it was deleted and retain the draft under section 5. This direct response to a save is distinct from an unsolicited sync warning.
-- Structured-field conflicts on live tasks, sign-out warnings and unrelated error feedback retain their existing rules. Bin layout and controls remain to be designed; retention/cleanup follows section 9.
+- Deleted items and replaced copies go into the same bin and are removed automatically after 30 days (section 9). Replaced file versions and workspace copies kept before a merge or replacement use this bin too; restoring a workspace still goes through the merge/replace choices in section 8.
+- Each entry shows what it contains, whether it was deleted or replaced, when it expires, and Restore. Copies that exist only on this device are labelled. **Empty bin** is in the first release and asks for confirmation that those items can no longer be recovered. There is no per-item permanent delete in the first release.
+- One entry per deleted record, using its ID and merged values. Receiving the deletion twice or two devices deleting it still gives one entry.
+- Late or simultaneous edits update that entry quietly, with no warnings, extra copies, review prompts or unread markers.
+- If a deletion the device hadn't seen hides a restored record again, it quietly goes back to the bin. Restoring stays a deliberate action (section 3).
+- Restore brings back the merged record with its unresolved conflicts. It never creates a new record or picks field values silently.
+- Saving a form for a task the device knows is deleted gets the message and kept draft from section 5. That answer to a save is different from an unprompted sync warning.
+- Field conflicts on live tasks, sign-out warnings and other error messages follow their own rules. The bin's controls are decided; its desktop and narrow layouts still need designing. Expiry follows section 9.
 
 ## 7. Notes and binary versions
 
-- Merge authored note text through the selected per-document Yjs integration, never whole-document last-write-wins or an untested custom text merge. Note metadata follows structured-field rules; note lifecycle/update envelopes still require a separate contract.
-- Keep Yjs garbage collection on and save explicit full encoded revisions before a source-mode switch, before a restore and at most hourly while editing. Preserve supported visual/Markdown round trips; protect a prior revision and surface unsupported conversion instead of silently losing content.
-- Renaming notes or moving folders preserves stable note links and recoverable history, including through concurrent text editing.
-- Source mode must preserve edits merged from another device. Its merge algorithm and note-history recovery presentation remain open. The block-diff/word-replacement candidate in [ADL-010](ADL.md#adl-010) is not selected.
-- Preserve conflicting binary versions; PDF/image bytes do not use text merging. Replacing a file or explicitly re-importing an externally annotated PDF creates a new version and retains the earlier one for recovery.
-- Releasing downloaded cache bytes is different from deleting an attachment. Referenced bytes may be unavailable offline; recovery/export must not claim missing content is present. Formats, byte coverage and binary storage details remain open.
+- Note text merges through Yjs, one Yjs document per note. Never "last save wins" for the whole note, and no home-made text merging. Note details such as title and folder follow the field rules above; how note deletion and updates are sent still needs its own contract.
+- Leave Yjs garbage collection on. Save a full revision before switching to Markdown source mode, before a restore, and at most once an hour while editing. Keep supported visual/Markdown round trips lossless; if a conversion can't be done safely, keep the previous revision and tell the user instead of losing content.
+- Renaming notes or moving folders keeps note links and history working, even while someone else is typing.
+- Markdown source mode must keep edits merged in from other devices. How it merges, and how note history is shown, is still open. The block-diff approach in [ADL-010](ADL.md#adl-010) is a candidate, not a decision.
+- PDF and image files aren't text-merged; conflicting versions are both kept. Replacing a file, or re-importing a PDF annotated in another app, creates a new version and keeps the old one for recovery.
+- Freeing downloaded copies to save space is not deleting a file. A file may be unavailable offline; recovery and export must never claim missing contents are present. File formats and storage details are still open.
 
 ## 8. Connection, replacement and account safeguards
 
-- Connecting existing local data to existing cloud data offers three choices: **Merge and sync**, **Replace local with cloud and sync**, or **Replace cloud with local and sync**. Preview additions, matches, conflicts, meaningful counts and replacement scope before confirmation. Failed cloud retrieval is not an empty dataset. Cancel leaves local mode/data unchanged.
-- Keep pre-change recovery data for merge/replacement without creating another active cloud workspace. For **Replace local with cloud**, durably preserve the existing local workspace and pending work separately before activating the cloud workspace, retaining that local recovery copy for the provisional **30 days** under section 9. It is inactive recovery data and must not sync or overwrite the selected workspace automatically.
-- For **Replace cloud with local**, preserve the previous cloud workspace separately for the same provisional **30 days**. Recovery copies in either direction are inactive backups, not additional syncing workspaces.
-- If a required recovery copy cannot be saved, report the failure and leave the existing workspace intact instead of proceeding with replacement. Identify any missing attachment bytes; a recovery copy is not a claim of a complete portable backup. Package format, storage location and detailed recovery UI remain open.
-- Recovering a retained workspace reuses the existing previewed merge/replace choices. Do not introduce a separate automatic undo engine.
-- Keep the existing workspace active until the replacement is complete. An interrupted attempt can retry safely without duplicate imports or activating partial data; report a failure when user action is needed.
-- **Replace cloud with local** creates a new cloud dataset generation. **Replace local with cloud** adopts the selected cloud generation; it does not create another cloud replacement. Old-generation operations never automatically apply to a new generation. Replacing local supersedes its old outbox for publication while preserving pending work recoverably. Repeated confirmations/retries must not duplicate imports or activate a partial replacement.
-- A returning device preserves local data/pending work, pauses old-generation publication and shows the same previewed three choices. Cancel keeps local data and publication paused. A confirmed merge imports accepted data into the current generation under its validated reconciliation contract; it never blindly replays the old outbox or merges foreign-generation documents. Identity mapping and generation transition still need protocol validation.
-- Full replacement confirmation is tied to the reviewed cloud base. If another replacement changes that base before commit, stop, preserve local work and reopen the dialogue against the latest cloud data with fresh preview/confirmation. A read before an unconditional write does not establish race safety. An incomplete staged dataset must never become active.
-- Any eventual undo must preserve later edits rather than blindly reinstalling a snapshot. **Undo merge** remains proposed: preview reversal scoped to the merge operation group and show items that cannot safely reverse automatically. Portable export/restore is also proposed, including local-only backup and clean-device recovery with referenced binaries or a clear missing-file report. Neither proposal is a selected release requirement.
-- Keep each Google account's workspace, pending operations and provenance separate across account switching and disconnection. Never publish account A's work to account B implicitly.
-- Sign-out attempts a final two-way sync: upload pending work and durably apply current structured data/note content, preserving conflicts. Then disconnect Drive and continue using the retained workspace locally. Report only the confirmed sync boundary; other devices may edit afterwards.
-- If offline or final sync fails, offer retry/cancel or explicit disconnect using cached data, with a stale-data/unuploaded-work warning. Preserve unconfirmed work; uncertain publication is not success. Optional file downloads must distinguish locally available bytes from remote-only references.
-- Retain shared identity/history for reconnecting to the same account. Detailed replacement coordination, package/attachment coverage, disconnect download choices and destructive clearing controls remain open.
+- When a device with local data connects to an account that already has cloud data, offer three choices: **Merge and sync**, **Replace local with cloud and sync**, or **Replace cloud with local and sync**. Before confirming, show what will be added, matched, in conflict and replaced, with counts. Failing to load the cloud data never means the cloud is empty. Cancel leaves everything as it was.
+- Keep a copy of what existed before a merge or replacement, without creating a second active cloud workspace. For **Replace local with cloud**, save the local workspace and its unsent changes separately before switching, and keep that copy for **30 days** (section 9). It is an inactive backup: it never syncs and never overwrites the chosen workspace by itself.
+- For **Replace cloud with local**, keep the previous cloud workspace for the same **30 days**. Copies in either direction are inactive backups, not extra workspaces.
+- A replaced local workspace goes in that device's bin; a replaced cloud workspace goes in that Google account's bin on Drive. Device-only copies are labelled as such and aren't available on other devices.
+- If a required backup copy can't be saved, report it and stop, leaving the current workspace untouched. List any file contents that are missing; a backup copy doesn't claim to be a complete portable backup. Its format, where it is physically stored and the recovery screens still need designing.
+- Recovering a kept workspace uses the same previewed merge/replace choices. There is no separate automatic undo.
+- The current workspace stays active until a replacement is fully finished. An interrupted attempt can be retried without importing twice or switching to half-finished data; tell the user when they need to act.
+- **Replace cloud with local** starts a new cloud generation. **Replace local with cloud** joins the existing cloud generation and doesn't start another. Changes from an old generation are never applied to a new one automatically. Replacing local stops the old unsent changes from being uploaded, but keeps them recoverable. Repeated confirmations or retries never import twice or activate a partial replacement.
+- A device returning with data from an old generation keeps its local data and unsent changes, stops uploading them, and shows the same three previewed choices. Cancel keeps local data with uploading paused. A confirmed merge imports the accepted data into the current generation; it never blindly replays the old changes or merges documents from another generation. How IDs map across generations still needs to be worked out and tested.
+- A replacement is confirmed against the cloud data the user reviewed. If another device replaces it first, stop, keep local work and show the choices again with the latest cloud data. Reading and then writing is not enough to make this safe. Half-written data must never become active.
+- **A dedicated Undo merge is deferred beyond the first release.** Work from before a merge is recovered through the bin using the same merge/replace choices. If an undo is added later, it must keep later edits rather than reinstalling an old snapshot.
+- **Portable backup and restore is required for the first release**, including exporting without Google and importing on a new device without Google. A backup includes active content, unexpired bin contents, note content and any attached files that are on the device. Before exporting, offer to download missing files; the user can also export an incomplete backup that clearly lists what is missing. Never call an incomplete backup complete. Its format, version label and restore checks still need designing.
+- Restoring a backup into an existing workspace offers previewed **Merge** or **Replace**. Before replacing, save the current workspace to the bin with the same backup and failure rules. Importing a backup never connects or switches Google accounts by itself.
+- Each Google account's workspace, unsent changes and origin are kept separate when switching accounts or disconnecting. Account A's work is never uploaded to account B unless the user explicitly chooses.
+- Signing out first tries a final sync in both directions, keeping conflicts. Then it disconnects Drive and the user keeps working locally. Report only what was confirmed as synced; other devices may still change things afterwards.
+- If the user is offline or the final sync fails, offer retry, cancel, or disconnect anyway with a warning about stale data and unsent work. Unconfirmed work is kept; an upload that might have failed isn't treated as done. File downloads must distinguish files that are on the device from files that are only in the cloud.
+- Disconnecting keeps files already downloaded and offers to download the rest first. List files that still aren't on the device; if the user continues without them, warn that they won't be available offline. A failed or partial download is never reported as complete.
+- A separate **Remove local data from this device** action disconnects sync and deletes this device's workspace and downloads, without deleting the cloud copy or sending deletions to other devices. Its confirmation warns about unsent work that would be lost. It is separate from ordinary disconnect (which keeps local data) and from automatic bin expiry.
+- After an ordinary disconnect, keep IDs and history so reconnecting to the same account works. How replacement is coordinated and what backup packages contain still need designing. A cloud-wide wipe is deferred beyond the first release. Empty bin only removes bin contents, never the active workspace.
 
 ## 9. Retention and cleanup boundary
 
-Recovery provisionally lasts **30 days**, subject to review, for deleted items, alternatives, pre-change merge/replacement copies and note revisions. Expiry starting points, newly discovered old edits, storage limits and low-space behaviour remain open.
+Deleted items and replaced copies stay in the bin for **30 days** and are then removed automatically, unless the user confirms **Empty bin** sooner. This is decided. The same 30 days covers kept conflicting values, workspace copies from merges and replacements, and note revisions. Work that a device receives late gets its own 30 days from when it arrives, even if the edit or deletion is older. Receiving the same work again doesn't restart the clock.
 
-User-visible expiry is separate from safe sync-history retention. Preserve causal/deletion metadata needed to stop stale devices reviving deleted or superseded content. Validate checkpoints, rebootstrap and pruning before physical cleanup. Keep all history during protocol simulation; the provisional period never authorises tombstone removal. Define destructive clearing controls separately before implementing them.
+Low storage never shortens the 30 days. In the first release, free space by removing downloaded copies that can be fetched again, keeping anything unsent, pinned or needed for recovery. If that isn't enough, explain the storage problem and ask the user to free space. A replacement that needs a backup copy stops without changing anything if the copy can't be saved. Never report a save as successful if storage couldn't keep it.
 
-## 10. Lifecycle acceptance scenarios
+What the user sees expiring is separate from the sync history kept behind the scenes. Keep enough history (including tombstones) to stop old devices bringing back deleted, emptied or replaced content. Prove that checkpoints, rebuilding a device from scratch and trimming history are safe before deleting any history. Neither expiry nor Empty bin is permission to delete tombstones unsafely. Removing local data from a device follows section 8 and never deletes cloud data.
 
-These are acceptance expectations for the Automerge replacement, not reports of completed integration. Port the behavioural scenarios to native documents; custom-core test results do not establish Automerge acceptance. Keep domain simulation separate from UI, database and transport acceptance.
+## 10. Open decisions
 
-| Scenario | Expected result |
-|---|---|
-| Delete with an unchanged stale replica | Deleted; one bin entry and no collision warning |
-| Patch made before deletion, in either delivery order | Deleted; merged values retained quietly in the same bin entry |
-| Delete concurrent with same-field or different-field patches | Deleted; merged edits/conflicts retained in one bin entry, without warnings or separate copies |
-| Two independent deletes; restore acknowledges only one | Deleted regardless of clocks or delivery order |
-| Restore acknowledges the complete deleted frontier | Live with merged fields and unresolved conflicts |
-| Two concurrent restores of the same deletions | One live task with native restoration history retained |
-| Late patch before/after restore delivery | Same merged result; no superseded-value revival |
-| Known conflict resolved before delete/restore | Known alternatives stay resolved; unseen values may still conflict |
-| Fresh or unseen independent delete after restoration | Deleted again; one bin entry, without a collision warning |
-| Save from outdated form, deletion already local | Explain deletion; draft remains available to copy; restore from bin then edit normally |
-| Save from outdated form, deletion not yet local | Local save accepted; later deletion hides task with edit recoverable |
-| Duplicate operations or repeated bin discovery | Same merged task and one bin entry; no collision notification state |
-| Native changes arrive before their dependencies | No unvalidated resurrection; apply only when dependencies are complete |
-| Malformed bytes, wrong scope, invalid values or unrelated roots | Reject/preserve unsupported input without overwriting trusted state or falsely restoring |
-| Restart/failed commit/ambiguous acknowledgement | Committed native state/projection/upload work/receipt survive together; failed commits leave none; exact retry does not author another change |
+Still to design or test (the product rules above are decided):
 
-Container acceptance, before implementing cross-record deletion, must verify:
-
-- Deleting a container moves its recursively owned contents into the bin; restoring it recovers the same records and relationships without duplicates.
-- Items independently deleted remain deleted when the container is restored.
-- A file linked from both a deleted container's contents and a surviving item stays available through the surviving link; restoring the container reuses that file.
-- Cascade deletion retains recoverable content under the retention policy and produces no per-child collision warnings.
-
-Separate UI and replacement acceptance must verify:
-
-- Several conflicting fields on one live item produce one small indicator, with alternatives available on demand and no popup or forced resolution.
-- Cloud-over-local replacement preserves a separate local recovery copy and pending work under the provisional retention policy before switching; a backup failure leaves the original workspace active.
-- The inactive recovery copy never automatically republishes old local work or replaces the selected cloud workspace.
-
-Check every delivery permutation for bounded small histories and reproducible seeded schedules for larger histories. Compare native document heads, visibility, merged fields, conflict alternatives and bin state. Assert that deletion collisions create no warnings or separate recovery copies. Include skewed/backwards clocks and duplicate/reordered delivery. Passing simulation does not establish real tab locking, database durability, Drive behaviour, UI acceptance or safe pruning.
-
-## 11. Open decisions
-
-- Extend app-save persistence acceptance to physical Android devices, updates and the supported browser matrix. Task creation uses the native model on fresh development databases; reset those databases instead of backfilling old task/pending rows. Native merging does not replace domain validation or durable storage.
-- Restore-with-draft is deferred and does not block this increment. Revisit its interaction and operation grouping only if the feature is selected later.
-- Approve the basic bin's desktop/narrow interfaces and controls. No collision-warning or separate-copy workflow is required.
-- Set expiry/cleanup, storage pressure and safe stale-device rebootstrap rules before deleting any history.
-- Map the agreed container/shared-file policy to each entity's ownership rules and validate concurrent moves/links and cross-record delivery before extending the task-only implementation. Container deletion/restoration and preservation of files linked elsewhere are selected behaviour, not open product choices.
-- Validate replacement/reconciliation publication and identity mapping, export/recovery manifests, attachment coverage, disconnect files and destructive clearing separately. Separately retained workspaces in both replacement directions and reuse of merge/replace for recovery are selected; storage format/location and detailed recovery UI still need design.
-
-The task-core replacement follows the focused local implementation plan. This document does not authorise implementing later subsystems.
+- The bin's desktop and narrow layouts, using the controls in section 6.
+- How 30-day expiry is coordinated across devices, storage limits, and when trimming sync history becomes safe. Low storage never shortens the 30 days.
+- How the container and shared-file rules map onto each record type, including simultaneous moves and records that arrive in pieces.
+- How replacement, merging across generations, backup packages, missing files, disconnect downloads, device removal and Empty bin work in detail: formats, storage locations and screens.
+- Restoring with an unsaved draft is deferred and doesn't block current work.
