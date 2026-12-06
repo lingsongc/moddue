@@ -6,8 +6,9 @@ import { Icon } from '../../../components/Icon';
 import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import {
-  countLabel, formatMinutes, moduleColours, moduleLabel, weekdayLabel, type ModuleDraft, type SessionDraft,
+  formatMinutes, moduleColours, moduleLabel, weekdayLabel, type ModuleDraft, type SessionDraft,
 } from '../timetableDraft';
+import { countLabel } from '../../../text/countLabel';
 import { ManualClassFields } from './ManualClassFields';
 import styles from './ManualTimetableEditor.module.css';
 

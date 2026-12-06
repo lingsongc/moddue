@@ -124,8 +124,8 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ## Navigation
 
-- Each view has its own navigation and pages. The app view's bottom bar and More page together cover what the web view's sidebar holds.
-- **App view:** a bottom bar with Home, Calendar, a centre Add task action, Notes and More. Choosing a destination while Add task is open discards the draft, like Cancel task.
+- Each view has its own navigation and pages. The app view's navigation and More page together cover what the web view's sidebar holds.
+- **App view:** Home, Calendar, an Add task action, Notes and More, in a bottom bar, or in a navigation rail on the left edge of wide windows such as tablets in landscape ([layouts](DESIGN.md#app-view-widths)). Choosing a destination while Add task is open discards the draft, like Cancel task.
 - **Web view:** a sidebar with Add task followed by Home, Calendar, Notes, every other internal feature and Account. The sidebar can be expanded or compressed, and starts expanded. Narrow windows use the web view's own compact layout, never the app view's bottom bar or More.
 - **Account (web view):** the Google account connection and Sync now, at `/account`. In the app view these sections are in More.
 - **More apps (app view):** lists every internal feature, whether or not it has a fixed navigation slot, followed by the account and sync sections, at `/more`.
@@ -139,7 +139,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 - Home is the landing page, navigation label and page title. It shows widgets, each with a tool title, a button that opens that feature, and content.
 - **Default widget order:** Study statistics, Timetable, Quick links, Tasks, Modules. Study statistics content is not yet specified and does not add a study-tracking feature.
-- Widgets and the items inside them are reorderable. In the app view, widgets form one column and can be reordered. In the web view, widgets sit in a grid and can be reordered and resized; sizes snap to a set of grid sizes (for example 1×1, 2×1 or 2×2) rather than any size.
+- Widgets and the items inside them are reorderable. In the app view, widgets keep one order and can be reordered; narrow windows show them in one column and wider windows lay out the same order in two columns. In the web view, widgets sit in a grid and can be reordered and resized; sizes snap to a set of grid sizes (for example 1×1, 2×1 or 2×2) rather than any size.
 - Quick links reach the same destinations as More apps.
 
 ## General usability

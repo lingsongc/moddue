@@ -1,8 +1,8 @@
 .shell { display: flex; min-height: 100dvh; }
 .page {
   box-sizing: border-box;
-  width: min(100%, 456px);
-  margin: 40px auto 0;
+  width: 100%;
+  margin-top: 40px;
   padding: 0 24px calc(120px + env(safe-area-inset-bottom, 0px));
 }
 .header { display: flex; align-items: center; gap: 16px; margin-bottom: 32px; }

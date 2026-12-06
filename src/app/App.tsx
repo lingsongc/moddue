@@ -13,7 +13,7 @@ const addTaskPath = '/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
-const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
+const ManualTimetableEditor = lazy(() => import('../shared/features/timetable/components/ManualTimetableEditor').then(module => ({ default: module.ManualTimetableEditor })));
 const MorePage = lazy(() => import('./features/account/MorePage').then(module => ({ default: module.MorePage })));
 
 export default function App() {
@@ -106,7 +106,7 @@ export default function App() {
         </header>
         <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
         {!addingTask && currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
-          <ManualTimetablePage />
+          <ManualTimetableEditor />
         </Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
           <MorePage onOpenHandbook={() => navigate('handbook-setup')} onOpenManualTimetable={() => navigate('manual-timetable')} />

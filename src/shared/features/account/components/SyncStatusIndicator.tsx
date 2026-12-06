@@ -1,4 +1,4 @@
-// Sync status indicator: a cloud icon for local mode, syncing, synced or not synced, which opens More when pressed.
+// Sync status indicator: a cloud icon for local mode, syncing, synced or not synced; each view decides which page it opens.
 import { useSyncExternalStore } from 'react';
 import { Tooltip, TooltipTrigger } from 'react-aria-components';
 import { CloudAlert, CloudCheck, CloudOff, CloudSync } from '@keyline-icons/react';

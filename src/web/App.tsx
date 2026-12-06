@@ -14,7 +14,7 @@ const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').t
 const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
-const AccountPage = lazy(() => import('./features/account/AccountPage').then(module => ({ default: module.AccountPage })));
+const AccountSections = lazy(() => import('../shared/features/account/components/AccountSections').then(module => ({ default: module.AccountSections })));
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
@@ -95,7 +95,7 @@ export default function App() {
           <ComponentPreview />
         </Suspense>}
         {currentPage === 'account' && <Suspense fallback={<p role="status">Loading…</p>}>
-          <AccountPage />
+          <AccountSections />
         </Suspense>}
         {taskMounted && <Suspense fallback={<p role="status">Loading task form…</p>}>
           <AddTaskDialog key={taskSession} isOpen={addingTask}

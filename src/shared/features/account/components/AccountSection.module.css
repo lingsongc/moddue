@@ -1,3 +1,4 @@
+.sections { display: grid; gap: 32px; }
 .section { display: grid; gap: 12px; }
 .section h2 { margin: 0; font: var(--type-title); }
 .section h2:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }

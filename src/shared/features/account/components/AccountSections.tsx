@@ -3,7 +3,7 @@
 import { GoogleAccountSection } from './GoogleAccountSection';
 import { SyncNowSection } from './SyncNowSection';
 import { useAccountConnection } from '../useAccountConnection';
-import styles from './AccountSections.module.css';
+import styles from './AccountSection.module.css';
 
 export function AccountSections() {
   const { state } = useAccountConnection();

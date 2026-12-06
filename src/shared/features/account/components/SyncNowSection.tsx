@@ -1,7 +1,8 @@
-// Sync section on the More page: the Sync now button, the result of the last run, and the merge offer when this device and the account both have tasks.
+// Sync section on the web Account page and the app More page: the Sync now button, the result of the last run, and the merge offer when this device and the account both have tasks.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
+import { countLabel } from '../../../text/countLabel';
 import { syncNow } from '../syncNowStore';
 import styles from './AccountSection.module.css';
 
@@ -53,4 +54,4 @@ export function SyncNowSection({ canSync }: { canSync: boolean }) {
   );
 }
 
-const tasks = (count: number) => `${count} ${count === 1 ? 'task' : 'tasks'}`;
+const tasks = (count: number) => countLabel(count, 'task', 'tasks');

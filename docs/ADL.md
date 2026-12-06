@@ -219,7 +219,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 Pages, navigation shells and page-level layouts belong to one view and are never shared. `web` and `app` may import from `shared` but never from each other, and `shared` never imports either; an automated check enforces this. Each view has its own HTML entry and build output, `dist/web/` and `dist/app/`. The view is fixed by the build, not by window width: a narrow browser window uses the web view's own compact layout, never the app view.
 
-**Why:** the two views differ widely. The app has a bottom bar and a More page; the web has a sidebar with an Account page. Home is one reorderable column in the app and a resizable grid on the web. Keeping both in one page tree made pages exist in one layout but not the other, and needed width-based routing between them. Separate trees keep each view's pages and addresses self-contained, while data, validation and sync stay in one place.
+**Why:** the two views differ widely. The app has touch navigation (a bottom bar, or a rail in wide windows) and a More page; the web has a sidebar with an Account page. Home is one reorderable order in the app and a resizable grid on the web. Keeping both in one page tree made pages exist in one layout but not the other, and needed width-based routing between them. Separate trees keep each view's pages and addresses self-contained, while data, validation and sync stay in one place.
 
 **Consequences:** a feature used in both views has a page in each, and a page change applies to one view only. Shared code must not depend on which view renders it.
 

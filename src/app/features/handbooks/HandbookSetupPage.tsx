@@ -16,7 +16,7 @@ export function HandbookSetupPage({ onCancel, onEnterTimetableManually }: Handbo
   useEffect(() => title.current?.focus(), []);
 
   return (
-    <div className={styles.setup}>
+    <div>
       <header className={styles.topbar}>
         <h1 ref={title} tabIndex={-1}>Create Handbook</h1>
         <Button variant="text" icon={<Icon icon={X} />} onPress={onCancel}>Cancel</Button>

@@ -1,4 +1,4 @@
-// Google account section on the More page: connection status with Connect, Reconnect, and Disconnect after a final sync.
+// Google account section on the web Account page and the app More page: connection status with Connect, Reconnect, and Disconnect after a final sync.
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';

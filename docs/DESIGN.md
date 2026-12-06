@@ -26,9 +26,22 @@ Shared components live in `src/shared/components`. The view entry points are `sr
 |---|---|
 | Web compact layout | Below 768px window width, inside the web view |
 | Sidebar width | 240px expanded, 72px compressed |
-| App page | Up to 456px wide including 24px side padding; bottom padding clears the navigation bar. The page scrollbar is hidden so it never shifts the content or navigation; scrolling still works |
+| App page | The full window width with 24px side padding; content widths follow [App view widths](#app-view-widths). Bottom padding clears the bottom bar when it is shown. The page scrollbar is hidden so it never shifts the content or navigation; scrolling still works |
 | Web page | Fills the space beside the sidebar, 40px padding |
 | Paired form fields | Two columns, stacking at 420px or less |
+
+### App view widths
+
+The app view adapts to the window width, not to the kind of device, so tablets, open foldables and phones in landscape follow the same rules, and the layout changes when a foldable opens or the screen rotates.
+
+| Window width | Navigation | Content |
+|---|---|---|
+| Compact, below 600px | [Bottom bar](#bottom-navigation-app-view) | One column at the full width |
+| Medium, 600–839px | [Bottom bar](#bottom-navigation-app-view) | Forms in a centred column about 640px wide; lists and the timetable use the full width; Home widgets flow into two columns |
+| Expanded, 840px and wider | [Navigation rail](#navigation-rail-app-view) | As medium, and Notes and tasks can show the list beside the open item |
+
+- Content width is set per kind of content, not as one cap for the whole page. Forms such as Add task, Handbook setup and the account sections keep a readable width; lists, the timetable and Home use the space.
+- Home keeps one widget order at every width. Wider windows lay out that order in two columns, left to right and then down; this is not the web view's resizable grid.
 
 ## Colour
 
@@ -123,8 +136,8 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 | More apps | `grid-squares` | `public/icons/grid-squares.svg` | `public/icons/grid-squares-fill.svg` |
 
 - **Custom SVG colouring:** the custom SVGs are used as alpha masks, so their artwork follows `currentColor` in both themes and in every state. Their URLs respect Vite's base path. `strokeWidth` affects only Keyline icons.
-- **Sizes:** 16px by default, 20px in fields, the sidebar and icon tabs, and 24px in the bottom navigation.
-- **Filled variants:** the active sidebar and bottom navigation destinations and selected icon tabs use filled assets. Stroke icons are never filled synthetically, so the Account destination's Keyline `User` icon stays outlined when current.
+- **Sizes:** 16px by default, 20px in fields, the sidebar and icon tabs, and 24px in the app view's bottom navigation and navigation rail.
+- **Filled variants:** the active sidebar, bottom navigation and navigation rail destinations and selected icon tabs use filled assets. Stroke icons are never filled synthetically, so the Account destination's Keyline `User` icon stays outlined when current.
 
 ## Components
 
@@ -296,10 +309,22 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 
 ### Bottom navigation (app view)
 
-- **Bar:** a 64px bar plus the safe-area inset, with 24px top corners.
+Used in compact and medium windows.
+
+
+- **Bar:** a 64px bar plus the safe-area inset, with 24px top corners. It spans the window width, and the destinations share it in equal columns around the centre button.
 - **Add task button:** a 52px square with 19.5px corners, rotated 45° with an upright icon. Its left and right tips meet the top of the bar.
 - **Cutout:** the bar is cut out around the button with an 8px gap and 4px fillets where the cutout meets the bar's top edge.
 - **Destinations:** 24px icons with 12px labels, in `--text-secondary`. Hover, press and the current page use `--primary-foreground`. No destination is current while the Add task page is open. The centre button has no visible label: its accessible name is "Add task", or "Cancel task" (× icon) while the Add task page is open.
+
+### Navigation rail (app view)
+
+Replaces the bottom bar in expanded windows, 840px and wider.
+
+- **Placement:** a column about 80px wide on the left edge, with Add task at the top followed by Home, Calendar, Notes and More.
+- **Add task:** the same primary action as the bottom bar's centre button, and Cancel task (× icon) while the Add task page is open.
+- **Destinations:** 24px icons with short labels below them and touch targets of at least 48px, styled like the bottom bar's destinations.
+- **Not the sidebar:** the rail is built for touch. It has no collapse control, no tooltips and no extra destinations; features without a slot stay in More.
 
 ### Sidebar (web view)
 
@@ -320,6 +345,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 ## Open questions
 
 - Larger visual defaults for the app view, to be settled during device testing.
+- Two-pane Notes and tasks in expanded app windows: what shows before an item is chosen, what opens on the right, and what Back does. The exact width boundaries and form column width are confirmed on devices.
 - The web view's compact layout below 768px: how the sidebar, page padding and Home grid adapt without borrowing the app view's navigation.
 - Final presentation of the calendar day view ([PRODUCT.md](PRODUCT.md#open-questions)).
 - Home widget header actions, spacing and content layouts.

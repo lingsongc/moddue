@@ -15,7 +15,7 @@
 }
 
 .surface { position: absolute; inset: 0 0 auto; width: 100%; height: 64px; z-index: -1; fill: var(--surface); pointer-events: none; }
-.items { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; max-width: 480px; margin-inline: auto; }
+.items { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; }
 
 .destination {
   grid-row: 1;

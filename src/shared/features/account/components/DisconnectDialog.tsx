@@ -1,6 +1,7 @@
 // Dialog shown when the final sync before disconnecting didn't finish: try again (or reconnect), cancel, or disconnect anyway.
 import { Button } from '../../../components/Button/Button';
 import { Dialog } from '../../../components/Dialog/Dialog';
+import { countLabel } from '../../../text/countLabel';
 import type { FinalSyncResult } from '../finalSync';
 
 type DisconnectDialogProps = {
@@ -19,7 +20,7 @@ export function DisconnectDialog({ result, onRetry, onCancel, onDisconnect }: Di
         <Button onPress={onRetry}>{result?.reason === 'reconnect' ? 'Reconnect' : 'Try again'}</Button>
       </>}>
       {result && (result.pending > 0
-        ? <p>{result.pending} {result.pending === 1 ? 'task' : 'tasks'} on this device haven’t been synced to Google. They’ll stay on this device, but your other devices won’t get them.</p>
+        ? <p>{countLabel(result.pending, 'task', 'tasks')} on this device haven’t been synced to Google. They’ll stay on this device, but your other devices won’t get them.</p>
         : <p>The last sync didn’t finish, so this device may be missing changes from your other devices.</p>)}
     </Dialog>
   );

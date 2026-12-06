@@ -7,7 +7,8 @@ import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { educationLevels } from '../../handbooks/educationLevels';
-import { completeModuleDraft, countLabel, hasOverlaps, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { countLabel } from '../../../text/countLabel';
+import { completeModuleDraft, hasOverlaps, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { ModuleSection } from './ModuleSection';
 import styles from './ManualTimetableEditor.module.css';
 
