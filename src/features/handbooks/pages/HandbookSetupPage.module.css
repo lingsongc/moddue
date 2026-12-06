@@ -1,0 +1,58 @@
+.onboarding { max-width: 1280px; margin: auto; padding: 0; }
+.section-header p { color: var(--text-secondary); }
+.workspace { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 48px; align-items: start; }
+.intro { position: sticky; top: 32px; }
+.intro h1 { font: 700 2.65rem/1.1 var(--font-heading); letter-spacing: -.03em; margin: 0 0 20px; max-width: 270px; outline: none; }
+.steps { padding: 0; margin: 44px 0 56px; list-style: none; display: grid; gap: 20px; }
+.steps li { display: flex; align-items: center; gap: 14px; color: var(--text-secondary); font: var(--type-compact); }
+.intro .steps { gap: 24px; }
+.intro .steps li { position: relative; }
+.intro .steps li:not(:last-child)::after { content:''; position:absolute; top:36px; left:15px; width:2px; height:16px; background:var(--border); }
+.intro .steps li[data-done='true']::after { background:var(--primary); }
+.step-number { width: 32px; height: 32px; border-radius: 12px; display: grid; place-items: center; background: var(--surface); color: var(--text-secondary); font: var(--type-badge); }
+.steps [data-active='true'] { color: var(--primary-foreground); }
+.steps [data-active='true'] .step-number { background: var(--primary); color: var(--on-primary); }
+.steps [data-done='true'] .step-number { background: var(--primary-container); color: var(--primary-foreground); }
+.content { min-width: 0; max-width: 680px; }
+.steps.mobile-steps { display: none; }
+.section-header h2 { font: var(--type-page); margin: 0 0 8px; letter-spacing: -.02em; }
+.section-header p { font: var(--type-body); margin: 0; }
+.details-form, .periods-form { display: flex; flex-direction: column; gap: 28px; }
+.details-form .section-header { margin-bottom: 8px; }
+.field-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 16px; }
+.handbook-date-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 200px),1fr)); gap:24px 16px; }
+.name-section { padding-top: 28px; border-top: 1px solid var(--border); margin-top: 8px; }
+.actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 4px 4px; margin-top: 8px; }
+.details-form > .actions { justify-content: flex-end; }
+.range-section { display: grid; gap: 24px; border-bottom: 1px solid var(--border); padding: 4px 0 30px; }
+.range-section h3 { font: var(--type-heading); margin: 0; }
+.range-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.count { font: var(--type-support); color: var(--text-secondary); }
+.period-list { display: grid; }
+.period-row { padding: 22px 0 26px; border-bottom: 1px solid var(--border); }
+.period-row:first-child { padding-top: 4px; }
+.range-section:last-of-type, .period-row:last-child { border-bottom: 0; }
+.period-label { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; }
+.period-label h3 { font: var(--type-compact); margin: 0; }
+.period-index { font: var(--type-support); color: var(--text-placeholder); font-variant-numeric: tabular-nums; }
+.periods-form > .actions { position: sticky; bottom: 0; background: var(--background); padding-top: 16px; padding-bottom: 16px; margin-bottom: 0; }
+@media (max-width:767px) {
+  .onboarding { padding: 0; max-width:456px; }
+  .intro { display:none; }
+  .workspace { display:block; }
+  .steps.mobile-steps { display:flex; align-items:center; margin:0 0 28px; gap:0; }
+  .mobile-steps li { flex:1; gap:0; }
+  .mobile-steps li:last-child { flex:0; }
+  .mobile-steps .step-label { display:none; }
+  .mobile-steps .step-number { flex:none; }
+  .mobile-steps li:not(:last-child)::after { content:''; flex:1; height:2px; margin:0 12px; background:var(--border); }
+  .mobile-steps li[data-done='true']::after { background:var(--primary); }
+  .details-form, .periods-form { gap:26px; }
+  .section-header h2 { font:var(--type-page); }
+  .actions { gap:8px; }
+  .periods-form > .actions { position: static; }
+}
+@media (max-width:420px) { .field-pair { grid-template-columns:minmax(0,1fr); gap:22px; } }
+
+.section-header h2:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+@media (min-width: 768px) and (max-width: 1100px) { .workspace { grid-template-columns: 170px minmax(0, 1fr); gap: 28px; } }

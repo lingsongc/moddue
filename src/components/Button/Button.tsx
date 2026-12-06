@@ -57,7 +57,8 @@ export function Button({
 
   return (
     <AriaButton {...props} isPending={isPending} ref={ref} className={`${styles.button} ${className}`} style={variables}
-      data-variant={variant} data-icon-only={iconOnly || undefined} data-has-icon={hasSlots || undefined} data-text-align={textAlign}
+      data-variant={variant} data-icon-only={iconOnly || undefined} data-has-icon={hasSlots || undefined}
+      data-icon-position={iconPosition} data-text-align={textAlign}
       data-touch-target={expandTouchTarget || undefined}>
       {iconOnly ? <span className={styles.icon} aria-hidden="true">
         {isPending ? spinner : icon ?? children}

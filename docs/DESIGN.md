@@ -135,7 +135,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 | Property | Default |
 |---|---|
 | Height / icon-only side | 40px |
-| Horizontal padding | 20px for text-only; icon-bearing buttons match the vertical icon inset (8px at the default size); 0 for icon-only |
+| Horizontal padding | 20px for text-only; icon-bearing buttons use the vertical icon inset on the icon edge (8px by default) and double that on the text edge (16px); 0 for icon-only |
 | Vertical padding | 8px plus 2px border per side |
 | Corners | Height × 3/8 (15px) for every variant |
 | Label | Google Sans 600, 14 / 20px |
@@ -149,7 +149,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 | Shadow / press | No shadow; scales to 0.97 when pressed |
 
 - **Colour:** fills use `--primary`, and text/tonal/outline foregrounds use `--primary-foreground`. A custom `color` sets both for that button, and `onColor` sets the label colour on filled buttons. Light custom fills may need a dark `onColor` for contrast.
-- **Layout:** icons stay at the left or right content edge inside the button padding. At the default 40px height, a 20px icon has 8px padding plus the 2px border on each outer side, matching the navigation buttons; custom heights or icon sizes keep equal vertical and horizontal icon insets. Text fills the space between the icon slots and supports left, centre (default) or right alignment independently of the icon position. Buttons fit their content by default and reserve space only for the icon that is present, with no balancing slot on the opposite side. An explicit width lets the text fill the remaining space. When space is tight, the label truncates with an ellipsis. The full label stays the accessible name.
+- **Layout:** icons stay at the left or right content edge inside the button padding. At the default 40px height, a 20px icon has 8px padding plus the 2px border on each outer side, matching the navigation buttons; custom heights or icon sizes keep equal vertical and horizontal icon insets. The opposite, text-only edge has twice the icon-edge padding, mirrored for a right-side icon. Text fills the space between the icon slots and supports left, centre (default) or right alignment independently of the icon position. Buttons fit their content by default and reserve space only for the icon that is present, with no balancing slot on the opposite side. An explicit width lets the text fill the remaining space. When space is tight, the label truncates with an ellipsis. The full label stays the accessible name.
 - **API:** `variant`, `color`, `onColor`, `height`, `width`, `padding` (horizontal), `fontSize`, `iconSize`, `iconPosition`, `iconOnly`, `textAlign` (`left`, `center` or `right`) and `expandTouchTarget`. Numbers are pixels; strings are CSS lengths. Icon-only buttons need `aria-label` or `aria-labelledby`.
 - **Icon-only appearance:** `iconOnly` uses the shared square icon-button layout with any variant, such as a transparent `text` button. It is enabled by default for the `icon` variant; an accessible name is required.
 - **Pending state:** a spinner replaces the icon slot, and the label and width are preserved.

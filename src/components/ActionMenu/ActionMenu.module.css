@@ -1,5 +1,4 @@
 .trigger { margin: 4px; }
-.triggerIcon { display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
 .popover {
   box-sizing: border-box;
   max-width: min(320px, calc(100vw - 32px));

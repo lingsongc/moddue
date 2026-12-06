@@ -46,6 +46,8 @@
 .button[data-variant='text'] { background: transparent; color: var(--button-foreground); }
 .button[data-variant='outline'] { background: transparent; color: var(--button-foreground); border-color: var(--button-foreground); }
 .button[data-has-icon='true'] { --button-padding: var(--button-icon-padding); }
+.button[data-has-icon='true'][data-icon-position='left']:not([data-icon-only='true']) { padding-inline-end: calc(2 * var(--button-padding)); }
+.button[data-has-icon='true'][data-icon-position='right']:not([data-icon-only='true']) { padding-inline-start: calc(2 * var(--button-padding)); }
 .button[data-icon-only='true'] {
   inline-size: var(--button-height);
   block-size: var(--button-height);
