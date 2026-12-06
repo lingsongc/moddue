@@ -15,7 +15,8 @@ export interface AccountConnection {
   connect(): Promise<void>;
   disconnect(): Promise<void>;
   grant(): GoogleGrant | null;
-  reportRejected(): Promise<void>;
+  // Google refused this access token; a newer grant than the one refused is kept.
+  reportRejected(accessToken: string): Promise<void>;
   renewIfNeeded(): Promise<void>;
 }
 
@@ -34,6 +35,7 @@ const messages = {
   offline: "You're offline. Connect to the internet and try again.",
   cancelled: "Google sign-in was cancelled or access wasn't allowed. Nothing on this device changed.",
   failed: "Couldn't connect to Google. Try again.",
+  blocked: "Your browser blocked Google's sign-in window. Allow pop-ups for Moddue, then try again.",
   differentAccount: "That's a different Google account from the one connected here. Disconnect first to switch accounts.",
   disconnectFailed: "Couldn't disconnect. Try again.",
   loadFailed: "Couldn't check the Google account saved on this device. Try reopening the app.",
@@ -50,7 +52,7 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
   let renewTimer: ReturnType<typeof setTimeout> | undefined;
   let pending: Promise<void> | null = null;
   let renewing: Promise<boolean> | null = null;
-  // Bumped by disconnect, so a sign-in that finishes afterwards cannot bring the account back.
+  // Bumped at the start of a disconnect, so a sign-in or renewal still in flight is never accepted or saved.
   let epoch = 0;
 
   function setState(next: AccountState) {
@@ -133,9 +135,10 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
     try {
       saved = (!known || known.sub === grant.account.sub) && await store.save(grant.account);
     } catch {
-      setState(withError(messages.failed));
+      if (started === epoch) setState(withError(messages.failed));
       return;
     }
+    if (started !== epoch) return;
     if (!saved) {
       await credentials.signOut().catch(() => {});
       // Another tab may have connected an account since this page loaded; show the one actually stored.
@@ -174,13 +177,14 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
     },
 
     async disconnect() {
+      epoch += 1;
       try {
         await store.clear();
       } catch {
-        setState(withError(messages.disconnectFailed));
+        setState(state.status === 'connected' || state.status === 'reconnect'
+          ? { ...state, error: messages.disconnectFailed } : withError(messages.disconnectFailed));
         return;
       }
-      epoch += 1;
       dropGrant();
       await credentials.signOut().catch(() => {});
       setState({ status: 'disconnected' });
@@ -191,9 +195,9 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
       return current;
     },
 
-    async reportRejected() {
+    async reportRejected(accessToken) {
       const rejected = current;
-      if (!rejected) return;
+      if (!rejected || rejected.accessToken !== accessToken) return;
       dropGrant();
       setState({ status: 'reconnect', account: rejected.account });
       await credentials.rejectGrant(rejected).catch(() => {});

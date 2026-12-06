@@ -25,7 +25,7 @@ export function ConnectHelperPage({ nonce }: { nonce: string }) {
     const cancel = () => send({ type: 'error', reason: 'cancelled' });
     window.addEventListener('pagehide', cancel);
     return () => window.removeEventListener('pagehide', cancel);
-  });
+  }, [nonce, validSession]);
 
   useEffect(() => {
     if (!validSession) return;

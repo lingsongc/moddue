@@ -1,3 +1,4 @@
+// One lazily opened database whose operations run one at a time; databaseThrough gives long jobs a view that releases the connection between calls.
 import type { Database } from './sqlTypes';
 
 export interface DatabaseConnection {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDeadline, DeadlineTimeError, isConsistentDeadline } from '../../src/features/tasks/domain/task';
+import * as v from 'valibot';
+import { createDeadline, DeadlineTimeError, newTaskSchema } from '../../src/features/tasks/domain/task';
 
 test('a deadline converts the entered local time to the matching UTC instant', () => {
   assert.deepEqual(createDeadline('2026-11-17', '23:59', 'Asia/Singapore'), {
@@ -35,11 +36,11 @@ test('invalid dates, times and timezones are rejected', () => {
   assert.throws(() => createDeadline('2026-02-03', '12:00', 'Mars/Olympus'), /timezone/);
 });
 
-test('consistency check accepts only an instant that matches its local date, time and zone', () => {
+test('a new task is accepted only with a deadline whose instant matches its local date, time and zone', () => {
   const deadline = createDeadline('2026-11-17', '09:00', 'Asia/Singapore');
-  assert.equal(isConsistentDeadline(deadline), true);
-  assert.equal(isConsistentDeadline({ ...deadline, instant: '2026-11-17T09:00:00Z' }), false);
-  assert.equal(isConsistentDeadline({ ...deadline, originalTimezone: 'Europe/London' }), false);
-  assert.equal(isConsistentDeadline({ ...deadline, extra: true }), false);
-  assert.equal(isConsistentDeadline(null), false);
+  const accepts = (value: unknown) => v.is(newTaskSchema, { id: 't1', title: 'Essay', moduleId: null, category: 'assignment', status: 'pending', deadline: value });
+  assert.equal(accepts(deadline), true);
+  assert.equal(accepts({ ...deadline, instant: '2026-11-17T09:00:00Z' }), false);
+  assert.equal(accepts({ ...deadline, originalTimezone: 'Europe/London' }), false);
+  assert.equal(accepts({ ...deadline, extra: true }), false);
 });

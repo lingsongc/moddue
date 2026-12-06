@@ -12,16 +12,18 @@ import { openTestDatabase } from '../helpers/sqliteDriver';
 const grant: GoogleGrant = { accessToken: 'tok', expiresAt: Date.now() + 3_600_000, account: { sub: 'account-a', email: 'a@x.com' } };
 const draft = (id: string) => ({ id, title: id, moduleId: null, category: 'assignment', status: 'pending' as const, deadline: null });
 
-async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null } = {}) {
+async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null; renews?: boolean } = {}) {
   const database = openTestDatabase(':memory:');
   await migrateDatabase(database);
   const connection = createDatabaseConnection(async () => database);
   const repository = createTaskRepository('sync-now', { connection });
-  const calls = { opened: 0, rejected: 0, commits: 0 };
+  const calls = { opened: 0, rejected: [] as string[], commits: 0 };
   const account = {
-    // Like the real connection, a rejected grant is gone until the user reconnects.
-    grant: () => (calls.rejected ? null : options.grant === undefined ? grant : options.grant),
-    reportRejected: async () => { calls.rejected++; },
+    // Like the real connection, a rejected grant is gone until the user reconnects, unless silent renewal replaces it.
+    grant: () => calls.rejected.length
+      ? (options.renews ? { ...grant, accessToken: 'renewed' } : null)
+      : options.grant === undefined ? grant : options.grant,
+    reportRejected: async (token: string) => { calls.rejected.push(token); },
   };
   const sync = createSyncNow({
     account, connection, countTasks: () => repository.count(),
@@ -68,7 +70,7 @@ test('a 401 mid-sync reports the rejected grant and keeps pending work', async (
   await a.repository.save(draft('one'));
   await a.sync.sync();
   assert.deepEqual(a.sync.getState(), { status: 'error', message: 'Google access ended. Reconnect to sync.' });
-  assert.equal(a.calls.rejected, 1);
+  assert.deepEqual(a.calls.rejected, ['tok']);
   assert.equal(await a.pending(), 1);
 });
 
@@ -92,13 +94,13 @@ test('two quick syncs run once', async () => {
 });
 
 // Device A owns the account's cloud data with two tasks; device B has two tasks of its own.
-async function offerSetup() {
+async function offerSetup(bOptions: { renews?: boolean } = {}) {
   const cloud = new FakeDrive();
   const a = await device(cloud);
   await a.repository.save(draft('a1'));
   await a.repository.save(draft('a2'));
   await a.sync.sync();
-  const b = await device(cloud);
+  const b = await device(cloud, bOptions);
   await b.repository.save(draft('b1'));
   await b.repository.save(draft('b2'));
   return { cloud, a, b };
@@ -145,6 +147,41 @@ test('merging against a claim that changed shows the offer again', async () => {
   await b.sync.merge('stale-claim');
   assert.equal(b.sync.getState().status, 'merge-offer');
   assert.equal(await b.repository.count(), 2);
+});
+
+test('a merge interrupted by a 401 that renewal fixes is retried as a merge', async () => {
+  const { cloud, b } = await offerSetup({ renews: true });
+  await b.sync.sync();
+  const offer = b.sync.getState();
+  const listClaims = cloud.listClaims.bind(cloud);
+  let rejectOnce = true;
+  cloud.listClaims = async () => {
+    if (rejectOnce) { rejectOnce = false; throw new DriveTransportError(401); }
+    return listClaims();
+  };
+  await b.sync.merge(offer.status === 'merge-offer' ? offer.claimId : '');
+  assert.deepEqual(b.calls.rejected, ['tok']);
+  assert.equal(b.sync.getState().status, 'done');
+  assert.equal(await b.repository.count(), 4);
+});
+
+test("a reset during a run discards that run's result", async () => {
+  const { b } = await offerSetup();
+  const running = b.sync.sync();
+  b.sync.reset();
+  await running;
+  assert.deepEqual(b.sync.getState(), { status: 'idle' });
+});
+
+test('Sync now pressed while a reset run finishes gets a run of its own', async () => {
+  const a = await device(new FakeDrive());
+  await a.repository.save(draft('one'));
+  const discarded = a.sync.sync();
+  a.sync.reset();
+  const requested = a.sync.sync();
+  await Promise.all([discarded, requested]);
+  assert.equal(a.calls.opened, 2);
+  assert.partialDeepStrictEqual(a.sync.getState(), { status: 'done' });
 });
 
 test('cancel pauses until Sync now is pressed again', async () => {

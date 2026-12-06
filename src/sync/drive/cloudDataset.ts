@@ -1,6 +1,8 @@
-// Decides which cloud dataset this device syncs with: claim an empty account, join one when this device is empty, or stop.
+// Decides which cloud dataset this device syncs with (claim an empty account, join one when this device is empty, or stop),
+// and owns the account-binding helpers the merge reuses.
 import type { Database, SqlExecutor } from '../../data/sqlite/sqlTypes';
-import { DriveTransportError, type ClaimFile, type DatasetClaimTransport, type DriveScope } from './driveTransport';
+import { readLocalScope, type TaskScope } from '../taskDocumentStore';
+import { mayHaveCommitted, type ClaimFile, type DatasetClaimTransport, type DriveScope } from './driveTransport';
 
 export type CloudDatasetResult =
   | { status: 'ready'; scope: DriveScope }
@@ -14,11 +16,8 @@ export async function resolveCloudDataset(database: Database, transport: Dataset
   const ready = (binding: { appDataId: string; generation: number }): CloudDatasetResult =>
     ({ status: 'ready', scope: { accountSub, appDataId: binding.appDataId, generation: binding.generation } });
 
-  // Account A's workspace is never claimed in, or uploaded to, account B.
-  const local = await readWorkspace(database);
-  const [owner] = await database.query('SELECT account_sub FROM drive_task_bindings WHERE app_data_id = ? AND generation = ? AND account_sub <> ?',
-    [local.appDataId, local.generation, accountSub]);
-  if (owner) return { status: 'blocked', reason: 'other-account' };
+  const local = await readLocalScope(database);
+  if (await linkedToOtherAccount(database, local, accountSub)) return { status: 'blocked', reason: 'other-account' };
 
   let binding = await readBinding(database, accountSub);
   if (binding?.status === 'bound') {
@@ -41,8 +40,7 @@ export async function resolveCloudDataset(database: Database, transport: Dataset
     await transport.createClaim(binding.claimFileId, { appDataId: binding.appDataId, generation: binding.generation });
   } catch (error) {
     // The claim may have been stored despite the error; the listing below decides.
-    const ambiguous = error instanceof DriveTransportError && (error.status === 0 || error.status === 409 || error.status >= 500);
-    if (!ambiguous) throw error;
+    if (!mayHaveCommitted(error)) throw error;
   }
   const [winner] = await transport.listClaims();
   if (winner?.id === binding.claimFileId) {
@@ -57,31 +55,36 @@ export async function resolveCloudDataset(database: Database, transport: Dataset
 // Joins the winning dataset when it is this workspace, or when this device has no tasks to lose.
 async function adopt(database: Database, accountSub: string, winner: ClaimFile): Promise<CloudDatasetResult> {
   return database.transaction(async tx => {
-    const local = await readWorkspace(tx);
+    const local = await readLocalScope(tx);
     if (local.appDataId !== winner.appDataId || local.generation !== winner.generation) {
       if (await countLiveLocalTasks(tx) !== 0) return { status: 'blocked', reason: 'local-data', winner } as const;
       await tx.execute('UPDATE app_data SET id = ?, generation = ?', [winner.appDataId, winner.generation]);
     }
-    await tx.execute(`INSERT INTO cloud_datasets VALUES (?, ?, ?, ?, 'bound')
-      ON CONFLICT(account_sub) DO UPDATE SET app_data_id = excluded.app_data_id, generation = excluded.generation,
-        claim_file_id = excluded.claim_file_id, status = 'bound'`,
-    [accountSub, winner.appDataId, winner.generation, winner.id]);
+    await bindDataset(tx, accountSub, winner);
     return { status: 'ready', scope: { accountSub, appDataId: winner.appDataId, generation: winner.generation } } as const;
   });
 }
 
+// Account A's workspace is never claimed in, or uploaded to, account B.
+export async function linkedToOtherAccount(executor: SqlExecutor, workspace: TaskScope, accountSub: string): Promise<boolean> {
+  const rows = await executor.query('SELECT account_sub FROM drive_task_bindings WHERE app_data_id = ? AND generation = ? AND account_sub <> ?',
+    [workspace.appDataId, workspace.generation, accountSub]);
+  return rows.length > 0;
+}
+
+export async function bindDataset(tx: SqlExecutor, accountSub: string, claim: ClaimFile): Promise<void> {
+  await tx.execute(`INSERT INTO cloud_datasets VALUES (?, ?, ?, ?, 'bound')
+    ON CONFLICT(account_sub) DO UPDATE SET app_data_id = excluded.app_data_id, generation = excluded.generation,
+      claim_file_id = excluded.claim_file_id, status = 'bound'`,
+  [accountSub, claim.appDataId, claim.generation, claim.id]);
+}
+
 // Live tasks in the current local dataset; rows left in an earlier dataset after a merge don't count.
-export async function countLiveLocalTasks(executor: SqlExecutor): Promise<number> {
-  const local = await readWorkspace(executor);
+async function countLiveLocalTasks(executor: SqlExecutor): Promise<number> {
+  const local = await readLocalScope(executor);
   const [{ n }] = await executor.query('SELECT COUNT(*) AS n FROM sync_task_views WHERE app_data_id = ? AND generation = ? AND deleted = 0',
     [local.appDataId, local.generation]);
   return Number(n);
-}
-
-async function readWorkspace(executor: SqlExecutor): Promise<{ appDataId: string; generation: number }> {
-  const rows = await executor.query('SELECT id, generation FROM app_data');
-  if (rows.length !== 1 || typeof rows[0].id !== 'string' || !Number.isSafeInteger(rows[0].generation)) throw new Error('Local dataset scope is missing or invalid');
-  return { appDataId: rows[0].id, generation: Number(rows[0].generation) };
 }
 
 async function readBinding(executor: SqlExecutor, accountSub: string): Promise<Binding | null> {

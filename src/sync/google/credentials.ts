@@ -7,7 +7,7 @@ export const googleScopes = ['openid', 'email', driveAppDataScope] as const;
 
 export type GoogleAccount = { sub: string; email: string };
 export type GoogleGrant = { accessToken: string; expiresAt: number; account: GoogleAccount };
-export type SignInFailure = 'cancelled' | 'offline' | 'failed';
+export type SignInFailure = 'cancelled' | 'offline' | 'failed' | 'blocked';
 
 export class GoogleSignInError extends Error {
   constructor(readonly reason: SignInFailure) {

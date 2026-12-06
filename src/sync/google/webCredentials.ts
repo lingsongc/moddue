@@ -7,7 +7,8 @@ export type HelperMessage =
   | { type: 'error'; reason: SignInFailure };
 
 interface WebCredentialsOptions {
-  openWindow?: (url: string) => void;
+  // Returns null when the browser blocked the window.
+  openWindow?: (url: string) => unknown;
   send?: typeof fetch;
   baseUrl?: string;
   timeoutMs?: number;
@@ -40,7 +41,7 @@ export function sendHelperMessage(nonce: string, message: HelperMessage): void {
 }
 
 export function createWebCredentials(options: WebCredentialsOptions = {}): GoogleCredentials {
-  const openWindow = options.openWindow ?? ((url: string) => { window.open(url, '_blank', 'popup,width=500,height=640'); });
+  const openWindow = options.openWindow ?? ((url: string) => window.open(url, '_blank', 'popup,width=500,height=640'));
   const timeoutMs = options.timeoutMs ?? 5 * 60_000;
 
   return {
@@ -50,7 +51,10 @@ export function createWebCredentials(options: WebCredentialsOptions = {}): Googl
       const helper = new URL('/connect.html', options.baseUrl ?? location.origin);
       helper.hash = nonce;
       // Opened before any await, so the browser still treats it as part of the user's click.
-      openWindow(helper.href);
+      if (openWindow(helper.href) === null) {
+        channel.close();
+        return Promise.reject(new GoogleSignInError('blocked'));
+      }
       return new Promise((resolve, reject) => {
         let settled = false;
         const finish = () => { settled = true; clearTimeout(timer); channel.close(); };

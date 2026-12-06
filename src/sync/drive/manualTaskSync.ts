@@ -3,7 +3,7 @@ import type { Database } from '../../data/sqlite/sqlTypes';
 import { canonicalJson } from '../encoding';
 import type { TaskDocumentStore } from '../taskDocumentStore';
 import {
-  DriveContentError, DriveTransportError, ResponseLimitError, transportMarker,
+  DriveContentError, DriveTransportError, mayHaveCommitted, ResponseLimitError, transportMarker,
   type DriveFile, type DriveScope, type DriveTransport,
 } from './driveTransport';
 import { decodeTaskSnapshot, encodeTaskSnapshot, SnapshotError, type SnapshotLimits, type ValidatedTaskSnapshot } from './taskSnapshot';
@@ -60,9 +60,7 @@ export async function createManualTaskSync(options: {
       try {
         await transport.create(publication.fileId, scope, publication.body, publication.taskId);
       } catch (error) {
-        // A timeout, conflict or server error may hide a committed create, so the read-back below decides.
-        const ambiguous = error instanceof DriveTransportError && (error.status === 0 || error.status === 409 || error.status >= 500);
-        if (!ambiguous) throw error;
+        if (!mayHaveCommitted(error)) throw error;
       }
       await current();
       const metadata = await transport.metadata(publication.fileId);

@@ -2,7 +2,7 @@
 import { notifyChange, subscribeToChanges } from '../../../data/changeNotifications';
 import { createDatabaseConnection, type DatabaseConnection } from '../../../data/sqlite/databaseConnection';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
-import { createTaskDocumentStore, type TaskScope } from '../../../sync/taskDocumentStore';
+import { createTaskDocumentStore, readLocalScope } from '../../../sync/taskDocumentStore';
 import type { TaskView } from '../../../sync/taskDocument';
 import * as v from 'valibot';
 import { newTaskSchema, type NewTask, type TaskRecord } from '../domain/task';
@@ -40,7 +40,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
         return Promise.reject(error);
       }
       return connection.run(async (database) => {
-        const scope = await readScope(database);
+        const scope = await readLocalScope(database);
         const store = await createTaskDocumentStore(database, scope);
         const saved = await store.save({
           requestId: `create:${record.id}`, taskId: record.id,
@@ -66,7 +66,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
 
     unconfirmedSaves() {
       return connection.run(async database => {
-        const scope = await readScope(database);
+        const scope = await readLocalScope(database);
         const rows = await database.query(`SELECT r.request_id, r.result FROM sync_task_receipts r
           LEFT JOIN task_save_confirmations c ON c.app_data_id=r.app_data_id
             AND c.generation=r.generation AND c.request_id=r.request_id
@@ -78,7 +78,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
 
     confirmSave(requestId) {
       return connection.run(async database => {
-        const scope = await readScope(database);
+        const scope = await readLocalScope(database);
         await database.execute(`INSERT OR IGNORE INTO task_save_confirmations
           SELECT app_data_id, generation, request_id FROM sync_task_receipts
           WHERE app_data_id=? AND generation=? AND request_id=? AND request_id LIKE 'create:%'`,
@@ -106,13 +106,6 @@ async function openDefaultDatabase(name: string): Promise<Database> {
   return module.openDatabase(name);
 }
 
-async function readScope(executor: SqlExecutor): Promise<TaskScope> {
-  const rows = await executor.query('SELECT id, generation FROM app_data');
-  if (rows.length !== 1 || typeof rows[0].id !== 'string' || !rows[0].id.trim()
-    || !Number.isSafeInteger(rows[0].generation) || Number(rows[0].generation) < 1) throw new Error('Local dataset scope is missing or invalid');
-  return { appDataId: rows[0].id, generation: Number(rows[0].generation) };
-}
-
 async function readCount(executor: SqlExecutor): Promise<number> {
   return countInScope(executor, 'SELECT COUNT(*) AS count FROM sync_task_views WHERE app_data_id=? AND generation=? AND deleted=0');
 }
@@ -122,7 +115,7 @@ async function readPendingUploads(executor: SqlExecutor): Promise<number> {
 }
 
 async function countInScope(executor: SqlExecutor, sql: string): Promise<number> {
-  const scope = await readScope(executor);
+  const scope = await readLocalScope(executor);
   const rows = await executor.query(sql, [scope.appDataId, scope.generation]);
   const count = rows[0]?.count;
   if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {

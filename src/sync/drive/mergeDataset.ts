@@ -1,7 +1,8 @@
 // Merge: copies this device's live tasks into the account's winning cloud dataset as new documents and binds the device to it, in one transaction.
 import type { Database, SqlExecutor } from '../../data/sqlite/sqlTypes';
 import type { TaskRecord } from '../../features/tasks/domain/task';
-import { createTaskDocumentStore } from '../taskDocumentStore';
+import { createTaskDocumentStore, readLocalScope } from '../taskDocumentStore';
+import { bindDataset, linkedToOtherAccount } from './cloudDataset';
 import type { DatasetClaimTransport, DriveScope } from './driveTransport';
 
 export type MergeResult = { status: 'merged'; scope: DriveScope; copied: number } | { status: 'changed' };
@@ -15,20 +16,14 @@ export async function mergeIntoCloudDataset(database: Database, transport: Datas
   const store = await createTaskDocumentStore(database, target);
 
   const copied = await database.transaction(async tx => {
-    const [row] = await tx.query('SELECT id, generation FROM app_data');
-    const local = { appDataId: String(row.id), generation: Number(row.generation) };
-    const [owner] = await tx.query('SELECT account_sub FROM drive_task_bindings WHERE app_data_id = ? AND generation = ? AND account_sub <> ?',
-      [local.appDataId, local.generation, accountSub]);
-    if (owner) throw new Error('This workspace is linked to a different Google account');
+    const local = await readLocalScope(tx);
+    if (await linkedToOtherAccount(tx, local, accountSub)) throw new Error('This workspace is linked to a different Google account');
     let count = 0;
     for (const record of await liveRecords(tx, local.appDataId, local.generation, target.appDataId)) {
       if (await store.createInTransaction(tx, record)) count += 1;
     }
     await tx.execute('UPDATE app_data SET id = ?, generation = ?', [target.appDataId, target.generation]);
-    await tx.execute(`INSERT INTO cloud_datasets VALUES (?, ?, ?, ?, 'bound')
-      ON CONFLICT(account_sub) DO UPDATE SET app_data_id = excluded.app_data_id, generation = excluded.generation,
-        claim_file_id = excluded.claim_file_id, status = 'bound'`,
-    [accountSub, target.appDataId, target.generation, winner.id]);
+    await bindDataset(tx, accountSub, winner);
     return count;
   });
   return { status: 'merged', scope: { accountSub, ...target }, copied };

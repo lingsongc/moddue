@@ -1,4 +1,5 @@
-// Stores Automerge task documents, saving each document with its query row, pending upload and receipt in one transaction.
+// Stores Automerge task documents, saving each document with its query row, pending upload and receipt in one transaction;
+// also reads the local dataset scope those records belong to.
 import * as v from 'valibot';
 import type { Database, SqlExecutor } from '../data/sqlite/sqlTypes';
 import type { TaskRecord } from '../features/tasks/domain/task';
@@ -11,6 +12,14 @@ import { prepareTaskChange, type TaskEdit } from './taskMutation';
 import { initializeTaskRuntime } from './taskRuntime';
 
 export type TaskScope = { appDataId: string; generation: number };
+
+// The one local dataset this device's tasks belong to.
+export async function readLocalScope(executor: SqlExecutor): Promise<TaskScope> {
+  const rows = await executor.query('SELECT id, generation FROM app_data');
+  if (rows.length !== 1 || typeof rows[0].id !== 'string' || !rows[0].id.trim()
+    || !Number.isSafeInteger(rows[0].generation) || Number(rows[0].generation) < 1) throw new Error('Local dataset scope is missing or invalid');
+  return { appDataId: rows[0].id, generation: Number(rows[0].generation) };
+}
 export type TaskSaveRequest = {
   requestId: string;
   taskId: string;

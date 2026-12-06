@@ -37,6 +37,11 @@ test('parseHelperMessage treats an expired grant as cancelled and ignores malfor
   assert.equal(parseHelperMessage({ type: 'grant', token: 't' }, 1_000), null);
 });
 
+test('signIn ends at once when the browser blocks the helper window', async () => {
+  const signIn = createWebCredentials({ openWindow: () => null, send: verified, baseUrl: 'http://localhost' }).signIn();
+  assert.equal(await failureReason(signIn), 'blocked');
+});
+
 test('signIn ends at once when the grant lacks Drive access', async () => {
   const { opened, openWindow } = opener();
   const signIn = createWebCredentials({ openWindow, send: verified, baseUrl: 'http://localhost' }).signIn();

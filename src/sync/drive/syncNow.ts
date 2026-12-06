@@ -49,6 +49,8 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
   const listeners = new Set<() => void>();
   let state: SyncState = { status: 'idle' };
   let pending: Promise<void> | null = null;
+  // Set by a reset during a run, whose result then no longer applies.
+  let resetAfterRun = false;
 
   function setState(next: SyncState) {
     state = next;
@@ -56,9 +58,7 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
   }
 
   // Runs one sync; a merge, when given, happens first with the same Drive session.
-  async function run(mergeClaimId?: string): Promise<SyncState> {
-    const grant = account.grant();
-    if (!grant) return { status: 'error', message: messages.reconnect };
+  async function run(grant: GoogleGrant, mergeClaimId?: string): Promise<SyncState> {
     const transport = await openTransport(grant);
     const database = databaseThrough(connection);
     if (mergeClaimId) await mergeIntoCloudDataset(database, transport, mergeClaimId);
@@ -84,23 +84,33 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
     }
   }
 
-  function start(mergeClaimId?: string) {
+  function start(mergeClaimId?: string): Promise<void> {
+    // A run whose result a reset will discard can't answer a new request, so a fresh run follows it.
+    if (pending && resetAfterRun) return pending.then(() => start(mergeClaimId));
     pending ??= (async () => {
+      resetAfterRun = false;
       setState({ status: 'running' });
-      setState(await run(mergeClaimId).catch(error => failure(error, () => run().catch(retryError => failure(retryError)))));
+      const result = await attempt(mergeClaimId);
+      setState(resetAfterRun ? { status: 'idle' } : result);
     })().finally(() => { pending = null; });
     return pending;
   }
 
-  // A 401 that silent renewal fixed gets one retry; otherwise the error becomes a message.
-  async function failure(error: unknown, retry?: () => Promise<SyncState>): Promise<SyncState> {
-    if (!(error instanceof DriveTransportError)) return { status: 'error', message: messages.failed };
-    if (error.status === 401) {
-      await account.reportRejected();
-      if (retry && account.grant()) return retry();
-      return { status: 'error', message: messages.rejected };
+  // A 401 for this run's grant is reported; when silent renewal fixes it, the same run (merge included) is retried once.
+  async function attempt(mergeClaimId?: string, retried = false): Promise<SyncState> {
+    const grant = account.grant();
+    if (!grant) return { status: 'error', message: messages.reconnect };
+    try {
+      return await run(grant, mergeClaimId);
+    } catch (error) {
+      if (!(error instanceof DriveTransportError)) return { status: 'error', message: messages.failed };
+      if (error.status === 401) {
+        await account.reportRejected(grant.accessToken);
+        if (!retried && account.grant()) return attempt(mergeClaimId, true);
+        return { status: 'error', message: messages.rejected };
+      }
+      return { status: 'error', message: error.status === 0 ? messages.offline : error.message };
     }
-    return { status: 'error', message: error.status === 0 ? messages.offline : error.message };
   }
 
   return {
@@ -115,7 +125,8 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
       if (state.status === 'merge-offer') setState({ status: 'paused' });
     },
     reset() {
-      if (state.status !== 'running') setState({ status: 'idle' });
+      if (state.status === 'running') resetAfterRun = true;
+      else setState({ status: 'idle' });
     },
   };
 }

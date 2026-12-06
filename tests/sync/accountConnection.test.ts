@@ -126,7 +126,7 @@ test('reportRejected drops the token and asks to reconnect', async () => {
   const connection = createAccountConnection({ credentials, store: fakeStore() });
   await connection.load();
   await connection.connect();
-  await connection.reportRejected();
+  await connection.reportRejected('alice-token');
   assert.deepEqual(calls.rejected, ['alice-token']);
   assert.deepEqual(connection.getState(), { status: 'reconnect', account: alice });
   assert.equal(connection.grant(), null);
@@ -145,7 +145,65 @@ test('disconnect clears the stored account and token', async () => {
   assert.equal(connection.grant(), null);
 });
 
-test('a failed disconnect keeps the account and reports it', async () => {
+test('a rejection of an older token keeps the current grant', async () => {
+  const { credentials, calls } = fakeCredentials([grantFor(alice, 'current')]);
+  const connection = createAccountConnection({ credentials, store: fakeStore() });
+  await connection.load();
+  await connection.connect();
+  await connection.reportRejected('older');
+  assert.deepEqual(calls.rejected, []);
+  assert.deepEqual(connection.getState(), { status: 'connected', account: alice });
+  assert.equal(connection.grant()?.accessToken, 'current');
+  await connection.disconnect();
+});
+
+test('disconnecting while a sign-in is being saved leaves the account disconnected', async () => {
+  const store = fakeStore();
+  const save = store.save.bind(store);
+  let finishSave!: () => void;
+  store.save = async account => {
+    const saved = await save(account);
+    await new Promise<void>(resolve => { finishSave = resolve; });
+    return saved;
+  };
+  const connection = createAccountConnection({ credentials: fakeCredentials([grantFor(alice)]).credentials, store });
+  await connection.load();
+  const connecting = connection.connect();
+  await flush();
+  await connection.disconnect();
+  finishSave();
+  await connecting;
+  assert.deepEqual(connection.getState(), { status: 'disconnected' });
+  assert.equal(store.current(), null);
+  assert.equal(connection.grant(), null);
+});
+
+test('a blocked sign-in window asks to allow pop-ups', async () => {
+  const connection = createAccountConnection({
+    credentials: fakeCredentials([() => Promise.reject(new GoogleSignInError('blocked'))]).credentials, store: fakeStore(),
+  });
+  await connection.load();
+  await connection.connect();
+  assert.deepEqual(connection.getState(), {
+    status: 'disconnected', error: "Your browser blocked Google's sign-in window. Allow pop-ups for Moddue, then try again.",
+  });
+});
+
+test('a failed disconnect keeps the account connected and reports it', async () => {
+  const store = fakeStore();
+  const connection = createAccountConnection({ credentials: fakeCredentials([grantFor(alice)]).credentials, store });
+  await connection.load();
+  await connection.connect();
+  const clear = store.clear;
+  store.clear = () => Promise.reject(new Error('disk'));
+  await connection.disconnect();
+  assert.deepEqual(connection.getState(), { status: 'connected', account: alice, error: "Couldn't disconnect. Try again." });
+  assert.equal(connection.grant()?.accessToken, 'alice-token');
+  store.clear = clear;
+  await connection.disconnect();
+});
+
+test('a failed disconnect of an account waiting to reconnect keeps it waiting', async () => {
   const store = fakeStore(alice);
   store.clear = () => Promise.reject(new Error('disk'));
   const connection = createAccountConnection({ credentials: fakeCredentials().credentials, store });
@@ -268,7 +326,7 @@ test('a rejected token is renewed once before asking to reconnect', async () => 
   const connection = createAccountConnection({ credentials, store: fakeStore() });
   await connection.load();
   await connection.connect();
-  await connection.reportRejected();
+  await connection.reportRejected('stale');
   assert.deepEqual(calls.rejected, ['stale']);
   assert.equal(renewCalls.length, 1);
   assert.deepEqual(connection.getState(), { status: 'connected', account: alice });

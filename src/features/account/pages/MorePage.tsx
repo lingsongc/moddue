@@ -1,4 +1,4 @@
-// More page: account and settings; for now the Google account connection and Sync now.
+// More page: the Google account section and, while an account is linked, the Sync section.
 import { GoogleAccountSection } from '../components/GoogleAccountSection';
 import { SyncNowSection } from '../components/SyncNowSection';
 import { useAccountConnection } from '../useAccountConnection';

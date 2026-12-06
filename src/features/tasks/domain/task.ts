@@ -2,11 +2,12 @@
 import { CalendarDateTime, parseDate, toCalendarDateTime, toZoned } from '@internationalized/date';
 import * as v from 'valibot';
 
-export const deadlineSchema = v.pipe(
+// A deadline is valid only when its instant is exactly what the entered local date and time mean in its timezone.
+const deadlineSchema = v.pipe(
   v.strictObject({ instant: v.string(), originalTimezone: v.string(), enteredDate: v.string(), enteredTime: v.string() }, 'Invalid task deadline'),
   v.check(matchesEnteredTime, 'Invalid task deadline'),
 );
-export const taskStatusSchema = v.picklist(['pending', 'ongoing', 'done'], 'Invalid task status');
+const taskStatusSchema = v.picklist(['pending', 'ongoing', 'done'], 'Invalid task status');
 
 /** The editable task fields as stored; text values must not be blank. */
 export const taskFieldsSchema = v.strictObject({
@@ -77,11 +78,6 @@ export function createDeadline(enteredDate: string, enteredTime: string | null |
   const instant = earlier.toDate().toISOString().replace('.000Z', 'Z');
   if (!instantPattern.test(instant)) throw new Error('Deadline instant is not minute-aligned');
   return { instant, originalTimezone: timezone, enteredDate, enteredTime: time };
-}
-
-/** True when the stored instant is exactly what the entered local date/time means in its timezone. */
-export function isConsistentDeadline(value: unknown): value is Deadline {
-  return v.is(deadlineSchema, value);
 }
 
 function matchesEnteredTime(deadline: { instant: string; originalTimezone: string; enteredDate: string; enteredTime: string }): boolean {

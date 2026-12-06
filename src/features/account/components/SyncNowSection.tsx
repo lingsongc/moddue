@@ -3,7 +3,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { syncNow } from '../syncNowStore';
-import styles from './GoogleAccountSection.module.css';
+import styles from './AccountSection.module.css';
 
 export function SyncNowSection({ canSync }: { canSync: boolean }) {
   const state = useSyncExternalStore(syncNow.subscribe, syncNow.getState);

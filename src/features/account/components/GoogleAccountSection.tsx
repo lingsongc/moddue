@@ -8,7 +8,7 @@ import { runFinalSync, type FinalSyncResult } from '../finalSync';
 import { syncNow } from '../syncNowStore';
 import { useAccountConnection } from '../useAccountConnection';
 import { DisconnectDialog } from './DisconnectDialog';
-import styles from './GoogleAccountSection.module.css';
+import styles from './AccountSection.module.css';
 
 export function GoogleAccountSection() {
   const { state, connect, disconnect } = useAccountConnection();

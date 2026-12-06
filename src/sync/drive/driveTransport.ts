@@ -2,7 +2,7 @@
 import { canonicalJson } from '../encoding';
 
 export type DriveScope = { accountSub: string; appDataId: string; generation: number };
-export type DriveGrant = { accessToken: string; expiresAt: number };
+type DriveGrant = { accessToken: string; expiresAt: number };
 export type DriveFile = { id: string; removed: boolean };
 export interface DriveTransport {
   readonly accountSub: string;
@@ -42,6 +42,11 @@ export class DriveTransportError extends Error {
       : status === 0 ? 'Google could not be reached or timed out. Publication may be unconfirmed.'
       : 'Google returned an unsuccessful response. Local work is preserved.');
   }
+}
+
+// A timeout, conflict or server error may hide a create that Drive committed, so the caller must read back to decide.
+export function mayHaveCommitted(error: unknown): boolean {
+  return error instanceof DriveTransportError && (error.status === 0 || error.status === 409 || error.status >= 500);
 }
 
 export class ResponseLimitError extends Error {
