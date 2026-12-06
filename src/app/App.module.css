@@ -1,4 +1,9 @@
+/* The bottom bar is fixed, so a classic scrollbar would shift it and narrow the page. */
+:global(html) { scrollbar-width: none; }
+:global(html)::-webkit-scrollbar { display: none; }
+
 .shell { display: flex; min-height: 100dvh; }
+.shell[data-navigation='rail'] { padding-left: calc(80px + env(safe-area-inset-left, 0px)); }
 .page {
   box-sizing: border-box;
   width: 100%;
@@ -13,5 +18,8 @@
 .header h1 { margin: 0; font: var(--type-page); }
 .header h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .fullScreen { box-sizing: border-box; min-height: 100dvh; padding: 24px 24px calc(40px + env(safe-area-inset-bottom, 0px)); }
+
+.page[data-width='form'] { max-width: 688px; margin-inline: auto; }
+.shell[data-navigation='rail'] .page { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
 
 @media (max-width: 480px) { .page { margin-top: 24px; } }

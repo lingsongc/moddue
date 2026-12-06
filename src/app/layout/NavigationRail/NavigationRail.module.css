@@ -1,0 +1,18 @@
+.rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 10;
+  box-sizing: border-box;
+  width: calc(80px + env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  padding: calc(32px + env(safe-area-inset-top, 0px)) 0 calc(24px + env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px);
+  background: var(--surface);
+}
+
+/* The rotated button reaches about 11px past its box on each side. */
+.addTask { flex: none; margin-block: 11px; }
+.items { display: flex; flex-direction: column; gap: 12px; }
+.destination { width: 64px; }

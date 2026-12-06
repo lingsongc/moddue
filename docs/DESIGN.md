@@ -37,11 +37,11 @@ The app view adapts to the window width, not to the kind of device, so tablets, 
 | Window width | Navigation | Content |
 |---|---|---|
 | Compact, below 600px | [Bottom bar](#bottom-navigation-app-view) | One column at the full width |
-| Medium, 600–839px | [Bottom bar](#bottom-navigation-app-view) | Forms in a centred column about 640px wide; lists and the timetable use the full width; Home widgets flow into two columns |
-| Expanded, 840px and wider | [Navigation rail](#navigation-rail-app-view) | As medium, and Notes and tasks can show the list beside the open item |
+| Medium, 600–839px | [Bottom bar](#bottom-navigation-app-view) | Forms in a centred column about 640px wide; lists and the timetable use the full width; Home shows two columns |
+| Expanded, 840px and wider | [Navigation rail](#navigation-rail-app-view) | As medium, with more Home columns, and Notes and tasks can show the list beside the open item |
 
 - Content width is set per kind of content, not as one cap for the whole page. Forms such as Add task, Handbook setup and the account sections keep a readable width; lists, the timetable and Home use the space.
-- Home keeps one widget order at every width. Wider windows lay out that order in two columns, left to right and then down; this is not the web view's resizable grid.
+- Home lays out its one ordered, sized widget list ([PRODUCT](PRODUCT.md#home)) in one column in compact windows, two in medium windows, and as many as fit in expanded windows and the web view. Column counts are tuned on devices.
 
 ## Colour
 

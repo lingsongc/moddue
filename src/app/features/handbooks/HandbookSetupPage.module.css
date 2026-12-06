@@ -1,3 +1,4 @@
+.setup { max-width: 640px; margin-inline: auto; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .topbar h1 { min-width: 0; font: var(--type-page); margin: 0; outline: none; }
 .topbar > :last-child { flex: none; }

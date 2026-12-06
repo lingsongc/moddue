@@ -1,9 +1,7 @@
 // App view bottom navigation bar with the centre Add task button.
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Button } from 'react-aria-components';
-import { Plus, X } from '@keyline-icons/react';
-import { Icon } from '../../../shared/components/Icon';
 import { pages, type PageId } from '../../pages';
+import { AddTaskButton, NavigationDestination } from '../NavigationParts/NavigationParts';
 import styles from './BottomNavigation.module.css';
 
 type BottomNavigationProps = {
@@ -32,16 +30,10 @@ export function BottomNavigation({ currentPage, onNavigate, onAddTask, onCancelT
         <path d={surfacePath(width)} />
       </svg>}
       <div className={styles.items}>
-        {pages.filter(page => page.inBottomBar).map(({ id, title, shortTitle = title, icon }, index) => <Button key={id} type="button"
-          className={styles.destination} aria-current={id === currentPage ? 'page' : undefined}
-          onPress={() => onNavigate(id)} style={{ gridColumn: index < 2 ? index + 1 : index + 2 }}>
-          <Icon icon={icon} filled={id === currentPage} size={24} aria-hidden="true" />
-          <span>{shortTitle}</span>
-        </Button>)}
-        <Button className={styles.addTask} aria-label={onCancelTask ? 'Cancel task' : 'Add task'}
-          type="button" onPress={onCancelTask ?? onAddTask}>
-          <span><Icon icon={onCancelTask ? X : Plus} size={24} aria-hidden="true" /></span>
-        </Button>
+        {pages.filter(page => page.inNavigation).map(({ id, title, shortTitle = title, icon }, index) =>
+          <NavigationDestination key={id} label={shortTitle} icon={icon} current={id === currentPage}
+            className={styles.destination} onPress={() => onNavigate(id)} style={{ gridColumn: index < 2 ? index + 1 : index + 2 }} />)}
+        <AddTaskButton className={styles.addTask} cancelling={Boolean(onCancelTask)} onPress={onCancelTask ?? onAddTask} />
       </div>
     </nav>
   );

@@ -1,6 +1,9 @@
-// App view shell: bottom navigation, path-based pages, the Add task page and full-screen Handbook setup.
+// App view shell: the bottom bar, or the navigation rail in expanded windows, path-based pages, the Add task page and
+// full-screen Handbook setup.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
+import { NavigationRail } from './layout/NavigationRail/NavigationRail';
+import { useExpandedWindow } from './layout/useExpandedWindow';
 import { pages, type PageId } from './pages';
 import { go, pathFor } from '../shared/shell/navigation';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
@@ -27,6 +30,7 @@ export default function App() {
   const page = useRef<HTMLElement>(null);
   const wasAddingTask = useRef(addingTask);
   const notices = useTaskSaveNotices(addingTask);
+  const expanded = useExpandedWindow();
   useAutoSync();
 
   const showTask = (opening: boolean) => {
@@ -84,7 +88,7 @@ export default function App() {
     else go('/', true);
   };
 
-  const { title: pageTitle, fullScreen } = pages.find(({ id }) => id === currentPage)!;
+  const { title: pageTitle, fullScreen, formWidth } = pages.find(({ id }) => id === currentPage)!;
   const title = addingTask ? 'Add task' : currentPage === 'home' ? null : pageTitle;
 
   if (fullScreen && !addingTask) return (
@@ -96,8 +100,11 @@ export default function App() {
   );
 
   return (
-    <div className={styles.shell}>
-      <main ref={page} tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}>
+    <div className={styles.shell} data-navigation={expanded ? 'rail' : 'bar'}>
+      {expanded && <NavigationRail currentPage={addingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
+        onCancelTask={addingTask ? closeTask : undefined} />}
+      <main ref={page} tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}
+        data-width={addingTask || formWidth ? 'form' : undefined}>
         <header className={styles.header}>
           {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
           <span className={styles.headerStatus}><Suspense fallback={null}>
@@ -115,8 +122,8 @@ export default function App() {
           <AddTaskPage key={taskSession} onSaved={taskSaved} />
         </Suspense>}
       </main>
-      <BottomNavigation currentPage={addingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
-        onCancelTask={addingTask ? closeTask : undefined} />
+      {!expanded && <BottomNavigation currentPage={addingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
+        onCancelTask={addingTask ? closeTask : undefined} />}
     </div>
   );
 }

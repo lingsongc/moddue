@@ -139,7 +139,10 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 - Home is the landing page, navigation label and page title. It shows widgets, each with a tool title, a button that opens that feature, and content.
 - **Default widget order:** Study statistics, Timetable, Quick links, Tasks, Modules. Study statistics content is not yet specified and does not add a study-tracking feature.
-- Widgets and the items inside them are reorderable. In the app view, widgets keep one order and can be reordered; narrow windows show them in one column and wider windows lay out the same order in two columns. In the web view, widgets sit in a grid and can be reordered and resized; sizes snap to a set of grid sizes (for example 1×1, 2×1 or 2×2) rather than any size.
+- **Layout:** Home is one ordered list of widgets, each with a size from a set of snapped grid sizes (for example 1×1, 2×1 or 2×2) rather than any size. Every window lays out the same list in as many columns as fit, filling rows left to right in order; a widget wider than the space left on a row starts the next row. Widgets have no free position, so one layout makes sense on a phone, a tablet and the web.
+- **Customising:** widgets and the items inside them can be reordered at every width, and widgets can be resized wherever more than one column fits. Both views also offer a way to reorder without dragging.
+  - **App view:** long-press and drag to reorder, and choose a widget's size from its menu. A phone shows one column with every widget full width; a size chosen there applies in wider windows, and the menu says so.
+  - **Web view:** drag to reorder, and drag a widget's edge handles to resize; the size snaps to the set sizes.
 - Quick links reach the same destinations as More apps.
 
 ## General usability
@@ -168,7 +171,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Whether Ongoing is a user setting, whether it is on by default, and whether it syncs or is per device.
 - Which subset of task and class types each education level uses.
 - Calendar day view presentation: a bottom drawer in the app view and a dialog in the web view is preferred, pending review of the implementation.
-- Home header actions, spacing, layouts, which widget sizes each widget offers, editing controls, whether layout syncs or is per device, and whether the widget order is final.
+- Home header actions, spacing, which widget sizes each widget offers, editing controls, whether the one layout syncs between devices or is kept per device, and whether the widget order is final.
 - Swipe thresholds and feedback, taken from the chosen gesture implementation and tuned on device.
 - Task sort direction, tie-breaking and where undated tasks appear.
 - Supported file formats, maximum size, and in-app preview versus opening externally.

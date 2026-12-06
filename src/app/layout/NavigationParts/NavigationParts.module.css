@@ -1,0 +1,46 @@
+.destination {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-width: 48px;
+  min-height: 56px;
+  border: 0;
+  border-radius: 21px;
+  padding: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.destination[data-hovered], .destination[data-pressed], .destination[aria-current='page'] { color: var(--primary-foreground); }
+.destination[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.destination span { font: var(--type-navigation); }
+
+.addTask {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 19.5px;
+  padding: 0;
+  rotate: 45deg;
+  background: var(--primary);
+  color: var(--on-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.addTask span { display: flex; rotate: -45deg; }
+.addTask[data-hovered] { background: color-mix(in srgb, var(--primary), #fff 8%); }
+.addTask[data-pressed] { background: color-mix(in srgb, var(--primary), #000 12%); }
+.addTask[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .addTask { transition: scale 100ms ease-out; }
+  .addTask[data-pressed] { scale: .97; }
+}
