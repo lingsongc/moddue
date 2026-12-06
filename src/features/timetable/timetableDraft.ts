@@ -1,14 +1,31 @@
-// Page-local timetable draft types and validation, independent of storage and calendar calculation.
-export type ModuleDraft = { id: string; code: string; title: string; colour: string };
+// Page-local timetable draft types, validation and labels, independent of storage and calendar calculation.
+export type ModuleDraft = { id: string; code: string; title: string; colour: string | null };
 export type SessionDraft = {
-  id: string; moduleId: string; day: string; start: number; end: number;
+  id: string; moduleId: string; day: string; start: number | null; end: number | null;
   location: string; type: string; group: string;
 };
 export const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+export const weekdayOptions = weekdays.map(day => ({ id: day, label: weekdayLabel(day) }));
 export const moduleColours = [
   { id: 'info', label: 'Blue' }, { id: 'success', label: 'Green' },
   { id: 'warning', label: 'Amber' }, { id: 'error', label: 'Rose' },
 ];
+
+export function weekdayLabel(day: string): string {
+  return day.charAt(0).toUpperCase() + day.slice(1);
+}
+
+export function formatMinutes(minutes: number | null): string {
+  return minutes === null ? '—' : `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+export function countLabel(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export function moduleLabel(module: ModuleDraft): string {
+  return module.code || module.title;
+}
 
 export function assignModuleColour(identifier: string, modules: ModuleDraft[]): string {
   let hash = 0;
@@ -35,8 +52,7 @@ export function moduleError(candidate: ModuleDraft, modules: ModuleDraft[], uses
 export function sessionError(candidate: SessionDraft, sessions: SessionDraft[], modules: ModuleDraft[]): string | null {
   if (!modules.some(item => item.id === candidate.moduleId)) return 'Choose a module.';
   if (!weekdays.includes(candidate.day)) return 'Choose a weekday.';
-  if (!Number.isInteger(candidate.start) || !Number.isInteger(candidate.end) || candidate.start < 0 ||
-    candidate.end > 1439 || candidate.start >= candidate.end) return 'End time must be after start time on the same day.';
+  if (!hasValidTimes(candidate)) return 'End time must be after start time on the same day.';
   if (sessions.some(item => item.id !== candidate.id && item.moduleId === candidate.moduleId &&
     item.day === candidate.day && item.start === candidate.start && item.end === candidate.end &&
     item.location.trim() === candidate.location.trim() && item.type === candidate.type && item.group.trim() === candidate.group.trim())) {
@@ -45,9 +61,11 @@ export function sessionError(candidate: SessionDraft, sessions: SessionDraft[], 
   return null;
 }
 
+// Sessions without a valid time range are left out, since they cannot overlap anything yet.
 export function hasOverlaps(sessions: SessionDraft[]): boolean {
-  return sessions.some((item, index) => sessions.slice(index + 1).some(other =>
-    item.day === other.day && item.start < other.end && other.start < item.end));
+  const timed = sessions.filter(hasValidTimes);
+  return timed.some((item, index) => timed.slice(index + 1).some(other =>
+    item.day === other.day && item.start! < other.end! && other.start! < item.end!));
 }
 
 export function moduleSetupError(candidate: ModuleDraft, modules: ModuleDraft[], sessions: SessionDraft[], usesCodes: boolean): string | null {
@@ -58,4 +76,24 @@ export function moduleSetupError(candidate: ModuleDraft, modules: ModuleDraft[],
     if (problem) return problem;
   }
   return null;
+}
+
+// Validates a module and its classes, trims its text and gives it a colour the first time it completes.
+export function completeModuleDraft(
+  id: string, modules: ModuleDraft[], sessions: SessionDraft[], usesCodes: boolean,
+): { module: ModuleDraft; error: null } | { module: null; error: string } {
+  const current = modules.find(item => item.id === id);
+  if (!current) return { module: null, error: 'This module is no longer in the timetable.' };
+  const candidate = { ...current, code: usesCodes ? current.code.trim() : '', title: current.title.trim() };
+  const error = moduleSetupError(candidate, modules, sessions, usesCodes);
+  if (error) return { module: null, error };
+  if (candidate.colour === null) {
+    candidate.colour = assignModuleColour(moduleLabel(candidate), modules.filter(item => item.id !== id && item.colour !== null));
+  }
+  return { module: candidate, error: null };
+}
+
+function hasValidTimes(session: SessionDraft): boolean {
+  const { start, end } = session;
+  return start !== null && end !== null && Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end <= 1439 && start < end;
 }

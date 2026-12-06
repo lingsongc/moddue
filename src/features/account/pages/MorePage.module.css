@@ -1,4 +1,2 @@
-.mobileFeature { display: flex; flex-wrap: wrap; gap: 16px; }
+.shortcuts { display: flex; flex-wrap: wrap; gap: 16px; }
 .page { display: grid; gap: 32px; }
-
-@media (min-width: 768px) { .mobileFeature { display: none; } }

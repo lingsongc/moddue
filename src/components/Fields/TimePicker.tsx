@@ -41,6 +41,7 @@ export function TimePicker({ label, value, wheelDefault, minuteStep = 1, descrip
       <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>
       <Group ref={controlRef} className={styles.control}>
         <DateInput ref={inputRef} className={styles.dateInput}>
+          {/* React Aria's time field has no minute step, so minute Up/Down are caught before it sees them. */}
           {segment => segment.type === 'minute' ? <span className={styles.segmentCapture} onKeyDownCapture={event => {
             if (!segment.isEditable || props.isReadOnly || props.isDisabled || minutes.length === 60 ||
               (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
@@ -80,6 +81,7 @@ export function TimePicker({ label, value, wheelDefault, minuteStep = 1, descrip
 // Shows five copies of the values and recentres on the middle copy so scrolling loops.
 function TimeWheel({ label, value, values, onChange, onConfirm }: TimeWheelProps) {
   const count = values.length;
+  // A typed value between choices starts the wheel at the preceding choice.
   const selectedIndex = values.reduce((selected, option, index) => option <= value ? index : selected, 0);
   const previousCount = useRef(count);
   const viewport = useRef<HTMLDivElement>(null);
@@ -215,8 +217,8 @@ function TimeWheel({ label, value, values, onChange, onConfirm }: TimeWheelProps
       <div className={styles.wheel}>
         <div className={styles.wheelBand} />
         <div ref={viewport} className={styles.wheelViewport} role="spinbutton" tabIndex={0}
-          aria-label={label} aria-valuemin={values[0]} aria-valuemax={values[count - 1]} aria-valuenow={values[selectedIndex]}
-          aria-valuetext={String(values[selectedIndex]).padStart(2, '0')} onKeyDown={handleKey}
+          aria-label={label} aria-valuemin={values[0]} aria-valuemax={Math.max(values[count - 1], value)} aria-valuenow={value}
+          aria-valuetext={String(value).padStart(2, '0')} onKeyDown={handleKey}
           onPointerDown={stopAnimation} onScroll={handleScroll}>
           {/* Wheel rows share one click handler. Keyboard and screen-reader users choose values through the spinbutton,
               so the rows stay hidden from assistive technology. Mouse-down keeps focus where it was. */}

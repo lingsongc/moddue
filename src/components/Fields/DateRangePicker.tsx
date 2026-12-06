@@ -2,12 +2,10 @@
 import { useRef } from 'react';
 import {
   DateRangePicker as AriaDateRangePicker, I18nProvider, Label, Group, DateInput, DateSegment,
-  Button, Popover, Dialog, type DateRangePickerProps as AriaDateRangePickerProps, type DateValue,
+  type DateRangePickerProps as AriaDateRangePickerProps, type DateValue,
 } from 'react-aria-components';
-import { X } from '@keyline-icons/react';
-import { Icon } from '../Icon';
-import { PickerCalendar } from './PickerCalendar';
 import { useFieldPopoverStyle } from './useFieldPopoverStyle';
+import { CalendarButtons, CalendarPopover } from './CalendarPickerParts';
 import { FieldSupport } from './FieldSupport';
 import styles from './Fields.module.css';
 
@@ -30,35 +28,18 @@ export function DateRangePicker({ label, description, errorMessage, isRequired =
           <Group className={styles.control}>
             <div className={styles.rangeInput}>
               <DateInput slot="start" ref={inputRef} className={styles.dateInput}>
-                {segment => <DateSegment segment={segment} className={styles.segment}>
-                  {segment.text}
-                </DateSegment>}
+                {segment => <DateSegment segment={segment} className={styles.segment} />}
               </DateInput>
               <span aria-hidden="true" className={styles.rangeSeparator}> - </span>
               <DateInput slot="end" className={styles.dateInput}>
-                {segment => <DateSegment segment={segment} className={styles.segment}>
-                  {segment.text}
-                </DateSegment>}
+                {segment => <DateSegment segment={segment} className={styles.segment} />}
               </DateInput>
             </div>
-            {state.value && !isRequired && !props.isReadOnly && (
-              <Button slot={null} className={styles.iconButton} aria-label={`Clear ${label}`} isDisabled={props.isDisabled} onPress={() => {
-                state.setValue(null);
-                inputRef.current?.querySelector<HTMLElement>('[role="spinbutton"]')?.focus();
-              }}>
-                <Icon size={20} icon={X} aria-hidden="true" />
-              </Button>
-            )}
-            <Button className={styles.iconButton} aria-label={`Choose ${label}`} isDisabled={props.isDisabled || props.isReadOnly}>
-              <Icon size={20} icon="calendar" aria-hidden="true" />
-            </Button>
+            <CalendarButtons label={label} canClear={Boolean(state.value) && !isRequired} isDisabled={props.isDisabled}
+              isReadOnly={props.isReadOnly} inputRef={inputRef} onClear={() => state.setValue(null)} />
           </Group>
           <FieldSupport description={description} errorMessage={errorMessage} />
-          <Popover className={`${styles.popover} ${styles.calendarPopover}`} style={popoverStyle} placement="bottom end">
-            <Dialog className={styles.dialog} aria-label={`Choose ${label}`}>
-              <PickerCalendar range />
-            </Dialog>
-          </Popover>
+          <CalendarPopover label={label} style={popoverStyle} range />
         </>}
       </AriaDateRangePicker>
     </I18nProvider>

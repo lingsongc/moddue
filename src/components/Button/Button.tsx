@@ -44,21 +44,24 @@ export function Button({
     width: iconOnly ? dimension(height) : dimension(width),
     ...style,
   } as CSSProperties;
-  // A button that can become pending reserves its icon space up front so its width stays the same.
-  const hasSlots = Boolean(icon) || isPending !== undefined;
+  // A button that can become pending reserves spinner space up front so its width stays the same. Without an
+  // icon, a matching empty slot on the other side keeps the label centred.
+  const hasIcon = Boolean(icon);
+  const reservesSpinner = !hasIcon && isPending !== undefined;
   const spinner = <Spinner size="var(--button-icon-size, 20px)" />;
 
   function renderSlot(side: 'left' | 'right') {
-    if (!hasSlots) return null;
-    return <span className={`${styles.slot} ${iconPosition !== side ? styles.emptySlot : ''}`} aria-hidden="true">
+    if (!hasIcon && !reservesSpinner) return null;
+    if (hasIcon && side !== iconPosition) return null;
+    return <span className={styles.slot} aria-hidden="true">
       {iconPosition === side && (isPending ? spinner : icon && <span className={styles.icon}>{icon}</span>)}
     </span>;
   }
 
   return (
     <AriaButton {...props} isPending={isPending} ref={ref} className={`${styles.button} ${className}`} style={variables}
-      data-variant={variant} data-icon-only={iconOnly || undefined} data-has-icon={hasSlots || undefined}
-      data-icon-position={iconPosition} data-text-align={textAlign}
+      data-variant={variant} data-icon-only={iconOnly || undefined} data-has-icon={hasIcon || undefined}
+      data-icon-position={iconPosition}
       data-touch-target={expandTouchTarget || undefined}>
       {iconOnly ? <span className={styles.icon} aria-hidden="true">
         {isPending ? spinner : icon ?? children}

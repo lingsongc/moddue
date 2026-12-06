@@ -1,5 +1,5 @@
 // App shell: path-based pages, opening and closing Add task, save confirmation notices and starting automatic sync.
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
 import { pages, type PageId } from './layout/pages';
@@ -16,6 +16,7 @@ const SyncStatusIndicator = lazy(() => import('./features/account/components/Syn
 const HandbookSetupPage = lazy(() => import('./features/handbooks/pages/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/pages/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
 const MorePage = lazy(() => import('./features/account/pages/MorePage').then(module => ({ default: module.MorePage })));
+const AccountPage = lazy(() => import('./features/account/pages/AccountPage').then(module => ({ default: module.AccountPage })));
 
 function readPage(): PageId | null {
   return pages.find(({ id }) => location.pathname === pathFor(id))?.id ?? null;
@@ -146,7 +147,12 @@ export default function App() {
     if (page !== currentPage) setSaved(false);
     const onTaskPage = location.pathname === addTaskPath;
     if (addingTask && !onTaskPage) showTask(false);
-    go(pathFor(page), onTaskPage);
+    // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
+    go(pathFor(page), onTaskPage, pages.find(({ id }) => id === page)!.fullScreen ? { openedInApp: true } : null);
+  };
+  const leaveFullScreen = () => {
+    if (history.state?.openedInApp) history.back();
+    else go('/', true);
   };
   const taskSaved = (task: TaskRecord) => {
     setSaved(true);
@@ -157,15 +163,28 @@ export default function App() {
   };
 
   const addTaskPage = addingTask && !desktop;
-  const pageTitle = pages.find(({ id }) => id === currentPage)!.title;
-  const title = addTaskPage ? 'Add task' : (currentPage === 'home' || (currentPage === 'handbook-setup' && desktop)) ? null : pageTitle;
+  const { title: pageTitle, fullScreen, desktopPage, mobilePage } = pages.find(({ id }) => id === currentPage)!;
+  const title = addTaskPage ? 'Add task' : currentPage === 'home' ? null : pageTitle;
+  // A page that belongs to one layout is swapped for its counterpart before the other layout paints it.
+  const counterpart = desktop ? desktopPage : mobilePage;
+  useLayoutEffect(() => {
+    if (counterpart) go(pathFor(counterpart), true);
+  }, [counterpart]);
+
+  if (fullScreen && !addingTask) return (
+    <main className={styles.fullScreen}>
+      <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
+        <HandbookSetupPage onCancel={leaveFullScreen} onEnterTimetableManually={() => go(pathFor('manual-timetable'), true)} />
+      </Suspense>
+    </main>
+  );
 
   return (
     <div className={styles.shell}>
       {desktop && <SidebarNavigation addTaskRef={addTaskButton} currentPage={currentPage}
         onAddTask={openTask} onNavigate={navigate}
         renderStatus={({ compressed, className, tooltipClassName }) => <Suspense fallback={null}>
-          <SyncStatusIndicator compact={compressed} className={className} tooltipClassName={tooltipClassName} onPress={() => navigate('more')} />
+          <SyncStatusIndicator compact={compressed} className={className} tooltipClassName={tooltipClassName} onPress={() => navigate('account')} />
         </Suspense>} />}
       <main ref={page} tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}>
         {(title || !desktop) && <header className={styles.header}>
@@ -180,9 +199,6 @@ export default function App() {
           {recovered && !saved && !addingTask && <InlineNotice tone="success">Previous task saves were recovered on this device.</InlineNotice>}
           {recoveryFailed && !addingTask && <InlineNotice tone="error">Couldn’t check previous saves on this device. Try reopening the app.</InlineNotice>}
         </div>
-        {currentPage === 'handbook-setup' && !addTaskPage && <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
-          <HandbookSetupPage />
-        </Suspense>}
         {currentPage === 'manual-timetable' && !addTaskPage && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
           <ManualTimetablePage />
         </Suspense>}
@@ -191,6 +207,9 @@ export default function App() {
         </Suspense>}
         {currentPage === 'more' && !addTaskPage && <Suspense fallback={<p role="status">Loading…</p>}>
           <MorePage onOpenHandbook={() => navigate('handbook-setup')} onOpenManualTimetable={() => navigate('manual-timetable')} />
+        </Suspense>}
+        {currentPage === 'account' && !addTaskPage && <Suspense fallback={<p role="status">Loading…</p>}>
+          <AccountPage />
         </Suspense>}
         {(addingTask || (taskMounted && desktop)) && <Suspense fallback={<p role="status">Loading task form…</p>}>
           <AddTaskPage key={taskSession} formId={taskFormId} desktop={desktop} isOpen={addingTask}

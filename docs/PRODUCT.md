@@ -35,6 +35,8 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ### Creating a Handbook
 
+- Handbook creation is one full-screen flow, outside the app's navigation, with two entries. **First setup** opens automatically when the device has no Handbook; it has no Cancel, so it always ends with a Handbook (only the timetable step can be skipped), and finishing opens Home in that Handbook. **New Handbook** opens from inside the app, for example for a new semester; every step has Cancel, which returns to the current Handbook and asks before discarding a started draft.
+- The two entries share the same pages, fields, validation, date estimates, draft saving and skippable timetable step with its warning. A new Handbook prefills education level and institution from the current Handbook and advances the academic period and year of study to the next term (Semester 1 to Semester 2, Semester 2 to Semester 1 of the next academic year). It warns when a Handbook already exists for the same academic period, and shows how its dates meet the current Handbook's vacation. Modules never carry over: the new Handbook starts with no modules. Confirming it switches to the new Handbook automatically; the previous Handbook is kept and can be switched back to.
 - Begin by choosing an education level: Secondary school, JC or University, then the applicable year or semester. All applicable creation fields are required: academic year, year of study or school level, semester or trimester where applicable, Handbook name, and start and end dates. University is supported without selecting a specific university/institution; institution selection needs further research. Secondary school and JC Handbooks cover the whole year and do not require a semester selector.
 - Academic Year (Starting) is a required text field accepting a four-digit year from 1000 through 9999, rather than a fixed list. Prefill the starting year and allow corrections; reject empty, nonnumeric or incorrectly sized entries before continuing. University entries show the corresponding academic-year span (for example, entering 2026 shows 2026/27); Secondary school and JC use the entered calendar year.
 - Suggest an editable Handbook name from the academic details. The academic year (such as 2026/27 or 2026) is separate from the student's year of study or school level (such as University Year 2, Secondary 3 or JC 1).
@@ -102,7 +104,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Never silently drop a class (including weekend classes) or invent missing details.
 - Breaks apply to every class. There are no per-class cancellations or overrides for single dates.
 - An imported timetable can be merged into the existing one or replace it. Confirming an import twice never duplicates classes.
-- The full timetable is reached through More apps.
+- The full timetable is reached through More apps on mobile and the sidebar on desktop.
 
 ## Notes
 
@@ -123,13 +125,14 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 ## Navigation
 
 - **Mobile (below 768px):** a bottom bar with Home, Calendar, a centre Add task action, Notes and More. Choosing a destination while Add task is open discards the draft, like Cancel task.
-- **Desktop (768px and wider):** a sidebar with Add task followed by Home, Calendar, Notes and More apps. It can be expanded or compressed, and starts expanded.
-- **Handbook setup entry:** Create Handbook opens `/handbook-setup` from the desktop sidebar or a button in More on mobile.
+- **Desktop (768px and wider):** a sidebar with Add task followed by Home, Calendar, Notes, every other internal feature and Account. Desktop has no More page: `/more` opens Account on desktop, and `/account` opens More on mobile. The sidebar can be expanded or compressed, and starts expanded.
+- **Account:** the Google account connection and Sync now. It is a desktop sidebar destination at `/account`; on mobile these sections are in More.
+- **New Handbook entry:** Create Handbook opens the full-screen [Handbook creation flow](#creating-a-handbook) at `/handbook-setup`, from the desktop sidebar or a button in More on mobile.
 - **Manual timetable entry:** a separate Manual timetable destination at `/manual-timetable` in the desktop sidebar and a button in mobile More. It opens the combined module and weekly class editor independently of the Handbook timetable upload step.
 - **Component preview:** a temporary Components destination at `/components` in the desktop sidebar. It is separate from Home and has no mobile navigation tab.
-- **More apps:** lists every internal feature, whether or not it has a fixed navigation slot.
-- **Web addresses:** the app is at `app.moddue.com`, with Home at the root and pages at `/calendar`, `/notes` and `/more`. On mobile the Add task page is at `/add-task`; on desktop Add task is a dialog and the address doesn't change. An unknown address opens Home ([ADL-001](ADL.md#adl-001)).
-- The app opens on Home.
+- **More apps (mobile):** lists every internal feature, whether or not it has a fixed navigation slot, followed by the account and sync sections.
+- **Web addresses:** the app is at `app.moddue.com`, with Home at the root and pages at `/calendar`, `/notes`, `/more` and `/account`. On mobile the Add task page is at `/add-task`; on desktop Add task is a dialog and the address doesn't change. An unknown address opens Home ([ADL-001](ADL.md#adl-001)).
+- The app opens on Home, or on first Handbook setup when the device has no Handbook.
 
 ## Home
 

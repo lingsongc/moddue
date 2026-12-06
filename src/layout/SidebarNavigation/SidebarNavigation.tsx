@@ -42,7 +42,7 @@ export function SidebarNavigation({ currentPage, onNavigate, onAddTask, addTaskR
         </Button>)}
       </div>
       <nav id="sidebar-navigation" className={styles.navigation} aria-label="Main navigation">
-        {pages.map(({ id, title, icon }) => <div key={id} className={styles.item}>
+        {pages.filter(page => !page.mobileOnly).map(({ id, title, icon }) => <div key={id} className={styles.item}>
           {withTooltip(title, <Button
             variant={compressed ? 'icon' : 'text'} iconSize={20} aria-label={title} aria-current={id === currentPage ? 'page' : undefined}
             icon={<Icon icon={icon} filled={id === currentPage} />}

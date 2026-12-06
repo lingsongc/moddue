@@ -66,9 +66,8 @@
 }
 .slot:first-child { justify-content: flex-start; }
 .slot:last-child { justify-content: flex-end; }
-.slot:first-child:not(.emptySlot) { padding-inline-end: var(--button-gap); }
-.slot:last-child:not(.emptySlot) { padding-inline-start: var(--button-gap); }
-.emptySlot { display: none; }
+.slot:first-child { padding-inline-end: var(--button-gap); }
+.slot:last-child { padding-inline-start: var(--button-gap); }
 .icon { display: inline-flex; flex: none; inline-size: var(--button-icon-size); block-size: var(--button-icon-size); }
 .icon svg { inline-size: 100%; block-size: 100%; }
 

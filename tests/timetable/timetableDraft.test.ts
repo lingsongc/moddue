@@ -1,8 +1,11 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, type ModuleDraft, type SessionDraft } from '../../src/features/timetable/timetableDraft';
+import {
+  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft,
+  type ModuleDraft, type SessionDraft,
+} from '../../src/features/timetable/timetableDraft';
 
-const module: ModuleDraft = { id: 'module', code: 'CS1101S', title: '', colour: 'primary' };
+const module: ModuleDraft = { id: 'module', code: 'CS1101S', title: '', colour: 'info' };
 const session: SessionDraft = { id: 'session', moduleId: 'module', day: 'monday', start: 600, end: 660, location: '', type: '', group: '' };
 
 test('module code is required only in contexts that use codes', () => {
@@ -21,7 +24,7 @@ test('module identifiers are unique ignoring case and surrounding whitespace, wh
 
 test('sessions need a known module, weekday and valid same-day time range', () => {
   assert.equal(sessionError(session, [], [module]), null);
-  for (const change of [{ moduleId: '' }, { day: '' }, { start: NaN }, { start: -1 }, { end: 1440 }, { end: 600 }, { end: 599 }]) {
+  for (const change of [{ moduleId: '' }, { day: '' }, { start: null }, { end: null }, { start: -1 }, { end: 1440 }, { end: 600 }, { end: 599 }]) {
     assert.ok(sessionError({ ...session, ...change }, [], [module]));
   }
 });
@@ -40,6 +43,10 @@ test('overlaps warn across modules but adjacent times and different weekdays do 
   assert.equal(hasOverlaps([session, { ...overlapping, day: 'saturday' }]), false);
 });
 
+test('classes without a complete time range never count as overlapping', () => {
+  assert.equal(hasOverlaps([session, { ...session, id: 'other', start: null }]), false);
+  assert.equal(hasOverlaps([session, { ...session, id: 'other', end: 590 }]), false);
+});
 
 test('automatic module colours normalise identifiers and repeat deterministically', () => {
   assert.equal(assignModuleColour(' CS1101S ', []), assignModuleColour('cs1101s', []));
@@ -58,7 +65,6 @@ test('automatic module colours use unused colours before repeating and preserve 
   assert.ok(modules.some(item => item.colour === assignModuleColour('CS9999', modules)));
 });
 
-
 test('a combined module draft validates its details and nested classes together', () => {
   assert.equal(moduleSetupError(module, [module], [session], true), null);
   assert.ok(moduleSetupError({ ...module, code: '' }, [module], [session], true));
@@ -68,13 +74,36 @@ test('a combined module draft validates its details and nested classes together'
 
 test('a combined module may have no classes and does not validate another module’s unfinished classes', () => {
   assert.equal(moduleSetupError(module, [module], [], true), null);
-  assert.equal(moduleSetupError(module, [module], [{ ...session, moduleId: 'other', end: NaN }], true), null);
+  assert.equal(moduleSetupError(module, [module], [{ ...session, moduleId: 'other', end: null }], true), null);
 });
 
-
-test('module colours reserve the app primary colour for interface actions', () => {
-  assert.ok(moduleColours.every(colour => colour.id !== 'primary'));
+test('automatic module colours never use the app primary colour', () => {
   for (const code of ['CS1101S', 'MA1521', 'GEA1000', 'Mathematics']) {
     assert.notEqual(assignModuleColour(code, []), 'primary');
   }
+});
+
+test('completing a module trims its text and assigns a colour only the first time', () => {
+  const draft: ModuleDraft = { id: 'draft', code: ' cs2030 ', title: ' Programming ', colour: null };
+  const first = completeModuleDraft('draft', [draft], [], true);
+  assert.equal(first.error, null);
+  assert.equal(first.module?.code, 'cs2030');
+  assert.equal(first.module?.title, 'Programming');
+  assert.ok(moduleColours.some(colour => colour.id === first.module?.colour));
+  const recoloured = { ...first.module!, colour: 'error' };
+  assert.equal(completeModuleDraft('draft', [recoloured], [], true).module?.colour, 'error');
+});
+
+test('completing a module avoids colours already used by other completed modules', () => {
+  const taken = moduleColours.slice(0, -1).map((colour, index) => ({ ...module, id: `m${index}`, code: `M${index}`, colour: colour.id }));
+  const draft: ModuleDraft = { id: 'draft', code: 'NEW1000', title: '', colour: null };
+  assert.equal(completeModuleDraft('draft', [...taken, draft], [], true).module?.colour, moduleColours.at(-1)!.id);
+});
+
+test('completing a module drops the code where codes are not used and reports validation errors', () => {
+  const draft: ModuleDraft = { id: 'draft', code: 'CS1101S', title: 'Maths', colour: null };
+  assert.equal(completeModuleDraft('draft', [draft], [], false).module?.code, '');
+  assert.ok(completeModuleDraft('draft', [{ ...draft, title: ' ' }], [], false).error);
+  assert.ok(completeModuleDraft('draft', [draft], [{ ...session, moduleId: 'draft', end: null }], true).error);
+  assert.ok(completeModuleDraft('missing', [draft], [], true).error);
 });

@@ -1,7 +1,7 @@
-// Handbook setup screens with editable sample details and periods held in page state.
-import { useRef, useState, type FormEvent } from 'react';
+// Full-screen Handbook setup flow with editable sample details and periods held in page state.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { parseDate } from '@internationalized/date';
-import { ChevronLeft, ChevronRight, Check } from '@keyline-icons/react';
+import { ChevronLeft, ChevronRight, Check, X } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
@@ -9,15 +9,11 @@ import { DatePicker } from '../../../components/Fields/DatePicker';
 import { DateRangePicker } from '../../../components/Fields/DateRangePicker';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { Icon } from '../../../components/Icon';
+import { educationLevels, type EducationLevel } from '../educationLevels';
 import styles from './HandbookSetupPage.module.css';
 
-type Level = 'secondary' | 'jc' | 'university';
 type Period = { id: string; label: string; start: string; end: string };
-const levels = [
-  { id: 'secondary', label: 'Secondary school' },
-  { id: 'jc', label: 'Junior college' },
-  { id: 'university', label: 'University' },
-];
+const steps = ['Handbook details', 'Confirm periods', 'Special weeks', 'Set up timetable'];
 const semesters = [
   { id: '1', label: 'Semester 1' },
   { id: '2', label: 'Semester 2' },
@@ -32,9 +28,11 @@ const samplePeriods: Period[] = [
   { id: 'exams', label: 'Finals', start: '2026-11-21', end: '2026-12-05' },
 ];
 
-export function HandbookSetupPage() {
+type HandbookSetupPageProps = { onCancel: () => void; onEnterTimetableManually: () => void };
+
+export function HandbookSetupPage({ onCancel, onEnterTimetableManually }: HandbookSetupPageProps) {
   const [step, setStep] = useState(1);
-  const [level, setLevel] = useState<Level>('university');
+  const [level, setLevel] = useState<EducationLevel>('university');
   const [year, setYear] = useState('2026');
   const [study, setStudy] = useState('2');
   const [semester, setSemester] = useState('1');
@@ -42,6 +40,7 @@ export function HandbookSetupPage() {
   const [periods, setPeriods] = useState(samplePeriods);
   const [handbook, setHandbook] = useState<[string, string]>(['2026-08-03', '2027-01-10']);
   const [term, setTerm] = useState<[string, string]>(['2026-08-03', '2026-12-05']);
+  const title = useRef<HTMLHeadingElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const university = level === 'university';
   const schoolLabel = level === 'secondary' ? `Secondary ${study}` : `JC ${study}`;
@@ -64,36 +63,28 @@ export function HandbookSetupPage() {
     event.preventDefault();
     changeStep(step + 1);
   };
-  const progress = (mobile = false) => (
-    <ol className={`${styles.steps}${mobile ? ` ${styles['mobile-steps']}` : ''}`} aria-label="Setup progress">
-      {['Handbook details', 'Confirm periods', 'Special weeks', 'Set up timetable'].map((label, index) => (
-        <li key={label} aria-label={label} aria-current={step === index + 1 ? 'step' : undefined}
-          data-active={step === index + 1} data-done={step > index + 1}>
-          <span className={styles['step-number']}>
-            {step > index + 1 ? <Icon icon={Check} /> : String(index + 1).padStart(2, '0')}
-          </span>
-          <span className={styles['step-label']}>{label}</span>
-        </li>
-      ))}
-    </ol>
-  );
+  // The app's navigation is gone in this full-screen flow, so focus starts on its title.
+  useEffect(() => title.current?.focus(), []);
 
   return (
     <div className={styles.onboarding}>
+      <header className={styles.topbar}>
+        <h1 ref={title} tabIndex={-1}>Create Handbook</h1>
+        <Button variant="text" icon={<Icon icon={X} />} onPress={onCancel}>Cancel</Button>
+      </header>
       <div className={styles.workspace}>
         <aside className={styles.intro}>
-          <h1>Create Handbook</h1>
-          {progress()}
+          <SetupSteps current={step} />
         </aside>
         <div className={styles.content}>
-          {progress(true)}
+          <SetupSteps current={step} compact />
           {step === 1 ? (
             <form onSubmit={next} className={styles['details-form']}>
               <div className={styles['section-header']}>
-                <h2 ref={heading} tabIndex={-1}>Handbook details</h2>
+                <h2 ref={heading} tabIndex={-1}>{steps[0]}</h2>
               </div>
-              <Selector label="Education Level" options={levels} selectedKey={level} onSelectionChange={value => {
-                setLevel(value as Level);
+              <Selector label="Education Level" options={educationLevels} selectedKey={level} onSelectionChange={value => {
+                setLevel(value as EducationLevel);
                 setStudy('1');
                 setCustomName(null);
               }} />
@@ -117,9 +108,7 @@ export function HandbookSetupPage() {
           ) : (
             <form onSubmit={next} className={styles['periods-form']}>
               <div className={styles['section-header']}>
-                <h2 ref={heading} tabIndex={-1}>
-                  {step === 2 ? 'Confirm periods' : step === 3 ? 'Special weeks' : 'Timetable setup'}
-                </h2>
+                <h2 ref={heading} tabIndex={-1}>{steps[step - 1]}</h2>
                 <p>{name}</p>
               </div>
               {step < 4 && <InlineNotice tone="info">Dates are estimates.</InlineNotice>}
@@ -144,6 +133,9 @@ export function HandbookSetupPage() {
                   ))}
                 </div>
               )}
+              {step === 4 && <div className={styles['timetable-options']}>
+                <Button type="button" onPress={onEnterTimetableManually}>Enter manually</Button>
+              </div>}
               <footer className={styles.actions}>
                 <Button type="button" variant="tonal" icon={<Icon icon={ChevronLeft} />}
                   onPress={() => changeStep(step - 1)}>Back</Button>
@@ -177,5 +169,25 @@ function PeriodFields({ title, caption, value, onChange }: {
           onChange={date => onChange([value[0], date?.toString() ?? ''])} />
       </div>
     </section>
+  );
+}
+
+// Numbered step markers; the compact form hides the labels visually but keeps them for assistive technology.
+function SetupSteps({ current, compact = false }: { current: number; compact?: boolean }) {
+  return (
+    <ol className={`${styles.steps}${compact ? ` ${styles['mobile-steps']}` : ''}`} aria-label="Setup progress">
+      {steps.map((label, index) => {
+        const done = current > index + 1;
+        return (
+          <li key={label} aria-current={current === index + 1 ? 'step' : undefined}
+            data-active={current === index + 1} data-done={done}>
+            <span className={styles['step-number']} aria-hidden="true">
+              {done ? <Icon icon={Check} /> : String(index + 1).padStart(2, '0')}
+            </span>
+            <span className={styles['step-label']}>{label}{done && <span className={styles['visually-hidden']}> (completed)</span>}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

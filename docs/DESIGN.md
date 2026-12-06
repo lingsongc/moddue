@@ -124,7 +124,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 
 - **Custom SVG colouring:** the custom SVGs are used as alpha masks, so their artwork follows `currentColor` in both themes and in every state. Their URLs respect Vite's base path. `strokeWidth` affects only Keyline icons.
 - **Sizes:** 16px by default, 20px in fields, the sidebar and icon tabs, and 24px in the bottom navigation.
-- **Filled variants:** the active sidebar and bottom navigation destinations and selected icon tabs use filled assets. Stroke icons are never filled synthetically.
+- **Filled variants:** the active sidebar and bottom navigation destinations and selected icon tabs use filled assets. Stroke icons are never filled synthetically, so the Account destination's Keyline `User` icon stays outlined when current.
 
 ## Components
 
@@ -205,7 +205,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 
 #### Time picker
 
-- **Input:** 24-hour segments with minute precision. The popup anchors to the whole field. `minuteStep` configures the minute wheel and the minute field’s Up/Down arrow keys, and defaults to 1; positive whole-minute intervals that divide 60 are supported, with invalid intervals falling back to 1. Typing remains precise to the minute. In the minute field, Up/Down add or subtract the interval, wrapping within the same hour without snapping typed minutes (for example, 09:07 becomes 09:22 with Up at a 15-minute interval). Hour arrows retain their usual one-hour step.
+- **Input:** 24-hour segments with minute precision. The popup anchors to the whole field. `minuteStep` configures the minute wheel and the minute field’s Up/Down arrow keys, and defaults to 1; positive whole-minute intervals that divide 60 are supported, with invalid intervals falling back to 1. Typing remains precise to the minute. In the minute field, Up/Down add or subtract the interval, wrapping within the same hour without snapping typed minutes (for example, 09:07 becomes 09:22 with Up at a 15-minute interval). Page Up/Down in the minute field keep React Aria's 15-minute jump, and hour arrows retain their usual one-hour step.
 - **Wheels:** two looping wheels (hour and minute), each 88px wide, with a 12px colon column and 8px gaps. Five 48px rows are visible, and the centre row is selected.
 - **Colours:** the selected band is `--primary-container`, and selected digits and the colon are `--primary-foreground`. Other digits are `--text-placeholder`. Headings (30px rows, grade 100) are `--text-secondary`.
 - **Input methods:** each mouse wheel event moves one step. Touch scrolling snaps and updates the value as it moves. Click, the arrow keys, Page Up/Down, Home and End all work, and Enter closes the popup. Hours wrap 23 ↔ 00; minutes wrap from the last available choice to 00 (59 by default, 45 for a 15-minute interval). Keyboard, mouse-wheel and touch selection use the configured choices.
@@ -276,12 +276,13 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - **Spinner use:** a standalone spinner needs an accessible label. In a pending button it fills the icon slot.
 - **Progress bar:** an 8px track with 4px corners, `--primary` fill on a `--primary-container` track. A missing, non-finite or invalid value renders as indeterminate rather than inventing progress.
 
-## Navigation
+## Setup screens
 
 ### Handbook setup
 
+- Full screen, without the sidebar, page header or bottom bar. The page's own heading names the flow, and the step heading names the current step.
+- A Handbook created from inside the app has a Cancel action on every step. First setup has none.
 - Confirm periods and Special weeks have no divider above their footer actions. Dividers separate period sections or special-week rows only.
-
 - Handbook and teaching periods each use two individual date pickers. Start and End sit side by side when space allows and stack at narrower widths; special weeks use the shared date range picker.
 - Desktop uses numbered steps with labels and short vertical connecting bars. Mobile uses the same numbered markers horizontally, with a connecting bar between each pair and no visible step labels. Both expose the step names and current step to assistive technology.
 
@@ -290,6 +291,8 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - One page of expandable module sections, with no stepper or separate review screen. Education level and timezone sit above the modules. Each module has its code/title and inline class fields; desktop places module details beside its class fields, and narrow layouts stack them. Done collapses the section to its module label, class count and class summaries; Add another module opens the next section. Expanded module content and collapsed class summaries share an indent that aligns their left edges with the module title text.
 - Use shared selectors, text fields, time pickers, notices and buttons. Module creation has no colour controls; assignment follows [Academic structure](PRODUCT.md#academic-structure). Editing an existing module may show named colour swatches with a check mark for the selected colour. Module labels remain visible beside colours. The app’s primary colour is excluded from module colour choices and automatic assignment.
 - Each class has its own labelled group and Remove action inside its module. Add class stays within that module, so there is no repeated module selector. Timezone and weekly repetition are shown explicitly. Manual class start and end time wheels use 15-minute intervals.
+
+## Navigation
 
 ### Bottom navigation (mobile)
 
@@ -308,7 +311,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 
 ### Sync status
 
-- **Placement:** at the bottom of the desktop sidebar, and at the right of the page header on mobile. Pressing it opens More, whose Sync section holds the details and Sync now.
+- **Placement:** at the bottom of the desktop sidebar, and at the right of the page header on mobile. Pressing it opens Account on desktop and More on mobile; both hold the Sync section with the details and Sync now.
 - **States and Keyline icons:** `CloudOff` for local mode (no Google account connected), `CloudSync` while syncing, `CloudCheck` when synced, and `CloudAlert` when changes are not synced yet, the last sync failed or access has ended (Reconnect). None of these block local use.
 - **Labels:** the expanded sidebar shows the icon with a short label. The compressed sidebar and the mobile header show the icon only, with the label in its accessible name; the compressed sidebar also shows it as a tooltip.
 - **Look:** transparent like other sidebar rows, in `--text-secondary`, with `--primary-container` on hover and press. 20px icon in the sidebar, 24px in the mobile header.
