@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as A from '@automerge/automerge';
-import { createTaskDocument, loadTaskDocument, mergeTaskDocuments as merge, projectTaskDocument as view, saveTaskDocument as bytes, type TaskDocument } from '../../src/sync/taskDocument';
-import { prepareTaskChange as change } from '../../src/sync/taskMutation';
+import { createTaskDocument, loadTaskDocument, mergeTaskDocuments as merge, projectTaskDocument as view, saveTaskDocument as bytes, type TaskDocument } from '../../src/shared/sync/taskDocument';
+import { prepareTaskChange as change } from '../../src/shared/sync/taskMutation';
 import { deadlineA, deadlineB, task } from './taskDocumentFixtures';
 
 const title = (doc: TaskDocument, value: string) => change(bytes(doc), { kind: 'patch', fields: { title: value } });

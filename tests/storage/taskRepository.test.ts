@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { notifyChange } from '../../src/data/changeNotifications';
-import { createDatabase } from '../../src/data/sqlite/sqlWrapper';
-import { migrateDatabase } from '../../src/data/sqlite/migrations';
-import { createTaskRepository, type NewTask } from '../../src/features/tasks/data-access/taskRepository';
-import type { SqlDriver, SqlValue } from '../../src/data/sqlite/sqlTypes';
+import { notifyChange } from '../../src/shared/data/changeNotifications';
+import { createDatabase } from '../../src/shared/data/sqlite/sqlWrapper';
+import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
+import { createTaskRepository, type NewTask } from '../../src/shared/features/tasks/data-access/taskRepository';
+import type { SqlDriver, SqlValue } from '../../src/shared/data/sqlite/sqlTypes';
 
-import { createDeadline } from '../../src/features/tasks/domain/task';
+import { createDeadline } from '../../src/shared/features/tasks/domain/task';
 import { createTestDriver } from '../helpers/sqliteDriver';
 
 async function setup(name = 'tasks-test') {

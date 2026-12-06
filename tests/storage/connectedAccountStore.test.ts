@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createDatabaseConnection } from '../../src/data/sqlite/databaseConnection';
-import { migrateDatabase } from '../../src/data/sqlite/migrations';
-import { createTaskRepository } from '../../src/features/tasks/data-access/taskRepository';
-import { createConnectedAccountStore } from '../../src/sync/google/connectedAccountStore';
+import { createDatabaseConnection } from '../../src/shared/data/sqlite/databaseConnection';
+import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
+import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
+import { createConnectedAccountStore } from '../../src/shared/sync/google/connectedAccountStore';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 
 async function withDatabaseFile(run: (open: () => ReturnType<typeof createDatabaseConnection>) => Promise<void>) {

@@ -4,7 +4,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ## Platforms and audience
 
-- Targets are the browser and an Android APK, sharing one codebase ([ADL-001](ADL.md#adl-001)).
+- Targets are the browser and an Android APK, sharing one codebase ([ADL-001](ADL.md#adl-001)). They have separate views: the **web view** in every browser at every width, phone browsers included, and the **app view** in the Android app. The views share form fields and other components, but not screens ([ADL-013](ADL.md#adl-013)).
 - The first users are the developer and friends; public users may follow later. There is no sharing of content between users.
 - University students come first, starting with NUS. Other institutions and education levels must remain possible without NUS-specific rules being imposed globally.
 
@@ -69,13 +69,13 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 ### Add task
 
 - **Entry points:**
-  - On mobile, the centre navigation button opens a dedicated Add task page.
-  - On desktop, Add task opens a dialog.
-  - From the calendar on either layout, Add task opens a dedicated page with the selected date filled in. Submitting or cancelling returns to the calendar.
-- **Fields:** Title (required), then Module (default General) and Type side by side, then an optional Deadline section. The section has a switch that is on by default; while it is on, Date and Time are required and Time starts at 23:59. The form keeps one draft across a breakpoint change between page and dialog.
-- **Mobile actions:** an Add task button at the bottom of the form submits it. While the page is open, the centre navigation button becomes × ("Cancel task") and discards the draft. Browser Back also discards it, and reopening starts a fresh form. After the form closes, Back does not return to it.
+  - In the app view, the centre navigation button opens a dedicated Add task page.
+  - In the web view, Add task opens a dialog at every width.
+  - From the calendar in either view, Add task opens a dedicated page with the selected date filled in. Submitting or cancelling returns to the calendar.
+- **Fields:** Title (required), then Module (default General) and Type side by side, then an optional Deadline section. The section has a switch that is on by default; while it is on, Date and Time are required and Time starts at 23:59.
+- **App view actions:** an Add task button at the bottom of the form submits it. While the page is open, the centre navigation button becomes × ("Cancel task") and discards the draft. Browser Back also discards it, and reopening starts a fresh form. After the form closes, Back does not return to it.
 - **Return page:** submitting or cancelling returns to the page that opened the form.
-- **Desktop actions:** the dialog footer has Cancel and Add task, and the dialog has no header Close button. Escape and backdrop click dismiss it, and focus returns to the sidebar's Add task button.
+- **Web view actions:** the dialog footer has Cancel and Add task, and the dialog has no header Close button. Escape and backdrop click dismiss it, and focus returns to the sidebar's Add task button.
 - **Validation:** an invalid submission keeps the draft and focuses the first missing or invalid field. Deadline dates before 2000 are rejected, which catches two-digit years. Turning the deadline off and on again keeps its values.
 - **Saving:** a valid submission saves the task on this device, closes the form and shows "Task saved on this device." on the page it returns to, until the user moves to another page. While saving, the Add task button shows a spinner and further submissions are ignored. If saving fails, the form stays open with the draft and an error. Editing any field clears the error. Retrying an unchanged draft never creates a duplicate. Cancelling while a save is running doesn't stop that save, and its completion never closes a form opened afterwards.
 - **Clock changes:** if the deadline time is skipped or repeated by a daylight-saving change in the device timezone, the Time field explains why and asks for another time.
@@ -83,7 +83,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ### Task board
 
-- On mobile, the full board has tap-only status tabs: Pending, Ongoing and Done, or two tabs while Ongoing is off.
+- In the app view, the full board has tap-only status tabs: Pending, Ongoing and Done, or two tabs while Ongoing is off.
 - Swiping a task card right moves it forward one status, and swiping left moves it back one. Swipes stop at the ends and do not wrap. A fast swipe or enough travel commits; a short, slow swipe snaps back.
 - Every status change is also available without gestures.
 
@@ -104,14 +104,14 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Never silently drop a class (including weekend classes) or invent missing details.
 - Breaks apply to every class. There are no per-class cancellations or overrides for single dates.
 - An imported timetable can be merged into the existing one or replace it. Confirming an import twice never duplicates classes.
-- The full timetable is reached through More apps on mobile and the sidebar on desktop.
+- The full timetable is reached through More apps in the app view and the sidebar in the web view.
 
 ## Notes
 
 - Each module has a notebook with nested folders, and there is one general notebook. Tags and backlinks can come later.
 - The editor supports visual editing and optional raw Markdown, including tables, code blocks, equations, images and checklists. Formatting is limited to what survives the Markdown round trip; advanced table formatting is left out at first ([ADL-010](ADL.md#adl-010)).
 - Multi-device note editing and history follow the [note recovery contract](CONFLICT.md#7-notes-and-binary-versions).
-- Notes can be read and edited on a phone, though long writing is mainly on desktop.
+- Notes can be read and edited on a phone, though long writing is mainly in the web view on a computer.
 - Pasted images become managed attachments.
 - Core search covers note titles, metadata and downloaded content by keyword.
 
@@ -124,21 +124,23 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ## Navigation
 
-- **Mobile (below 768px):** a bottom bar with Home, Calendar, a centre Add task action, Notes and More. Choosing a destination while Add task is open discards the draft, like Cancel task.
-- **Desktop (768px and wider):** a sidebar with Add task followed by Home, Calendar, Notes, every other internal feature and Account. Desktop has no More page: `/more` opens Account on desktop, and `/account` opens More on mobile. The sidebar can be expanded or compressed, and starts expanded.
-- **Account:** the Google account connection and Sync now. It is a desktop sidebar destination at `/account`; on mobile these sections are in More.
-- **New Handbook entry:** Create Handbook opens the full-screen [Handbook creation flow](#creating-a-handbook) at `/handbook-setup`, from the desktop sidebar or a button in More on mobile.
-- **Manual timetable entry:** a separate Manual timetable destination at `/manual-timetable` in the desktop sidebar and a button in mobile More. It opens the combined module and weekly class editor independently of the Handbook timetable upload step.
-- **Component preview:** a temporary Components destination at `/components` in the desktop sidebar. It is separate from Home and has no mobile navigation tab.
-- **More apps (mobile):** lists every internal feature, whether or not it has a fixed navigation slot, followed by the account and sync sections.
-- **Web addresses:** the app is at `app.moddue.com`, with Home at the root and pages at `/calendar`, `/notes`, `/more` and `/account`. On mobile the Add task page is at `/add-task`; on desktop Add task is a dialog and the address doesn't change. An unknown address opens Home ([ADL-001](ADL.md#adl-001)).
+- Each view has its own navigation and pages. The app view's bottom bar and More page together cover what the web view's sidebar holds.
+- **App view:** a bottom bar with Home, Calendar, a centre Add task action, Notes and More. Choosing a destination while Add task is open discards the draft, like Cancel task.
+- **Web view:** a sidebar with Add task followed by Home, Calendar, Notes, every other internal feature and Account. The sidebar can be expanded or compressed, and starts expanded. Narrow windows use the web view's own compact layout, never the app view's bottom bar or More.
+- **Account (web view):** the Google account connection and Sync now, at `/account`. In the app view these sections are in More.
+- **More apps (app view):** lists every internal feature, whether or not it has a fixed navigation slot, followed by the account and sync sections, at `/more`.
+- **New Handbook entry:** Create Handbook opens the full-screen [Handbook creation flow](#creating-a-handbook) at `/handbook-setup`, from the web view's sidebar or a button in the app view's More.
+- **Manual timetable entry:** Manual timetable opens the combined module and weekly class editor at `/manual-timetable`, from the web view's sidebar or a button in the app view's More. It is independent of the Handbook timetable upload step.
+- **Component preview:** a temporary Components destination at `/components` in the web view's sidebar. It is separate from Home and not part of the app view.
+- **Addresses:** the web view is at `app.moddue.com`, with Home at the root and pages at `/calendar`, `/notes` and `/account`. The app view uses the same path style inside the Android app, with `/more` and the Add task page at `/add-task`; in the web view Add task is a dialog and the address doesn't change. An address that isn't a page of the current view opens Home ([ADL-001](ADL.md#adl-001)).
 - The app opens on Home, or on first Handbook setup when the device has no Handbook.
 
 ## Home
 
 - Home is the landing page, navigation label and page title. It shows widgets, each with a tool title, a button that opens that feature, and content.
 - **Default widget order:** Study statistics, Timetable, Quick links, Tasks, Modules. Study statistics content is not yet specified and does not add a study-tracking feature.
-- Widgets and items will be reorderable. Quick links reach the same destinations as More apps.
+- Widgets and the items inside them are reorderable. In the app view, widgets form one column and can be reordered. In the web view, widgets sit in a grid and can be reordered and resized; sizes snap to a set of grid sizes (for example 1×1, 2×1 or 2×2) rather than any size.
+- Quick links reach the same destinations as More apps.
 
 ## General usability
 
@@ -165,8 +167,8 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Whether orientation is shown as a separate special week on the period confirmation page.
 - Whether Ongoing is a user setting, whether it is on by default, and whether it syncs or is per device.
 - Which subset of task and class types each education level uses.
-- Calendar day view presentation: a bottom drawer on phones and a dialog on web is preferred, pending review of the implementation.
-- Home header actions, spacing, layouts, resizing, editing controls, whether layout syncs or is per device, and whether the widget order is final.
+- Calendar day view presentation: a bottom drawer in the app view and a dialog in the web view is preferred, pending review of the implementation.
+- Home header actions, spacing, layouts, which widget sizes each widget offers, editing controls, whether layout syncs or is per device, and whether the widget order is final.
 - Swipe thresholds and feedback, taken from the chosen gesture implementation and tuned on device.
 - Task sort direction, tie-breaking and where undated tasks appear.
 - Supported file formats, maximum size, and in-app preview versus opening externally.

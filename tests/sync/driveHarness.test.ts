@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHarnessReplica } from '../helpers/taskReplica';
-import { migrateDatabase } from '../../src/data/sqlite/migrations';
+import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 
 test('controlled replica uses the real repository and cannot retarget populated local data', async () => {

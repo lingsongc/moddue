@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDatabaseConnection } from '../../src/data/sqlite/databaseConnection';
-import { migrateDatabase } from '../../src/data/sqlite/migrations';
-import { createTaskRepository } from '../../src/features/tasks/data-access/taskRepository';
-import { DriveTransportError } from '../../src/sync/drive/driveTransport';
-import { createSyncNow } from '../../src/sync/drive/syncNow';
-import type { GoogleGrant } from '../../src/sync/google/credentials';
+import { createDatabaseConnection } from '../../src/shared/data/sqlite/databaseConnection';
+import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
+import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
+import { DriveTransportError } from '../../src/shared/sync/drive/driveTransport';
+import { createSyncNow } from '../../src/shared/sync/drive/syncNow';
+import type { GoogleGrant } from '../../src/shared/sync/google/credentials';
 import { FakeDrive } from '../helpers/fakeDrive';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 

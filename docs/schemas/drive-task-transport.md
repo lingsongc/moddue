@@ -1,6 +1,6 @@
 # Manual Drive task transport
 
-How the task-only sync in `src/sync/drive` uploads and downloads tasks. Replacement, renewing sign-in and trimming history are not part of it. The wider rules are in the [sync contracts](sync-contracts.md) and [CONFLICT.md](../CONFLICT.md).
+How the task-only sync in `src/shared/sync/drive` uploads and downloads tasks. Replacement, renewing sign-in and trimming history are not part of it. The wider rules are in the [sync contracts](sync-contracts.md) and [CONFLICT.md](../CONFLICT.md).
 
 ## File format and checks
 

@@ -1,0 +1,24 @@
+.form { display: flex; flex-direction: column; gap: 28px; }
+.sectionHeader h2 { font: var(--type-page); margin: 0 0 8px; letter-spacing: -.02em; }
+.sectionHeader h2:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.sectionHeader p { font: var(--type-body); color: var(--text-secondary); margin: 0; }
+.details .sectionHeader { margin-bottom: 8px; }
+.fieldPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+.datePair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 24px 16px; }
+.nameSection { padding-top: 28px; border-top: 1px solid var(--border); margin-top: 8px; }
+.actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 4px 4px; margin-top: 8px; }
+.actions.end { justify-content: flex-end; }
+.actions.sticky { position: sticky; bottom: 0; background: var(--background); padding-top: 16px; padding-bottom: 16px; margin-bottom: 0; }
+.rangeSection { display: grid; gap: 24px; border-bottom: 1px solid var(--border); padding: 4px 0 30px; }
+.rangeSection h3 { font: var(--type-heading); margin: 0; }
+.rangeHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.count { font: var(--type-support); color: var(--text-secondary); }
+.periodList { display: grid; }
+.periodRow { padding: 22px 0 26px; border-bottom: 1px solid var(--border); }
+.periodRow:first-child { padding-top: 4px; }
+.rangeSection:last-of-type, .periodRow:last-child { border-bottom: 0; }
+.periodLabel { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; }
+.periodLabel h3 { font: var(--type-compact); margin: 0; }
+.periodIndex { font: var(--type-support); color: var(--text-placeholder); font-variant-numeric: tabular-nums; }
+.timetableOptions { display: flex; flex-wrap: wrap; gap: 16px; }
+@media (max-width: 420px) { .fieldPair { grid-template-columns: minmax(0, 1fr); gap: 22px; } }

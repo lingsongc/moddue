@@ -1,0 +1,111 @@
+// Web view shell: sidebar navigation, path-based pages, the Add task dialog and full-screen Handbook setup.
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
+import { pages, type PageId } from './pages';
+import { go, pathFor } from '../shared/shell/navigation';
+import { useAutoSync } from '../shared/features/account/useAutoSync';
+import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
+import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
+import type { TaskRecord } from '../shared/features/tasks/domain/task';
+import styles from './App.module.css';
+
+const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(module => ({ default: module.AddTaskDialog })));
+const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
+const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
+const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
+const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
+const AccountPage = lazy(() => import('./features/account/AccountPage').then(module => ({ default: module.AccountPage })));
+
+export default function App() {
+  const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
+  const [addingTask, setAddingTask] = useState(false);
+  // The dialog stays mounted while it exits. A new session key gives each opening a fresh form.
+  const [taskMounted, setTaskMounted] = useState(false);
+  const [taskSession, setTaskSession] = useState(0);
+  const latestSession = useRef(0);
+  const addTaskButton = useRef<HTMLButtonElement>(null);
+  const wasAddingTask = useRef(false);
+  const notices = useTaskSaveNotices(addingTask);
+  useAutoSync();
+
+  useEffect(() => {
+    const changePage = () => {
+      const nextPage = readPage();
+      if (!nextPage) { go('/', true); return; }
+      setAddingTask(false);
+      setCurrentPage(nextPage);
+    };
+    if (!readPage()) history.replaceState(null, '', '/');
+    window.addEventListener('popstate', changePage);
+    return () => window.removeEventListener('popstate', changePage);
+  }, []);
+
+  useEffect(() => {
+    if (wasAddingTask.current && !addingTask) addTaskButton.current?.focus();
+    wasAddingTask.current = addingTask;
+  }, [addingTask]);
+
+  const openTask = () => {
+    latestSession.current += 1;
+    setTaskSession(latestSession.current);
+    setTaskMounted(true);
+    setAddingTask(true);
+    notices.clearSaved();
+  };
+  const closeTask = () => setAddingTask(false);
+  const taskSaved = (task: TaskRecord) => {
+    notices.taskSaved(task);
+    // A save that finishes after its form was cancelled must not close a newer form.
+    if (latestSession.current === taskSession) closeTask();
+  };
+  const navigate = (page: PageId) => {
+    if (page !== currentPage) notices.clearSaved();
+    // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
+    go(pathFor(page), false, pages.find(({ id }) => id === page)!.fullScreen ? { openedInApp: true } : null);
+  };
+  const leaveFullScreen = () => {
+    if (history.state?.openedInApp) history.back();
+    else go('/', true);
+  };
+
+  const { title: pageTitle, fullScreen } = pages.find(({ id }) => id === currentPage)!;
+  const title = currentPage === 'home' ? null : pageTitle;
+
+  if (fullScreen) return (
+    <main className={styles.fullScreen}>
+      <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
+        <HandbookSetupPage onCancel={leaveFullScreen} onEnterTimetableManually={() => go(pathFor('manual-timetable'), true)} />
+      </Suspense>
+    </main>
+  );
+
+  return (
+    <div className={styles.shell}>
+      <SidebarNavigation addTaskRef={addTaskButton} currentPage={currentPage} onAddTask={openTask} onNavigate={navigate}
+        renderStatus={({ compressed, className, tooltipClassName }) => <Suspense fallback={null}>
+          <SyncStatusIndicator compact={compressed} className={className} tooltipClassName={tooltipClassName} onPress={() => navigate('account')} />
+        </Suspense>} />
+      <main tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}>
+        {title && <header className={styles.header}><h1 tabIndex={-1}>{title}</h1></header>}
+        <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
+        {currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
+          <ManualTimetablePage />
+        </Suspense>}
+        {currentPage === 'components' && <Suspense fallback={<p role="status">Loading components…</p>}>
+          <ComponentPreview />
+        </Suspense>}
+        {currentPage === 'account' && <Suspense fallback={<p role="status">Loading…</p>}>
+          <AccountPage />
+        </Suspense>}
+        {taskMounted && <Suspense fallback={<p role="status">Loading task form…</p>}>
+          <AddTaskDialog key={taskSession} isOpen={addingTask}
+            onClose={closeTask} onExited={() => setTaskMounted(false)} onSaved={taskSaved} />
+        </Suspense>}
+      </main>
+    </div>
+  );
+}
+
+function readPage(): PageId | null {
+  return pages.find(({ id }) => location.pathname === pathFor(id))?.id ?? null;
+}

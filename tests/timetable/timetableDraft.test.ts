@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft,
   type ModuleDraft, type SessionDraft,
-} from '../../src/features/timetable/timetableDraft';
+} from '../../src/shared/features/timetable/timetableDraft';
 
 const module: ModuleDraft = { id: 'module', code: 'CS1101S', title: '', colour: 'info' };
 const session: SessionDraft = { id: 'session', moduleId: 'module', day: 'monday', start: 600, end: 660, location: '', type: '', group: '' };

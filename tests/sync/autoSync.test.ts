@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createAutoSync } from '../../src/sync/drive/autoSync';
-import type { SyncState } from '../../src/sync/drive/syncNow';
+import { createAutoSync } from '../../src/shared/sync/drive/autoSync';
+import type { SyncState } from '../../src/shared/sync/drive/syncNow';
 
 const done = (more = false): SyncState => ({ status: 'done', published: 0, received: 0, attention: 0, more, localTasks: 0 });
 

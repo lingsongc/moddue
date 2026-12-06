@@ -95,7 +95,7 @@ Each task has a true/false `trashed` field alongside its other fields. How task 
 - If a deletion the device hadn't seen hides a restored record again, it quietly goes back to the bin. Restoring stays a deliberate action (section 3).
 - Restore brings back the merged record with its unresolved conflicts. It never creates a new record or picks field values silently.
 - Saving a form for a task the device knows is deleted gets the message and kept draft from section 5. That answer to a save is different from an unprompted sync warning.
-- Field conflicts on live tasks, sign-out warnings and other error messages follow their own rules. The bin's controls are decided; its desktop and narrow layouts still need designing. Expiry follows section 9.
+- Field conflicts on live tasks, sign-out warnings and other error messages follow their own rules. The bin's controls are decided; its web and app view layouts still need designing. Expiry follows section 9.
 
 ## 7. Notes and binary versions
 
@@ -141,7 +141,7 @@ What the user sees expiring is separate from the sync history kept behind the sc
 
 Still to design or test (the product rules above are decided):
 
-- The bin's desktop and narrow layouts, using the controls in section 6.
+- The bin's web and app view layouts, using the controls in section 6.
 - How 30-day expiry is coordinated across devices, storage limits, and when trimming sync history becomes safe. Low storage never shortens the 30 days.
 - How the container and shared-file rules map onto each record type, including simultaneous moves and records that arrive in pieces.
 - How replacement, merging across generations, backup packages, missing files, disconnect downloads, device removal and Empty bin work in detail: formats, storage locations and screens.

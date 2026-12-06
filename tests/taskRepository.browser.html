@@ -16,11 +16,11 @@ for (const event of ['error', 'unhandledrejection']) window.addEventListener(eve
 });
 </script>
 <script type="module">
-import { createDatabase } from '../src/data/sqlite/sqlWrapper.ts';
-import { openDatabase } from '../src/data/sqlite/openDatabase.ts';
-import { openWebDriver } from '../src/data/sqlite/drivers/webDriver.ts';
-import { migrateDatabase } from '../src/data/sqlite/migrations.ts';
-import { createTaskRepository } from '../src/features/tasks/data-access/taskRepository.ts';
+import { createDatabase } from '../src/shared/data/sqlite/sqlWrapper.ts';
+import { openDatabase } from '../src/shared/data/sqlite/openDatabase.ts';
+import { openWebDriver } from '../src/shared/data/sqlite/drivers/webDriver.ts';
+import { migrateDatabase } from '../src/shared/data/sqlite/migrations.ts';
+import { createTaskRepository } from '../src/shared/features/tasks/data-access/taskRepository.ts';
 
 // Every test database name starts with this prefix so a run can remove them from OPFS afterwards.
 const testPrefix = 'check-';

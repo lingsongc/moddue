@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { minuteOptions, stepMinute } from '../../src/components/Fields/timePickerMinutes';
+import { minuteOptions, stepMinute } from '../../src/shared/components/Fields/timePickerMinutes';
 
 test('the default minute choices include every minute', () => {
   assert.deepEqual(minuteOptions(), Array.from({ length: 60 }, (_, minute) => minute));

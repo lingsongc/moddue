@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { migrateDatabase } from '../../src/data/sqlite/migrations';
-import type { Database } from '../../src/data/sqlite/sqlTypes';
-import { createTaskRepository } from '../../src/features/tasks/data-access/taskRepository';
-import { resolveCloudDataset } from '../../src/sync/drive/cloudDataset';
-import { DriveTransportError, type ClaimFile, type DatasetClaim, type DatasetClaimTransport } from '../../src/sync/drive/driveTransport';
+import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
+import type { Database } from '../../src/shared/data/sqlite/sqlTypes';
+import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
+import { resolveCloudDataset } from '../../src/shared/sync/drive/cloudDataset';
+import { DriveTransportError, type ClaimFile, type DatasetClaim, type DatasetClaimTransport } from '../../src/shared/sync/drive/driveTransport';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 5, 10, minute)).toISOString();

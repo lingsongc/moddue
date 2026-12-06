@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as v from 'valibot';
-import { createDeadline, DeadlineTimeError, newTaskSchema } from '../../src/features/tasks/domain/task';
+import { createDeadline, DeadlineTimeError, newTaskSchema } from '../../src/shared/features/tasks/domain/task';
 
 test('a deadline converts the entered local time to the matching UTC instant', () => {
   assert.deepEqual(createDeadline('2026-11-17', '23:59', 'Asia/Singapore'), {

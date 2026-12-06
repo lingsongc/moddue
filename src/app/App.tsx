@@ -1,0 +1,126 @@
+// App view shell: bottom navigation, path-based pages, the Add task page and full-screen Handbook setup.
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
+import { pages, type PageId } from './pages';
+import { go, pathFor } from '../shared/shell/navigation';
+import { useAutoSync } from '../shared/features/account/useAutoSync';
+import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
+import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
+import type { TaskRecord } from '../shared/features/tasks/domain/task';
+import styles from './App.module.css';
+
+const addTaskPath = '/add-task';
+const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
+const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
+const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
+const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
+const MorePage = lazy(() => import('./features/account/MorePage').then(module => ({ default: module.MorePage })));
+
+export default function App() {
+  // While Add task is open, this stays on the page that opened it.
+  const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
+  const [addingTask, setAddingTask] = useState(() => location.pathname === addTaskPath);
+  const [taskSession, setTaskSession] = useState(0);
+  const latestSession = useRef(0);
+  const closingTask = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const page = useRef<HTMLElement>(null);
+  const wasAddingTask = useRef(addingTask);
+  const notices = useTaskSaveNotices(addingTask);
+  useAutoSync();
+
+  const showTask = (opening: boolean) => {
+    setAddingTask(opening);
+    if (opening) {
+      latestSession.current += 1;
+      setTaskSession(latestSession.current);
+      notices.clearSaved();
+    }
+  };
+
+  useEffect(() => {
+    const changePage = () => {
+      closingTask.current = false;
+      const opening = location.pathname === addTaskPath;
+      const nextPage = readPage();
+      if (!opening && !nextPage) { go('/', true); return; }
+      showTask(opening);
+      if (nextPage) setCurrentPage(nextPage);
+    };
+    if (location.pathname !== addTaskPath && !readPage()) history.replaceState(null, '', '/');
+    window.addEventListener('popstate', changePage);
+    return () => window.removeEventListener('popstate', changePage);
+  }, []);
+
+  useEffect(() => {
+    if (wasAddingTask.current !== addingTask) (heading.current ?? page.current)?.focus();
+    wasAddingTask.current = addingTask;
+  }, [addingTask]);
+
+  // Closing the Add task page steps back over its own entry, so Back neither repeats the page nor reopens
+  // the form; a page opened straight from its address is replaced instead.
+  const closeTask = () => {
+    // A save that finishes after the user left the form must not navigate.
+    if (closingTask.current) return;
+    if (history.state?.openedInApp) {
+      closingTask.current = true;
+      history.back();
+    } else go(pathFor(currentPage), true);
+  };
+  const openTask = () => go(addTaskPath, false, { openedInApp: true });
+  const taskSaved = (task: TaskRecord) => {
+    notices.taskSaved(task);
+    // A save that finishes after its form was cancelled must not close a newer form.
+    if (latestSession.current === taskSession) closeTask();
+  };
+  const navigate = (page: PageId) => {
+    if (page !== currentPage) notices.clearSaved();
+    // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
+    const state = pages.find(({ id }) => id === page)!.fullScreen ? { openedInApp: true } : null;
+    go(pathFor(page), location.pathname === addTaskPath, state);
+  };
+  const leaveFullScreen = () => {
+    if (history.state?.openedInApp) history.back();
+    else go('/', true);
+  };
+
+  const { title: pageTitle, fullScreen } = pages.find(({ id }) => id === currentPage)!;
+  const title = addingTask ? 'Add task' : currentPage === 'home' ? null : pageTitle;
+
+  if (fullScreen && !addingTask) return (
+    <main className={styles.fullScreen}>
+      <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
+        <HandbookSetupPage onCancel={leaveFullScreen} onEnterTimetableManually={() => go(pathFor('manual-timetable'), true)} />
+      </Suspense>
+    </main>
+  );
+
+  return (
+    <div className={styles.shell}>
+      <main ref={page} tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}>
+        <header className={styles.header}>
+          {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
+          <span className={styles.headerStatus}><Suspense fallback={null}>
+            <SyncStatusIndicator compact iconSize={24} className={styles.statusButton} onPress={() => navigate('more')} />
+          </Suspense></span>
+        </header>
+        <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
+        {!addingTask && currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
+          <ManualTimetablePage />
+        </Suspense>}
+        {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
+          <MorePage onOpenHandbook={() => navigate('handbook-setup')} onOpenManualTimetable={() => navigate('manual-timetable')} />
+        </Suspense>}
+        {addingTask && <Suspense fallback={<p role="status">Loading task form…</p>}>
+          <AddTaskPage key={taskSession} onSaved={taskSaved} />
+        </Suspense>}
+      </main>
+      <BottomNavigation currentPage={addingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
+        onCancelTask={addingTask ? closeTask : undefined} />
+    </div>
+  );
+}
+
+function readPage(): PageId | null {
+  return pages.find(({ id }) => location.pathname === pathFor(id))?.id ?? null;
+}

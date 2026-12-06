@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { driveAppDataScope, GoogleSignInError } from '../../src/sync/google/credentials';
-import { createWebCredentials, helperChannelName, parseHelperMessage } from '../../src/sync/google/webCredentials';
+import { driveAppDataScope, GoogleSignInError } from '../../src/shared/sync/google/credentials';
+import { createWebCredentials, helperChannelName, parseHelperMessage } from '../../src/shared/sync/google/webCredentials';
 
 const scope = `openid email ${driveAppDataScope}`;
 const verified = (async () => new Response(JSON.stringify({ sub: 's1', email: 'a@x.com', email_verified: true }))) as typeof fetch;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createTaskDocument, saveTaskDocument } from '../../src/sync/taskDocument';
-import { encodeTaskSnapshot, decodeTaskSnapshot } from '../../src/sync/drive/taskSnapshot';
+import { createTaskDocument, saveTaskDocument } from '../../src/shared/sync/taskDocument';
+import { encodeTaskSnapshot, decodeTaskSnapshot } from '../../src/shared/sync/drive/taskSnapshot';
 import { harnessSnapshotLimits } from '../helpers/driveLimits';
 import { task } from './taskDocumentFixtures';
 

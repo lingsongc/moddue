@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { notifyChange, subscribeToChanges } from '../../src/data/changeNotifications';
+import { notifyChange, subscribeToChanges } from '../../src/shared/data/changeNotifications';
 
 test('change notifications are local, scoped by database, and unsubscribe cleanly', () => {
   const events: string[] = [];

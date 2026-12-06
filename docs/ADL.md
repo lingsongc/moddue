@@ -18,17 +18,18 @@ A chosen technology may not be installed yet; check `package.json`. How the piec
 - [ADL-010: Tiptap, Markdown and Yjs for notes](#adl-010)
 - [ADL-011: Gemini for timetable parsing](#adl-011)
 - [ADL-012: Valibot for runtime validation](#adl-012)
+- [ADL-013: Separate web and app views](#adl-013)
 - [Open decisions](#open-decisions)
 
 <a id="adl-001"></a>
 
 ## ADL-001: Shared web codebase
 
-**Decision:** Build one TypeScript + React application with Vite. The browser and the Android APK share it, with thin platform adapters where needed. Develop with Node.js 26 LTS and npm.
+**Decision:** Build one TypeScript + React codebase with Vite. The browser and the Android APK share its components, domain logic, storage and sync, with thin platform adapters where needed; each has its own view and build ([ADL-013](#adl-013)). Develop with Node.js 26 LTS and npm.
 
-**Why:** The initial targets are the browser and Android ([PRODUCT.md](PRODUCT.md#platforms-and-audience)). One web codebase serves both, and Vite's static `dist/` output is what the Android wrapper bundles ([ADL-005](#adl-005)).
+**Why:** The initial targets are the browser and Android ([PRODUCT.md](PRODUCT.md#platforms-and-audience)). One web codebase serves both, and the app view's static Vite output is what the Android wrapper bundles ([ADL-005](#adl-005)).
 
-**Web addresses:** the web app has its own origin, `app.moddue.com`, so its local storage, service worker and security headers stay apart from the public pages on `moddue.com`, such as the landing and login pages. The app origin is permanent, because local data stays with the origin it was saved on. Pages use path routes (`app.moddue.com/calendar`), with Home at the root. The web host must serve `index.html` for any app path that isn't a file; Capacitor's local server already does this on Android. Builds and the Vite servers use the root base path, so one `dist/` works on the web host and at Capacitor's root.
+**Web addresses:** the web app has its own origin, `app.moddue.com`, so its local storage, service worker and security headers stay apart from the public pages on `moddue.com`, such as the landing and login pages. The app origin is permanent, because local data stays with the origin it was saved on. Pages use path routes (`app.moddue.com/calendar`), with Home at the root. The web host must serve `index.html` for any app path that isn't a file; Capacitor's local server already does this on Android. Both builds and the Vite servers use the root base path, so the web build works on the web host and the app build at Capacitor's root.
 
 **Browser floor:** builds target Chrome and Edge 140, Firefox 133 and Safari 18.2, the first versions with native `Uint8Array` base64 and hex methods. The code uses current platform features directly, with no fallbacks for older engines.
 
@@ -48,7 +49,7 @@ Date and time values use React Aria types with `@internationalized/date`.
 
 ## ADL-003: CSS Modules and design tokens
 
-**Decision:** Each component has a colocated CSS Module. Colours, typography and other shared values are CSS custom properties in `src/theme.css` and `src/fonts.css`. Global CSS is limited to tokens, font declarations and document defaults.
+**Decision:** Each component has a colocated CSS Module. Colours, typography and other shared values are CSS custom properties in `src/shared/theme.css` and `src/shared/fonts.css`. Global CSS is limited to tokens, font declarations and document defaults.
 
 **Why:** CSS Modules scope class names without a runtime styling library. Custom properties defined on the root also reach overlays that React Aria portals into `document.body`, so popovers and dialogs share the same theme. Components refer to colours by role token, never by hex value.
 
@@ -56,15 +57,15 @@ Date and time values use React Aria types with `@internationalized/date`.
 
 ## ADL-004: Bundled icons and fonts
 
-**Decision:** Use Keyline icons (`@keyline-icons/react`) through the shared `src/components/Icon.tsx` wrapper, with personalised SVGs in `public/icons` for Home, Calendar, Notes and More apps. Bundle Google Sans and Urbanist through `@fontsource-variable/google-sans` and `@fontsource-variable/urbanist`.
+**Decision:** Use Keyline icons (`@keyline-icons/react`) through the shared `src/shared/components/Icon.tsx` wrapper, with personalised SVGs in `public/icons` for Home, Calendar, Notes and More apps. Bundle Google Sans and Urbanist through `@fontsource-variable/google-sans` and `@fontsource-variable/urbanist`.
 
-**Why:** The app must work offline, so fonts load from the bundle rather than a CDN. Both font packages include their SIL Open Font Licence. `src/main.tsx` loads the fonts and theme before mounting the app. Icon usage and sizes are in [DESIGN.md](DESIGN.md#icons).
+**Why:** The app must work offline, so fonts load from the bundle rather than a CDN. Both font packages include their SIL Open Font Licence. Each view's `main.tsx` (`src/web`, `src/app`) loads the fonts and theme before mounting it. Icon usage and sizes are in [DESIGN.md](DESIGN.md#icons).
 
 <a id="adl-005"></a>
 
 ## ADL-005: Capacitor for Android
 
-**Decision:** Package the Android APK with Capacitor 8.6.2. The native project is generated under `android/` and bundles the Vite output from `dist/`.
+**Decision:** Package the Android APK with Capacitor 8.6.2. The native project is generated under `android/` and bundles the app view's Vite output from `dist/app/` ([ADL-013](#adl-013)).
 
 **Why:** Capacitor runs the same React/Vite web code inside a native shell. Native plugins (SQLite, Google sign-in) plug in through adapters, without a separate native UI codebase.
 
@@ -205,6 +206,22 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 **Why:** One definition gives both the runtime check and the TypeScript type, so they can't drift apart. Valibot only bundles the checks a schema uses, needs no code generation and doesn't evaluate code at runtime, so it works under a strict content security policy. Rules that need domain logic, such as a deadline's instant matching its entered local time, run as checks inside the schema.
 
 **Consequences:** the JSON files in [schemas](schemas/README.md) document the record contracts; the Valibot schemas in `src` enforce them. A contract change updates both.
+
+<a id="adl-013"></a>
+
+## ADL-013: Separate web and app views
+
+**Decision:** The browser and the Android app have separate views from one codebase:
+
+- `src/web` is the web view, used by every browser at every width, phone browsers included.
+- `src/app` is the app view, the only one the Android app bundles.
+- `src/shared` holds everything that isn't a screen. That covers components that adapt to any width (form fields, buttons, dialogs, icons), the theme, the local storage and sync engines, and each feature's domain rules, data access and hooks.
+
+Pages, navigation shells and page-level layouts belong to one view and are never shared. `web` and `app` may import from `shared` but never from each other, and `shared` never imports either; an automated check enforces this. Each view has its own HTML entry and build output, `dist/web/` and `dist/app/`. The view is fixed by the build, not by window width: a narrow browser window uses the web view's own compact layout, never the app view.
+
+**Why:** the two views differ widely. The app has a bottom bar and a More page; the web has a sidebar with an Account page. Home is one reorderable column in the app and a resizable grid on the web. Keeping both in one page tree made pages exist in one layout but not the other, and needed width-based routing between them. Separate trees keep each view's pages and addresses self-contained, while data, validation and sync stay in one place.
+
+**Consequences:** a feature used in both views has a page in each, and a page change applies to one view only. Shared code must not depend on which view renders it.
 
 ## Open decisions
 

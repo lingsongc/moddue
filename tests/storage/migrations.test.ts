@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDatabase } from '../../src/data/sqlite/sqlWrapper';
-import { migrateDatabase, schemaMigrations, type Migration } from '../../src/data/sqlite/migrations';
+import { createDatabase } from '../../src/shared/data/sqlite/sqlWrapper';
+import { migrateDatabase, schemaMigrations, type Migration } from '../../src/shared/data/sqlite/migrations';
 import { createTestDriver } from '../helpers/sqliteDriver';
 
 test('migrations create the current tables and record the schema version', async () => {

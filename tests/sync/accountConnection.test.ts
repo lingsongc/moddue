@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createAccountConnection } from '../../src/sync/google/accountConnection';
-import type { ConnectedAccountStore } from '../../src/sync/google/connectedAccountStore';
-import { GoogleSignInError, type GoogleAccount, type GoogleCredentials, type GoogleGrant } from '../../src/sync/google/credentials';
+import { createAccountConnection } from '../../src/shared/sync/google/accountConnection';
+import type { ConnectedAccountStore } from '../../src/shared/sync/google/connectedAccountStore';
+import { GoogleSignInError, type GoogleAccount, type GoogleCredentials, type GoogleGrant } from '../../src/shared/sync/google/credentials';
 
 const alice: GoogleAccount = { sub: 'alice', email: 'alice@x.com' };
 const bob: GoogleAccount = { sub: 'bob', email: 'bob@x.com' };

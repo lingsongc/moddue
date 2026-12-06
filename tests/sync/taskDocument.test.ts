@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as A from '@automerge/automerge';
 import {
   createTaskDocument, loadTaskDocument, mergeTaskDocuments, projectTaskDocument, saveTaskDocument,
-} from '../../src/sync/taskDocument';
+} from '../../src/shared/sync/taskDocument';
 import { deadlineA, deadlineB, task } from './taskDocumentFixtures';
 
 test('native save/load retains task values and heads, with detached projections', () => {

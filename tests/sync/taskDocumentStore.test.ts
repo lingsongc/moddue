@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import * as A from '@automerge/automerge';
-import { createTaskDocument, loadTaskDocument, saveTaskDocument } from '../../src/sync/taskDocument';
-import { prepareTaskChange } from '../../src/sync/taskMutation';
-import { createTaskDocumentStore, type TaskScope } from '../../src/sync/taskDocumentStore';
-import type { Database } from '../../src/data/sqlite/sqlTypes';
-import { migrateDatabase } from '../../src/data/sqlite/migrations';
+import { createTaskDocument, loadTaskDocument, saveTaskDocument } from '../../src/shared/sync/taskDocument';
+import { prepareTaskChange } from '../../src/shared/sync/taskMutation';
+import { createTaskDocumentStore, type TaskScope } from '../../src/shared/sync/taskDocumentStore';
+import type { Database } from '../../src/shared/data/sqlite/sqlTypes';
+import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 import { deadlineA, task } from './taskDocumentFixtures';
 

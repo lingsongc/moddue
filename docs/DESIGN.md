@@ -2,12 +2,12 @@
 
 Visual and interaction specifications. Product behaviour is in [PRODUCT.md](PRODUCT.md); technical decisions are in the [ADL](ADL.md). All values below are current defaults and may be tuned during implementation.
 
-Shared components live in `src/components`. The browser entry point is `src/App.tsx`.
+Shared components live in `src/shared/components`. The view entry points are `src/web/App.tsx` and `src/app/App.tsx`.
 
 ## Principles
 
 - **No nested cards.** Group content with spacing, headings and dividers. Home widgets and kanban columns are unboxed groups with no card background, border or shadow; only task cards are cards.
-- **Separate web and mobile layouts.** Web and mobile have different page compositions built from the same components. A stretched phone layout is not the web design.
+- **Separate web and app views.** The web view and the app view have their own pages and navigation, built from the same components ([ADL-013](ADL.md#adl-013)). A stretched app page is not the web design, and a narrow web window is not the app view.
 - **Shared components are product-neutral.** Feature-specific designs belong to their feature.
 
 ## Accessibility and input
@@ -17,22 +17,22 @@ Shared components live in `src/components`. The browser entry point is `src/App.
 - **Focus and borders:** keyboard focus is always visible. Focus indicators and component borders are 2px.
 - **Semantics:** controls have accessible labels and useful error announcements, and colour contrast is adequate. Decorative icons are hidden from assistive technology, and icon-only controls have an accessible name.
 - **Motion:** every animation is disabled under `prefers-reduced-motion: reduce`. State changes still apply immediately.
-- **Inputs by platform:** desktop supports full keyboard use and comfortable note writing. Mobile supports touch, on-screen keyboards, quick task capture and readable timetable/deadline views.
+- **Inputs by view:** the web view supports full keyboard use and comfortable note writing, and stays usable by touch in phone browsers. The app view supports touch, on-screen keyboards, quick task capture and readable timetable/deadline views.
 - **Text scaling:** respect the browser's font-size preference; never fix the root at 16px.
 
 ## Layout
 
 | Item | Value |
 |---|---|
-| Mobile/desktop breakpoint | 768px |
+| Web compact layout | Below 768px window width, inside the web view |
 | Sidebar width | 240px expanded, 72px compressed |
-| Mobile page | Up to 456px wide including 24px side padding; bottom padding clears the navigation bar. The page scrollbar is hidden so it never shifts the content or navigation; scrolling still works |
-| Desktop page | Fills the space beside the sidebar, 40px padding |
+| App page | Up to 456px wide including 24px side padding; bottom padding clears the navigation bar. The page scrollbar is hidden so it never shifts the content or navigation; scrolling still works |
+| Web page | Fills the space beside the sidebar, 40px padding |
 | Paired form fields | Two columns, stacking at 420px or less |
 
 ## Colour
 
-The app follows the system light/dark appearance by default, and `html[data-theme]` can force light or dark. Tokens are defined in [src/theme.css](../src/theme.css). Components use role tokens, never hex values.
+The app follows the system light/dark appearance by default, and `html[data-theme]` can force light or dark. Tokens are defined in [src/shared/theme.css](../src/shared/theme.css). Components use role tokens, never hex values.
 
 | Role / token | Light | Dark |
 |---|---|---|
@@ -69,7 +69,7 @@ The app follows the system light/dark appearance by default, and `html[data-them
 
 ## Typography
 
-Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Google Sans** for body text and controls. Tokens are in [src/fonts.css](../src/fonts.css) and use rem sizes; the pixel values below assume a 16px browser default.
+Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Google Sans** for body text and controls. Tokens are in [src/shared/fonts.css](../src/shared/fonts.css) and use rem sizes; the pixel values below assume a 16px browser default.
 
 | Role / token | Font | Size / line height | Weight |
 |---|---|---|---|
@@ -101,7 +101,7 @@ Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Googl
 
 ## Icons
 
-Keyline is the icon pack. Render all icons through `src/components/Icon.tsx`, which defaults to 16px with `strokeWidth={2}`.
+Keyline is the icon pack. Render all icons through `src/shared/components/Icon.tsx`, which defaults to 16px with `strokeWidth={2}`.
 
 ```tsx
 import { Plus } from '@keyline-icons/react';
@@ -130,7 +130,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 
 ### Button
 
-`src/components/Button/Button.tsx` has five variants that share interaction and layout: `primary` (filled), `tonal`, `text`, `outline` and `icon` (icon-only, filled).
+`src/shared/components/Button/Button.tsx` has five variants that share interaction and layout: `primary` (filled), `tonal`, `text`, `outline` and `icon` (icon-only, filled).
 
 | Property | Default |
 |---|---|
@@ -157,7 +157,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 
 ### Form fields
 
-`TextField`, `Selector`, `DatePicker`, `DateRangePicker` and `TimePicker` are in `src/components/Fields`.
+`TextField`, `Selector`, `DatePicker`, `DateRangePicker` and `TimePicker` are in `src/shared/components/Fields`.
 
 | Property | Default |
 |---|---|
@@ -284,24 +284,24 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - A Handbook created from inside the app has a Cancel action on every step. First setup has none.
 - Confirm periods and Special weeks have no divider above their footer actions. Dividers separate period sections or special-week rows only.
 - Handbook and teaching periods each use two individual date pickers. Start and End sit side by side when space allows and stack at narrower widths; special weeks use the shared date range picker.
-- Desktop uses numbered steps with labels and short vertical connecting bars. Mobile uses the same numbered markers horizontally, with a connecting bar between each pair and no visible step labels. Both expose the step names and current step to assistive technology.
+- Wide web layouts use numbered steps with labels and short vertical connecting bars. The app view and the compact web layout use the same numbered markers horizontally, with a connecting bar between each pair and no visible step labels. Both expose the step names and current step to assistive technology.
 
 ### Manual timetable setup
 
-- One page of expandable module sections, with no stepper or separate review screen. Education level and timezone sit above the modules. Each module has its code/title and inline class fields; desktop places module details beside its class fields, and narrow layouts stack them. Done collapses the section to its module label, class count and class summaries; Add another module opens the next section. Expanded module content and collapsed class summaries share an indent that aligns their left edges with the module title text.
+- One page of expandable module sections, with no stepper or separate review screen. Education level and timezone sit above the modules. Each module has its code/title and inline class fields; wide web layouts place module details beside its class fields; the app view and the compact web layout stack them. Done collapses the section to its module label, class count and class summaries; Add another module opens the next section. Expanded module content and collapsed class summaries share an indent that aligns their left edges with the module title text.
 - Use shared selectors, text fields, time pickers, notices and buttons. Module creation has no colour controls; assignment follows [Academic structure](PRODUCT.md#academic-structure). Editing an existing module may show named colour swatches with a check mark for the selected colour. Module labels remain visible beside colours. The app’s primary colour is excluded from module colour choices and automatic assignment.
 - Each class has its own labelled group and Remove action inside its module. Add class stays within that module, so there is no repeated module selector. Timezone and weekly repetition are shown explicitly. Manual class start and end time wheels use 15-minute intervals.
 
 ## Navigation
 
-### Bottom navigation (mobile)
+### Bottom navigation (app view)
 
 - **Bar:** a 64px bar plus the safe-area inset, with 24px top corners.
 - **Add task button:** a 52px square with 19.5px corners, rotated 45° with an upright icon. Its left and right tips meet the top of the bar.
 - **Cutout:** the bar is cut out around the button with an 8px gap and 4px fillets where the cutout meets the bar's top edge.
 - **Destinations:** 24px icons with 12px labels, in `--text-secondary`. Hover, press and the current page use `--primary-foreground`. No destination is current while the Add task page is open. The centre button has no visible label: its accessible name is "Add task", or "Cancel task" (× icon) while the Add task page is open.
 
-### Sidebar (desktop)
+### Sidebar (web view)
 
 - **Header:** when expanded, the wordmark and the collapse button share a row. When compressed, "M" sits above the expand button. Both header rows are always reserved, so Add task and the navigation never move vertically.
 - **Add task:** comes before the navigation, as a filled primary button. It becomes plus-only when compressed.
@@ -311,15 +311,16 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 
 ### Sync status
 
-- **Placement:** at the bottom of the desktop sidebar, and at the right of the page header on mobile. Pressing it opens Account on desktop and More on mobile; both hold the Sync section with the details and Sync now.
+- **Placement:** at the bottom of the web view's sidebar, and at the right of the app view's page header. Pressing it opens Account in the web view and More in the app view; both hold the Sync section with the details and Sync now.
 - **States and Keyline icons:** `CloudOff` for local mode (no Google account connected), `CloudSync` while syncing, `CloudCheck` when synced, and `CloudAlert` when changes are not synced yet, the last sync failed or access has ended (Reconnect). None of these block local use.
-- **Labels:** the expanded sidebar shows the icon with a short label. The compressed sidebar and the mobile header show the icon only, with the label in its accessible name; the compressed sidebar also shows it as a tooltip.
-- **Look:** transparent like other sidebar rows, in `--text-secondary`, with `--primary-container` on hover and press. 20px icon in the sidebar, 24px in the mobile header.
+- **Labels:** the expanded sidebar shows the icon with a short label. The compressed sidebar and the app view's header show the icon only, with the label in its accessible name; the compressed sidebar also shows it as a tooltip.
+- **Look:** transparent like other sidebar rows, in `--text-secondary`, with `--primary-container` on hover and press. 20px icon in the sidebar, 24px in the app view's header.
 - **Announcements:** state changes are not announced; the accessible name stays current.
 
 ## Open questions
 
-- Larger visual defaults for mobile, to be settled during device testing.
+- Larger visual defaults for the app view, to be settled during device testing.
+- The web view's compact layout below 768px: how the sidebar, page padding and Home grid adapt without borrowing the app view's navigation.
 - Final presentation of the calendar day view ([PRODUCT.md](PRODUCT.md#open-questions)).
 - Home widget header actions, spacing and content layouts.
 - Spinner placement beyond buttons.

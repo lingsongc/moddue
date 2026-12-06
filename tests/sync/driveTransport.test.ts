@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDriveTransport, DriveTransportError } from '../../src/sync/drive/driveTransport';
+import { createDriveTransport, DriveTransportError } from '../../src/shared/sync/drive/driveTransport';
 
 const scope = { accountSub: 'account-a', appDataId: 'dataset-a', generation: 1 };
 

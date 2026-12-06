@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDatabaseConnection, databaseThrough } from '../../src/data/sqlite/databaseConnection';
-import { createDatabase } from '../../src/data/sqlite/sqlWrapper';
+import { createDatabaseConnection, databaseThrough } from '../../src/shared/data/sqlite/databaseConnection';
+import { createDatabase } from '../../src/shared/data/sqlite/sqlWrapper';
 import { createTestDriver } from '../helpers/sqliteDriver';
 
 test('a save can run between two steps of a long operation', async () => {

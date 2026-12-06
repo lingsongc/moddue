@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GoogleSignInError, lazyCredentials, readGoogleAccount, signInFailureReason, type GoogleCredentials } from '../../src/sync/google/credentials';
+import { GoogleSignInError, lazyCredentials, readGoogleAccount, signInFailureReason, type GoogleCredentials } from '../../src/shared/sync/google/credentials';
 
 function fakeFetch(respond: () => Response, seen: { auth?: string } = {}): typeof fetch {
   return (async (_url: string | URL | Request, init?: RequestInit) => {

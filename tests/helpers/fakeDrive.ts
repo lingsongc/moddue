@@ -1,4 +1,4 @@
-import { DriveTransportError, transportMarker, type ClaimFile, type DatasetClaim, type DatasetClaimTransport, type DriveScope, type DriveTransport } from '../../src/sync/drive/driveTransport';
+import { DriveTransportError, transportMarker, type ClaimFile, type DatasetClaim, type DatasetClaimTransport, type DriveScope, type DriveTransport } from '../../src/shared/sync/drive/driveTransport';
 
 // In-memory Drive for sync tests: objects, a Changes log, dataset claims and switchable failures.
 export class FakeDrive implements DriveTransport, DatasetClaimTransport {

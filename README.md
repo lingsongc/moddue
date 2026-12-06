@@ -1,6 +1,6 @@
 # Moddue
 
-React + TypeScript application using Vite and React Aria Components, packaged for Android with Capacitor. The current shell has mobile bottom navigation, a desktop sidebar and a temporary Components tab in that sidebar. Create Handbook in the desktop sidebar and mobile More opens full-screen Handbook setup with Cancel, editable sample dates and no persistence or calendar integration; its timetable step links to Manual timetable. Manual timetable opens a separate page from the desktop sidebar or mobile More for adding modules and their weekly classes together in expandable sections on one page; it does not save or sync. Home is empty; Calendar and Notes are blank title pages; Account (desktop sidebar) and More (mobile) have the Google account connection (Connect, Reconnect, and Disconnect, which syncs first) and a Sync now button that syncs tasks with the account's Google Drive; a device with its own tasks can merge them into an account that already has tasks. On Android, Google access renews silently. Add task saves tasks to local SQLite storage. Sync also runs by itself on open, after reconnecting, when the app returns to the foreground or comes back online, and shortly after a task is saved; a cloud icon at the bottom of the sidebar (desktop) or in the page header (mobile) shows whether tasks are local only, syncing, synced or not synced yet. There is no task list yet.
+React + TypeScript application using Vite and React Aria Components, packaged for Android with Capacitor. There are two views: the web view (`src/web`) has a sidebar with a temporary Components tab, and the Android app view (`src/app`) has a bottom bar and a More page. Create Handbook in the web sidebar and app More opens full-screen Handbook setup with Cancel, editable sample dates and no persistence or calendar integration; its timetable step links to Manual timetable. Manual timetable opens a separate page from the web sidebar or app More for adding modules and their weekly classes together in expandable sections on one page; it does not save or sync. Home is empty; Calendar and Notes are blank title pages; Account (web sidebar) and More (app) have the Google account connection (Connect, Reconnect, and Disconnect, which syncs first) and a Sync now button that syncs tasks with the account's Google Drive; a device with its own tasks can merge them into an account that already has tasks. On Android, Google access renews silently. Add task saves tasks to local SQLite storage. Sync also runs by itself on open, after reconnecting, when the app returns to the foreground or comes back online, and shortly after a task is saved; a cloud icon at the bottom of the sidebar (web) or in the page header (app) shows whether tasks are local only, syncing, synced or not synced yet. There is no task list yet.
 
 ## Development
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Add task opens a page on mobile and a dialog on desktop. A saved task returns you to the page you came from with a confirmation.
+Open the URL printed by Vite to use the web view. `npm run dev:app` serves the app view the Android app bundles, for checking it in a browser. Add task opens a dialog in the web view and a page in the app view. A saved task returns you to the page you came from with a confirmation.
 
 On web, SQLite runs in a worker using OPFS storage. This needs a cross-origin isolated page. The Vite dev and preview servers send these headers, and any web host must send them too:
 
@@ -30,8 +30,11 @@ npm run typecheck
 npm run build
 ```
 
+- `npm run build` typechecks, then builds the web view into `dist/web/` and the app view into `dist/app/`. `npm run build:app` builds only the app view; `npm run preview` and `npm run preview:app` serve the builds.
+
 - `npm test` runs the storage, task and sync tests with Node's built-in test runner. They use real SQLite, and the Drive tests use a fake Drive. Node may print an experimental warning for its SQLite module. These tests don't replace the browser, Android or real Drive checks.
 - `npm run typecheck` checks both `src` and `tests`, because the test launcher doesn't check types.
+- A test checks the view boundary: `src/web` and `src/app` never import each other, and `src/shared` imports neither.
 - **Browser storage checks:** while Vite is running, open `/tests/taskRepository.browser.html` and click **Run browser storage checks**. Test databases start with `check-` and are removed at the end of each run.
 - **Two-tab check:** open the same page with `?two-tab=check&role=a` in one tab and `?two-tab=check&role=b` in another, then save from both.
 
@@ -44,7 +47,7 @@ npm run android:sync
 npm run android:open
 ```
 
-`android:sync` builds the web app and copies it into the Android project; rerun it after web changes. `android:open` opens the project in Android Studio, where you pick an emulator and press **Run**. The APK contains the web assets, so it doesn't need Vite running.
+`android:sync` builds the app view into `dist/app/` and copies it into the Android project; rerun it after web changes. `android:open` opens the project in Android Studio, where you pick an emulator and press **Run**. The APK contains the web assets, so it doesn't need Vite running.
 
 To build from a terminal:
 

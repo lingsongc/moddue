@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createSyncStatus } from '../../src/features/account/syncStatus';
-import type { AccountState } from '../../src/sync/google/accountConnection';
-import type { SyncState } from '../../src/sync/drive/syncNow';
+import { createSyncStatus } from '../../src/shared/features/account/syncStatus';
+import type { AccountState } from '../../src/shared/sync/google/accountConnection';
+import type { SyncState } from '../../src/shared/sync/drive/syncNow';
 
 const account = { sub: 'account-a', email: 'a@x.com' };
 const done = (more = false): SyncState => ({ status: 'done', published: 1, received: 0, attention: 0, more, localTasks: 1 });

@@ -1,12 +1,12 @@
-import type { Database } from '../../src/data/sqlite/sqlTypes';
-import { createTaskRepository } from '../../src/features/tasks/data-access/taskRepository';
-import { createTaskDocumentStore } from '../../src/sync/taskDocumentStore';
+import type { Database } from '../../src/shared/data/sqlite/sqlTypes';
+import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
+import { createTaskDocumentStore } from '../../src/shared/sync/taskDocumentStore';
 
 /** Explicit fixture setup, never a production workspace selection or replacement operation. */
 export async function createHarnessReplica(replica: string, datasetId: string, open?: (name: string) => Promise<Database>) {
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(replica) || !/^[A-Za-z0-9_-]{1,80}$/.test(datasetId)) throw new Error('Use letters, digits, underscores or hyphens for fixture identifiers');
   const name = `drive-manual-${replica}`;
-  const database = await (open ?? (async databaseName => (await import('../../src/data/sqlite/openDatabase')).openDatabase(databaseName)))(name);
+  const database = await (open ?? (async databaseName => (await import('../../src/shared/data/sqlite/openDatabase')).openDatabase(databaseName)))(name);
   // The injected test opener may share its handle with the caller, so do not close it on setup rejection.
   try {
     await database.transaction(async tx => {

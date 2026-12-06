@@ -1,4 +1,4 @@
-import type { TaskRecord } from '../../src/features/tasks/domain/task';
+import type { TaskRecord } from '../../src/shared/features/tasks/domain/task';
 
 export const task: TaskRecord = {
   schemaVersion: 1, id: 'task-a', appDataId: 'workspace-a', moduleId: null,

@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { migrateDatabase } from '../../src/data/sqlite/migrations';
-import { createTaskRepository, type NewTask } from '../../src/features/tasks/data-access/taskRepository';
-import { createTaskDocumentStore } from '../../src/sync/taskDocumentStore';
-import { loadTaskDocument, projectTaskDocument } from '../../src/sync/taskDocument';
+import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
+import { createTaskRepository, type NewTask } from '../../src/shared/features/tasks/data-access/taskRepository';
+import { createTaskDocumentStore } from '../../src/shared/sync/taskDocumentStore';
+import { loadTaskDocument, projectTaskDocument } from '../../src/shared/sync/taskDocument';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 
 const input: NewTask = {

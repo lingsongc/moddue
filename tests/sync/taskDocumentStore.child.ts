@@ -1,5 +1,5 @@
-import { migrateDatabase } from '../../src/data/sqlite/migrations';
-import { createTaskDocumentStore } from '../../src/sync/taskDocumentStore';
+import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
+import { createTaskDocumentStore } from '../../src/shared/sync/taskDocumentStore';
 import { task } from './taskDocumentFixtures';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 

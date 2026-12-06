@@ -1,0 +1,18 @@
+.steps { padding: 0; list-style: none; }
+.steps li { display: flex; align-items: center; gap: 14px; color: var(--text-secondary); font: var(--type-compact); }
+.number { flex: none; width: 32px; height: 32px; border-radius: 12px; display: grid; place-items: center; background: var(--surface); color: var(--text-secondary); font: var(--type-badge); }
+.steps [data-active='true'] { color: var(--primary-foreground); }
+.steps [data-active='true'] .number { background: var(--primary); color: var(--on-primary); }
+.steps [data-done='true'] .number { background: var(--primary-container); color: var(--primary-foreground); }
+.visuallyHidden, .horizontal .label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.vertical { margin: 24px 0 56px; display: grid; gap: 24px; }
+.vertical li { position: relative; }
+.vertical li:not(:last-child)::after { content: ''; position: absolute; top: 36px; left: 15px; width: 2px; height: 16px; background: var(--border); }
+.vertical li[data-done='true']::after { background: var(--primary); }
+
+.horizontal { display: flex; align-items: center; margin: 0 0 28px; }
+.horizontal li { flex: 1; gap: 0; }
+.horizontal li:last-child { flex: 0; }
+.horizontal li:not(:last-child)::after { content: ''; flex: 1; height: 2px; margin: 0 12px; background: var(--border); }
+.horizontal li[data-done='true']::after { background: var(--primary); }

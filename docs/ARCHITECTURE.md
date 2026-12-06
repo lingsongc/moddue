@@ -20,7 +20,7 @@ Arrows show calls/data exchange; dotted arrows show notifications or optional on
 flowchart TB
     subgraph clientApp ["Moddue client"]
         subgraph uiLayer ["1. UI layer"]
-            ui["React screens"]
+            ui["React screens - separate web and app views"]
         end
 
         subgraph logicLayer ["2. Application and domain logic"]
@@ -92,7 +92,12 @@ flowchart TB
 - UI components never call Drive directly or own reconciliation rules.
 - Keep storage and network boundaries explicit, so persistence and sync can be tested without rendering React or calling real services.
 - Keep externally derived data and indexes distinct from canonical user records. A failed refresh must not erase user changes.
-- Shared product-neutral UI lives in `src/components`. Feature-owned components live in `src/features/<feature>/components` with colocated styles. Reuse across screens does not by itself move a component into shared UI.
+- Code is split by view ([ADL-013](ADL.md#adl-013)):
+  - `src/shared/components` holds product-neutral UI that adapts to any width; `src/shared/theme.css` and `src/shared/fonts.css` hold the tokens.
+  - `src/shared/data` holds the SQLite wrapper, drivers, migrations and change notifications; `src/shared/sync` holds the sync engine and the Google and Drive adapters.
+  - `src/shared/features/<feature>` holds a feature's domain rules, data access, stores, hooks and any sections or field groups both views use. It has no pages.
+  - `src/web` and `src/app` each hold their entry, navigation shell and pages. A view's pages and page-level components for a feature live in `src/<view>/features/<feature>` with colocated styles.
+- `src/web` and `src/app` import from `src/shared` but never from each other, and `src/shared` never imports either. Reuse across screens does not by itself move a component into shared UI.
 - Keep files focused, but do not create a module for every trivial helper.
 - Add only dependencies with a concrete role, reviewed for licence, cost and maintenance.
 

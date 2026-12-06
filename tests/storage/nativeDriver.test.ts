@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SQLiteConnection } from '@capacitor-community/sqlite';
-import { openNativeDriver } from '../../src/data/sqlite/drivers/nativeDriver';
-import { createDatabase } from '../../src/data/sqlite/sqlWrapper';
+import { openNativeDriver } from '../../src/shared/data/sqlite/drivers/nativeDriver';
+import { createDatabase } from '../../src/shared/data/sqlite/sqlWrapper';
 
 function createRecordingConnection(log: string[], options: { isOpen: boolean; openError?: Error }) {
   return {
