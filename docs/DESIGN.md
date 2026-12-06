@@ -65,6 +65,7 @@ The app follows the system light/dark appearance by default, and `html[data-them
 - **Naming:** indigo is primary and teal is secondary. `--text-secondary` is neutral supporting text and is unrelated to `--secondary`.
 - **Success:** success and secondary are separate roles that currently share values.
 - **Task status colours:** Pending is red (`--error`/`--error-container`), Ongoing is blue (`--info`/`--info-container`) and Done is green (`--success`/`--success-container`). Status always also has a label or icon. These colours are theme tokens, not stored task data. The generic progress bar stays primary.
+- **Module colours:** include a sample palette with the Handbook/module screens. Module codes or titles remain visible so colour is not the only identifier; samples do not settle the final palette.
 
 ## Typography
 
@@ -91,11 +92,11 @@ Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Googl
 ## Shape and motion
 
 - **Rounded corners:** height × 3/8 for buttons, icon buttons, tabs and fields (15px at 40px, 19.5px at 52px). Nested surfaces subtract the gap or border so their corners stay concentric.
-- **Popovers:** enter over 160ms from scale 0.95, opacity 0 and a −8px vertical offset (+8px when placed above the trigger), using `cubic-bezier(.16, 1, .3, 1)`. The transform origin follows the trigger. This applies to selector, calendar, time and action-menu popovers.
-- **Dialogs:** grow from the centre over 160ms, from scale 0.95 with a fade, using the popover curve. The scrim fades with them.
-- **Tooltips:** grow from the edge nearest their control (the left edge for sidebar tooltips) over 160ms, from scale 0.95 with a fade, using the popover curve.
+- **Popovers:** enter over 160ms from scale 0.97, opacity 0 and a −8px vertical offset (+8px when placed above the trigger), using `cubic-bezier(.16, 1, .3, 1)`. The transform origin follows the trigger. This applies to selector, calendar, time and action-menu popovers.
+- **Dialogs:** grow from the centre over 160ms, from scale 0.97 with a fade, using the popover curve. The scrim fades with them.
+- **Tooltips:** grow from the edge nearest their control (the left edge for sidebar tooltips) over 160ms, from scale 0.97 with a fade, using the popover curve.
 - **Exits:** popovers, dialogs and tooltips leave by playing their enter animation in reverse. Popovers and dialogs ignore pointer input while leaving.
-- **Press feedback:** buttons, field icon buttons and time-wheel values scale to 0.95 while pressed, with a 100ms ease-out on press and release. A control that opens a popup returns to full size on release rather than staying pressed while the popup is open.
+- **Press feedback:** buttons, field icon buttons and time-wheel values scale to 0.97 while pressed, with a 100ms ease-out on press and release. A control that opens a popup returns to full size on release rather than staying pressed while the popup is open.
 - **Selection:** tab and icon-tab indicators slide and resize over 180ms. Checkbox fills take 160ms, the calendar focus frame 140ms, and time-wheel steps 160ms.
 
 ## Icons
@@ -134,28 +135,29 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 | Property | Default |
 |---|---|
 | Height / icon-only side | 40px |
-| Horizontal padding | 20px (0 for icon-only) |
+| Horizontal padding | 20px for text-only; icon-bearing buttons match the vertical icon inset (8px at the default size); 0 for icon-only |
 | Vertical padding | 8px plus 2px border per side |
 | Corners | Height × 3/8 (15px) for every variant |
 | Label | Google Sans 600, 14 / 20px |
-| Icon size / stroke / gap | 16px / 2px / 8px |
+| Icon size / stroke / gap | 20px / 2px / 8px |
 | Outline | 2px solid button foreground |
 | Other borders | 2px transparent |
 | Tonal background | 10% button colour in surface |
 | Hover / pressed overlay | 8% / 14% of the foreground colour |
 | Keyboard focus | 2px focus ring, 3px offset |
 | Disabled | 38% opacity |
-| Shadow / press | No shadow; scales to 0.95 when pressed |
+| Shadow / press | No shadow; scales to 0.97 when pressed |
 
 - **Colour:** fills use `--primary`, and text/tonal/outline foregrounds use `--primary-foreground`. A custom `color` sets both for that button, and `onColor` sets the label colour on filled buttons. Light custom fills may need a dark `onColor` for contrast.
-- **Layout:** the icon can sit left or right. The label centres on the whole button by reserving a matching empty slot on the other side. When space is tight, the empty slot collapses first, then the label truncates with an ellipsis. The full label stays the accessible name.
-- **API:** `variant`, `color`, `onColor`, `height`, `width`, `padding` (horizontal), `fontSize`, `iconSize`, `iconPosition` and `expandTouchTarget`. Numbers are pixels; strings are CSS lengths. Icon-only buttons need `aria-label` or `aria-labelledby`.
+- **Layout:** icons stay at the left or right content edge inside the button padding. At the default 40px height, a 20px icon has 8px padding plus the 2px border on each outer side, matching the navigation buttons; custom heights or icon sizes keep equal vertical and horizontal icon insets. Text fills the space between the icon slots and supports left, centre (default) or right alignment independently of the icon position. Buttons fit their content by default and reserve space only for the icon that is present, with no balancing slot on the opposite side. An explicit width lets the text fill the remaining space. When space is tight, the label truncates with an ellipsis. The full label stays the accessible name.
+- **API:** `variant`, `color`, `onColor`, `height`, `width`, `padding` (horizontal), `fontSize`, `iconSize`, `iconPosition`, `iconOnly`, `textAlign` (`left`, `center` or `right`) and `expandTouchTarget`. Numbers are pixels; strings are CSS lengths. Icon-only buttons need `aria-label` or `aria-labelledby`.
+- **Icon-only appearance:** `iconOnly` uses the shared square icon-button layout with any variant, such as a transparent `text` button. It is enabled by default for the `icon` variant; an accessible name is required.
 - **Pending state:** a spinner replaces the icon slot, and the label and width are preserved.
 - **Touch target:** `expandTouchTarget` enlarges the hit area to 48px on coarse pointers. Use it only where 4px of nonoverlapping space surrounds the button.
 
 ### Form fields
 
-`TextField`, `Selector`, `DatePicker` and `TimePicker` are in `src/components/Fields`.
+`TextField`, `Selector`, `DatePicker`, `DateRangePicker` and `TimePicker` are in `src/components/Fields`.
 
 | Property | Default |
 |---|---|
@@ -163,7 +165,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 | Content font | Google Sans 16px |
 | Corners | Height × 3/8 (19.5px) |
 | Content inset | 16px inside the 2px border |
-| Label | Title Case, 12 / 16px, grade 100; aligned with the content |
+| Label | Title case with minor words lowercased (for example, Year of Study), 12 / 16px, grade 100; aligned with the content |
 | Fill / content | `--surface` / `--text-primary` |
 | Placeholder | `--text-placeholder` |
 | Label and help text | `--text-secondary`; the label turns `--primary-foreground` when focused |
@@ -173,6 +175,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 | Picker/clear icon buttons | max(48px, field height − 4px) square |
 | Supporting text | 12 / 18px, shown only when present |
 
+- **Label casing:** capitalise major words; keep articles, short conjunctions and prepositions such as "a", "an", "the", "and", "or", "of", "in", "on", "at", "to" and "for" lowercase unless they begin the label. Author labels in this case so the visible text and accessible name agree; do not apply CSS capitalisation.
 - **Floating label:** the label straddles the outline. Its upper half matches the surrounding colour (`--field-surrounding`, which defaults to `--background`) and its lower half matches the field fill.
 - **Required and optional:** fields are required by default. Optional fields show "(Optional)" after the label.
 - **Help and errors:** help text comes from `description`. Errors come from `isInvalid`/`errorMessage` or React Aria validation, and replace the help text. Empty supporting areas collapse completely.
@@ -194,13 +197,19 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - **Day states:** today has a 2px inset `--primary` marker. The selected day is `--primary` with `--on-primary` text. Hover uses `--primary-container`. Weekday headings use `--text-placeholder`, and days outside the month use `--text-muted`.
 - **Focus frame:** keyboard focus is one 2px `--focus-ring` frame that slides between cells.
 
+#### Date range picker
+
+- **Input:** one label and one outline around directly editable start and end dates, displayed as `dd/mm/yyyy - dd/mm/yyyy` with leading zeros and tabular numbers. Same-day ranges repeat the date. Optional fields have one Clear action for the whole range.
+- **Calendar:** React Aria's range calendar shares the date picker's size, navigation and focus frame. Select the start and end days; selecting the same day twice makes a one-day range. Selected corners facing a selected neighbour immediately above, below, left or right use 4px rounding, regardless of primary or tonal fill. Exposed corners keep the full day-cell radius; a same-day range has full rounding on all four corners. Range endpoints use the selected-day fill; intervening days use `--primary-container` with `--primary-foreground` text.
+- **Narrow fields:** date segments stay on one line and scroll within the input if needed, keeping the calendar button available.
+
 #### Time picker
 
-- **Input:** 24-hour segments with minute precision. The popup anchors to the whole field.
+- **Input:** 24-hour segments with minute precision. The popup anchors to the whole field. `minuteStep` configures the minute wheel and the minute field’s Up/Down arrow keys, and defaults to 1; positive whole-minute intervals that divide 60 are supported, with invalid intervals falling back to 1. Typing remains precise to the minute. In the minute field, Up/Down add or subtract the interval, wrapping within the same hour without snapping typed minutes (for example, 09:07 becomes 09:22 with Up at a 15-minute interval). Hour arrows retain their usual one-hour step.
 - **Wheels:** two looping wheels (hour and minute), each 88px wide, with a 12px colon column and 8px gaps. Five 48px rows are visible, and the centre row is selected.
 - **Colours:** the selected band is `--primary-container`, and selected digits and the colon are `--primary-foreground`. Other digits are `--text-placeholder`. Headings (30px rows, grade 100) are `--text-secondary`.
-- **Input methods:** each mouse wheel event moves one step. Touch scrolling snaps and updates the value as it moves. Click, the arrow keys, Page Up/Down, Home and End all work, and Enter closes the popup. Hours wrap 23 ↔ 00 and minutes 59 ↔ 00.
-- **Selection:** the value commits before the scroll animation runs, and visual recentring never changes it. Opening the picker never sets a value.
+- **Input methods:** each mouse wheel event moves one step. Touch scrolling snaps and updates the value as it moves. Click, the arrow keys, Page Up/Down, Home and End all work, and Enter closes the popup. Hours wrap 23 ↔ 00; minutes wrap from the last available choice to 00 (59 by default, 45 for a 15-minute interval). Keyboard, mouse-wheel and touch selection use the configured choices.
+- **Selection:** the value commits before the scroll animation runs, and visual recentring never changes it. Opening the picker never sets or rounds a value. If a typed time falls between wheel choices, the wheel starts at the preceding choice; the typed value stays unchanged until a selection is made.
 
 #### Multiline text
 
@@ -268,6 +277,19 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - **Progress bar:** an 8px track with 4px corners, `--primary` fill on a `--primary-container` track. A missing, non-finite or invalid value renders as indeterminate rather than inventing progress.
 
 ## Navigation
+
+### Handbook setup
+
+- Confirm periods and Special weeks have no divider above their footer actions. Dividers separate period sections or special-week rows only.
+
+- Handbook and teaching periods each use two individual date pickers. Start and End sit side by side when space allows and stack at narrower widths; special weeks use the shared date range picker.
+- Desktop uses numbered steps with labels and short vertical connecting bars. Mobile uses the same numbered markers horizontally, with a connecting bar between each pair and no visible step labels. Both expose the step names and current step to assistive technology.
+
+### Manual timetable setup
+
+- One page of expandable module sections, with no stepper or separate review screen. Education level and timezone sit above the modules. Each module has its code/title and inline class fields; desktop places module details beside its class fields, and narrow layouts stack them. Done collapses the section to its module label, class count and class summaries; Add another module opens the next section. Expanded module content and collapsed class summaries share an indent that aligns their left edges with the module title text.
+- Use shared selectors, text fields, time pickers, notices and buttons. Module creation has no colour controls; assignment follows [Academic structure](PRODUCT.md#academic-structure). Editing an existing module may show named colour swatches with a check mark for the selected colour. Module labels remain visible beside colours. The app’s primary colour is excluded from module colour choices and automatic assignment.
+- Each class has its own labelled group and Remove action inside its module. Add class stays within that module, so there is no repeated module selector. Timezone and weekly repetition are shown explicitly. Manual class start and end time wheels use 15-minute intervals.
 
 ### Bottom navigation (mobile)
 

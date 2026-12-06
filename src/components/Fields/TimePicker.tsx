@@ -10,6 +10,7 @@ import { Clock, X } from '@keyline-icons/react';
 import { Icon } from '../Icon';
 import { useFieldPopoverStyle } from './useFieldPopoverStyle';
 import { FieldSupport } from './FieldSupport';
+import { minuteOptions, stepMinute } from './timePickerMinutes';
 import styles from './Fields.module.css';
 
 type TimePickerProps = Omit<TimeFieldProps<TimeValue>, 'children' | 'className' | 'value' | 'defaultValue'> & {
@@ -17,26 +18,36 @@ type TimePickerProps = Omit<TimeFieldProps<TimeValue>, 'children' | 'className' 
   value: TimeValue | null;
   /** Where the wheels start while the field is empty. */
   wheelDefault?: TimeValue;
+  minuteStep?: number;
   description?: string;
   errorMessage?: string;
 };
 
-type TimeWheelProps = { label: string; value: number; count: number; onChange: (value: number) => void; onConfirm: () => void };
+type TimeWheelProps = { label: string; value: number; values: number[]; onChange: (value: number) => void; onConfirm: () => void };
 const wheelRowHeight = 48;
 const wheelCopies = 5;
-export function TimePicker({ label, value, wheelDefault, description, errorMessage, isRequired = true, ...props }: TimePickerProps) {
+const hours = Array.from({ length: 24 }, (_, hour) => hour);
+export function TimePicker({ label, value, wheelDefault, minuteStep = 1, description, errorMessage, isRequired = true, ...props }: TimePickerProps) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLDivElement>(null);
   const controlRef = useRef<HTMLDivElement>(null);
   const { fieldRef, onOpenChange, popoverStyle } = useFieldPopoverStyle();
   const base = value ?? wheelDefault ?? new Time();
+  const minutes = minuteOptions(minuteStep);
 
   return (
     <TimeField {...props} isRequired={isRequired} ref={fieldRef} value={value} granularity="minute" hourCycle={24} className={styles.field}>
+      {({ state }) => <>
       <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>
       <Group ref={controlRef} className={styles.control}>
         <DateInput ref={inputRef} className={styles.dateInput}>
-          {segment => <DateSegment segment={segment} className={styles.segment} />}
+          {segment => segment.type === 'minute' ? <span className={styles.segmentCapture} onKeyDownCapture={event => {
+            if (!segment.isEditable || props.isReadOnly || props.isDisabled || minutes.length === 60 ||
+              (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+            event.preventDefault();
+            event.stopPropagation();
+            state.setSegment('minute', stepMinute(segment.value ?? base.minute, event.key === 'ArrowUp' ? 1 : -1, minuteStep));
+          }}><DateSegment segment={segment} className={styles.segment} /></span> : <DateSegment segment={segment} className={styles.segment} />}
         </DateInput>
         {value && !isRequired && !props.isReadOnly && (
           <Button className={styles.iconButton} aria-label={`Clear ${label}`} isDisabled={props.isDisabled} onPress={() => {
@@ -53,41 +64,46 @@ export function TimePicker({ label, value, wheelDefault, description, errorMessa
           <Popover triggerRef={controlRef} className={styles.popover} style={popoverStyle} placement="bottom end">
             <Dialog className={styles.dialog} aria-label={`Choose ${label}`}>
               <div className={styles.timeColumns}>
-                <TimeWheel label="Hour" count={24} value={base.hour} onChange={hour => props.onChange?.(base.set({ hour }))} onConfirm={() => setOpen(false)} />
+                <TimeWheel label="Hour" values={hours} value={base.hour} onChange={hour => props.onChange?.(base.set({ hour }))} onConfirm={() => setOpen(false)} />
                 <span className={styles.timeColon} aria-hidden="true">:</span>
-                <TimeWheel label="Minute" count={60} value={base.minute} onChange={minute => props.onChange?.(base.set({ minute }))} onConfirm={() => setOpen(false)} />
+                <TimeWheel label="Minute" values={minutes} value={base.minute} onChange={minute => props.onChange?.(base.set({ minute }))} onConfirm={() => setOpen(false)} />
               </div>
             </Dialog>
           </Popover>
         </DialogTrigger>
       </Group>
       <FieldSupport description={description} errorMessage={errorMessage} />
+      </>}
     </TimeField>
   );
 }
 // Shows five copies of the values and recentres on the middle copy so scrolling loops.
-function TimeWheel({ label, value, count, onChange, onConfirm }: TimeWheelProps) {
+function TimeWheel({ label, value, values, onChange, onConfirm }: TimeWheelProps) {
+  const count = values.length;
+  const selectedIndex = values.reduce((selected, option, index) => option <= value ? index : selected, 0);
+  const previousCount = useRef(count);
   const viewport = useRef<HTMLDivElement>(null);
-  const index = useRef(count * 2 + value);
-  const logicalValue = useRef(value);
+  const index = useRef(count * 2 + selectedIndex);
+  const logicalValue = useRef(selectedIndex);
   const initialised = useRef(false);
   const animation = useRef<number | undefined>(undefined);
   const unlockFrame = useRef<number | undefined>(undefined);
   const programmatic = useRef(false);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const change = useRef(onChange);
-  change.current = onChange;
+  change.current = index => onChange(values[index]);
 
   useLayoutEffect(() => {
-    if (!initialised.current || logicalValue.current !== value) {
+    if (!initialised.current || logicalValue.current !== selectedIndex || previousCount.current !== count) {
       stopAnimation();
-      logicalValue.current = value;
+      logicalValue.current = selectedIndex;
+      previousCount.current = count;
       // Positioning the wheel fires a scroll event that must not count as a choice.
       programmatic.current = true;
       recentre();
       initialised.current = true;
     }
-  }, [value, count]);
+  }, [selectedIndex, count]);
 
   useEffect(() => () => {
     clearTimeout(settleTimer.current);
@@ -199,17 +215,16 @@ function TimeWheel({ label, value, count, onChange, onConfirm }: TimeWheelProps)
       <div className={styles.wheel}>
         <div className={styles.wheelBand} />
         <div ref={viewport} className={styles.wheelViewport} role="spinbutton" tabIndex={0}
-          aria-label={label} aria-valuemin={0} aria-valuemax={count - 1} aria-valuenow={value}
-          aria-valuetext={String(value).padStart(2, '0')} onKeyDown={handleKey}
+          aria-label={label} aria-valuemin={values[0]} aria-valuemax={values[count - 1]} aria-valuenow={values[selectedIndex]}
+          aria-valuetext={String(values[selectedIndex]).padStart(2, '0')} onKeyDown={handleKey}
           onPointerDown={stopAnimation} onScroll={handleScroll}>
-          {/* The minute wheel has 300 rows, so they are plain elements sharing one click handler instead of
-              300 React Aria buttons. Keyboard and screen-reader users choose values through the spinbutton,
+          {/* Wheel rows share one click handler. Keyboard and screen-reader users choose values through the spinbutton,
               so the rows stay hidden from assistive technology. Mouse-down keeps focus where it was. */}
           <div aria-hidden="true" onClick={handleRowClick} onMouseDown={event => event.preventDefault()}>
             {Array.from({ length: count * wheelCopies }, (_, row) => (
               <div key={row} data-row={row} className={styles.wheelValue}
-                data-selected={wrapWheelValue(row, count) === value || undefined}>
-                {String(wrapWheelValue(row, count)).padStart(2, '0')}
+                data-selected={wrapWheelValue(row, count) === selectedIndex || undefined}>
+                {String(values[wrapWheelValue(row, count)]).padStart(2, '0')}
               </div>
             ))}
           </div>

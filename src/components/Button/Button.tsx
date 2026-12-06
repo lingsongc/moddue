@@ -11,6 +11,8 @@ type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'style'> & {
   variant?: ButtonVariant;
   icon?: ReactNode;
   iconPosition?: 'left' | 'right';
+  iconOnly?: boolean;
+  textAlign?: 'left' | 'center' | 'right';
   color?: string;
   onColor?: string;
   height?: Dimension;
@@ -24,10 +26,10 @@ type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'style'> & {
   ref?: Ref<HTMLButtonElement>;
 };
 export function Button({
-  children, variant = 'primary', icon, iconPosition = 'left', color, onColor,
+  children, variant = 'primary', icon, iconPosition = 'left', iconOnly = variant === 'icon', textAlign = 'center', color, onColor,
   height, width, padding, iconSize, fontSize, expandTouchTarget, className = '', style, ref, isPending, ...props
 }: ButtonProps) {
-  if (variant === 'icon' && !props['aria-label'] && !props['aria-labelledby']) {
+  if (iconOnly && !props['aria-label'] && !props['aria-labelledby']) {
     throw new Error('Icon buttons require aria-label or aria-labelledby.');
   }
   const variables = {
@@ -38,14 +40,14 @@ export function Button({
     '--button-padding': dimension(padding),
     '--button-icon-size': dimension(iconSize),
     '--button-font-size': dimension(fontSize),
-    width: variant === 'icon' ? dimension(height) : dimension(width),
+    '--button-text-align': textAlign,
+    width: iconOnly ? dimension(height) : dimension(width),
     ...style,
   } as CSSProperties;
   // A button that can become pending reserves its icon space up front so its width stays the same.
   const hasSlots = Boolean(icon) || isPending !== undefined;
-  const spinner = <Spinner size="var(--button-icon-size, 16px)" />;
+  const spinner = <Spinner size="var(--button-icon-size, 20px)" />;
 
-  // The side opposite the icon gets an empty slot, which keeps the label centred on the whole button.
   function renderSlot(side: 'left' | 'right') {
     if (!hasSlots) return null;
     return <span className={`${styles.slot} ${iconPosition !== side ? styles.emptySlot : ''}`} aria-hidden="true">
@@ -55,8 +57,9 @@ export function Button({
 
   return (
     <AriaButton {...props} isPending={isPending} ref={ref} className={`${styles.button} ${className}`} style={variables}
-      data-variant={variant} data-touch-target={expandTouchTarget || undefined}>
-      {variant === 'icon' ? <span className={styles.icon} aria-hidden="true">
+      data-variant={variant} data-icon-only={iconOnly || undefined} data-has-icon={hasSlots || undefined} data-text-align={textAlign}
+      data-touch-target={expandTouchTarget || undefined}>
+      {iconOnly ? <span className={styles.icon} aria-hidden="true">
         {isPending ? spinner : icon ?? children}
       </span> : <>
         {renderSlot('left')}

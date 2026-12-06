@@ -5,7 +5,7 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | Schema | Purpose |
 |---|---|
 | [AppData](app-data.schema.json) | Complete collection across all handbooks; its `id` is the children's `appDataId`. |
-| [Handbook](handbook.schema.json) | One semester's academic context, institution and dates. |
+| [Handbook](handbook.schema.json) | Academic context, institution and dates for the [Handbook's academic period](../PRODUCT.md#academic-structure). |
 | [Module](module.schema.json) | One course enrolment within a handbook. |
 | [Timetable](timetable.schema.json) | A handbook's timetable; slots reference it through timetableId. |
 | [Slot](slot.schema.json) | Recurring class pattern: module, day, time, venue and weeks. |
@@ -44,6 +44,7 @@ Synced tasks are stored as Automerge documents holding the task fields plus the 
 
 - Every child record has `appDataId === AppData.id`. Reject duplicate record IDs, even on non-identical objects. IDs are opaque, generated offline and globally unique; module codes and names are editable labels.
 - Each module belongs to one handbook through `handbookId`. What handbooks and modules mean to the user is in [PRODUCT.md](../PRODUCT.md#academic-structure).
+- Handbook `startDate` and `endDate` describe its full academic period. The timetable's active range and academic-calendar periods need a separate calendar contract, rather than reusing these fields; their behaviour is in [PRODUCT.md](../PRODUCT.md#timetable).
 - Each handbook has one timetable. Each slot names its timetable through `timetableId`, and its module belongs to that timetable's handbook. The timetable stores no slot list, so slots added on different devices never overwrite each other.
 - `Task.moduleId: null` means intentionally unassigned (general inbox). A non-null ID that is temporarily unresolved during partial sync is a different state and must not be cleared.
 - Each module has one notebook. Each dataset has one general notebook (`moduleId: null`), which is outside handbook filtering. Folders and their notes belong to the same notebook; reject folder cycles. `Note.folderId: null` places a note at the notebook root. Each note owns one note document.

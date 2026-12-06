@@ -1,5 +1,5 @@
 .field { --field-radius: calc(var(--field-height, 52px) * 3 / 8); position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--text-primary); font-family: var(--font-body); font-size: var(--field-font-size, var(--font-size-body)); line-height: var(--line-height-body); }
-.label { align-self: flex-start; padding: 0 4px; margin: 0 0 -14px 14px; z-index: 1; background: linear-gradient(to bottom, var(--field-surrounding, var(--background)) 50%, var(--surface) 50%); color: var(--text-secondary); font: var(--type-label); font-variation-settings: 'GRAD' 100; text-transform: capitalize; cursor: default; }
+.label { align-self: flex-start; padding: 0 4px; margin: 0 0 -14px 14px; z-index: 1; background: linear-gradient(to bottom, var(--field-surrounding, var(--background)) 50%, var(--surface) 50%); color: var(--text-secondary); font: var(--type-label); font-variation-settings: 'GRAD' 100; cursor: default; }
 .control, .input, .textarea { box-sizing: border-box; width: 100%; min-width: 0; height: var(--field-height, 52px); border: 2px solid var(--border-control); border-radius: var(--field-radius); background: var(--surface); color: inherit; font: inherit; outline: none; }
 .input { padding: 0 16px; }
 .textareaFrame { --textarea-outline: var(--border-control); position: relative; min-width: 0; }
@@ -26,6 +26,10 @@
 .support:has(.error:not(:empty)) .description { display: none; }
 .error:empty { display: none; }
 .dateInput { display: flex; align-items: center; flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.rangeInput { display: flex; align-items: center; flex: 1; min-width: 0; overflow-x: auto; }
+.rangeInput .dateInput { flex: none; }
+.rangeInput .segment { padding-inline: 0; }
+.rangeSeparator { flex: none; white-space: pre; color: var(--text-secondary); }
 .segment { padding: 3px 1px; border-radius: 3px; outline: none; caret-color: transparent; }
 .segment[data-placeholder] { color: var(--text-placeholder); }
 .segment[data-focused] { background: var(--primary); color: var(--on-primary); }
@@ -66,6 +70,23 @@
 .day[data-hovered] { background: var(--primary-container); }
 .day[data-today] { box-shadow: inset 0 0 0 2px var(--primary); }
 .day[data-selected] { background: var(--primary); color: var(--on-primary); }
+.calendar[data-range] .calendarGrid td:has(.day[data-selected]) + td .day[data-selected] { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.calendar[data-range] .calendarGrid td:has(+ td .day[data-selected]) .day[data-selected] { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.calendar[data-range] .calendarGrid tr:has(td:nth-child(1) .day[data-selected]) + tr td:nth-child(1) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(td:nth-child(2) .day[data-selected]) + tr td:nth-child(2) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(td:nth-child(3) .day[data-selected]) + tr td:nth-child(3) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(td:nth-child(4) .day[data-selected]) + tr td:nth-child(4) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(td:nth-child(5) .day[data-selected]) + tr td:nth-child(5) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(td:nth-child(6) .day[data-selected]) + tr td:nth-child(6) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(td:nth-child(7) .day[data-selected]) + tr td:nth-child(7) .day[data-selected] { border-top-left-radius: 4px; border-top-right-radius: 4px; }
+.calendar[data-range] .calendarGrid tr:has(+ tr td:nth-child(1) .day[data-selected]) td:nth-child(1) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(+ tr td:nth-child(2) .day[data-selected]) td:nth-child(2) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(+ tr td:nth-child(3) .day[data-selected]) td:nth-child(3) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(+ tr td:nth-child(4) .day[data-selected]) td:nth-child(4) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(+ tr td:nth-child(5) .day[data-selected]) td:nth-child(5) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(+ tr td:nth-child(6) .day[data-selected]) td:nth-child(6) .day[data-selected],
+.calendar[data-range] .calendarGrid tr:has(+ tr td:nth-child(7) .day[data-selected]) td:nth-child(7) .day[data-selected] { border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }
+.calendar[data-range] .day[data-selected]:not([data-selection-start], [data-selection-end]) { background: var(--primary-container); color: var(--primary-foreground); }
 .day[data-focus-visible] { outline: none; }
 .day[data-disabled] { opacity: .35; cursor: not-allowed; }
 .timeColumns { display: grid; grid-template-columns: 88px 12px 88px; gap: 8px; }
@@ -86,10 +107,12 @@
   .popover { transform-origin: var(--trigger-anchor-point, top center); }
   .popover[data-placement^='top'] { --popover-enter-y: 8px; }
   .popover { transition: opacity 160ms, scale 160ms, translate 160ms; transition-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  .popover[data-entering], .popover[data-exiting] { opacity: 0; scale: .95; translate: 0 var(--popover-enter-y, -8px); }
+  .popover[data-entering], .popover[data-exiting] { opacity: 0; scale: .97; translate: 0 var(--popover-enter-y, -8px); }
   .popover[data-exiting] { transition-timing-function: cubic-bezier(.7, 0, .84, 0); pointer-events: none; }
   .iconButton { transition: scale 100ms ease-out; }
   .wheelValue { transition: color 160ms ease, scale 100ms ease-out; }
   .iconButton:is(:active, [data-pressed]:not([aria-expanded='true'])):not([data-disabled]),
-  .wheelValue:active { scale: .95; }
+  .wheelValue:active { scale: .97; }
 }
+
+.segmentCapture { display: contents; }

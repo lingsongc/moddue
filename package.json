@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
-    "test": "node --import tsx --test tests/storage/*.test.ts tests/tasks/*.test.ts tests/sync/*.test.ts"
+    "test": "node --import tsx --test tests/storage/*.test.ts tests/tasks/*.test.ts tests/sync/*.test.ts tests/timetable/*.test.ts tests/components/*.test.ts"
   },
   "dependencies": {
     "@automerge/automerge": "3.5.0",

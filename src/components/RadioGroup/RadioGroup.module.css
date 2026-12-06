@@ -16,7 +16,6 @@
   color: var(--text-secondary);
   font: var(--type-label);
   font-variation-settings: 'GRAD' 100;
-  text-transform: capitalize;
   cursor: default;
 }
 

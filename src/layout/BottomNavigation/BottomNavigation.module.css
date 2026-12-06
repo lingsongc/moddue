@@ -67,5 +67,5 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .addTask { transition: transform 100ms ease-out; }
-  .addTask[data-pressed] { transform: translate(-50%, -50%) rotate(45deg) scale(.95); }
+  .addTask[data-pressed] { transform: translate(-50%, -50%) rotate(45deg) scale(.97); }
 }

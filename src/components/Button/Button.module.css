@@ -5,7 +5,8 @@
   --button-foreground: var(--primary-foreground);
   --button-on-color: var(--on-primary);
   --button-padding: 20px;
-  --button-icon-size: 16px;
+  --button-icon-size: 20px;
+  --button-icon-padding: max(0px, calc((var(--button-height) - var(--button-icon-size) - 4px) / 2));
   --button-font-size: var(--font-size-button);
   --button-line-height: calc(var(--button-font-size) * 20 / 14);
   --button-gap: 8px;
@@ -26,7 +27,7 @@
   font: var(--type-button);
   font-size: var(--button-font-size);
   line-height: var(--button-line-height);
-  text-align: center;
+  text-align: var(--button-text-align, center);
   cursor: pointer;
   isolation: isolate;
   -webkit-tap-highlight-color: transparent;
@@ -44,7 +45,8 @@
 .button[data-variant='tonal'] { background: color-mix(in srgb, var(--button-color) 10%, var(--surface)); color: var(--button-foreground); }
 .button[data-variant='text'] { background: transparent; color: var(--button-foreground); }
 .button[data-variant='outline'] { background: transparent; color: var(--button-foreground); border-color: var(--button-foreground); }
-.button[data-variant='icon'] {
+.button[data-has-icon='true'] { --button-padding: var(--button-icon-padding); }
+.button[data-icon-only='true'] {
   inline-size: var(--button-height);
   block-size: var(--button-height);
   min-block-size: var(--button-height);
@@ -52,26 +54,26 @@
   padding: 0;
 }
 .button[data-disabled] { opacity: .38; cursor: not-allowed; }
-.label { flex: 0 1 auto; min-inline-size: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.label { flex: 1 1 auto; min-inline-size: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slot {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   inline-size: calc(var(--button-icon-size) + var(--button-gap));
-  flex: 1 0 auto;
+  flex: 0 0 auto;
 }
 .slot:first-child { justify-content: flex-start; }
 .slot:last-child { justify-content: flex-end; }
 .slot:first-child:not(.emptySlot) { padding-inline-end: var(--button-gap); }
 .slot:last-child:not(.emptySlot) { padding-inline-start: var(--button-gap); }
-.emptySlot { flex-shrink: 100000; }
+.emptySlot { display: none; }
 .icon { display: inline-flex; flex: none; inline-size: var(--button-icon-size); block-size: var(--button-icon-size); }
 .icon svg { inline-size: 100%; block-size: 100%; }
 
 @media (prefers-reduced-motion: no-preference) {
   .button { transition: scale 100ms ease-out; }
   /* React Aria keeps popup triggers pressed while open, so expanded triggers shrink only during a real press. */
-  .button:is(:active, [data-pressed]:not([aria-expanded='true'])):not([data-disabled], [data-pending]) { scale: .95; }
+  .button:is(:active, [data-pressed]:not([aria-expanded='true'])):not([data-disabled], [data-pending]) { scale: .97; }
 }
 
 /* Owners opt in where 4px of nonoverlapping space surrounds the button. */

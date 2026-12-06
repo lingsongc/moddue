@@ -13,6 +13,8 @@ const addTaskPath = '/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/pages/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const ComponentPreview = lazy(() => import('./features/home/components/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
 const SyncStatusIndicator = lazy(() => import('./features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
+const HandbookSetupPage = lazy(() => import('./features/handbooks/pages/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
+const ManualTimetablePage = lazy(() => import('./features/timetable/pages/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
 const MorePage = lazy(() => import('./features/account/pages/MorePage').then(module => ({ default: module.MorePage })));
 
 function readPage(): PageId | null {
@@ -156,7 +158,7 @@ export default function App() {
 
   const addTaskPage = addingTask && !desktop;
   const pageTitle = pages.find(({ id }) => id === currentPage)!.title;
-  const title = addTaskPage ? 'Add task' : currentPage === 'home' ? null : pageTitle;
+  const title = addTaskPage ? 'Add task' : (currentPage === 'home' || (currentPage === 'handbook-setup' && desktop)) ? null : pageTitle;
 
   return (
     <div className={styles.shell}>
@@ -178,11 +180,17 @@ export default function App() {
           {recovered && !saved && !addingTask && <InlineNotice tone="success">Previous task saves were recovered on this device.</InlineNotice>}
           {recoveryFailed && !addingTask && <InlineNotice tone="error">Couldn’t check previous saves on this device. Try reopening the app.</InlineNotice>}
         </div>
-        {currentPage === 'home' && !addTaskPage && <Suspense fallback={<p role="status">Loading components…</p>}>
+        {currentPage === 'handbook-setup' && !addTaskPage && <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
+          <HandbookSetupPage />
+        </Suspense>}
+        {currentPage === 'manual-timetable' && !addTaskPage && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
+          <ManualTimetablePage />
+        </Suspense>}
+        {currentPage === 'components' && !addTaskPage && <Suspense fallback={<p role="status">Loading components…</p>}>
           <ComponentPreview />
         </Suspense>}
         {currentPage === 'more' && !addTaskPage && <Suspense fallback={<p role="status">Loading…</p>}>
-          <MorePage />
+          <MorePage onOpenHandbook={() => navigate('handbook-setup')} onOpenManualTimetable={() => navigate('manual-timetable')} />
         </Suspense>}
         {(addingTask || (taskMounted && desktop)) && <Suspense fallback={<p role="status">Loading task form…</p>}>
           <AddTaskPage key={taskSession} formId={taskFormId} desktop={desktop} isOpen={addingTask}

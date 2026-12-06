@@ -26,10 +26,33 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ## Academic structure
 
-- A **handbook** is one semester. Each **module** is one course enrolment within a handbook. Retaking a course creates a new module.
+- **Handbook** is the user-facing name for the container of one academic period. For university students, a Handbook covers one semester or trimester. For secondary school and junior college (JC) students, it covers one academic year, including its two semesters. These periods are not equivalent; the Handbook's scope follows the education context.
+- Each **module** is one course enrolment within a Handbook. Retaking a course creates a new module.
+- Module setup requires a code for education contexts that use module codes; the title is optional, and the code alone is displayed when no title is supplied. Where the education context has no module codes, a module title is required instead. Duplicate codes, or duplicate titles in contexts without codes, are rejected within one Handbook; they may recur in different Handbooks.
+- Module colours are assigned automatically when a module is created; setup has no colour-selection field. Use a stable assignment from the module code or, for contexts without codes, title, preferring unused colours within the Handbook while the palette has unused entries. Keep existing assignments when modules are renamed or other modules are added or removed. Users may optionally change a colour when editing an existing module.
 - Switching handbooks changes what is shown. Older modules and notes are kept.
+- A Handbook includes orientation and the vacation after exams. That vacation belongs to the Handbook that just finished, until the next Handbook starts; summer vacation therefore belongs to Semester 2. Orientation belongs to the incoming Handbook. Handbook dates and the timetable's active dates are distinct (see [Timetable](#timetable)).
+
+### Creating a Handbook
+
+- Begin by choosing an education level: Secondary school, JC or University, then the applicable year or semester. All applicable creation fields are required: academic year, year of study or school level, semester or trimester where applicable, Handbook name, and start and end dates. University is supported without selecting a specific university/institution; institution selection needs further research. Secondary school and JC Handbooks cover the whole year and do not require a semester selector.
+- Academic Year (Starting) is a required text field accepting a four-digit year from 1000 through 9999, rather than a fixed list. Prefill the starting year and allow corrections; reject empty, nonnumeric or incorrectly sized entries before continuing. University entries show the corresponding academic-year span (for example, entering 2026 shows 2026/27); Secondary school and JC use the entered calendar year.
+- Suggest an editable Handbook name from the academic details. The academic year (such as 2026/27 or 2026) is separate from the student's year of study or school level (such as University Year 2, Secondary 3 or JC 1).
+- Setup has four pages: Handbook details, Confirm periods, Special weeks, and timetable setup. Forward actions use Next; earlier pages are reached with Back without discarding the draft. Handbook details has no Set up later action; timetable setup remains skippable. Confirming the Handbook follows review of its periods and special weeks.
+- Confirm periods shows the full Handbook period and a teaching period (Week 0 through Finals Week 2 for the standard university example). The separate Special weeks page shows recess, reading and finals. Ordinary teaching blocks and vacation have no separate date fields; vacation is implicit in the Handbook period outside the teaching period. Whether orientation has its own special-week fields remains an [open question](#open-questions).
+- Prefill dates for every supported education level, keep every date editable and label the page with "Dates are estimates." Exact source agreement is not required for confirmation. Estimated prefills and manual correction remain available without requiring a live calendar source. General task capture never requires a Handbook.
+- After Handbook confirmation, continue to timetable setup, offering Upload timetable and Enter manually, with module setup in that flow rather than a separate Add modules step. This step is skippable. After skipping, the user can enter and use the app, with a warning prompting them to complete timetable setup.
+- Either an uploaded timetable or a manually entered timetable completes setup once reviewed and saved. Both clear the setup warning and unlock timetable views and module-specific features. Uploading an image or entering an unsaved draft alone does not complete setup.
+- After skipping timetable upload, General tasks, their deadline calendar, the General notebook and account/settings remain available. Timetable views and module-specific features remain unavailable until timetable setup is completed.
+- The user works inside a Handbook. For a Handbook with incomplete timetable setup, a persistent warning at the top of the app offers Complete setup.
+- Unfinished setup drafts are saved on the device and resume after closing the app. Drafts stay per device; confirmed Handbooks, modules, timetables and setup completion sync through the connected account.
+- Handbook names and dates can be corrected after creation. Changing education level, institution or academic period requires review of affected calendar and timetable data; never silently discard it.
+
+### Academic calendar data
+
 - Academic calendars are identified by institution, year, term and, where relevant, programme or education level. Breaks, reading/exam periods and individual exceptions are kept distinct.
-- The first online academic-calendar source is break information from the [NUS Registrar calendars](https://www.nus.edu.sg/registrar/calendar), where feasible. They are published as documents, not an API. If automatic extraction isn't reliable, use a curated dataset derived from the official document. Keep the source URL, year, term and last verification date. A full NUSMods import is not needed.
+- For the standard NUS calendar, use NUSMods semester start-date data alongside the official calendar to prefill school-term dates. NUSMods exposes these starts in its [repository calendar JSON](https://github.com/nusmodifications/nusmods/blob/master/packages/nusmods-academic-calendar/academic-calendar.json), with no documented public semester-start API endpoint. A teaching start date does not by itself establish the full Handbook period.
+- The [NUS Registrar calendars](https://www.nus.edu.sg/registrar/calendar) provide official NUS Handbook dates, timetable active dates and non-teaching periods. They are published as documents, not an API. Prefills for other education contexts may use calendar calculations; the acquisition and calculation methods are settled during implementation. Avoid annual manual maintenance of a Moddue date list. Keep source information where available, and distinguish calculated estimates from source-derived data internally. A full NUSMods import is not needed.
 - Show the dates and their effect on the timetable before accepting them. Manual corrections are kept, refreshes never overwrite them silently, and a failed refresh keeps the last accepted data. Accepted data is cached offline.
 
 ## Tasks
@@ -69,7 +92,11 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ## Timetable
 
+- The timetable's active range runs from the first teaching day through the last day of exams. Orientation and vacation remain part of the [Handbook period](#academic-structure), but recurring classes do not run on those dates. Calendar exclusions suppress classes during breaks and other non-teaching periods within the active range; being inside that range does not itself schedule a class.
 - Timetables come from image parsing, followed by review and correction, or from manual entry. Parsing needs internet access but not a Google account, and shows clear messages when it fails or runs out of quota. Manual entry always remains available ([ADL-011](ADL.md#adl-011)).
+- Basic manual setup uses one page with class sessions entered directly beneath their module. Add classes within the module without selecting that module again. Completed module sections collapse to a summary and can be reopened to edit; Add another module starts the next section. There are no separate Modules, Classes or Review phases. Each session requires a module, weekday, start time and end time; location, class type and group are optional. All seven weekdays are available. Module input follows the [education-context requirements](#academic-structure).
+- Completing basic manual setup requires at least one module and one valid class session. Additional modules may have no sessions. Overlapping classes show a warning but can be saved; invalid time ranges and exact duplicate sessions are rejected.
+- Recurring class times use the institution's timezone, shown explicitly and editable, with Asia/Singapore as the default when no institution-specific timezone is known. Changing the device timezone never moves stored recurring class times.
 - **Class types:** the starting list is Lab, Tutorial, Recitation, Lecture and Sectional. Each education level uses a subset.
 - Odd/even weeks, explicit week lists, weekends and late-night classes are supported. A class crossing midnight is split into two slots.
 - Never silently drop a class (including weekend classes) or invent missing details.
@@ -97,6 +124,9 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 - **Mobile (below 768px):** a bottom bar with Home, Calendar, a centre Add task action, Notes and More. Choosing a destination while Add task is open discards the draft, like Cancel task.
 - **Desktop (768px and wider):** a sidebar with Add task followed by Home, Calendar, Notes and More apps. It can be expanded or compressed, and starts expanded.
+- **Handbook setup entry:** Create Handbook opens `/handbook-setup` from the desktop sidebar or a button in More on mobile.
+- **Manual timetable entry:** a separate Manual timetable destination at `/manual-timetable` in the desktop sidebar and a button in mobile More. It opens the combined module and weekly class editor independently of the Handbook timetable upload step.
+- **Component preview:** a temporary Components destination at `/components` in the desktop sidebar. It is separate from Home and has no mobile navigation tab.
 - **More apps:** lists every internal feature, whether or not it has a fixed navigation slot.
 - **Web addresses:** the app is at `app.moddue.com`, with Home at the root and pages at `/calendar`, `/notes` and `/more`. On mobile the Add task page is at `/add-task`; on desktop Add task is a dialog and the address doesn't change. An unknown address opens Home ([ADL-001](ADL.md#adl-001)).
 - The app opens on Home.
@@ -124,11 +154,12 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **Syllabus parsing:** extract assessment components and weights for review, with source references. Never rescale totals that don't add up to 100%. Scores are stored separately from weights, and manual entry stays available.
 - **GPA and study tracking:** explicit grading schemes (including S/U), never assuming NUS rules elsewhere. A study timer and history that survive backgrounding, and the optional study city with sync-safe rewards.
 - **In-app PDF annotation.**
-- **Semantic search:** covers the user's own authored notes across modules and semesters. Attached PDFs, OCR and generated answers are not assumed to be included. Keep stable note IDs and a clean text-extraction boundary, without adding a vector service early.
+- **Semantic search:** covers the user's own authored notes across modules and Handbooks. Attached PDFs, OCR and generated answers are not assumed to be included. Keep stable note IDs and a clean text-extraction boundary, without adding a vector service early.
 - **Campus shuttle buses:** NUS is the first candidate provider. Confirm API access before promising live arrivals. Never present cached estimates as live, and never sync arrival data through personal Drive storage.
 
 ## Open questions
 
+- Whether orientation is shown as a separate special week on the period confirmation page.
 - Whether Ongoing is a user setting, whether it is on by default, and whether it syncs or is per device.
 - Which subset of task and class types each education level uses.
 - Calendar day view presentation: a bottom drawer on phones and a dialog on web is preferred, pending review of the implementation.

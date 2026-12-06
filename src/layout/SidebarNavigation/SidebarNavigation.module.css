@@ -36,6 +36,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .tooltip { transform-origin: left center; transition: opacity 160ms cubic-bezier(.16, 1, .3, 1), scale 160ms cubic-bezier(.16, 1, .3, 1); }
   .tooltip[data-placement='left'] { transform-origin: right center; }
-  .tooltip[data-entering], .tooltip[data-exiting] { opacity: 0; scale: .95; }
+  .tooltip[data-entering], .tooltip[data-exiting] { opacity: 0; scale: .97; }
   .tooltip[data-exiting] { transition-timing-function: cubic-bezier(.7, 0, .84, 0); }
 }

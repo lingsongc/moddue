@@ -1,4 +1,4 @@
-// Temporary Home preview of the shared components with their measured sizes.
+// Temporary preview of the shared components with their measured sizes.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Plus } from '@keyline-icons/react';
 import type { TimeValue } from 'react-aria-components';
@@ -7,6 +7,7 @@ import { Icon } from '../../../components/Icon';
 import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
 import { DatePicker } from '../../../components/Fields/DatePicker';
+import { DateRangePicker } from '../../../components/Fields/DateRangePicker';
 import { TimePicker } from '../../../components/Fields/TimePicker';
 import { Checkbox } from '../../../components/Checkbox/Checkbox';
 import { Switch } from '../../../components/Switch/Switch';
@@ -34,16 +35,22 @@ export function ComponentPreview() {
           {variant === 'icon' ? undefined : 'Button'}
         </Button>
       </PreviewRow>)}
+    {(['left', 'center', 'right'] as const).map(textAlign =>
+      <PreviewRow key={textAlign}>
+        <Button width={240} textAlign={textAlign} iconPosition={textAlign === 'right' ? 'right' : 'left'}
+          icon={<Icon icon={Plus} />}>Button</Button>
+      </PreviewRow>)}
     <PreviewRow><Icon icon={Plus} aria-label="Plus icon" role="img" /></PreviewRow>
-    <PreviewRow target="input"><TextField label="Text field" placeholder="Placeholder" /></PreviewRow>
-    <PreviewRow target="textarea"><TextField label="Multiline field" placeholder="Placeholder" multiline /></PreviewRow>
+    <PreviewRow target="input"><TextField label="Text Field" placeholder="Placeholder" /></PreviewRow>
+    <PreviewRow target="textarea"><TextField label="Multiline Field" placeholder="Placeholder" multiline /></PreviewRow>
     <PreviewRow target="button"><Selector label="Selector" defaultSelectedKey="one"
       options={[{ id: 'one', label: 'Option one' }, { id: 'two', label: 'Option two' }]} /></PreviewRow>
-    <PreviewRow target="[role='group']"><DatePicker label="Date picker" /></PreviewRow>
-    <PreviewRow target="[role='group']"><TimePicker label="Time picker" value={time} onChange={setTime} /></PreviewRow>
+    <PreviewRow target="[role='group']"><DatePicker label="Date Picker" /></PreviewRow>
+    <PreviewRow target="[role='group']"><DateRangePicker label="Date Range" /></PreviewRow>
+    <PreviewRow target="[role='group']"><TimePicker label="Time Picker" value={time} onChange={setTime} /></PreviewRow>
     <PreviewRow target="[aria-hidden='true'] > span"><Checkbox defaultSelected>Checkbox</Checkbox></PreviewRow>
     <PreviewRow target="[aria-hidden='true'] > span"><Switch defaultSelected>Switch</Switch></PreviewRow>
-    <PreviewRow target="label [aria-hidden='true'] > span"><RadioGroup label="Radio group"
+    <PreviewRow target="label [aria-hidden='true'] > span"><RadioGroup label="Radio Group"
       defaultValue="one" orientation="horizontal" options={[{ value: 'one', label: 'First' }, { value: 'two', label: 'Second' }]} /></PreviewRow>
     <PreviewRow target="[role='tab']"><Tabs aria-label="Tabs" items={[
       { id: 'one', label: 'First', tone: 'error', children: null }, { id: 'two', label: 'Second', tone: 'info', children: null },

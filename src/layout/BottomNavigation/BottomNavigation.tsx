@@ -32,7 +32,7 @@ export function BottomNavigation({ currentPage, onNavigate, onAddTask, onCancelT
         <path d={surfacePath(width)} />
       </svg>}
       <div className={styles.items}>
-        {pages.map(({ id, title, shortTitle = title, icon }, index) => <Button key={id} type="button"
+        {pages.filter(page => !page.desktopOnly).map(({ id, title, shortTitle = title, icon }, index) => <Button key={id} type="button"
           className={styles.destination} aria-current={id === currentPage ? 'page' : undefined}
           onPress={() => onNavigate(id)} style={{ gridColumn: index < 2 ? index + 1 : index + 2 }}>
           <Icon icon={icon} filled={id === currentPage} size={24} aria-hidden="true" />
