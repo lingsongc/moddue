@@ -47,7 +47,7 @@ export function createWebCredentials(options: WebCredentialsOptions = {}): Googl
     signIn() {
       const nonce = crypto.randomUUID();
       const channel = new BroadcastChannel(helperChannelName(nonce));
-      const helper = new URL('connect.html', options.baseUrl ?? document.baseURI);
+      const helper = new URL('/connect.html', options.baseUrl ?? location.origin);
       helper.hash = nonce;
       // Opened before any await, so the browser still treats it as part of the user's click.
       openWindow(helper.href);

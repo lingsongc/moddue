@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite, which ends in `/app/`. Add task opens a page on mobile and a dialog on desktop. A saved task returns you to the page you came from with a confirmation.
+Open the URL printed by Vite. Add task opens a page on mobile and a dialog on desktop. A saved task returns you to the page you came from with a confirmation.
 
 On web, SQLite runs in a worker using OPFS storage. This needs a cross-origin isolated page. The Vite dev and preview servers send these headers, and any web host must send them too:
 
@@ -32,7 +32,7 @@ npm run build
 
 - `npm test` runs the storage, task and sync tests with Node's built-in test runner. They use real SQLite, and the Drive tests use a fake Drive. Node may print an experimental warning for its SQLite module. These tests don't replace the browser, Android or real Drive checks.
 - `npm run typecheck` checks both `src` and `tests`, because the test launcher doesn't check types.
-- **Browser storage checks:** while Vite is running, open `/app/tests/taskRepository.browser.html` and click **Run browser storage checks**. Test databases start with `check-` and are removed at the end of each run.
+- **Browser storage checks:** while Vite is running, open `/tests/taskRepository.browser.html` and click **Run browser storage checks**. Test databases start with `check-` and are removed at the end of each run.
 - **Two-tab check:** open the same page with `?two-tab=check&role=a` in one tab and `?two-tab=check&role=b` in another, then save from both.
 
 ## Android app

@@ -250,7 +250,7 @@ async function waitForBoot(previousBootId) {
 
 async function saveUniqueTask(cdp, title) {
   const form = 'form[aria-label="Create task"]';
-  await cdp.evaluate(`(() => { location.hash = '#/add-task'; return true; })()`);
+  await cdp.evaluate(`(() => { history.pushState(null, '', '/add-task'); dispatchEvent(new PopStateEvent('popstate')); return true; })()`);
   await waitFor('Add task form', () => cdp.evaluate(`Boolean(document.querySelector('${form} input[name="title"]'))`), Boolean);
   await cdp.evaluate(`(() => {
     const input = document.querySelector('${form} input[name="title"]');

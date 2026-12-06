@@ -27,7 +27,7 @@ public class TaskPersistenceTest {
         try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             awaitValue(app, "document.readyState", "complete");
             assertEquals("https://localhost", evaluate(app, "location.origin"));
-            evaluate(app, "location.hash = '#/add-task'; true");
+            evaluate(app, "history.pushState(null, '', '/add-task'); dispatchEvent(new PopStateEvent('popstate')); true");
             awaitValue(app, "Boolean(document.querySelector('" + FORM + " input[name=\"title\"]'))", "true");
             evaluate(app,
                 "(() => { const input = document.querySelector('" + FORM + " input[name=\"title\"]');"

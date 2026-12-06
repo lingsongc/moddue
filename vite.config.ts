@@ -36,9 +36,9 @@ function signInHelperHeaders(): Plugin {
   };
 }
 
-export default defineConfig(({ command }) => ({
-  // The web app lives at /app/. Builds use relative URLs so the same output also runs from Capacitor's root.
-  base: command === 'serve' ? '/app/' : './',
+export default defineConfig({
+  // The web app is served from the root of its own origin, as is Capacitor's bundle.
+  base: '/',
   plugins: [react(), signInHelperHeaders()],
   build: {
     // The oldest engines with native Uint8Array base64 and hex; Android enforces the same floor.
@@ -72,4 +72,4 @@ export default defineConfig(({ command }) => ({
   worker: {
     format: 'es',
   },
-}));
+});

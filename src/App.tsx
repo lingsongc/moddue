@@ -1,4 +1,4 @@
-// App shell: hash-based pages, opening and closing Add task, save confirmation notices and starting automatic sync.
+// App shell: path-based pages, opening and closing Add task, save confirmation notices and starting automatic sync.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
@@ -9,20 +9,31 @@ import styles from './App.module.css';
 
 const taskFormId = 'add-task-form';
 const desktopQuery = '(min-width: 768px)';
-const addTaskHash = '#/add-task';
+const addTaskPath = '/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/pages/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const ComponentPreview = lazy(() => import('./features/home/components/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
 const SyncStatusIndicator = lazy(() => import('./features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const MorePage = lazy(() => import('./features/account/pages/MorePage').then(module => ({ default: module.MorePage })));
 
 function readPage(): PageId | null {
-  return pages.find(({ id }) => location.hash === `#/${id}`)?.id ?? null;
+  return pages.find(({ id }) => location.pathname === pathFor(id))?.id ?? null;
+}
+
+const pathFor = (page: PageId) => (page === 'home' ? '/' : `/${page}`);
+
+// The browser fires popstate only for Back and Forward, so in-app moves announce themselves the same way.
+// Moving to the current address does nothing, as hash links did.
+function go(path: string, replace = false, state: unknown = null) {
+  if (location.pathname === path) return;
+  if (replace) history.replaceState(state, '', path);
+  else history.pushState(state, '', path);
+  dispatchEvent(new PopStateEvent('popstate'));
 }
 
 export default function App() {
   // While Add task is open, this stays on the page that opened it.
   const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
-  const [addingTask, setAddingTask] = useState(() => location.hash === addTaskHash);
+  const [addingTask, setAddingTask] = useState(() => location.pathname === addTaskPath);
   const [desktop, setDesktop] = useState(() => window.matchMedia(desktopQuery).matches);
   const heading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLElement>(null);
@@ -36,6 +47,7 @@ export default function App() {
   const [taskMounted, setTaskMounted] = useState(addingTask);
   const [taskSession, setTaskSession] = useState(0);
   const latestSession = useRef(0);
+  const closingTask = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -75,27 +87,33 @@ export default function App() {
     return () => media.removeEventListener('change', update);
   }, []);
 
+  const showTask = (opening: boolean) => {
+    setAddingTask(opening);
+    setTaskMounted(mounted => opening || (mounted && window.matchMedia(desktopQuery).matches));
+    if (opening) {
+      latestSession.current += 1;
+      setTaskSession(latestSession.current);
+      setSaved(false);
+    }
+  };
+
   useEffect(() => {
     const changePage = () => {
-      const opening = location.hash === addTaskHash;
+      closingTask.current = false;
+      const opening = location.pathname === addTaskPath;
       const nextPage = readPage();
       if (!opening && !nextPage) {
-        location.replace('#/home');
+        go('/', true);
         return;
       }
-      const animatesExit = window.matchMedia(desktopQuery).matches;
-      setAddingTask(opening);
-      setTaskMounted(mounted => opening || (mounted && animatesExit));
-      if (opening) {
-        latestSession.current += 1;
-        setTaskSession(latestSession.current);
-        setSaved(false);
-      }
+      showTask(opening);
       if (nextPage) setCurrentPage(nextPage);
     };
-    if (location.hash !== addTaskHash && !readPage()) location.replace('#/home');
-    window.addEventListener('hashchange', changePage);
-    return () => window.removeEventListener('hashchange', changePage);
+    // Only the mobile Add task page has an address; on desktop it opens as a dialog over Home.
+    const desktopTask = location.pathname === addTaskPath && window.matchMedia(desktopQuery).matches;
+    if (desktopTask || (location.pathname !== addTaskPath && !readPage())) history.replaceState(null, '', '/');
+    window.addEventListener('popstate', changePage);
+    return () => window.removeEventListener('popstate', changePage);
   }, []);
 
   useEffect(() => {
@@ -104,16 +122,29 @@ export default function App() {
     previousPage.current = addingTask;
   }, [addingTask, desktop]);
 
-  // Replacing the entry keeps Back from reopening a closed form.
+  // The desktop dialog has no address. Closing the mobile page steps back over its own entry, so Back
+  // neither repeats the page nor reopens the form; a page opened straight from its address is replaced instead.
   const closeTask = () => {
+    if (location.pathname !== addTaskPath) {
+      showTask(false);
+      return;
+    }
     // A save that finishes after the user left the form must not navigate.
-    if (location.hash === addTaskHash) location.replace(`#/${currentPage}`);
+    if (closingTask.current) return;
+    if (history.state?.openedInApp) {
+      closingTask.current = true;
+      history.back();
+    } else go(pathFor(currentPage), true);
   };
-  const openTask = () => { location.hash = addTaskHash; };
+  const openTask = () => {
+    if (desktop) showTask(true);
+    else go(addTaskPath, false, { openedInApp: true });
+  };
   const navigate = (page: PageId) => {
     if (page !== currentPage) setSaved(false);
-    if (addingTask) location.replace(`#/${page}`);
-    else location.hash = `#/${page}`;
+    const onTaskPage = location.pathname === addTaskPath;
+    if (addingTask && !onTaskPage) showTask(false);
+    go(pathFor(page), onTaskPage);
   };
   const taskSaved = (task: TaskRecord) => {
     setSaved(true);

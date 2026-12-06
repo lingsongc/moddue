@@ -98,7 +98,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **Mobile (below 768px):** a bottom bar with Home, Calendar, a centre Add task action, Notes and More. Choosing a destination while Add task is open discards the draft, like Cancel task.
 - **Desktop (768px and wider):** a sidebar with Add task followed by Home, Calendar, Notes and More apps. It can be expanded or compressed, and starts expanded.
 - **More apps:** lists every internal feature, whether or not it has a fixed navigation slot.
-- **Web addresses:** the app is at `moddue.com/app/`, with pages at `#/home`, `#/calendar`, `#/notes` and `#/more`. An unknown page opens Home ([ADL-001](ADL.md#adl-001)).
+- **Web addresses:** the app is at `app.moddue.com`, with Home at the root and pages at `/calendar`, `/notes` and `/more`. On mobile the Add task page is at `/add-task`; on desktop Add task is a dialog and the address doesn't change. An unknown address opens Home ([ADL-001](ADL.md#adl-001)).
 - The app opens on Home.
 
 ## Home

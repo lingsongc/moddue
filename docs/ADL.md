@@ -28,7 +28,7 @@ A chosen technology may not be installed yet; check `package.json`. How the piec
 
 **Why:** The initial targets are the browser and Android ([PRODUCT.md](PRODUCT.md#platforms-and-audience)). One web codebase serves both, and Vite's static `dist/` output is what the Android wrapper bundles ([ADL-005](#adl-005)).
 
-**Web addresses:** the app is served from `/app/` and uses hash routes (`/app/#/home`), so the web host needs no per-page rewrites and Android uses the same routes. Vite's dev and preview servers use `/app/`. Builds use relative asset URLs, so one `dist/` works both at `/app/` and at Capacitor's root. The web host must redirect `/app` to `/app/`. The rest of `moddue.com` is for public pages such as the landing and login pages.
+**Web addresses:** the web app has its own origin, `app.moddue.com`, so its local storage, service worker and security headers stay apart from the public pages on `moddue.com`, such as the landing and login pages. The app origin is permanent, because local data stays with the origin it was saved on. Pages use path routes (`app.moddue.com/calendar`), with Home at the root. The web host must serve `index.html` for any app path that isn't a file; Capacitor's local server already does this on Android. Builds and the Vite servers use the root base path, so one `dist/` works on the web host and at Capacitor's root.
 
 **Browser floor:** builds target Chrome and Edge 140, Firefox 133 and Safari 18.2, the first versions with native `Uint8Array` base64 and hex methods. The code uses current platform features directly, with no fallbacks for older engines.
 
