@@ -50,9 +50,12 @@ export function Button({
   const reservesSpinner = !hasIcon && isPending !== undefined;
   const spinner = <Spinner size="var(--button-icon-size, 20px)" />;
 
+  // A fixed-width centred label balances the icon with a spacer that gives way first when space runs out.
+  const balancesIcon = hasIcon && !iconOnly && textAlign === 'center' && width !== undefined;
+
   function renderSlot(side: 'left' | 'right') {
     if (!hasIcon && !reservesSpinner) return null;
-    if (hasIcon && side !== iconPosition) return null;
+    if (hasIcon && side !== iconPosition) return balancesIcon ? <span className={styles.balance} aria-hidden="true" /> : null;
     return <span className={styles.slot} aria-hidden="true">
       {iconPosition === side && (isPending ? spinner : icon && <span className={styles.icon}>{icon}</span>)}
     </span>;

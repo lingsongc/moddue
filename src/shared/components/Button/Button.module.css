@@ -68,6 +68,7 @@
 .slot:last-child { justify-content: flex-end; }
 .slot:first-child { padding-inline-end: var(--button-gap); }
 .slot:last-child { padding-inline-start: var(--button-gap); }
+.balance { flex: 0 9999 calc(var(--button-icon-size) + var(--button-gap) - var(--button-padding)); min-inline-size: 0; }
 .icon { display: inline-flex; flex: none; inline-size: var(--button-icon-size); block-size: var(--button-icon-size); }
 .icon svg { inline-size: 100%; block-size: 100%; }
 
