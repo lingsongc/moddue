@@ -1,4 +1,5 @@
-// How a task card shows its deadline: the urgency state and the date text in the viewer's timezone.
+// How a task card shows its deadline: the urgency state and the date text (Today, Tomorrow or the date) in the viewer's timezone.
+import { fromDate, toCalendarDate } from '@internationalized/date';
 import type { Deadline, TaskStatus } from './domain/task';
 
 export type DeadlineState = 'upcoming' | 'soon' | 'overdue' | 'done';
@@ -26,6 +27,10 @@ function formatDeadline(due: Date, { now, timeZone, timeOnly }: DisplayOptions):
   const part = partsIn(due, timeZone);
   const time = `${part.hour}:${part.minute}`;
   if (timeOnly) return time;
+  const dueDay = toCalendarDate(fromDate(due, timeZone));
+  const today = toCalendarDate(fromDate(now, timeZone));
+  if (dueDay.compare(today) === 0) return `Today, ${time}`;
+  if (dueDay.compare(today.add({ days: 1 })) === 0) return `Tomorrow, ${time}`;
   const year = part.year === partsIn(now, timeZone).year ? '' : ` ${part.year}`;
   return `${part.weekday} ${part.day} ${part.month}${year}, ${time}`;
 }

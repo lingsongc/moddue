@@ -1,4 +1,5 @@
-// Unsaved timetable draft types, validation and labels, independent of storage and calendar calculation.
+// Unsaved timetable draft types, validation, labels and module colours (each id names a `--module-<id>` theme colour),
+// independent of storage and calendar calculation.
 export type ModuleDraft = { id: string; code: string; title: string; colour: string | null };
 export type SessionDraft = {
   id: string; moduleId: string; day: string; start: number | null; end: number | null;
@@ -7,8 +8,9 @@ export type SessionDraft = {
 export const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 export const weekdayOptions = weekdays.map(day => ({ id: day, label: weekdayLabel(day) }));
 export const moduleColours = [
-  { id: 'info', label: 'Blue' }, { id: 'success', label: 'Green' },
-  { id: 'warning', label: 'Amber' }, { id: 'error', label: 'Rose' },
+  { id: 'sky', label: 'Sky' }, { id: 'teal', label: 'Teal' }, { id: 'green', label: 'Green' }, { id: 'olive', label: 'Olive' },
+  { id: 'ochre', label: 'Ochre' }, { id: 'rust', label: 'Rust' }, { id: 'rose', label: 'Rose' }, { id: 'berry', label: 'Berry' },
+  { id: 'violet', label: 'Violet' }, { id: 'slate', label: 'Slate' },
 ];
 
 export function weekdayLabel(day: string): string {

@@ -22,21 +22,11 @@ import { InlineNotice } from '../../../shared/components/InlineNotice/InlineNoti
 import { Spinner } from '../../../shared/components/Loading/Spinner';
 import { ProgressBar } from '../../../shared/components/Loading/ProgressBar';
 import { TaskCard } from '../../../shared/features/tasks/components/TaskCard/TaskCard';
-import { createDeadline, type TaskStatus } from '../../../shared/features/tasks/domain/task';
+import { createDeadline } from '../../../shared/features/tasks/domain/task';
+import { moduleColours } from '../../../shared/features/timetable/timetableDraft';
 import styles from './ComponentPreview.module.css';
 
 const tones: StatusTone[] = ['neutral', 'info', 'success', 'warning', 'error'];
-const sampleTasks: {
-  label: string; title: string; moduleLabel: string; moduleColour: string | null; typeLabel: string; status: TaskStatus;
-  days: number | null; time?: string; timeOnly?: boolean;
-}[] = [
-  { label: 'more than 3 days away', title: 'Problem set 3', moduleLabel: 'CS2040S', moduleColour: 'info', typeLabel: 'Assignment', status: 'pending', days: 11 },
-  { label: 'due within 3 days', title: 'Quiz 2', moduleLabel: 'MA1521', moduleColour: 'success', typeLabel: 'Quiz', status: 'ongoing', days: 2, time: '14:00' },
-  { label: 'overdue', title: 'Submit leave form', moduleLabel: 'General', moduleColour: null, typeLabel: 'Admin', status: 'pending', days: -1, time: '17:00' },
-  { label: 'done, time only', title: 'Lab report', moduleLabel: 'CG2111A', moduleColour: 'error', typeLabel: 'Homework', status: 'done', days: 0, time: '14:00', timeOnly: true },
-  { label: 'no deadline, long text', title: 'Read chapters 4 to 6 before the tutorial on graph traversal', moduleLabel: 'Introduction to Psychology', moduleColour: 'warning',
-    typeLabel: 'Tutorial', status: 'pending', days: null },
-];
 
 export function ComponentPreview() {
   const [dialog, setDialog] = useState<'small' | 'large' | 'confirmation' | null>(null);
@@ -83,10 +73,16 @@ export function ComponentPreview() {
         {size === 'confirmation' ? 'Confirmation dialog' : size === 'small' ? 'Small dialog' : 'Large dialog'}
       </Button>
     </PreviewRow>)}
-    {sampleTasks.map(({ label, days, time, ...task }) => <PreviewRow key={task.title} label={`Task card · ${label}`}>
-      <TaskCard {...task} onAction={() => {}} deadline={days === null ? null
-        : createDeadline(today(getLocalTimeZone()).add({ days }).toString(), time, getLocalTimeZone())} />
-    </PreviewRow>)}
+    <PreviewRow label="Task card">
+      <TaskCard title="Problem set 3" moduleLabel="CS2040S" moduleColour="sky" typeLabel="Assignment" status="pending"
+        onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).toString(), '23:59', getLocalTimeZone())} />
+    </PreviewRow>
+    <PreviewRow label="Module colours" values="Fill: --module-* · Text: --on-module">
+      <div className={styles.swatches}>
+        {moduleColours.map(({ id, label }) => <span key={id} className={styles.swatch}
+          style={{ background: `var(--module-${id})` }}>{label}</span>)}
+      </div>
+    </PreviewRow>
     {tones.map(tone => <PreviewRow key={`badge-${tone}`} label={`Status badge · ${tone}`}><StatusBadge tone={tone}>Status</StatusBadge></PreviewRow>)}
     {tones.map(tone => <PreviewRow key={`notice-${tone}`} label={`Inline notice · ${tone}`}><InlineNotice tone={tone}>Notice</InlineNotice></PreviewRow>)}
     <PreviewRow label="Spinner"><Spinner size={20} label="Loading" /></PreviewRow>

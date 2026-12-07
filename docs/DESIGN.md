@@ -51,7 +51,7 @@ Every screen follows one of four layouts. The view is fixed by the build ([ADL-0
 
 ## Colour
 
-The app follows the system light/dark appearance by default, and `html[data-theme]` can force light or dark. Tokens are defined in [src/shared/theme.css](../src/shared/theme.css). Components use role tokens, never hex values.
+The app follows the system light/dark appearance by default, and `html[data-theme]` forces the user's choice ([PRODUCT](PRODUCT.md#general-usability)). The web view's sidebar has a theme row above the sync status: a `Moon` icon with "Dark mode" in light mode, a `Sun` icon with "Light mode" in dark mode, styled like the sidebar's other rows and icon-only with a tooltip when compressed. The app view's More has a "Dark mode" switch. Tokens are defined in [src/shared/theme.css](../src/shared/theme.css). Components use role tokens, never hex values.
 
 | Role / token | Light | Dark |
 |---|---|---|
@@ -85,7 +85,21 @@ The app follows the system light/dark appearance by default, and `html[data-them
 - **Success:** success and secondary are separate roles that currently share values.
 - **Disabled text:** `--text-disabled` is below the 4.5:1 text contrast minimum, so it is only for disabled controls and decorative content, such as days outside the month. Never use it for text the user needs to read.
 - **Task status colours:** Pending is amber (`--warning`/`--warning-container`), Ongoing is blue (`--info`/`--info-container`) and Done is green (`--success`/`--success-container`). Red stays reserved for overdue tasks and failures. Status always also has a label or icon. These colours are theme tokens, not stored task data. The generic progress bar stays primary.
-- **Module colours:** include a sample palette with the Handbook/module screens. Module codes or titles remain visible so colour is not the only identifier; samples do not settle the final palette.
+- **Module colours:** ten fills, `--module-sky`, `-teal`, `-green`, `-olive`, `-ochre`, `-rust`, `-rose`, `-berry`, `-violet` and `-slate`, with `--on-module` for text and icons on them. Light mode uses medium fills with white text; dark mode uses muted pastels with `#18181A` text, never saturated neon. Every pair passes 4.5:1. The app's primary indigo is not among them. Module codes or titles remain visible so colour is not the only identifier.
+
+| Module colour | Light | Dark |
+|---|---|---|
+| Sky | `#1F6FAE` | `#9CC5E8` |
+| Teal | `#0F766E` | `#8CCFC8` |
+| Green | `#3A7A2E` | `#A9D29C` |
+| Olive | `#66701A` | `#CBD38F` |
+| Ochre | `#985A0A` | `#E6C285` |
+| Rust | `#B3461F` | `#EFAF92` |
+| Rose | `#BE3455` | `#EFA8B6` |
+| Berry | `#A33A7E` | `#E2A9CF` |
+| Violet | `#7444B0` | `#C3AFE6` |
+| Slate | `#516072` | `#B4BFCC` |
+| Text on module colours (`--on-module`) | `#FFFFFF` | `#18181A` |
 
 ## Typography
 
@@ -314,7 +328,7 @@ Holds one task in lists, the calendar and the board.
 - **Corners:** 20.5px, concentric with the status badge and menu button: their 10.5px radius plus their 10px inset (2px border and 8px padding). The height × 3/8 rule is for fixed-height controls; a card's height follows its content, so it takes its corners from the controls it holds.
 - **First row:** the task title in `--type-heading`, on one line with an ellipsis, and a plain [action menu](#action-menu) at the end, with Edit, Move to each other status, and Delete.
 - **Second row:** "module · type" in `--type-support` and `--text-secondary`, using the module code or, without codes, the module title, and General for unassigned tasks. It truncates first. The deadline [status badge](#status-badge-and-inline-notice) sits at the end of the row, below the menu, lined up with the menu button.
-- **Deadline badge:** the weekday, date and time ("Fri 11 Dec, 23:59"), with the year added when it is not the current year. In the calendar, where the day is already shown, it shows only the time. A task without a deadline has no badge. Tone and icon show urgency:
+- **Deadline badge:** "Today" or "Tomorrow" with the time ("Today, 23:59") when the deadline falls on the viewer's current or next calendar day, otherwise the weekday, date and time ("Fri 11 Dec, 23:59"), with the year added when it is not the current year. In the calendar, where the day is already shown, it shows only the time. A task without a deadline has no badge. Tone and icon show urgency:
   - more than 3 days away: neutral, `calendar` icon
   - due within 3 days: warning, `Clock` icon
   - overdue: error, `CircleAlert` icon

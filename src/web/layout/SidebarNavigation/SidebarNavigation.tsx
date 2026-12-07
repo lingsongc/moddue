@@ -1,10 +1,11 @@
-// Web view sidebar navigation that can collapse to icons, with an optional status control at the bottom. In the narrow
+// Web view sidebar navigation that can collapse to icons, with the theme toggle and an optional status control at the bottom. In the narrow
 // layout it stays collapsed and its menu button opens the full sidebar over the page.
 import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import { Dialog, Modal, ModalOverlay, Tooltip, TooltipTrigger } from 'react-aria-components';
-import { PanelLeftClose, PanelLeftOpen, Plus } from '@keyline-icons/react';
+import { Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun } from '@keyline-icons/react';
 import { Button } from '../../../shared/components/Button/Button';
 import { Icon } from '../../../shared/components/Icon';
+import { setTheme, useTheme } from '../../../shared/shell/themePreference';
 import { pages, type PageId } from '../../pages';
 import styles from './SidebarNavigation.module.css';
 
@@ -66,6 +67,9 @@ type SidebarContentProps = Omit<SidebarNavigationProps, 'alwaysCompressed'> & {
 
 // The sidebar's header, Add task, destinations and status, shared by the sidebar and its overlay menu.
 function SidebarContent({ compressed, navigationId, headerAction, headerActionLabel = '', currentPage, onNavigate, onAddTask, addTaskRef, renderStatus }: SidebarContentProps) {
+  const theme = useTheme();
+  const nextTheme = theme === 'dark' ? 'Light mode' : 'Dark mode';
+
   function withTooltip(label: string, button: ReactNode) {
     return <TooltipTrigger delay={350} isDisabled={!compressed}>
       {button}
@@ -94,8 +98,13 @@ function SidebarContent({ compressed, navigationId, headerAction, headerActionLa
         </Button>)}
       </div>)}
     </nav>
-    {renderStatus && <div className={styles.status}>
-      {renderStatus({ compressed, className: styles.destination, tooltipClassName: styles.tooltip })}
-    </div>}
+    <div className={styles.status}>
+      {withTooltip(nextTheme, <Button variant={compressed ? 'icon' : 'text'} iconSize={20} aria-label={`Switch to ${nextTheme.toLowerCase()}`}
+        icon={<Icon icon={theme === 'dark' ? Sun : Moon} />} expandTouchTarget className={styles.destination}
+        onPress={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+        {!compressed && nextTheme}
+      </Button>)}
+      {renderStatus?.({ compressed, className: styles.destination, tooltipClassName: styles.tooltip })}
+    </div>
   </>;
 }

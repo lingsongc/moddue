@@ -42,7 +42,7 @@ export function ModuleSection({
 
   return <section className={styles.moduleSection} aria-label={label}>
     <div className={styles.moduleHeader}>
-      <span className={styles.dot} style={{ background: `var(--${module.colour ?? moduleColours[0].id})` }} />
+      <span className={styles.dot} style={{ background: `var(--module-${module.colour ?? moduleColours[0].id})` }} />
       <h3><Button ref={toggleRef} variant="text" width="100%" textAlign="left"
         aria-expanded={expanded} aria-controls={`module-${module.id}`} onPress={onToggle}
         icon={<Icon icon={expanded ? ChevronUp : ChevronDown} />} iconPosition="right">
@@ -84,7 +84,7 @@ function ClassSummary({ classes }: { classes: SessionDraft[] }) {
 function ModuleColourField({ value, onChange }: { value: string; onChange: (colour: string) => void }) {
   return <fieldset className={styles.colourField}><legend>Module Colour</legend>
     <div className={styles.colours}>{moduleColours.map(colour => <Button key={colour.id} variant="icon" type="button"
-      color={`var(--${colour.id})`} aria-label={`${colour.label} module colour`} aria-pressed={value === colour.id}
+      color={`var(--module-${colour.id})`} onColor="var(--on-module)" aria-label={`${colour.label} module colour`} aria-pressed={value === colour.id}
       onPress={() => onChange(colour.id)}>
       {value === colour.id && <Icon icon={Check} />}
     </Button>)}</div>

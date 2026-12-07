@@ -5,7 +5,7 @@ import {
   type ModuleDraft, type SessionDraft,
 } from '../../src/shared/features/timetable/timetableDraft';
 
-const module: ModuleDraft = { id: 'module', code: 'CS1101S', title: '', colour: 'info' };
+const module: ModuleDraft = { id: 'module', code: 'CS1101S', title: '', colour: 'sky' };
 const session: SessionDraft = { id: 'session', moduleId: 'module', day: 'monday', start: 600, end: 660, location: '', type: '', group: '' };
 
 test('module code is required only in contexts that use codes', () => {
@@ -90,8 +90,8 @@ test('completing a module trims its text and assigns a colour only the first tim
   assert.equal(first.module?.code, 'cs2030');
   assert.equal(first.module?.title, 'Programming');
   assert.ok(moduleColours.some(colour => colour.id === first.module?.colour));
-  const recoloured = { ...first.module!, colour: 'error' };
-  assert.equal(completeModuleDraft('draft', [recoloured], [], true).module?.colour, 'error');
+  const recoloured = { ...first.module!, colour: 'rose' };
+  assert.equal(completeModuleDraft('draft', [recoloured], [], true).module?.colour, 'rose');
 });
 
 test('completing a module avoids colours already used by other completed modules', () => {

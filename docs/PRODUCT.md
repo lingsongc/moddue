@@ -147,7 +147,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ## General usability
 
-- Light and dark themes, keyboard operation and screen-reader support.
+- Light and dark themes, keyboard operation and screen-reader support. The theme follows the system until the user switches it from the web view's sidebar or the app view's More; the choice is kept on that device and does not sync.
 - Quick capture with sensible defaults; no mandatory setup for small tasks.
 - Skippable onboarding that can be revisited.
 - A recovery bin keeps deleted and replaced items for 30 days ([CONFLICT.md section 6](CONFLICT.md#6-basic-recovery-bin)).

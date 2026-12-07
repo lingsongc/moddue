@@ -8,3 +8,5 @@
 .sample [role='tabpanel']:empty { padding: 0; }
 @container component-preview (max-width: 680px) { .row { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
 
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { display: grid; place-items: center; inline-size: 56px; block-size: 40px; border-radius: 8px; color: var(--on-module); font: var(--type-badge); }

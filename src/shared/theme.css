@@ -25,6 +25,17 @@
   --focus-ring: var(--primary-foreground);
   --scrim: light-dark(rgb(24 24 26 / 10%), rgb(0 0 0 / 45%));
   --shadow-color: light-dark(rgb(24 24 26 / 16%), rgb(0 0 0 / 16%));
+  --module-sky: light-dark(#1f6fae, #9cc5e8);
+  --module-teal: light-dark(#0f766e, #8ccfc8);
+  --module-green: light-dark(#3a7a2e, #a9d29c);
+  --module-olive: light-dark(#66701a, #cbd38f);
+  --module-ochre: light-dark(#985a0a, #e6c285);
+  --module-rust: light-dark(#b3461f, #efaf92);
+  --module-rose: light-dark(#be3455, #efa8b6);
+  --module-berry: light-dark(#a33a7e, #e2a9cf);
+  --module-violet: light-dark(#7444b0, #c3afe6);
+  --module-slate: light-dark(#516072, #b4bfcc);
+  --on-module: light-dark(#ffffff, #18181a);
 }
 
 html[data-theme='dark'] {

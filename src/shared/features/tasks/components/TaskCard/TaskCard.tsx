@@ -35,7 +35,7 @@ export function TaskCard({ title, moduleLabel, moduleColour, typeLabel, status, 
   const moves = (Object.keys(statusLabels) as TaskStatus[]).filter(other => other !== status);
 
   return <article className={styles.card} aria-labelledby={titleId}
-    style={{ '--module-colour': moduleColour ? `var(--${moduleColour})` : undefined } as CSSProperties}>
+    style={{ '--module-colour': moduleColour ? `var(--module-${moduleColour})` : undefined } as CSSProperties}>
     <div className={styles.row}>
       <p id={titleId} className={styles.title}>{title}</p>
       <ActionMenu triggerLabel={`Actions for ${title}`} triggerStyle="plain" triggerSize="compact" items={[

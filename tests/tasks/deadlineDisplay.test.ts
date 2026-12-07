@@ -40,6 +40,18 @@ test('the year is shown only when it is not the current year', () => {
   assert.equal(deadlineDisplay(deadline('2027-01-04', '09:00'), 'pending', { now, timeZone })?.text, 'Mon 4 Jan 2027, 09:00');
 });
 
+test('a deadline today or tomorrow in the viewer timezone says Today or Tomorrow', () => {
+  assert.equal(deadlineDisplay(deadline('2026-12-07'), 'pending', { now, timeZone })?.text, 'Today, 23:59');
+  assert.equal(deadlineDisplay(deadline('2026-12-07', '09:00'), 'pending', { now, timeZone })?.text, 'Today, 09:00');
+  assert.equal(deadlineDisplay(deadline('2026-12-08', '09:00'), 'pending', { now, timeZone })?.text, 'Tomorrow, 09:00');
+  assert.equal(deadlineDisplay(deadline('2026-12-09', '09:00'), 'pending', { now, timeZone })?.text, 'Wed 9 Dec, 09:00');
+});
+
+test('Today and Tomorrow follow the viewer calendar day, not the entry timezone', () => {
+  const enteredInLondon = createDeadline('2026-12-07', '20:00', 'Europe/London');
+  assert.equal(deadlineDisplay(enteredInLondon, 'pending', { now, timeZone })?.text, 'Tomorrow, 04:00');
+});
+
 test('the calendar can show only the time', () => {
   assert.equal(deadlineDisplay(deadline('2026-12-18', '14:00'), 'done', { now, timeZone, timeOnly: true })?.text, '14:00');
 });
