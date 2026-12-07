@@ -1,4 +1,5 @@
-// Web view sidebar navigation that can collapse to icons, with an optional status control at the bottom.
+// Web view sidebar navigation that can collapse to icons, or stays collapsed in the narrow layout, with an optional status
+// control at the bottom.
 import { useState, type ReactNode, type Ref } from 'react';
 import { Tooltip, TooltipTrigger } from 'react-aria-components';
 import { PanelLeftClose, PanelLeftOpen, Plus } from '@keyline-icons/react';
@@ -12,11 +13,13 @@ type SidebarNavigationProps = {
   onNavigate(page: PageId): void;
   onAddTask(): void;
   addTaskRef?: Ref<HTMLButtonElement>;
+  alwaysCompressed?: boolean;
   renderStatus?(options: { compressed: boolean; className: string; tooltipClassName: string }): ReactNode;
 };
 
-export function SidebarNavigation({ currentPage, onNavigate, onAddTask, addTaskRef, renderStatus }: SidebarNavigationProps) {
-  const [compressed, setCompressed] = useState(false);
+export function SidebarNavigation({ currentPage, onNavigate, onAddTask, addTaskRef, alwaysCompressed, renderStatus }: SidebarNavigationProps) {
+  const [userCompressed, setUserCompressed] = useState(false);
+  const compressed = alwaysCompressed || userCompressed;
 
   function withTooltip(label: string, button: ReactNode) {
     return <TooltipTrigger delay={350} isDisabled={!compressed}>
@@ -29,9 +32,9 @@ export function SidebarNavigation({ currentPage, onNavigate, onAddTask, addTaskR
     <aside className={styles.sidebar} data-compressed={compressed} aria-label="Sidebar">
       <header className={styles.header}>
         <span className={styles.logo} aria-label="Moddue">{compressed ? 'M' : 'Moddue'}</span>
-        {withTooltip('Expand sidebar', <Button variant="icon" iconSize={20} aria-label={compressed ? 'Expand sidebar' : 'Compress sidebar'}
+        {!alwaysCompressed && withTooltip('Expand sidebar', <Button variant="icon" iconSize={20} aria-label={compressed ? 'Expand sidebar' : 'Compress sidebar'}
           aria-expanded={!compressed} aria-controls="sidebar-navigation" expandTouchTarget className={styles.toggle}
-          onPress={() => setCompressed(value => !value)}>
+          onPress={() => setUserCompressed(value => !value)}>
           <Icon icon={compressed ? PanelLeftOpen : PanelLeftClose} />
         </Button>)}
       </header>

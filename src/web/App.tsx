@@ -1,8 +1,10 @@
 // Web view shell: sidebar navigation, path-based pages, the Add task dialog and full-screen Handbook setup.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
+import { useWebLayout } from './layout/useWebLayout';
 import { pages, type PageId } from './pages';
 import { go, pathFor } from '../shared/shell/navigation';
+import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
 import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
@@ -26,6 +28,8 @@ export default function App() {
   const addTaskButton = useRef<HTMLButtonElement>(null);
   const wasAddingTask = useRef(false);
   const notices = useTaskSaveNotices(addingTask);
+  const layout = useWebLayout();
+  const shell = useKeepFocusAcrossLayouts(layout, () => addTaskButton.current);
   useAutoSync();
 
   useEffect(() => {
@@ -72,16 +76,16 @@ export default function App() {
   const title = currentPage === 'home' ? null : pageTitle;
 
   if (fullScreen) return (
-    <main className={styles.fullScreen}>
+    <main ref={shell} className={styles.fullScreen} data-layout={layout}>
       <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
-        <HandbookSetupPage onCancel={leaveFullScreen} onEnterTimetableManually={() => go(pathFor('manual-timetable'), true)} />
+        <HandbookSetupPage layout={layout} onCancel={leaveFullScreen} onEnterTimetableManually={() => go(pathFor('manual-timetable'), true)} />
       </Suspense>
     </main>
   );
 
   return (
-    <div className={styles.shell}>
-      <SidebarNavigation addTaskRef={addTaskButton} currentPage={currentPage} onAddTask={openTask} onNavigate={navigate}
+    <div ref={shell} className={styles.shell} data-layout={layout}>
+      <SidebarNavigation addTaskRef={addTaskButton} alwaysCompressed={layout === 'narrow-web'} currentPage={currentPage} onAddTask={openTask} onNavigate={navigate}
         renderStatus={({ compressed, className, tooltipClassName }) => <Suspense fallback={null}>
           <SyncStatusIndicator compact={compressed} className={className} tooltipClassName={tooltipClassName} onPress={() => navigate('account')} />
         </Suspense>} />

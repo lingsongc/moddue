@@ -1,11 +1,12 @@
-// App view shell: the bottom bar, or the navigation rail in expanded windows, path-based pages, the Add task page and
+// App view shell: the bottom bar, or the navigation rail in the wide layout, path-based pages, the Add task page and
 // full-screen Handbook setup.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { NavigationRail } from './layout/NavigationRail/NavigationRail';
-import { useExpandedWindow } from './layout/useExpandedWindow';
+import { useAppLayout } from './layout/useAppLayout';
 import { pages, type PageId } from './pages';
 import { go, pathFor } from '../shared/shell/navigation';
+import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
 import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
@@ -30,7 +31,8 @@ export default function App() {
   const page = useRef<HTMLElement>(null);
   const wasAddingTask = useRef(addingTask);
   const notices = useTaskSaveNotices(addingTask);
-  const expanded = useExpandedWindow();
+  const layout = useAppLayout();
+  const shell = useKeepFocusAcrossLayouts(layout, () => document.querySelector<HTMLElement>('nav[aria-label="Main navigation"] button'));
   useAutoSync();
 
   const showTask = (opening: boolean) => {
@@ -92,16 +94,16 @@ export default function App() {
   const title = addingTask ? 'Add task' : currentPage === 'home' ? null : pageTitle;
 
   if (fullScreen && !addingTask) return (
-    <main className={styles.fullScreen}>
+    <main ref={shell} className={styles.fullScreen} data-layout={layout}>
       <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
-        <HandbookSetupPage onCancel={leaveFullScreen} onEnterTimetableManually={() => go(pathFor('manual-timetable'), true)} />
+        <HandbookSetupPage layout={layout} onCancel={leaveFullScreen} onEnterTimetableManually={() => go(pathFor('manual-timetable'), true)} />
       </Suspense>
     </main>
   );
 
   return (
-    <div className={styles.shell} data-navigation={expanded ? 'rail' : 'bar'}>
-      {expanded && <NavigationRail currentPage={addingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
+    <div ref={shell} className={styles.shell} data-layout={layout}>
+      {layout === 'wide-app' && <NavigationRail currentPage={addingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
         onCancelTask={addingTask ? closeTask : undefined} />}
       <main ref={page} tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}
         data-width={addingTask || formWidth ? 'form' : undefined}>
@@ -122,7 +124,7 @@ export default function App() {
           <AddTaskPage key={taskSession} onSaved={taskSaved} />
         </Suspense>}
       </main>
-      {!expanded && <BottomNavigation currentPage={addingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
+      {layout === 'app' && <BottomNavigation currentPage={addingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
         onCancelTask={addingTask ? closeTask : undefined} />}
     </div>
   );

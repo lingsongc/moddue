@@ -1,4 +1,4 @@
-// App view navigation rail for expanded windows: Add task at the top, then the main destinations.
+// App view navigation rail for the wide app layout: Add task at the top, then the main destinations.
 import { pages, type PageId } from '../../pages';
 import { AddTaskButton, NavigationDestination } from '../NavigationParts/NavigationParts';
 import styles from './NavigationRail.module.css';

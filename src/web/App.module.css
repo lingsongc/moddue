@@ -6,5 +6,4 @@
 .status:not(:empty) { margin-bottom: 28px; }
 .fullScreen { box-sizing: border-box; min-height: 100dvh; padding: 40px; }
 
-/* The compact web layout is still to be designed; until then full-screen pages keep their narrow padding. */
-@media (max-width: 767px) { .fullScreen { padding: 24px; } }
+.shell[data-layout='narrow-web'] .page, .fullScreen[data-layout='narrow-web'] { padding: 24px; }

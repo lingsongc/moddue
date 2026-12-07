@@ -20,28 +20,32 @@ Shared components live in `src/shared/components`. The view entry points are `sr
 - **Inputs by view:** the web view supports full keyboard use and comfortable note writing, and stays usable by touch in phone browsers. The app view supports touch, on-screen keyboards, quick task capture and readable timetable/deadline views.
 - **Text scaling:** respect the browser's font-size preference; never fix the root at 16px.
 
-## Layout
+## Layouts
+
+Every screen follows one of four layouts. The view is fixed by the build ([ADL-013](ADL.md#adl-013)); within a view, the window width picks the layout, with one boundary at **840px** for both views. Tablets, open foldables and rotated phones follow the same rule, and the layout changes when a foldable opens or the screen rotates.
+
+| | Web | Narrow web | App | Wide app |
+|---|---|---|---|---|
+| **When** | Web view, 840px and wider | Web view, below 840px, phone browsers included | App view, below 840px | App view, 840px and wider |
+| **Built for** | Mouse and keyboard | Mouse and keyboard, usable by touch | Touch | Touch, with the web layout's arrangements |
+| **Navigation** | [Sidebar](#sidebar-web-view), expanded or compressed by the user | [Sidebar](#sidebar-web-view), always compressed, with no expand control | [Bottom bar](#bottom-navigation-app-view) | [Navigation rail](#navigation-rail-app-view) |
+| **Add task** | Dialog | Dialog | Page; the bottom bar stays | Page; the rail stays |
+| **Page padding**, full-screen setup included | 40px | 24px | 24px at the sides; the bottom clears the bottom bar | 24px at the sides |
+| **Sync status** | Sidebar | Sidebar | Page header | Page header |
+| **Setup stepper** | Vertical, with labels | Horizontal markers | Horizontal markers | Vertical, with labels |
+| **Second pane** | Available | None | None | Available |
+
+- **Layout decides arrangement; space decides columns.** The table is the only place window width chooses anything. Within a screen, a component that splits into columns, such as paired form fields or timetable module details beside their class fields, does so by the width it actually has, so the same component works beside a 240px sidebar, a 72px sidebar or a rail. No screen defines its own window breakpoints.
+- **Content width is set per kind of content, not as one cap for the page.** Forms such as Add task, Handbook setup and the account sections keep a readable column of up to about 688px, centred when there is room; lists, the timetable and Home use the space.
+- **Home** lays out its one ordered, sized widget list ([PRODUCT](PRODUCT.md#home)) in as many columns as fit: one on a phone, two from about 600px, more in wider windows. Column counts are tuned on devices.
+- **Second pane:** in the wide layouts, Notes and tasks can show the list beside the open item. What fills it is settled with those pages ([Open questions](#open-questions)).
+- **App page scrolling:** the page scrollbar is hidden so it never shifts the content or navigation; scrolling still works.
 
 | Item | Value |
 |---|---|
-| Web compact layout | Below 768px window width, inside the web view |
 | Sidebar width | 240px expanded, 72px compressed |
-| App page | The full window width with 24px side padding; content widths follow [App view widths](#app-view-widths). Bottom padding clears the bottom bar when it is shown. The page scrollbar is hidden so it never shifts the content or navigation; scrolling still works |
-| Web page | Fills the space beside the sidebar, 40px padding |
-| Paired form fields | Two columns, stacking at 420px or less |
-
-### App view widths
-
-The app view adapts to the window width, not to the kind of device, so tablets, open foldables and phones in landscape follow the same rules, and the layout changes when a foldable opens or the screen rotates.
-
-| Window width | Navigation | Content |
-|---|---|---|
-| Compact, below 600px | [Bottom bar](#bottom-navigation-app-view) | One column at the full width |
-| Medium, 600–839px | [Bottom bar](#bottom-navigation-app-view) | Forms in a centred column about 640px wide; lists and the timetable use the full width; Home shows two columns |
-| Expanded, 840px and wider | [Navigation rail](#navigation-rail-app-view) | As medium, with more Home columns, and Notes and tasks can show the list beside the open item |
-
-- Content width is set per kind of content, not as one cap for the whole page. Forms such as Add task, Handbook setup and the account sections keep a readable width; lists, the timetable and Home use the space.
-- Home lays out its one ordered, sized widget list ([PRODUCT](PRODUCT.md#home)) in one column in compact windows, two in medium windows, and as many as fit in expanded windows and the web view. Column counts are tuned on devices.
+| Navigation rail width | About 80px plus the left safe-area inset |
+| Paired form fields | Two columns, stacking when the fields have 420px or less |
 
 ## Colour
 
@@ -297,11 +301,11 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - A Handbook created from inside the app has a Cancel action on every step. First setup has none.
 - Confirm periods and Special weeks have no divider above their footer actions. Dividers separate period sections or special-week rows only.
 - Handbook and teaching periods each use two individual date pickers. Start and End sit side by side when space allows and stack at narrower widths; special weeks use the shared date range picker.
-- Wide web layouts use numbered steps with labels and short vertical connecting bars. The app view and the compact web layout use the same numbered markers horizontally, with a connecting bar between each pair and no visible step labels. Both expose the step names and current step to assistive technology.
+- The [layout](#layouts) picks the stepper. Web and wide app use numbered steps with labels and short vertical connecting bars. Narrow web and app use the same numbered markers horizontally, with a connecting bar between each pair and no visible step labels. Both expose the step names and current step to assistive technology.
 
 ### Manual timetable setup
 
-- One page of expandable module sections, with no stepper or separate review screen. Education level and timezone sit above the modules. Each module has its code/title and inline class fields; wide web layouts place module details beside its class fields; the app view and the compact web layout stack them. Done collapses the section to its module label, class count and class summaries; Add another module opens the next section. Expanded module content and collapsed class summaries share an indent that aligns their left edges with the module title text.
+- One page of expandable module sections, with no stepper or separate review screen. Education level and timezone sit above the modules. Each module has its code/title and inline class fields; module details sit beside its class fields when the section has room and stack above them when it does not. Done collapses the section to its module label, class count and class summaries; Add another module opens the next section. Expanded module content and collapsed class summaries share an indent that aligns their left edges with the module title text.
 - Use shared selectors, text fields, time pickers, notices and buttons. Module creation has no colour controls; assignment follows [Academic structure](PRODUCT.md#academic-structure). Editing an existing module may show named colour swatches with a check mark for the selected colour. Module labels remain visible beside colours. The app’s primary colour is excluded from module colour choices and automatic assignment.
 - Each class has its own labelled group and Remove action inside its module. Add class stays within that module, so there is no repeated module selector. Timezone and weekly repetition are shown explicitly. Manual class start and end time wheels use 15-minute intervals.
 
@@ -309,8 +313,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 
 ### Bottom navigation (app view)
 
-Used in compact and medium windows.
-
+The navigation of the app layout, below 840px.
 
 - **Bar:** a 64px bar plus the safe-area inset, with 24px top corners. It spans the window width, and the destinations share it in equal columns around the centre button.
 - **Add task button:** a 52px square with 19.5px corners, rotated 45° with an upright icon. Its left and right tips meet the top of the bar.
@@ -319,7 +322,7 @@ Used in compact and medium windows.
 
 ### Navigation rail (app view)
 
-Replaces the bottom bar in expanded windows, 840px and wider.
+The navigation of the wide app layout, 840px and wider.
 
 - **Placement:** a column about 80px wide on the left edge, with Add task at the top followed by Home, Calendar, Notes and More.
 - **Add task:** the same primary action as the bottom bar's centre button, and Cancel task (× icon) while the Add task page is open.
@@ -328,6 +331,7 @@ Replaces the bottom bar in expanded windows, 840px and wider.
 
 ### Sidebar (web view)
 
+- **By layout:** the web layout starts expanded and the user can compress it. Narrow web always shows it compressed, with no expand control and the expand button's row left empty; widening the window back to the web layout restores the user's last choice. Destinations that outgrow it would move to a menu.
 - **Header:** when expanded, the wordmark and the collapse button share a row. When compressed, "M" sits above the expand button. Both header rows are always reserved, so Add task and the navigation never move vertically.
 - **Add task:** comes before the navigation, as a filled primary button. It becomes plus-only when compressed.
 - **Rows:** 48px pitch with 40px buttons. Icons are 20px and stay at fixed horizontal positions; a 10px inset centres them in the 40px compressed button.
@@ -345,8 +349,8 @@ Replaces the bottom bar in expanded windows, 840px and wider.
 ## Open questions
 
 - Larger visual defaults for the app view, to be settled during device testing.
-- Two-pane Notes and tasks in expanded app windows: what shows before an item is chosen, what opens on the right, and what Back does. The exact width boundaries and form column width are confirmed on devices.
-- The web view's compact layout below 768px: how the sidebar, page padding and Home grid adapt without borrowing the app view's navigation.
+- The second pane for Notes and tasks in the wide layouts: what shows before an item is chosen, what opens beside the list, and what Back does. The form column width is confirmed on devices.
+- The 840px boundary between the narrow and wide layouts, to be reviewed on devices.
 - Final presentation of the calendar day view ([PRODUCT.md](PRODUCT.md#open-questions)).
 - Home widget header actions, spacing and content layouts.
 - Spinner placement beyond buttons.

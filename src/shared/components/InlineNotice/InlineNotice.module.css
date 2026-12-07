@@ -1,9 +1,11 @@
 .notice {
+  container: notice / inline-size;
+  inline-size: 100%;
   display: grid;
   min-inline-size: 0;
   grid-template-columns: 20px minmax(0, 1fr);
   align-items: start;
-  column-gap: 12px;
+  column-gap: 0;
   color: var(--notice-color, var(--text-primary));
   font: var(--type-body);
 }
@@ -16,12 +18,12 @@
 
 .icon { display: inline-flex; inline-size: 20px; block-size: 24px; align-items: center; justify-content: center; }
 .icon :where(svg) { inline-size: 20px; block-size: 20px; flex: none; }
-.content { min-inline-size: 0; overflow-wrap: anywhere; color: var(--text-primary); }
+.content { min-inline-size: 0; padding-inline-start: 12px; overflow-wrap: anywhere; color: var(--text-primary); }
 .title { margin-block-end: 4px; font: var(--type-heading); }
 .body { min-inline-size: 0; }
 .action { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 8px; }
 .action > * { max-inline-size: 100%; }
 
-@media (max-width: 360px) {
-  .notice { column-gap: 8px; }
+@container notice (max-width: 360px) {
+  .content { padding-inline-start: 8px; }
 }

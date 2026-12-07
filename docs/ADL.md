@@ -217,11 +217,13 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 - `src/app` is the app view, the only one the Android app bundles.
 - `src/shared` holds everything that isn't a screen. That covers components that adapt to any width (form fields, buttons, dialogs, icons), the theme, the local storage and sync engines, and each feature's domain rules, data access and hooks.
 
-Pages, navigation shells and page-level layouts belong to one view and are never shared. `web` and `app` may import from `shared` but never from each other, and `shared` never imports either; an automated check enforces this. Each view has its own HTML entry and build output, `dist/web/` and `dist/app/`. The view is fixed by the build, not by window width: a narrow browser window uses the web view's own compact layout, never the app view.
+Pages, navigation shells and page-level layouts belong to one view and are never shared. `web` and `app` may import from `shared` but never from each other, and `shared` never imports either; an automated check enforces this. Each view has its own HTML entry and build output, `dist/web/` and `dist/app/`. The view is fixed by the build, not by window width: a narrow browser window uses the web view's own narrow layout, never the app view.
 
 **Why:** the two views differ widely. The app has touch navigation (a bottom bar, or a rail in wide windows) and a More page; the web has a sidebar with an Account page. Home shares one widget layout across both, but the app arranges it with long-press and widget menus while the web uses drag handles. Keeping both in one page tree made pages exist in one layout but not the other, and needed width-based routing between them. Separate trees keep each view's pages and addresses self-contained, while data, validation and sync stay in one place.
 
 **Consequences:** a feature used in both views has a page in each, and a page change applies to one view only. Shared code must not depend on which view renders it.
+
+**Layouts:** each view has a narrow and a wide layout ([DESIGN](DESIGN.md#layouts)), split at one window-width boundary held by a shared hook in `src/shared/shell`. Each shell names its layout (`web`, `narrow-web`, `app` or `wide-app`), sets it as `data-layout` on its root and passes it to its own pages. Shared components never receive a layout name; a page passes them view-neutral options instead, such as a stepper orientation. Columns inside a component use container queries on the component's own width. No other CSS or code queries the window width. Shared media queries in every file were rejected because the boundary would be copied into each file and could not tell narrow web from app; container queries alone were rejected because navigation and how Add task opens are view decisions, not space decisions.
 
 ## Open decisions
 

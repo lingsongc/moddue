@@ -1,4 +1,4 @@
-.form { display: flex; flex-direction: column; gap: 28px; }
+.form { container: handbook-form / inline-size; display: flex; flex-direction: column; gap: 28px; }
 .sectionHeader h2 { font: var(--type-page); margin: 0 0 8px; letter-spacing: -.02em; }
 .sectionHeader h2:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .sectionHeader p { font: var(--type-body); color: var(--text-secondary); margin: 0; }
@@ -8,7 +8,7 @@
 .nameSection { padding-top: 28px; border-top: 1px solid var(--border); margin-top: 8px; }
 .actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 4px 4px; margin-top: 8px; }
 .actions.end { justify-content: flex-end; }
-.actions.sticky { position: sticky; bottom: 0; background: var(--background); padding-top: 16px; padding-bottom: 16px; margin-bottom: 0; }
+.actions.sticky { position: sticky; bottom: 0; background: var(--background); padding-top: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); margin-bottom: 0; }
 .rangeSection { display: grid; gap: 24px; border-bottom: 1px solid var(--border); padding: 4px 0 30px; }
 .rangeSection h3 { font: var(--type-heading); margin: 0; }
 .rangeHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -21,4 +21,4 @@
 .periodLabel h3 { font: var(--type-compact); margin: 0; }
 .periodIndex { font: var(--type-support); color: var(--text-placeholder); font-variant-numeric: tabular-nums; }
 .timetableOptions { display: flex; flex-wrap: wrap; gap: 16px; }
-@media (max-width: 420px) { .fieldPair { grid-template-columns: minmax(0, 1fr); gap: 22px; } }
+@container handbook-form (max-width: 420px) { .fieldPair { grid-template-columns: minmax(0, 1fr); gap: 22px; } }
