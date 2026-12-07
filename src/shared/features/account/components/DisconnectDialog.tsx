@@ -20,7 +20,7 @@ export function DisconnectDialog({ result, onRetry, onCancel, onDisconnect }: Di
         <Button onPress={onRetry}>{result?.reason === 'reconnect' ? 'Reconnect' : 'Try again'}</Button>
       </>}>
       {result && (result.pending > 0
-        ? <p>{countLabel(result.pending, 'task', 'tasks')} on this device haven’t been synced to Google. They’ll stay on this device, but your other devices won’t get them.</p>
+        ? <p>Changes to {countLabel(result.pending, 'item', 'items')} on this device haven’t been synced to Google. They’ll stay on this device, but your other devices won’t get them.</p>
         : <p>The last sync didn’t finish, so this device may be missing changes from your other devices.</p>)}
     </Dialog>
   );

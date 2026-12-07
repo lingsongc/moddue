@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { runFinalSync } from '../../src/shared/features/account/finalSync';
 import type { SyncState } from '../../src/shared/sync/drive/syncNow';
 
-const done = (more = false): SyncState => ({ status: 'done', published: 0, received: 0, attention: 0, more, localTasks: 0 });
+const done = (more = false): SyncState => ({ status: 'done', published: 0, received: 0, attention: 0, more, local: { tasks: 0, handbooks: 0 } });
 
 // A Sync now stand-in that finishes each run with the next scripted state.
 function fakeSync(results: SyncState[], initial: SyncState = { status: 'idle' }) {
@@ -33,7 +33,7 @@ test('a failed sync blocks a clean disconnect', async () => {
 });
 
 test('a merge offer is not a clean final sync', async () => {
-  const sync = fakeSync([{ status: 'merge-offer', claimId: 'c', localTasks: 1, cloudTasks: 1 }]);
+  const sync = fakeSync([{ status: 'merge-offer', claimId: 'c', local: { tasks: 1, handbooks: 0 }, cloud: { tasks: 1, handbooks: 0 } }]);
   assert.deepEqual(await runFinalSync({ sync, pendingUploads: async () => 1, canSync: () => true }), { ok: false, pending: 1, reason: 'failed' });
 });
 

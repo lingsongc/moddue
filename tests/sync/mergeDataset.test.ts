@@ -3,15 +3,21 @@ import { test } from 'node:test';
 import { createDatabaseConnection } from '../../src/shared/data/sqlite/databaseConnection';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import type { Database } from '../../src/shared/data/sqlite/sqlTypes';
+import { createAcademicRepository } from '../../src/shared/features/academic/data-access/academicRepository';
 import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { DriveTransportError } from '../../src/shared/sync/drive/driveTransport';
 import { mergeIntoCloudDataset } from '../../src/shared/sync/drive/mergeDataset';
 import { createSyncNow } from '../../src/shared/sync/drive/syncNow';
+import { countPendingUploads } from '../../src/shared/sync/localRecords';
 import type { GoogleGrant } from '../../src/shared/sync/google/credentials';
 import { FakeDrive } from '../helpers/fakeDrive';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 
 const grant: GoogleGrant = { accessToken: 'tok', expiresAt: Date.now() + 3_600_000, account: { sub: 'account-a', email: 'a@x.com' } };
+const handbookDraft = {
+  id: 'handbook', name: 'AY2026/27 · Semester 1', educationLevel: 'university' as const, studyYear: 2, academicPeriod: 'semester-1' as const,
+  academicYear: '2026/27', institution: null, programmeOrLevel: null, startDate: '2026-08-03', endDate: '2027-01-10',
+};
 const draft = (id: string) => ({ id, title: `Title ${id}`, moduleId: null, category: 'assignment', status: 'pending' as const, deadline: null });
 
 async function device(cloud: FakeDrive) {
@@ -21,7 +27,7 @@ async function device(cloud: FakeDrive) {
   const repository = createTaskRepository('merge-dataset', { connection });
   const sync = createSyncNow({
     account: { grant: () => grant, reportRejected: async () => {} },
-    connection, countTasks: () => repository.count(), openTransport: async () => cloud,
+    connection, countRecords: async () => ({ tasks: await repository.count(), handbooks: 0 }), openTransport: async () => cloud,
   });
   return { database, repository, sync };
 }
@@ -29,7 +35,7 @@ async function device(cloud: FakeDrive) {
 const appData = async (database: Database) => (await database.query('SELECT id, generation FROM app_data'))[0];
 const titles = async (database: Database) => {
   const id = String((await appData(database)).id);
-  return (await database.query('SELECT task_id, title FROM sync_task_views WHERE app_data_id = ? AND deleted = 0 ORDER BY task_id', [id]))
+  return (await database.query("SELECT entity_id AS task_id, json_extract(record_json, '$.title') AS title FROM sync_record_views WHERE app_data_id = ? AND entity_type = 'task' AND deleted = 0 ORDER BY entity_id", [id]))
     .map(row => `${row.task_id}:${row.title}`);
 };
 
@@ -51,13 +57,25 @@ test('merge copies live local tasks into the cloud dataset and queues them for u
   assert.equal(result.status === 'merged' && result.copied, 3);
   assert.deepEqual(await appData(b.database), await appData(a.database));
   assert.equal(await b.repository.count(), 3);
-  assert.equal(await b.repository.pendingUploads(), 3);
+  assert.equal(await countPendingUploads(b.database), 3);
   assert.deepEqual(await titles(b.database), ['b1:Title b1', 'b2:Title b2', 'b3:Title b3']);
+});
+
+test('merge copies Handbooks with their timetables and keeps the open Handbook', async () => {
+  const { cloud, b, claimId } = await twoDevices();
+  const academic = createAcademicRepository('merge-academic', { openDatabase: async () => b.database });
+  await academic.saveHandbook(handbookDraft, 'timetable');
+  const result = await mergeIntoCloudDataset(b.database, cloud, claimId);
+  assert.equal(result.status === 'merged' && result.copied, 5);
+  const current = await academic.currentHandbook();
+  assert.equal(current?.handbook.id, 'handbook');
+  assert.equal(current?.handbook.appDataId, (await appData(b.database)).id);
+  assert.equal(current?.timetable.id, 'timetable');
 });
 
 test('deleted local tasks are not copied', async () => {
   const { cloud, b, claimId } = await twoDevices();
-  await b.database.execute("UPDATE sync_task_views SET deleted = 1 WHERE task_id = 'b2'");
+  await b.database.execute("UPDATE sync_record_views SET deleted = 1 WHERE entity_id = 'b2'");
   const result = await mergeIntoCloudDataset(b.database, cloud, claimId);
   assert.equal(result.status === 'merged' && result.copied, 2);
   assert.deepEqual(await titles(b.database), ['b1:Title b1', 'b3:Title b3']);

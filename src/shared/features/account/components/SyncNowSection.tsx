@@ -1,7 +1,8 @@
-// Sync section on the web Account page and the app More page: the Sync now button, the result of the last run, and the merge offer when this device and the account both have tasks.
+// Sync section on the web Account page and the app More page: the Sync now button, the result of the last run, and the merge offer when this device and the account both have data.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
+import type { RecordCounts } from '../../../sync/drive/syncNow';
 import { countLabel } from '../../../text/countLabel';
 import { syncNow } from '../syncNowStore';
 import styles from './AccountSection.module.css';
@@ -31,19 +32,19 @@ export function SyncNowSection({ canSync }: { canSync: boolean }) {
       {!canSync && <p id="sync-help">Reconnect to sync.</p>}
       <div role="status" aria-live="polite">
         {state.status === 'merge-offer' && <>
-          <p>This Google account already has tasks from another device.</p>
+          <p>This Google account already has data from another device.</p>
           <p>
-            {tasks(state.localTasks)} on this device
-            {state.cloudTasks !== null && ` · ${tasks(state.cloudTasks)} in this Google account`}
+            {records(state.local)} on this device
+            {state.cloud !== null && ` · ${records(state.cloud)} in this Google account`}
           </p>
-          <p>Merging adds this device’s tasks to the account. Nothing is removed.</p>
+          <p>Merging adds this device’s tasks and Handbooks to the account. Nothing is removed.</p>
         </>}
         {state.status === 'done' && <>
-          <p>Synced. Sent {state.published}, received {state.received}. {tasks(state.localTasks)} on this device.</p>
+          <p>Synced. Sent {state.published}, received {state.received}. {records(state.local)} on this device.</p>
           {state.more && <p>There’s more to sync. Press Sync now again.</p>}
           {state.attention > 0 && <p>{state.attention} cloud files were set aside and kept for review.</p>}
         </>}
-        {state.status === 'paused' && <p>Syncing is paused. Your tasks stay on this device. Press Sync now to choose again.</p>}
+        {state.status === 'paused' && <p>Syncing is paused. Your data stays on this device. Press Sync now to choose again.</p>}
         {state.status === 'error' && <InlineNotice tone="error">{state.message}</InlineNotice>}
       </div>
       {state.status === 'merge-offer' && <div className={styles.actions}>
@@ -54,4 +55,5 @@ export function SyncNowSection({ canSync }: { canSync: boolean }) {
   );
 }
 
-const tasks = (count: number) => countLabel(count, 'task', 'tasks');
+const records = ({ tasks, handbooks }: RecordCounts) =>
+  `${countLabel(tasks, 'task', 'tasks')} and ${countLabel(handbooks, 'Handbook', 'Handbooks')}`;

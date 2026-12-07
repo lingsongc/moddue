@@ -20,8 +20,8 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [ContentLink](content-link.schema.json) | An additional connection between modules, tasks, notes or attachments. |
 | [Common](common.schema.json) | Reusable definitions for IDs, dates, times and timezones. |
 | [Sync contracts](sync-contracts.md) | How synced data is identified, stored and sent. |
-| [Task snapshot](task-snapshot.schema.json) | Version 1 file format for one task uploaded to Drive. |
-| [Manual Drive task transport](drive-task-transport.md) | How the manual task sync uploads, finds and applies files. |
+| [Record snapshot](record-snapshot.schema.json) | Version 1 file format for one record of any synced kind uploaded to Drive. |
+| [Drive record transport](drive-transport.md) | How the Drive sync uploads, finds and applies record files. |
 | [Conflict and recovery contracts](../CONFLICT.md) | What happens on conflicts, deletion, restore, the bin and account changes. |
 
 Each JSON file retains its validation keywords and examples. The app enforces these contracts with Valibot schemas in `src` ([ADL-012](../ADL.md#adl-012)); a contract change updates both. The [diagrams](../diagrams/README.md) show the relationships.
@@ -43,7 +43,8 @@ Synced tasks are stored as Automerge documents holding the task fields plus the 
 ### Cross-record rules
 
 - Every child record has `appDataId === AppData.id`. Reject duplicate record IDs, even on non-identical objects. IDs are opaque, generated offline and globally unique; module codes and names are editable labels.
-- Each module belongs to one handbook through `handbookId`. What handbooks and modules mean to the user is in [PRODUCT.md](../PRODUCT.md#academic-structure).
+- Each module belongs to one handbook through `handbookId`. A module has a code, a name or both; at least one is required, and the label shown is the code when there is one. What handbooks and modules mean to the user is in [PRODUCT.md](../PRODUCT.md#academic-structure).
+- Handbook `educationLevel` is `secondary`, `jc` or `university`; `studyYear` is the year of study or school level as a number (Year 2, Secondary 2, JC 1); `academicPeriod` names the semester or trimester and is `null` for school Handbooks, which cover the whole year. `programmeOrLevel` is free text for a programme and stays `null` until it is collected.
 - Handbook `startDate` and `endDate` describe its full academic period. The timetable's active range and academic-calendar periods need a separate calendar contract, rather than reusing these fields; their behaviour is in [PRODUCT.md](../PRODUCT.md#timetable).
 - Each handbook has one timetable. Each slot names its timetable through `timetableId`, and its module belongs to that timetable's handbook. The timetable stores no slot list, so slots added on different devices never overwrite each other.
 - `Task.moduleId: null` means intentionally unassigned (general inbox). A non-null ID that is temporarily unresolved during partial sync is a different state and must not be cleared.
@@ -68,7 +69,7 @@ Synced tasks are stored as Automerge documents holding the task fields plus the 
 ### Content references
 
 - `contentRef` on note documents and attachment versions identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
-- Automerge task documents use the task schema plus the `trashed` flag; they are separate from JSON exports. Note content, generation changes, backup packages, parsing drafts, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
+- Automerge record documents (tasks, Handbooks, modules, timetables and slots) use their record schema plus the `trashed` flag; they are separate from JSON exports. Note content, generation changes, backup packages, parsing drafts, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
 - An export/restore package needs referenced content and its own versioned manifest in addition to AppData.
 
 ### Queries

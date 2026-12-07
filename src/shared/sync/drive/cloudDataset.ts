@@ -1,7 +1,7 @@
 // Decides which cloud dataset this device syncs with (claim an empty account, join one when this device is empty, or stop),
 // and owns the account-binding helpers the merge reuses.
 import type { Database, SqlExecutor } from '../../data/sqlite/sqlTypes';
-import { readLocalScope, type TaskScope } from '../taskDocumentStore';
+import { readLocalScope, type RecordScope } from '../localRecords';
 import { mayHaveCommitted, type ClaimFile, type DatasetClaimTransport, type DriveScope } from './driveTransport';
 
 export type CloudDatasetResult =
@@ -52,12 +52,12 @@ export async function resolveCloudDataset(database: Database, transport: Dataset
   return adopt(database, accountSub, winner);
 }
 
-// Joins the winning dataset when it is this workspace, or when this device has no tasks to lose.
+// Joins the winning dataset when it is this workspace, or when this device has no records to lose.
 async function adopt(database: Database, accountSub: string, winner: ClaimFile): Promise<CloudDatasetResult> {
   return database.transaction(async tx => {
     const local = await readLocalScope(tx);
     if (local.appDataId !== winner.appDataId || local.generation !== winner.generation) {
-      if (await countLiveLocalTasks(tx) !== 0) return { status: 'blocked', reason: 'local-data', winner } as const;
+      if (await countLiveLocalRecords(tx) !== 0) return { status: 'blocked', reason: 'local-data', winner } as const;
       await tx.execute('UPDATE app_data SET id = ?, generation = ?', [winner.appDataId, winner.generation]);
     }
     await bindDataset(tx, accountSub, winner);
@@ -66,8 +66,8 @@ async function adopt(database: Database, accountSub: string, winner: ClaimFile):
 }
 
 // Account A's workspace is never claimed in, or uploaded to, account B.
-export async function linkedToOtherAccount(executor: SqlExecutor, workspace: TaskScope, accountSub: string): Promise<boolean> {
-  const rows = await executor.query('SELECT account_sub FROM drive_task_bindings WHERE app_data_id = ? AND generation = ? AND account_sub <> ?',
+export async function linkedToOtherAccount(executor: SqlExecutor, workspace: RecordScope, accountSub: string): Promise<boolean> {
+  const rows = await executor.query('SELECT account_sub FROM drive_bindings WHERE app_data_id = ? AND generation = ? AND account_sub <> ?',
     [workspace.appDataId, workspace.generation, accountSub]);
   return rows.length > 0;
 }
@@ -79,10 +79,10 @@ export async function bindDataset(tx: SqlExecutor, accountSub: string, claim: Cl
   [accountSub, claim.appDataId, claim.generation, claim.id]);
 }
 
-// Live tasks in the current local dataset; rows left in an earlier dataset after a merge don't count.
-async function countLiveLocalTasks(executor: SqlExecutor): Promise<number> {
+// Live records of every kind in the current local dataset; rows left in an earlier dataset after a merge don't count.
+async function countLiveLocalRecords(executor: SqlExecutor): Promise<number> {
   const local = await readLocalScope(executor);
-  const [{ n }] = await executor.query('SELECT COUNT(*) AS n FROM sync_task_views WHERE app_data_id = ? AND generation = ? AND deleted = 0',
+  const [{ n }] = await executor.query('SELECT COUNT(*) AS n FROM sync_record_views WHERE app_data_id = ? AND generation = ? AND deleted = 0',
     [local.appDataId, local.generation]);
   return Number(n);
 }

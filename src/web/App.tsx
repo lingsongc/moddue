@@ -3,12 +3,13 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
 import { useWebLayout } from './layout/useWebLayout';
 import { pages, type PageId } from './pages';
-import { go, pathFor } from '../shared/shell/navigation';
+import { go, pathFor, requestedModuleId } from '../shared/shell/navigation';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
 import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
 import type { TaskRecord } from '../shared/features/tasks/domain/task';
+import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import styles from './App.module.css';
 
 const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(module => ({ default: module.AddTaskDialog })));
@@ -63,10 +64,10 @@ export default function App() {
     // A save that finishes after its form was cancelled must not close a newer form.
     if (latestSession.current === taskSession) closeTask();
   };
-  const navigate = (page: PageId) => {
+  const navigate = (page: PageId, state?: object) => {
     if (page !== currentPage) notices.clearSaved();
     // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
-    go(pathFor(page), false, pages.find(({ id }) => id === page)!.fullScreen ? { openedInApp: true } : null);
+    go(pathFor(page), false, pages.find(({ id }) => id === page)!.fullScreen ? { openedInApp: true } : state ?? null);
   };
   const leaveFullScreen = () => {
     if (history.state?.openedInApp) history.back();
@@ -92,13 +93,16 @@ export default function App() {
         </Suspense>} />
       <main tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}>
         <div className={styles.column} data-width={width}>
-          {title && <header className={styles.header}><h1 tabIndex={-1}>{title}</h1></header>}
+          {title && <header className={styles.header}><h1 tabIndex={-1}>{title}</h1>
+            {currentPage === 'timetable' && <EditTimetableButton className={styles.headerAction} onPress={() => navigate('manual-timetable')} />}
+          </header>}
           <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
           {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
-            <TimetableView />
+            <TimetableView detailsAs="dialog" onCreateHandbook={() => navigate('handbook-setup')}
+              onEnterTimetable={moduleId => navigate('manual-timetable', moduleId ? { moduleId } : undefined)} />
           </Suspense>}
           {currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
-            <ManualTimetablePage />
+            <ManualTimetablePage onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />
           </Suspense>}
           {currentPage === 'components' && <Suspense fallback={<p role="status">Loading components…</p>}>
             <ComponentPreview />

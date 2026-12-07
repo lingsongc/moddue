@@ -1,0 +1,47 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import * as v from 'valibot';
+import {
+  handbookRecordSchema, moduleRecordSchema, slotRecordSchema,
+} from '../../src/shared/features/academic/domain/academicRecords';
+
+const base = { schemaVersion: 1, id: 'record', appDataId: 'workspace' } as const;
+const handbook = { ...base, name: 'AY2026/27 Semester 1', educationLevel: 'university', studyYear: 2, academicPeriod: 'semester-1', academicYear: '2026/27', institution: null, programmeOrLevel: null, startDate: '2026-08-03', endDate: '2026-12-05' };
+const module = { ...base, handbookId: 'handbook', code: 'CS2040S', name: null, colour: 'sky' };
+const slot = {
+  ...base, timetableId: 'timetable', moduleId: 'module', weekday: 'MON', startTime: '10:00', endTime: '12:00', timezone: 'Asia/Singapore',
+  location: null, sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
+};
+
+test('a module needs a code or a name, and either alone is enough', () => {
+  assert.ok(v.is(moduleRecordSchema, module));
+  assert.ok(v.is(moduleRecordSchema, { ...module, code: null, name: 'Mathematics' }));
+  assert.equal(v.is(moduleRecordSchema, { ...module, code: null, name: null }), false);
+  assert.equal(v.is(moduleRecordSchema, { ...module, code: '  ' }), false);
+});
+
+test('a class must end after it starts, on a real weekday, in a real timezone', () => {
+  assert.ok(v.is(slotRecordSchema, slot));
+  assert.equal(v.is(slotRecordSchema, { ...slot, endTime: '10:00' }), false);
+  assert.equal(v.is(slotRecordSchema, { ...slot, weekday: 'monday' }), false);
+  assert.equal(v.is(slotRecordSchema, { ...slot, timezone: 'Mars/Olympus' }), false);
+  assert.equal(v.is(slotRecordSchema, { ...slot, startTime: '24:00' }), false);
+});
+
+test('week patterns are all, odd, even, unknown or a list of distinct positive weeks', () => {
+  for (const weekPattern of [null, { kind: 'odd' }, { kind: 'selected', weeks: [1, 3, 13] }]) assert.ok(v.is(slotRecordSchema, { ...slot, weekPattern }));
+  for (const weekPattern of [{ kind: 'selected', weeks: [] }, { kind: 'selected', weeks: [2, 2] }, { kind: 'selected', weeks: [0] }, { kind: 'weekly' }]) {
+    assert.equal(v.is(slotRecordSchema, { ...slot, weekPattern }), false);
+  }
+});
+
+test('Handbook dates must be real and in order', () => {
+  assert.ok(v.is(handbookRecordSchema, handbook));
+  assert.ok(v.is(handbookRecordSchema, { ...handbook, startDate: null, endDate: null }));
+  assert.equal(v.is(handbookRecordSchema, { ...handbook, startDate: '2026-02-30' }), false);
+  assert.equal(v.is(handbookRecordSchema, { ...handbook, endDate: '2026-08-02' }), false);
+});
+
+test('records reject fields the schema does not define', () => {
+  assert.equal(v.is(moduleRecordSchema, { ...module, nickname: 'DSA' }), false);
+});

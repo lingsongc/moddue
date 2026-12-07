@@ -5,20 +5,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import * as A from '@automerge/automerge';
-import { createTaskDocument, loadTaskDocument, saveTaskDocument } from '../../src/shared/sync/taskDocument';
-import { prepareTaskChange } from '../../src/shared/sync/taskMutation';
-import { createTaskDocumentStore, type TaskScope } from '../../src/shared/sync/taskDocumentStore';
+import { createTaskDocument, loadTaskDocument, saveTaskDocument } from '../helpers/taskDocuments';
+import { prepareTaskChange } from '../helpers/taskDocuments';
+import { createTaskDocumentStore } from '../helpers/taskDocuments';
+import type { RecordScope } from '../../src/shared/sync/localRecords';
 import type { Database } from '../../src/shared/data/sqlite/sqlTypes';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 import { deadlineA, task } from './taskDocumentFixtures';
 
-const scope: TaskScope = { appDataId: 'workspace-a', generation: 1 };
+const scope: RecordScope = { appDataId: 'workspace-a', generation: 1 };
 const create = { requestId: 'create', taskId: task.id, command: { kind: 'create' as const, record: task } };
 const patch = (requestId: string, context: Uint8Array, title: string) => ({
   requestId, taskId: task.id, command: { kind: 'change' as const, context, edit: { kind: 'patch' as const, fields: { title } } },
 });
-const tables = ['sync_task_documents', 'sync_task_views', 'sync_task_uploads', 'sync_task_receipts'];
+const tables = ['sync_record_documents', 'sync_record_views', 'sync_record_uploads', 'sync_record_receipts'];
 async function inspect(db: Database) {
   return Promise.all(tables.map(table => db.query(`SELECT * FROM ${table} ORDER BY rowid`)));
 }
@@ -43,7 +44,7 @@ test('atomic native state, query projection, pending work and receipts survive r
   const saved = await store.save(create);
   const before = await inspect(db);
   assert.deepEqual(before.map(rows => rows.length), [1, 1, 1, 1]);
-  assert.equal(before[1][0].title, 'Read chapter');
+  assert.equal(JSON.parse(String(before[1][0].record_json)).title, 'Read chapter');
   assert.equal(before[1][0].deleted, 0);
   await db.close();
   const reopened = await env.open();
@@ -111,7 +112,7 @@ test('old upload acknowledgements cannot clear newer work; duplicate merges stay
   assert.deepEqual(await store.pending(), []);
 });
 
-for (const failing of ['INSERT INTO sync_task_views', 'INSERT INTO sync_task_uploads', 'INSERT INTO sync_task_receipts', 'COMMIT']) {
+for (const failing of ['INSERT INTO sync_record_views', 'INSERT INTO sync_record_uploads', 'INSERT INTO sync_record_receipts', 'COMMIT']) {
   test(`failure at ${failing} rolls back document, view, queue and receipt`, async t => {
     const env = await setup(t);
     let armed = false;

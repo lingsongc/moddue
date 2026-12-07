@@ -20,6 +20,7 @@ type ModuleSectionProps = {
   usesCodes: boolean;
   error: string | null;
   newClassId: string | null;
+  saving: boolean;
   toggleRef: Ref<HTMLButtonElement>;
   onToggle: () => void;
   onRemove: () => void;
@@ -31,7 +32,7 @@ type ModuleSectionProps = {
 };
 
 export function ModuleSection({
-  module, index, classes, expanded, usesCodes, error, newClassId, toggleRef,
+  module, index, classes, expanded, usesCodes, error, newClassId, saving, toggleRef,
   onToggle, onRemove, onChange, onDone, onAddClass, onChangeClass, onRemoveClass,
 }: ModuleSectionProps) {
   const label = moduleLabel(module) || `Module ${index + 1}`;
@@ -67,7 +68,7 @@ export function ModuleSection({
           <div><Button type="button" variant="tonal" icon={<Icon icon={Plus} />} onPress={onAddClass}>Add class</Button></div>
         </div>
       </div>
-      <div className={styles.formActions}><Button type="submit" icon={<Icon icon={Check} />}>Done</Button></div>
+      <div className={styles.formActions}><Button type="submit" icon={<Icon icon={Check} />} isPending={saving}>Done</Button></div>
     </form>}
   </section>;
 }

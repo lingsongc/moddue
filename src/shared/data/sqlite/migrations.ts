@@ -1,6 +1,7 @@
 // Numbered schema migrations and the runner that applies them in one transaction.
 import type { Database } from './sqlTypes';
-import { driveTaskTables, taskDocumentTables } from '../../sync/taskDocumentSchema';
+import { driveTransportTables } from '../../sync/drive/driveTransportSchema';
+import { recordDocumentTables } from '../../sync/recordDocumentSchema';
 
 export interface Migration {
   version: number;
@@ -17,8 +18,13 @@ export const schemaMigrations: readonly Migration[] = [
       // One row: the local dataset ID that every record's appDataId refers to.
       'CREATE TABLE app_data (id TEXT PRIMARY KEY NOT NULL, generation INTEGER NOT NULL CHECK (generation >= 1))',
       'INSERT INTO app_data (id, generation) VALUES (lower(hex(randomblob(16))), 1)',
-      ...taskDocumentTables,
-      ...driveTaskTables,
+      ...driveTransportTables,
+      ...recordDocumentTables,
+      // Device-local, never synced: the Handbook this device has open in each dataset.
+      `CREATE TABLE current_handbook (
+        app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, handbook_id TEXT NOT NULL,
+        PRIMARY KEY(app_data_id, generation)
+      )`,
       `CREATE TABLE task_save_confirmations (
         app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, request_id TEXT NOT NULL,
         PRIMARY KEY(app_data_id, generation, request_id)

@@ -11,3 +11,9 @@ export function go(path: string, replace = false, state: unknown = null) {
   else history.pushState(state, '', path);
   dispatchEvent(new PopStateEvent('popstate'));
 }
+
+// The module the Timetable page asked the Manual timetable editor to open, read from the history entry.
+export function requestedModuleId(): string | undefined {
+  const moduleId: unknown = history.state?.moduleId;
+  return typeof moduleId === 'string' ? moduleId : undefined;
+}

@@ -5,12 +5,13 @@ import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { NavigationRail } from './layout/NavigationRail/NavigationRail';
 import { useAppLayout } from './layout/useAppLayout';
 import { pages, type PageId } from './pages';
-import { go, pathFor } from '../shared/shell/navigation';
+import { go, pathFor, requestedModuleId } from '../shared/shell/navigation';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
 import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
 import type { TaskRecord } from '../shared/features/tasks/domain/task';
+import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import styles from './App.module.css';
 
 const addTaskPath = '/add-task';
@@ -80,11 +81,11 @@ export default function App() {
     // A save that finishes after its form was cancelled must not close a newer form.
     if (latestSession.current === taskSession) closeTask();
   };
-  const navigate = (page: PageId) => {
+  const navigate = (page: PageId, state?: object) => {
     if (page !== currentPage) notices.clearSaved();
     // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
-    const state = pages.find(({ id }) => id === page)!.fullScreen ? { openedInApp: true } : null;
-    go(pathFor(page), location.pathname === addTaskPath, state);
+    const fullScreen = pages.find(({ id }) => id === page)!.fullScreen;
+    go(pathFor(page), location.pathname === addTaskPath, fullScreen ? { openedInApp: true } : state ?? null);
   };
   const leaveFullScreen = () => {
     if (history.state?.openedInApp) history.back();
@@ -110,16 +111,19 @@ export default function App() {
         data-width={addingTask ? 'form' : width}>
         <header className={styles.header}>
           {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
-          <span className={styles.headerStatus}><Suspense fallback={null}>
+          <span className={styles.headerStatus}>
+            {!addingTask && currentPage === 'timetable' && <EditTimetableButton onPress={() => navigate('manual-timetable')} />}
+            <Suspense fallback={null}>
             <SyncStatusIndicator compact iconSize={24} className={styles.statusButton} onPress={() => navigate('more')} />
           </Suspense></span>
         </header>
         <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
         {!addingTask && currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
-          <TimetableView />
+          <TimetableView detailsAs="sheet" onCreateHandbook={() => navigate('handbook-setup')}
+            onEnterTimetable={moduleId => navigate('manual-timetable', moduleId ? { moduleId } : undefined)} />
         </Suspense>}
         {!addingTask && currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
-          <ManualTimetableEditor />
+          <ManualTimetableEditor onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />
         </Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
           <MorePage onOpenHandbook={() => navigate('handbook-setup')} onOpenTimetable={() => navigate('timetable')} onOpenManualTimetable={() => navigate('manual-timetable')} />

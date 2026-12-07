@@ -1,22 +1,26 @@
 // Drive HTTP adapter for the hidden appDataFolder: verifies the signed-in account and caps every response it reads.
 import { canonicalJson } from '../encoding';
+import { recordTypes, type RecordType } from '../recordKinds';
 
 export type DriveScope = { accountSub: string; appDataId: string; generation: number };
 type DriveGrant = { accessToken: string; expiresAt: number };
 export type DriveFile = { id: string; removed: boolean };
+export type DriveRecordKey = { type: RecordType; id: string };
+// What Drive stored: the content size and its hex SHA-256 checksum, or null when Drive doesn't report one.
+export type StoredContent = { size: number; sha256: string | null };
 export interface DriveTransport {
   readonly accountSub: string;
-  generateId(): Promise<string>;
-  create(id: string, scope: DriveScope, body: string, taskId: string): Promise<void>;
-  metadata(id: string): Promise<{ properties: Record<string, unknown>; size: number }>;
+  generateIds(count: number): Promise<string[]>;
+  create(id: string, scope: DriveScope, body: string, record: DriveRecordKey): Promise<StoredContent>;
+  metadata(id: string): Promise<StoredContent & { properties: Record<string, unknown> }>;
   download(id: string, maxBytes: number): Promise<string>;
   startCursor(): Promise<string>;
   list(scope: DriveScope, page?: string): Promise<{ files: string[]; next: string | null }>;
-  listTaskIds(scope: DriveScope): Promise<{ taskIds: string[]; unlabelled: number }>;
+  listRecords(scope: DriveScope): Promise<{ records: DriveRecordKey[]; unlabelled: number }>;
   changes(cursor: string): Promise<{ files: DriveFile[]; next: string | null; cursor: string | null }>;
 }
 
-export const transportMarker = 'task-snapshot-v1';
+export const transportMarker = 'record-snapshot-v1';
 export const claimMarker = 'dataset-claim-v1';
 export type DatasetClaim = { appDataId: string; generation: number };
 export type ClaimFile = DatasetClaim & { id: string; createdTime: string };
@@ -97,22 +101,30 @@ export async function createDriveTransport(
   const accountSub = text(profile.sub);
   if (profile.email_verified !== true || (expectedSub !== undefined && accountSub !== expectedSub)) throw new Error('Google account identity mismatch');
 
-  async function upload(id: string, appProperties: Record<string, string>, body: string): Promise<void> {
+  async function upload(id: string, appProperties: Record<string, string>, body: string): Promise<StoredContent> {
     const boundary = `moddue_${crypto.randomUUID()}`;
     const metadata = { id: text(id), name: `${id}.json`, mimeType: 'application/json', parents: ['appDataFolder'], appProperties };
     const payload = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`
       + `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
-    const file = await json('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+    const file = await json('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,size,sha256Checksum', {
       method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body: payload,
     });
     if (file.id !== id) throw new Error('Drive created an unexpected file identity');
+    return storedContent(file);
+  }
+
+  async function generateIds(count: number): Promise<string[]> {
+    if (!Number.isSafeInteger(count) || count < 1 || count > 1000) throw new Error('Invalid generated ID count');
+    const result = await json(`${base}files/generateIds?count=${count}&space=appDataFolder&type=files`);
+    if (!Array.isArray(result.ids) || result.ids.length !== count) throw new Error('Google returned invalid generated IDs');
+    return result.ids.map(text);
   }
 
   function checkAccount(scope: DriveScope): void {
     if (scope.accountSub !== accountSub) throw new Error('Drive account scope mismatch');
   }
 
-  // One page of this dataset's task files, with their properties.
+  // One page of this dataset's record files, with their properties.
   async function listPage(scope: DriveScope, page?: string): Promise<{ files: Record<string, unknown>[]; next: string | null }> {
     checkAccount(scope);
     const escape = (value: string) => value.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
@@ -129,15 +141,15 @@ export async function createDriveTransport(
   return {
     accountSub,
 
-    async generateId() {
-      const result = await json(`${base}files/generateIds?count=1&space=appDataFolder&type=files`);
-      if (!Array.isArray(result.ids) || result.ids.length !== 1) throw new Error('Google returned invalid generated IDs');
-      return text(result.ids[0]);
-    },
+    generateId: async () => (await generateIds(1))[0],
+    generateIds,
 
-    async create(id, scope, body, taskId) {
+    async create(id, scope, body, record) {
       checkAccount(scope);
-      await upload(id, { moddueTransport: transportMarker, appDataId: scope.appDataId, generation: String(scope.generation), taskId: text(taskId) }, body);
+      return upload(id, {
+        moddueTransport: transportMarker, appDataId: scope.appDataId, generation: String(scope.generation),
+        entityType: record.type, entityId: text(record.id),
+      }, body);
     },
 
     async createClaim(id, claim) {
@@ -169,11 +181,9 @@ export async function createDriveTransport(
     },
 
     async metadata(id) {
-      const file = await json(`${base}files/${encodeURIComponent(text(id))}?fields=id,appProperties,size,trashed`);
+      const file = await json(`${base}files/${encodeURIComponent(text(id))}?fields=id,appProperties,size,trashed,sha256Checksum`);
       if (file.id !== id || file.trashed === true) throw new DriveTransportError(404);
-      const size = Number(file.size);
-      if (!Number.isSafeInteger(size) || size < 0) throw new Error('Drive returned an invalid object size');
-      return { properties: object(file.appProperties ?? {}), size };
+      return { properties: object(file.appProperties ?? {}), ...storedContent(file) };
     },
 
     download(id, maxBytes) {
@@ -190,21 +200,23 @@ export async function createDriveTransport(
       return { files: result.files.map(file => text(file.id)), next: result.next };
     },
 
-    async listTaskIds(scope) {
-      const taskIds = new Set<string>();
+    // The distinct records among this dataset's files, read from their tags without downloading them.
+    async listRecords(scope) {
+      const records = new Map<string, DriveRecordKey>();
       let unlabelled = 0;
       let page: string | null = null;
       do {
         const result = await listPage(scope, page ?? undefined);
         if (result.next && result.next === page) throw new Error('Drive listing repeated its page token');
         for (const file of result.files) {
-          const taskId = object(file.appProperties ?? {}).taskId;
-          if (typeof taskId === 'string' && taskId.trim()) taskIds.add(taskId);
-          else unlabelled += 1;
+          const { entityType, entityId } = object(file.appProperties ?? {});
+          if (recordTypes.includes(entityType as RecordType) && typeof entityId === 'string' && entityId.trim()) {
+            records.set(`${entityType}:${entityId}`, { type: entityType as RecordType, id: entityId });
+          } else unlabelled += 1;
         }
         page = result.next;
       } while (page);
-      return { taskIds: [...taskIds].sort(), unlabelled };
+      return { records: [...records.values()], unlabelled };
     },
 
     async changes(cursor) {
@@ -227,6 +239,12 @@ export async function createDriveTransport(
 }
 
 // A claim another app version or a damaged upload wrote is ignored rather than trusted.
+function storedContent(file: Record<string, unknown>): StoredContent {
+  const size = Number(file.size);
+  if (!Number.isSafeInteger(size) || size < 0) throw new Error('Drive returned an invalid object size');
+  return { size, sha256: optionalText(file.sha256Checksum)?.toLowerCase() ?? null };
+}
+
 function readClaim(file: Record<string, unknown>): ClaimFile | null {
   const properties = file.appProperties && typeof file.appProperties === 'object' ? file.appProperties as Record<string, unknown> : {};
   const generation = Number(properties.generation);

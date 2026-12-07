@@ -65,10 +65,10 @@ test('save commits native state, view, upload and create receipt atomically', as
   try {
     const saved = await repo.save(task('task-a', '  Write tutorial answers  '));
     assert.equal(saved.title, 'Write tutorial answers');
-    for (const table of ['sync_task_documents', 'sync_task_views', 'sync_task_uploads', 'sync_task_receipts']) {
+    for (const table of ['sync_record_documents', 'sync_record_views', 'sync_record_uploads', 'sync_record_receipts']) {
       assert.equal((await db.query('SELECT * FROM ' + table)).length, 1);
     }
-    const [receipt] = await db.query('SELECT result FROM sync_task_receipts');
+    const [receipt] = await db.query('SELECT result FROM sync_record_receipts');
     assert.deepEqual(JSON.parse(String(receipt.result)).record, saved);
   } finally { await repo.close(); }
 });
@@ -79,9 +79,9 @@ test('complete deadline round-trips through the native projection and canonical 
     const deadline = createDeadline('2026-11-17', '23:59', 'Asia/Singapore');
     const input = { ...task('deadline'), moduleId: 'module-1', category: 'quiz', status: 'ongoing' as const, deadline };
     const saved = await repo.save(input);
-    const [view] = await db.query('SELECT module_id, category, status, deadline_json FROM sync_task_views');
-    assert.deepEqual({ ...view, deadline_json: JSON.parse(String(view.deadline_json)) },
-      { module_id: 'module-1', category: 'quiz', status: 'ongoing', deadline_json: deadline });
+    const [view] = await db.query('SELECT record_json FROM sync_record_views');
+    const { moduleId, category, status, deadline: stored } = JSON.parse(String(view.record_json));
+    assert.deepEqual({ moduleId, category, status, deadline: stored }, { moduleId: 'module-1', category: 'quiz', status: 'ongoing', deadline });
     assert.deepEqual(saved.deadline, deadline);
     assert.deepEqual(await repo.save({ ...input, deadline: { enteredTime: deadline.enteredTime, enteredDate: deadline.enteredDate, originalTimezone: deadline.originalTimezone, instant: deadline.instant } }), saved);
   } finally { await repo.close(); }
@@ -95,8 +95,8 @@ test('invalid records are rejected before anything is written', async () => {
   await assert.rejects(repo.save({ ...task('bad-category'), category: ' ' }), /type/);
   await assert.rejects(repo.save({ ...task('bad-module'), moduleId: '' }), /module/);
   await assert.rejects(repo.save({ ...task('bad-deadline'), deadline: { ...deadline, instant: '2026-11-17T23:59:00Z' } }), /deadline/);
-  assert.equal((await db.query('SELECT task_id FROM sync_task_views')).length, 0);
-  assert.equal((await db.query('SELECT task_id FROM sync_task_uploads')).length, 0);
+  assert.equal((await db.query('SELECT entity_id FROM sync_record_views')).length, 0);
+  assert.equal((await db.query('SELECT entity_id FROM sync_record_uploads')).length, 0);
   await repo.close();
 });
 
@@ -104,8 +104,8 @@ test('exact repeated save is idempotent after an ambiguous commit acknowledgemen
   const { repo, db } = await setup();
   const first = await repo.save(task('repeat'));
   assert.deepEqual(await repo.save(task('repeat')), first);
-  assert.equal((await db.query('SELECT task_id FROM sync_task_views')).length, 1);
-  assert.equal((await db.query('SELECT task_id FROM sync_task_uploads')).length, 1);
+  assert.equal((await db.query('SELECT entity_id FROM sync_record_views')).length, 1);
+  assert.equal((await db.query('SELECT entity_id FROM sync_record_uploads')).length, 1);
   await repo.close();
 });
 
@@ -113,15 +113,15 @@ test('same task id with different content is rejected without changing saved wor
   const { repo, db } = await setup();
   await repo.save(task('conflict'));
   await assert.rejects(repo.save(task('conflict', 'Different title')), /intent|conflict|match|already/i);
-  assert.equal((await db.query('SELECT title FROM sync_task_views'))[0].title, 'Write tutorial answers');
+  assert.equal((await db.query("SELECT json_extract(record_json, '$.title') AS title FROM sync_record_views"))[0].title, 'Write tutorial answers');
   await repo.close();
 });
 
 test('upload-candidate failure rolls back the task and a retry succeeds', async () => {
   const { repo, db } = await setup();
-  await db.execute("CREATE TRIGGER reject_pending BEFORE INSERT ON sync_task_uploads BEGIN SELECT RAISE(ABORT, 'storage full'); END");
+  await db.execute("CREATE TRIGGER reject_pending BEFORE INSERT ON sync_record_uploads BEGIN SELECT RAISE(ABORT, 'storage full'); END");
   await assert.rejects(repo.save(task('retry')));
-  assert.equal((await db.query('SELECT task_id FROM sync_task_views')).length, 0);
+  assert.equal((await db.query('SELECT entity_id FROM sync_record_views')).length, 0);
   await db.execute('DROP TRIGGER reject_pending');
   assert.equal((await repo.save(task('retry'))).id, 'retry');
   assert.equal(await repo.count(), 1);
@@ -132,8 +132,8 @@ test('concurrent distinct saves preserve both native task saves', async () => {
   const { repo, db } = await setup();
   const saved = await Promise.all([repo.save(task('one')), repo.save(task('two'))]);
   assert.deepEqual(saved.map(record => record.id), ['one', 'two']);
-  assert.equal((await db.query('SELECT task_id FROM sync_task_views')).length, 2);
-  assert.equal((await db.query('SELECT task_id FROM sync_task_uploads')).length, 2);
+  assert.equal((await db.query('SELECT entity_id FROM sync_record_views')).length, 2);
+  assert.equal((await db.query('SELECT entity_id FROM sync_record_uploads')).length, 2);
   await repo.close();
 });
 
@@ -141,7 +141,7 @@ test('listeners are notified only after a committed change', async () => {
   const { repo, db } = await setup();
   let notifications = 0;
   const unsubscribe = repo.subscribe(() => { notifications += 1; });
-  await db.execute("CREATE TRIGGER reject_pending BEFORE INSERT ON sync_task_uploads BEGIN SELECT RAISE(ABORT, 'storage full'); END");
+  await db.execute("CREATE TRIGGER reject_pending BEFORE INSERT ON sync_record_uploads BEGIN SELECT RAISE(ABORT, 'storage full'); END");
   await assert.rejects(repo.save(task('failed')));
   assert.equal(notifications, 0);
   await db.execute('DROP TRIGGER reject_pending');
@@ -186,7 +186,7 @@ test('explicit repository close retains the handle and retries a failed close', 
 test('poisoned connection close is retried before reopening and serving a read', async () => {
   const first = createLifecycleDatabase({ closeFailures: 1, rollbackFailures: 1 });
   await migrateDatabase(first.database);
-  await first.database.execute("CREATE TRIGGER reject_pending BEFORE INSERT ON sync_task_uploads BEGIN SELECT RAISE(ABORT, 'storage full'); END");
+  await first.database.execute("CREATE TRIGGER reject_pending BEFORE INSERT ON sync_record_uploads BEGIN SELECT RAISE(ABORT, 'storage full'); END");
   const second = createDatabase(createTestDriver());
   await migrateDatabase(second);
   let openAttempts = 0;
@@ -217,12 +217,12 @@ test('a mixed save sequence keeps one native document per accepted task and noti
     await repo.save(task('c'));
     assert.equal(await repo.count(), 3);
     assert.equal(notifications, 4, 'three new saves and one exact retry notify; the conflict does not');
-    assert.deepEqual(await db.query('SELECT task_id AS id, title FROM sync_task_views ORDER BY task_id'), [
+    assert.deepEqual(await db.query("SELECT entity_id AS id, json_extract(record_json, '$.title') AS title FROM sync_record_views ORDER BY entity_id"), [
       { id: 'a', title: 'Write tutorial answers' },
       { id: 'b', title: 'Write tutorial answers' },
       { id: 'c', title: 'Write tutorial answers' },
     ]);
-    const operations = await db.query('SELECT task_id FROM sync_task_uploads ORDER BY task_id');
+    const operations = await db.query('SELECT entity_id AS task_id FROM sync_record_uploads ORDER BY entity_id');
     assert.deepEqual(operations, ['a', 'b', 'c'].map(task_id => ({ task_id })));
   } finally {
     unsubscribe();
@@ -240,14 +240,5 @@ test('save listeners hear saves made on this page but not changes announced from
   unsubscribe();
   await repo.save(task('unlistened'));
   assert.equal(saves, 1);
-  await repo.close();
-});
-
-test('pending uploads count saved tasks not yet sent', async () => {
-  const { repo } = await setup('tasks-pending-uploads');
-  assert.equal(await repo.pendingUploads(), 0);
-  await repo.save(task('first'));
-  await repo.save(task('second'));
-  assert.equal(await repo.pendingUploads(), 2);
   await repo.close();
 });

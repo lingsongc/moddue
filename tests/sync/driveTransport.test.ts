@@ -7,7 +7,7 @@ const scope = { accountSub: 'account-a', appDataId: 'dataset-a', generation: 1 }
 test('Drive adapter verifies identity and uses app-data scope and pre-generated IDs', async () => {
   const calls: { url: URL; init?: RequestInit }[] = [];
   const responses = [
-    { sub: 'account-a', email_verified: true }, { ids: ['file-1'] }, { id: 'file-1' },
+    { sub: 'account-a', email_verified: true }, { ids: ['file-1', 'file-2'] }, { id: 'file-1', size: '16', sha256Checksum: 'AB12' },
     { files: [{ id: 'file-1', appProperties: { moddueTransport: 'task-snapshot-v1', appDataId: 'dataset-a', generation: '1' } }], nextPageToken: 'next' },
     { changes: [{ fileId: 'file-1', removed: true }], newStartPageToken: 'cursor-2' },
   ];
@@ -17,11 +17,12 @@ test('Drive adapter verifies identity and uses app-data scope and pre-generated 
       return Response.json(responses.shift());
     },
   });
-  assert.equal(await api.generateId(), 'file-1');
-  await api.create('file-1', scope, '{"fixture":true}', 'task-1');
+  assert.deepEqual(await api.generateIds(2), ['file-1', 'file-2']);
+  assert.deepEqual(await api.create('file-1', scope, '{"fixture":true}', { type: 'task', id: 'task-1' }), { size: 16, sha256: 'ab12' });
   assert.deepEqual(await api.list(scope), { files: ['file-1'], next: 'next' });
   assert.deepEqual(await api.changes('cursor-1'), { files: [{ id: 'file-1', removed: true }], next: null, cursor: 'cursor-2' });
   assert.equal(calls[1].url.searchParams.get('space'), 'appDataFolder');
+  assert.equal(calls[1].url.searchParams.get('count'), '2');
   assert.match(String(calls[2].init?.body), /"id":"file-1"/);
   assert.match(String(calls[2].init?.body), /"parents":\["appDataFolder"\]/);
   assert.equal(calls[3].url.searchParams.get('spaces'), 'appDataFolder');
@@ -104,7 +105,7 @@ test('listClaims ignores claims with invalid properties', async () => {
 
 test('createClaim tags the file as a dataset claim', async () => {
   const calls: { url: URL; init?: RequestInit }[] = [];
-  const api = await claimApi([{ id: 'claim-1' }], calls);
+  const api = await claimApi([{ id: 'claim-1', size: '50' }], calls);
   await api.createClaim('claim-1', { appDataId: 'ws', generation: 1 });
   const body = String(calls[0].init?.body);
   assert.match(body, /"appProperties":\{"moddueDataset":"dataset-claim-v1","appDataId":"ws","generation":"1"\}/);
@@ -123,21 +124,34 @@ async function stubbedTransport(responses: unknown[], calls: { url: URL; init?: 
   });
 }
 
-test('task uploads carry the task ID as a file property', async () => {
+test('record uploads carry the record type and ID as file properties', async () => {
   const calls: { url: URL; init?: RequestInit }[] = [];
-  const api = await stubbedTransport([{ id: 'f1' }], calls);
-  await api.create('f1', scope, '{"fixture":true}', 'task-1');
-  assert.match(String(calls.at(-1)?.init?.body), /"taskId":"task-1"/);
+  const api = await stubbedTransport([{ id: 'f1', size: '16' }], calls);
+  await api.create('f1', scope, '{"fixture":true}', { type: 'module', id: 'module-1' });
+  assert.match(String(calls.at(-1)?.init?.body), /"entityType":"module","entityId":"module-1"/);
 });
 
-test('listing task IDs pages through files and counts unlabelled ones', async () => {
-  const calls: { url: URL; init?: RequestInit }[] = [];
-  const file = (id: string, taskId?: string) => ({ id, appProperties: { moddueTransport: 'task-snapshot-v1', appDataId: 'dataset-a', generation: '1', ...(taskId ? { taskId } : {}) } });
+test("file details report Drive's SHA-256 checksum, or none when Drive omits it", async () => {
   const api = await stubbedTransport([
-    { files: [file('1', 'b'), file('2', 'a')], nextPageToken: 'p2' },
-    { files: [file('3', 'a'), file('4')] },
+    { id: 'f1', appProperties: {}, size: '3', sha256Checksum: 'ABC123' },
+    { id: 'f2', appProperties: {}, size: '3' },
+  ]);
+  assert.equal((await api.metadata('f1')).sha256, 'abc123');
+  assert.equal((await api.metadata('f2')).sha256, null);
+});
+
+test('listing records pages through files and counts unlabelled ones', async () => {
+  const calls: { url: URL; init?: RequestInit }[] = [];
+  const file = (id: string, entityType?: string, entityId?: string) => ({ id, appProperties: {
+    moddueTransport: 'record-snapshot-v1', appDataId: 'dataset-a', generation: '1', ...(entityType ? { entityType, entityId } : {}),
+  } });
+  const api = await stubbedTransport([
+    { files: [file('1', 'task', 'b'), file('2', 'task', 'a')], nextPageToken: 'p2' },
+    { files: [file('3', 'task', 'a'), file('4'), file('5', 'module', 'a'), file('6', 'unknown', 'x')] },
   ], calls);
-  assert.deepEqual(await api.listTaskIds(scope), { taskIds: ['a', 'b'], unlabelled: 1 });
+  assert.deepEqual(await api.listRecords(scope), {
+    records: [{ type: 'task', id: 'b' }, { type: 'task', id: 'a' }, { type: 'module', id: 'a' }], unlabelled: 2,
+  });
   const query = calls.find(call => call.url.pathname.endsWith('/files'))!.url.searchParams.get('q')!;
   assert.match(query, /moddueTransport/);
   assert.match(query, /dataset-a/);
@@ -145,7 +159,7 @@ test('listing task IDs pages through files and counts unlabelled ones', async ()
   assert.equal(calls.at(-1)?.url.searchParams.get('pageToken'), 'p2');
 });
 
-test('a failing task-ID listing throws instead of reporting none', async () => {
+test('a failing record listing throws instead of reporting none', async () => {
   const api = await stubbedTransport([new Response('server', { status: 500 })]);
-  await assert.rejects(api.listTaskIds(scope), DriveTransportError);
+  await assert.rejects(api.listRecords(scope), DriveTransportError);
 });

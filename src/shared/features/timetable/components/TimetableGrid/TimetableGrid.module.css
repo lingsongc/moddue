@@ -23,13 +23,22 @@
 .blocks { margin: 0; padding: 0; list-style: none; }
 .block {
   --gap: 4px;
-  position: absolute; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column;
+  position: absolute; z-index: 2; box-sizing: border-box;
   inset-block-start: calc(var(--gap) + var(--lane) * (var(--day-height) - var(--gap)) / var(--lanes));
   block-size: calc((var(--day-height) - var(--gap)) / var(--lanes) - var(--gap));
-  overflow: hidden; padding: 6px 12px; border-radius: 20.5px;
+  overflow: hidden; border-radius: 20.5px;
   background: var(--module-colour, var(--border-control)); color: var(--on-module);
 }
-.block p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.content {
+  position: relative; box-sizing: border-box; display: flex; flex-direction: column; inline-size: 100%; block-size: 100%;
+  margin: 0; padding: 6px 12px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start;
+}
+button.content { cursor: pointer; outline: none; }
+button.content::after { position: absolute; inset: 0; border-radius: inherit; content: ''; pointer-events: none; }
+button.content[data-hovered]::after { background: currentColor; opacity: .08; }
+button.content[data-pressed]::after { background: currentColor; opacity: .14; }
+button.content[data-focus-visible] { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.content > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .heading { font: var(--type-support); }
 .heading strong { font-weight: 700; }
 .line { font: var(--type-support); }

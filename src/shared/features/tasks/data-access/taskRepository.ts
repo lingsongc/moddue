@@ -2,8 +2,9 @@
 import { notifyChange, subscribeToChanges } from '../../../data/changeNotifications';
 import { createDatabaseConnection, type DatabaseConnection } from '../../../data/sqlite/databaseConnection';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
-import { createTaskDocumentStore, readLocalScope } from '../../../sync/taskDocumentStore';
-import type { TaskView } from '../../../sync/taskDocument';
+import { readLocalScope } from '../../../sync/localRecords';
+import type { RecordView } from '../../../sync/recordDocument';
+import { createRecordDocumentStore } from '../../../sync/recordDocumentStore';
 import * as v from 'valibot';
 import { newTaskSchema, type NewTask, type TaskRecord } from '../domain/task';
 
@@ -16,7 +17,6 @@ interface TaskRepositoryOptions {
 interface TaskRepository {
   save(task: NewTask): Promise<TaskRecord>;
   count(): Promise<number>;
-  pendingUploads(): Promise<number>;
   unconfirmedSaves(): Promise<readonly { requestId: string; record: TaskRecord }[]>;
   confirmSave(requestId: string): Promise<void>;
   close(): Promise<void>;
@@ -41,9 +41,9 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
       }
       return connection.run(async (database) => {
         const scope = await readLocalScope(database);
-        const store = await createTaskDocumentStore(database, scope);
+        const store = await createRecordDocumentStore(database, scope);
         const saved = await store.save({
-          requestId: `create:${record.id}`, taskId: record.id,
+          requestId: `create:${record.id}`, type: 'task', id: record.id,
           command: { kind: 'create', record: { schemaVersion: 1, appDataId: scope.appDataId, ...record } },
         });
         // Notify on every successful save, including exact retries: an earlier commit may
@@ -60,19 +60,15 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
       return connection.run(readCount);
     },
 
-    pendingUploads(): Promise<number> {
-      return connection.run(readPendingUploads);
-    },
-
     unconfirmedSaves() {
       return connection.run(async database => {
         const scope = await readLocalScope(database);
-        const rows = await database.query(`SELECT r.request_id, r.result FROM sync_task_receipts r
+        const rows = await database.query(`SELECT r.request_id, r.result FROM sync_record_receipts r
           LEFT JOIN task_save_confirmations c ON c.app_data_id=r.app_data_id
             AND c.generation=r.generation AND c.request_id=r.request_id
-          WHERE r.app_data_id=? AND r.generation=? AND r.request_id LIKE 'create:%'
+          WHERE r.app_data_id=? AND r.generation=? AND r.entity_type='task' AND r.request_id LIKE 'create:%'
             AND c.request_id IS NULL ORDER BY r.request_id`, [scope.appDataId, scope.generation]);
-        return rows.map(row => ({ requestId: String(row.request_id), record: (JSON.parse(String(row.result)) as TaskView).record }));
+        return rows.map(row => ({ requestId: String(row.request_id), record: (JSON.parse(String(row.result)) as RecordView<'task'>).record }));
       });
     },
 
@@ -80,8 +76,8 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
       return connection.run(async database => {
         const scope = await readLocalScope(database);
         await database.execute(`INSERT OR IGNORE INTO task_save_confirmations
-          SELECT app_data_id, generation, request_id FROM sync_task_receipts
-          WHERE app_data_id=? AND generation=? AND request_id=? AND request_id LIKE 'create:%'`,
+          SELECT app_data_id, generation, request_id FROM sync_record_receipts
+          WHERE app_data_id=? AND generation=? AND request_id=? AND entity_type='task' AND request_id LIKE 'create:%'`,
         [scope.appDataId, scope.generation, requestId]);
       });
     },
@@ -107,16 +103,9 @@ async function openDefaultDatabase(name: string): Promise<Database> {
 }
 
 async function readCount(executor: SqlExecutor): Promise<number> {
-  return countInScope(executor, 'SELECT COUNT(*) AS count FROM sync_task_views WHERE app_data_id=? AND generation=? AND deleted=0');
-}
-
-async function readPendingUploads(executor: SqlExecutor): Promise<number> {
-  return countInScope(executor, 'SELECT COUNT(*) AS count FROM sync_task_uploads WHERE app_data_id=? AND generation=?');
-}
-
-async function countInScope(executor: SqlExecutor, sql: string): Promise<number> {
   const scope = await readLocalScope(executor);
-  const rows = await executor.query(sql, [scope.appDataId, scope.generation]);
+  const rows = await executor.query("SELECT COUNT(*) AS count FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type='task' AND deleted=0",
+    [scope.appDataId, scope.generation]);
   const count = rows[0]?.count;
   if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
     throw new Error('SQLite returned an invalid task count');

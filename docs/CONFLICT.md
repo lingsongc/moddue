@@ -109,7 +109,7 @@ Each task has a true/false `trashed` field alongside its other fields. How task 
 ## 8. Connection, replacement and account safeguards
 
 - When a device with local data connects to an account that already has cloud data, offer three choices: **Merge and sync**, **Replace local with cloud and sync**, or **Replace cloud with local and sync**. Before confirming, show what will be added, matched, in conflict and replaced, with counts. Failing to load the cloud data never means the cloud is empty. Cancel leaves everything as it was.
-- Exception: the Replace choices are deferred. Only **Merge and sync** and **Cancel** are offered, the preview shows how many tasks are on this device and in the cloud, and no copy is kept before a merge, because a merge only adds data.
+- Exception: the Replace choices are deferred. Only **Merge and sync** and **Cancel** are offered, the preview shows how many tasks and Handbooks are on this device and in the cloud, and no copy is kept before a merge, because a merge only adds data.
 - Keep a copy of what existed before a merge or replacement, without creating a second active cloud workspace. For **Replace local with cloud**, save the local workspace and its unsent changes separately before switching, and keep that copy for **30 days** (section 9). It is an inactive backup: it never syncs and never overwrites the chosen workspace by itself.
 - For **Replace cloud with local**, keep the previous cloud workspace for the same **30 days**. Copies in either direction are inactive backups, not extra workspaces.
 - A replaced local workspace goes in that device's bin; a replaced cloud workspace goes in that Google account's bin on Drive. Device-only copies are labelled as such and aren't available on other devices.

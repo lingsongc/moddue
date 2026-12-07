@@ -1,5 +1,6 @@
 // Handbook setup step forms shared by both views, with editable sample details and periods held in component state.
-// Each view's page places the title bar and step markers around it.
+// Leaving Special weeks confirms the Handbook: it is saved on this device and opened. Each view's page places the title bar
+// and step markers around it.
 import { useRef, useState, type FormEvent } from 'react';
 import { parseDate } from '@internationalized/date';
 import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
@@ -11,17 +12,20 @@ import { DateRangePicker } from '../../../components/Fields/DateRangePicker';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { Icon } from '../../../components/Icon';
 import { educationLevels, type EducationLevel } from '../educationLevels';
+import { academicRepository } from '../../academic/data-access/academicStore';
+import type { HandbookRecord } from '../../academic/domain/academicRecords';
 import { setupSteps } from './SetupSteps';
 import styles from './HandbookSetupForm.module.css';
 
 type Period = { id: string; label: string; start: string; end: string };
-const semesters = [
-  { id: '1', label: 'Semester 1' },
-  { id: '2', label: 'Semester 2' },
-  { id: '3', label: 'Trimester 1' },
-  { id: '4', label: 'Trimester 2' },
-  { id: '5', label: 'Trimester 3' },
+const semesters: { id: NonNullable<HandbookRecord['academicPeriod']>; label: string }[] = [
+  { id: 'semester-1', label: 'Semester 1' },
+  { id: 'semester-2', label: 'Semester 2' },
+  { id: 'trimester-1', label: 'Trimester 1' },
+  { id: 'trimester-2', label: 'Trimester 2' },
+  { id: 'trimester-3', label: 'Trimester 3' },
 ];
+const saveError = 'Couldn’t save the Handbook on this device. Your details are still here. Check available storage and try again.';
 const samplePeriods: Period[] = [
   { id: 'orientation', label: 'Orientation · Week 0', start: '2026-08-03', end: '2026-08-09' },
   { id: 'recess', label: 'Recess', start: '2026-09-19', end: '2026-09-27' },
@@ -40,11 +44,15 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
   const [level, setLevel] = useState<EducationLevel>('university');
   const [year, setYear] = useState('2026');
   const [study, setStudy] = useState('2');
-  const [semester, setSemester] = useState('1');
+  const [semester, setSemester] = useState<(typeof semesters)[number]['id']>('semester-1');
   const [customName, setCustomName] = useState<string | null>(null);
   const [periods, setPeriods] = useState(samplePeriods);
   const [handbook, setHandbook] = useState<[string, string]>(['2026-08-03', '2027-01-10']);
   const [term, setTerm] = useState<[string, string]>(['2026-08-03', '2026-12-05']);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // Fixed for this setup, so saving again after Back updates the same Handbook instead of creating another.
+  const ids = useRef({ handbook: crypto.randomUUID(), timetable: crypto.randomUUID() });
   const heading = useRef<HTMLHeadingElement>(null);
   const university = level === 'university';
   const schoolLabel = level === 'secondary' ? `Secondary ${study}` : `JC ${study}`;
@@ -63,10 +71,33 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
       window.scrollTo(0, 0);
     });
   };
-  const next = (event: FormEvent) => {
+  const next = async (event: FormEvent) => {
     event.preventDefault();
+    if (step === 3 && !await confirmHandbook()) return;
     changeStep(step + 1);
   };
+  async function confirmHandbook(): Promise<boolean> {
+    if (saving) return false;
+    if (!handbook[0] || !handbook[1]) {
+      setProblem('Enter the Handbook period’s start and end dates.');
+      return false;
+    }
+    setSaving(true);
+    setProblem(null);
+    try {
+      await academicRepository.saveHandbook({
+        id: ids.current.handbook, name: name.trim(), educationLevel: level, studyYear: Number(study),
+        academicPeriod: university ? semester : null, academicYear: yearLabel, institution: null, programmeOrLevel: null,
+        startDate: handbook[0], endDate: handbook[1],
+      }, ids.current.timetable);
+      return true;
+    } catch {
+      setProblem(saveError);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
   const actionsClass = `${styles.actions}${stickyActions ? ` ${styles.sticky}` : ''}`;
 
   return step === 1 ? (
@@ -88,7 +119,7 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
           errorMessage="Enter a four-digit starting year." />
       </div>
       {university && <Selector label="Academic Period" options={semesters}
-        selectedKey={semester} onSelectionChange={value => setSemester(String(value))} />}
+        selectedKey={semester} onSelectionChange={value => setSemester(value as typeof semester)} />}
       <div className={styles.nameSection}>
         <TextField label="Handbook Name" value={name} onChange={setCustomName} />
       </div>
@@ -127,10 +158,11 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
       {step === 4 && <div className={styles.timetableOptions}>
         <Button type="button" onPress={onEnterTimetableManually}>Enter manually</Button>
       </div>}
+      {step === 3 && problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
       <footer className={actionsClass}>
         <Button type="button" variant="tonal" icon={<Icon icon={ChevronLeft} />}
           onPress={() => changeStep(step - 1)}>Back</Button>
-        {step < 4 && <Button type="submit" icon={<Icon icon={ChevronRight} />} iconPosition="right">Next</Button>}
+        {step < 4 && <Button type="submit" icon={<Icon icon={ChevronRight} />} iconPosition="right" isPending={step === 3 ? saving : undefined}>Next</Button>}
       </footer>
     </form>
   );

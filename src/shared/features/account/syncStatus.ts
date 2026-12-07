@@ -1,4 +1,4 @@
-// Sync status for the indicator: combines the account connection, the Sync now state and the count of task changes waiting to upload.
+// Sync status for the indicator: combines the account connection, the Sync now state and the count of records waiting to upload.
 import type { AccountConnection, AccountState } from '../../sync/google/accountConnection';
 import type { SyncNow, SyncState } from '../../sync/drive/syncNow';
 
@@ -18,10 +18,10 @@ interface SyncStatusOptions {
   account: Pick<AccountConnection, 'getState' | 'subscribe'>;
   sync: Pick<SyncNow, 'getState' | 'subscribe'>;
   pendingUploads: () => Promise<number>;
-  subscribeTasks: (listener: () => void) => () => void;
+  subscribeChanges: (listener: () => void) => () => void;
 }
 
-export function createSyncStatus({ account, sync, pendingUploads, subscribeTasks }: SyncStatusOptions): SyncStatusStore {
+export function createSyncStatus({ account, sync, pendingUploads, subscribeChanges }: SyncStatusOptions): SyncStatusStore {
   const listeners = new Set<() => void>();
   // Unknown until the first count, and after a count fails; both read as not yet synced.
   let pending: number | null = null;
@@ -52,7 +52,7 @@ export function createSyncStatus({ account, sync, pendingUploads, subscribeTasks
     wasRunning = running;
     update();
   });
-  subscribeTasks(() => void recount());
+  subscribeChanges(() => void recount());
   void recount();
 
   return {

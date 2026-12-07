@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
-import { createTaskDocumentStore } from '../../src/shared/sync/taskDocumentStore';
-import { createTaskDocument, saveTaskDocument } from '../../src/shared/sync/taskDocument';
-import { createManualTaskSync } from '../../src/shared/sync/drive/manualTaskSync';
-import { encodeTaskSnapshot } from '../../src/shared/sync/drive/taskSnapshot';
+import { createRecordDocumentStore } from '../../src/shared/sync/recordDocumentStore';
+import { createTaskDocumentStore } from '../helpers/taskDocuments';
+import { createTaskDocument, saveTaskDocument } from '../helpers/taskDocuments';
+import { createManualRecordSync } from '../../src/shared/sync/drive/manualRecordSync';
+import { encodeRecordSnapshot } from '../../src/shared/sync/drive/recordSnapshot';
 import { harnessSnapshotLimits } from '../helpers/driveLimits';
 import { createDriveTransport, DriveTransportError, transportMarker, type DriveScope, type DriveTransport } from '../../src/shared/sync/drive/driveTransport';
 import { openTestDatabase } from '../helpers/sqliteDriver';
@@ -23,11 +24,29 @@ async function replica(name: string, file = ':memory:') {
   await migrateDatabase(database);
   await database.execute('UPDATE app_data SET id=?,generation=1', [scope.appDataId]);
   const tasks = await createTaskDocumentStore(database, scope);
+  const records = await createRecordDocumentStore(database, scope);
   const repository = createTaskRepository(name, { openDatabase: async () => database });
   let notifications = 0;
-  return { database, tasks, repository, get notifications() { return notifications; },
-    runner(transport: DriveTransport, source = scope) { return createManualTaskSync({ database, tasks, transport, scope: source, limits: harnessSnapshotLimits, onRemoteCommit: () => { notifications++; } }); } };
+  return { database, tasks, records, repository, get notifications() { return notifications; },
+    runner(transport: DriveTransport, source = scope) { return createManualRecordSync({ database, records, transport, scope: source, limits: harnessSnapshotLimits, onRemoteCommit: () => { notifications++; } }); } };
 }
+
+test('academic records sync between replicas in the same run as tasks', async () => {
+  const a = await replica('academic-a'), b = await replica('academic-b'), cloud = new FakeDrive();
+  try {
+    const handbook = {
+      schemaVersion: 1 as const, id: 'handbook', appDataId: scope.appDataId, name: 'AY2026/27 · Semester 1', educationLevel: 'university' as const,
+      studyYear: 2, academicPeriod: 'semester-1' as const, academicYear: '2026/27', institution: null, programmeOrLevel: null,
+      startDate: '2026-08-03', endDate: '2027-01-10',
+    };
+    await a.records.save({ requestId: 'create-handbook', type: 'handbook', id: 'handbook', command: { kind: 'create', record: handbook } });
+    await a.repository.save(draft('task-a'));
+    await (await a.runner(cloud)).sync(); await (await b.runner(cloud)).sync();
+    assert.deepEqual((await b.records.read('handbook', 'handbook'))!.view.record, handbook);
+    assert.equal(await b.repository.count(), 1);
+    assert.deepEqual((await a.records.pending()).length + (await b.records.pending()).length, 0);
+  } finally { await a.repository.close(); await a.database.close(); await b.repository.close(); await b.database.close(); }
+});
 
 test('two replicas converge without upload echoes across duplicate, paginated delivery', async () => {
   const a = await replica('a'), b = await replica('b'), cloud = new FakeDrive();
@@ -45,20 +64,24 @@ test('two replicas converge without upload echoes across duplicate, paginated de
   } finally { await a.repository.close(); await a.database.close(); await b.repository.close(); await b.database.close(); }
 });
 
-test('lost upload reply survives reopen and reuses the exact file ID and bytes', async () => {
+test('a lost upload reply keeps the version pending across reopen, and the duplicate file it leaves merges as a no-op', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'moddue-drive-')), file = join(dir, 'a.sqlite');
-  let a = await replica('restart-a', file); const cloud = new FakeDrive();
+  let a = await replica('restart-a', file); const b = await replica('restart-b'), cloud = new FakeDrive();
   try {
     await a.repository.save(draft('durable')); cloud.loseReply = true;
     await assert.rejects((await a.runner(cloud)).sync());
-    const rows = await a.database.query('SELECT file_id,body FROM drive_task_publications');
-    assert.equal(rows.length, 1); assert.equal((await a.tasks.pending()).length, 1);
+    assert.equal((await a.tasks.pending()).length, 1);
     await a.repository.close(); a = await replica('restart-a', file); cloud.offline = false;
     await (await a.runner(cloud)).sync();
-    assert.deepEqual(cloud.creates, ['file-1', 'file-1']);
-    assert.equal(cloud.objects.get('file-1')!.body, rows[0].body);
+    assert.deepEqual(cloud.creates, ['file-1', 'file-2']);
     assert.equal((await a.tasks.pending()).length, 0);
-  } finally { await a.repository.close(); await a.database.close(); await rm(dir, { recursive: true, force: true }); }
+    await (await b.runner(cloud)).sync();
+    assert.equal(await b.repository.count(), 1); assert.equal((await b.tasks.pending()).length, 0);
+    assert.deepEqual((await b.tasks.read('durable'))!.view, (await a.tasks.read('durable'))!.view);
+  } finally {
+    await a.repository.close(); await a.database.close(); await b.repository.close(); await b.database.close();
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('acknowledging an upload cannot consume an edit made while it was in flight', async () => {
@@ -77,23 +100,39 @@ test('acknowledging an upload cannot consume an edit made while it was in flight
   } finally { await a.repository.close(); await a.database.close(); }
 });
 
-test('failed native application leaves a durable inbox and replayable cursor, not a skipped task', async () => {
+test('a failed local write keeps the sync position, so the next run applies the file instead of skipping it', async () => {
   const a = await replica('source'), b = await replica('receiver'), cloud = new FakeDrive();
   try {
     await a.repository.save(draft('incoming')); await (await a.runner(cloud)).sync();
-    await b.database.execute("CREATE TRIGGER reject_receive BEFORE INSERT ON sync_task_views BEGIN SELECT RAISE(ABORT, 'storage full'); END");
+    await b.database.execute("CREATE TRIGGER reject_receive BEFORE INSERT ON sync_record_views BEGIN SELECT RAISE(ABORT, 'storage full'); END");
     await assert.rejects((await b.runner(cloud)).sync());
     assert.equal(await b.repository.count(), 0);
-    const [inbox] = await b.database.query('SELECT classification,body FROM drive_task_inbox');
-    assert.equal(inbox.classification, 'downloaded'); assert.ok(inbox.body);
+    const [binding] = await b.database.query('SELECT progress_json FROM drive_bindings');
+    assert.equal(JSON.parse(String(binding.progress_json)).phase, 'listing');
+    assert.deepEqual(await b.database.query('SELECT * FROM drive_skipped'), []);
     await b.database.execute('DROP TRIGGER reject_receive');
-    cloud.beforeDownload = async () => { throw new Error('must use durable inbox'); };
     await (await b.runner(cloud)).sync();
     assert.equal(await b.repository.count(), 1); assert.equal((await b.tasks.pending()).length, 0);
   } finally { await a.repository.close(); await a.database.close(); await b.repository.close(); await b.database.close(); }
 });
 
-test('invalid, unsupported, oversized and unrelated roots are quarantined without changing trusted work', async () => {
+test('a page interrupted partway is read again, and files already applied merge without changes or duplicates', async () => {
+  const a = await replica('page-source'), b = await replica('page-receiver'), cloud = new FakeDrive();
+  try {
+    await a.repository.save(draft('first')); await a.repository.save(draft('second')); await (await a.runner(cloud)).sync();
+    await b.database.execute("CREATE TRIGGER reject_second BEFORE INSERT ON sync_record_views WHEN NEW.entity_id='second' BEGIN SELECT RAISE(ABORT, 'storage full'); END");
+    await assert.rejects((await b.runner(cloud)).sync());
+    assert.equal(await b.repository.count(), 1);
+    const first = (await b.tasks.read('first'))!.view;
+    await b.database.execute('DROP TRIGGER reject_second');
+    await (await b.runner(cloud)).sync();
+    assert.equal(await b.repository.count(), 2);
+    assert.deepEqual((await b.tasks.read('first'))!.view, first);
+    assert.equal((await b.tasks.pending()).length, 0);
+  } finally { await a.repository.close(); await a.database.close(); await b.repository.close(); await b.database.close(); }
+});
+
+test('invalid, unsupported, oversized and unrelated roots are set aside without changing trusted work', async () => {
   const a = await replica('quarantine'), cloud = new FakeDrive();
   try {
     await a.repository.save(draft('task-a'));
@@ -101,12 +140,12 @@ test('invalid, unsupported, oversized and unrelated roots are quarantined withou
     const before = (await a.tasks.read('task-a'))!.view;
     for (const [id, body] of [
       ['bad-json', '{'], ['future', JSON.stringify({ version: 2 })], ['oversize', 'x'.repeat(harnessSnapshotLimits.envelopeBytes + 1)],
-      ['unrelated', await encodeTaskSnapshot('unrelated', scope, task.id, saveTaskDocument(createTaskDocument(task)), harnessSnapshotLimits)],
+      ['unrelated', await encodeRecordSnapshot('unrelated', scope, { type: 'task', id: task.id }, saveTaskDocument(createTaskDocument(task)), harnessSnapshotLimits)],
     ]) { cloud.objects.set(id, { body, scope }); cloud.events.push({ id, removed: false }); }
     const report = await ar.sync();
     assert.equal(report.attention, 4); assert.deepEqual((await a.tasks.read('task-a'))!.view, before);
-    const states = await a.database.query("SELECT classification FROM drive_task_inbox WHERE classification NOT IN ('accepted','ignored') ORDER BY classification");
-    assert.deepEqual(states.map(row => row.classification), ['incompatible', 'invalid', 'oversize', 'unsupported']);
+    const states = await a.database.query('SELECT reason FROM drive_skipped ORDER BY reason');
+    assert.deepEqual(states.map(row => row.reason), ['incompatible', 'invalid', 'oversize', 'unsupported']);
   } finally { await a.repository.close(); await a.database.close(); }
 });
 
@@ -124,17 +163,16 @@ test('account changes and stale in-flight sessions cannot advance or acknowledge
   } finally { await a.repository.close(); await a.database.close(); }
 });
 
-test('a failed publication acknowledgement rolls back its success marker and retries the same immutable object', async () => {
+test('a failed upload acknowledgement keeps the version pending, and the next run uploads it again', async () => {
   const a = await replica('ack-rollback'), cloud = new FakeDrive();
   try {
     await a.repository.save(draft('ack-task'));
-    await a.database.execute("CREATE TRIGGER fail_ack BEFORE DELETE ON sync_task_uploads BEGIN SELECT RAISE(ABORT, 'storage full'); END");
+    await a.database.execute("CREATE TRIGGER fail_ack BEFORE DELETE ON sync_record_uploads BEGIN SELECT RAISE(ABORT, 'storage full'); END");
     await assert.rejects((await a.runner(cloud)).sync());
-    assert.equal((await a.database.query('SELECT published FROM drive_task_publications'))[0].published, 0);
     assert.equal((await a.tasks.pending()).length, 1);
     await a.database.execute('DROP TRIGGER fail_ack');
     await (await a.runner(cloud)).sync();
-    assert.deepEqual(cloud.creates, ['file-1', 'file-1']);
+    assert.deepEqual(cloud.creates, ['file-1', 'file-2']);
     assert.equal((await a.tasks.pending()).length, 0);
   } finally { await a.repository.close(); await a.database.close(); }
 });
@@ -148,22 +186,22 @@ test('bootstrap replays publications racing its listing, and rejected cursors ne
       const page = await originalList(source, token);
       if (first) {
         first = false;
-        const body = await encodeTaskSnapshot('racing-file', scope, task.id, saveTaskDocument(createTaskDocument(task)), harnessSnapshotLimits);
+        const body = await encodeRecordSnapshot('racing-file', scope, { type: 'task', id: task.id }, saveTaskDocument(createTaskDocument(task)), harnessSnapshotLimits);
         cloud.objects.set('racing-file', { body, scope }); cloud.events.push({ id: 'racing-file', removed: false });
       }
       return page;
     };
     const runner = await a.runner(cloud);
     await runner.sync(); assert.equal(await a.repository.count(), 1);
-    const before = await a.database.query('SELECT progress_json FROM drive_task_bindings');
+    const before = await a.database.query('SELECT progress_json FROM drive_bindings');
     cloud.changes = async () => { throw new DriveTransportError(410); };
     await assert.rejects(runner.sync(), /recovery/i);
     assert.equal(await a.repository.count(), 1);
-    assert.deepEqual(await a.database.query('SELECT progress_json FROM drive_task_bindings'), before);
+    assert.deepEqual(await a.database.query('SELECT progress_json FROM drive_bindings'), before);
   } finally { await a.repository.close(); await a.database.close(); }
 });
 
-test('a colliding file ID with different bytes is never acknowledged', async () => {
+test('an upload Drive stored with different bytes is never acknowledged', async () => {
   const a = await replica('file-collision'), cloud = new FakeDrive();
   try {
     await a.repository.save(draft('original'));
@@ -171,11 +209,39 @@ test('a colliding file ID with different bytes is never acknowledged', async () 
       cloud.afterCreate = undefined;
       const file = cloud.objects.get('file-1')!;
       file.body = file.body.replace('original', 'tampered');
-      throw new DriveTransportError(409);
     };
-    await assert.rejects((await a.runner(cloud)).sync(), /differ|mismatch/i);
+    await assert.rejects((await a.runner(cloud)).sync(), /differ/);
     assert.equal((await a.tasks.pending()).length, 1);
     assert.equal((await a.tasks.read('original'))!.view.record.title, 'original');
+  } finally { await a.repository.close(); await a.database.close(); }
+});
+
+test("an upload is checked by Drive's checksum, and by its downloaded bytes only when Drive reports no checksum", async () => {
+  for (const checksums of [true, false]) {
+    const a = await replica(`checksum-${checksums}`), cloud = new FakeDrive();
+    cloud.checksums = checksums;
+    try {
+      await a.repository.save(draft('checked'));
+      cloud.afterCreate = async () => { cloud.afterCreate = undefined; cloud.beforeDownload = async () => { cloud.beforeDownload = undefined; throw new Error('downloaded'); }; };
+      // The first download fails: with a checksum it happens in discovery, after the upload was acknowledged.
+      await assert.rejects((await a.runner(cloud)).sync(), /downloaded/);
+      assert.equal((await a.tasks.pending()).length, checksums ? 0 : 1);
+    } finally { await a.repository.close(); await a.database.close(); }
+  }
+});
+
+test('an upload stored with the same size but different bytes is caught without a checksum too', async () => {
+  const a = await replica('collision-no-checksum'), cloud = new FakeDrive();
+  cloud.checksums = false;
+  try {
+    await a.repository.save(draft('original'));
+    cloud.afterCreate = async () => {
+      cloud.afterCreate = undefined;
+      const file = cloud.objects.get('file-1')!;
+      file.body = file.body.replace('original', 'tampered');
+    };
+    await assert.rejects((await a.runner(cloud)).sync(), /differ/);
+    assert.equal((await a.tasks.pending()).length, 1);
   } finally { await a.repository.close(); await a.database.close(); }
 });
 
@@ -202,7 +268,7 @@ test('remote merges preserve a concurrent local pending edit, and removed files 
   } finally { await a.repository.close(); await a.database.close(); await b.repository.close(); await b.database.close(); }
 });
 
-test('invalid UTF-8 is durably quarantined and does not pin discovery ahead of a valid task', async () => {
+test('invalid UTF-8 is set aside and does not pin discovery ahead of a valid task', async () => {
   const a = await replica('utf8'), cloud = new FakeDrive();
   try {
     const malformed = await createDriveTransport({ accessToken: 'token', expiresAt: Date.now() + 60_000 }, scope.accountSub, {
@@ -211,9 +277,9 @@ test('invalid UTF-8 is durably quarantined and does not pin discovery ahead of a
     const download = cloud.download.bind(cloud);
     cloud.download = id => id === 'bad-utf8' ? malformed.download(id, 100) : download(id);
     cloud.objects.set('bad-utf8', { body: 'x', scope });
-    cloud.objects.set('valid', { body: await encodeTaskSnapshot('valid', scope, task.id, saveTaskDocument(createTaskDocument(task)), harnessSnapshotLimits), scope });
+    cloud.objects.set('valid', { body: await encodeRecordSnapshot('valid', scope, { type: 'task', id: task.id }, saveTaskDocument(createTaskDocument(task)), harnessSnapshotLimits), scope });
     const report = await (await a.runner(cloud)).sync();
     assert.equal(report.attention, 1); assert.equal(await a.repository.count(), 1);
-    assert.deepEqual(await a.database.query("SELECT file_id,classification FROM drive_task_inbox WHERE classification='invalid'"), [{ file_id: 'bad-utf8', classification: 'invalid' }]);
+    assert.deepEqual(await a.database.query('SELECT file_id,reason FROM drive_skipped'), [{ file_id: 'bad-utf8', reason: 'invalid' }]);
   } finally { await a.repository.close(); await a.database.close(); }
 });

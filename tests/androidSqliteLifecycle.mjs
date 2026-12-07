@@ -110,13 +110,13 @@ async function readSqlStores(cdp) {
     };
     const read = async () => {
       // Startup migrations may still be creating these tables after a fresh install.
-      const tables = await run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sync_task_views'");
+      const tables = await run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sync_record_views'");
       if (tables.length === 0) throw new Error('Native task schema is not initialized.');
       return {
-        tasks: await run('SELECT * FROM sync_task_views ORDER BY task_id'),
-        documents: await run('SELECT * FROM sync_task_documents ORDER BY task_id'),
-        uploads: await run('SELECT * FROM sync_task_uploads ORDER BY task_id'),
-        receipts: await run('SELECT * FROM sync_task_receipts ORDER BY request_id'),
+        tasks: await run("SELECT *, entity_id AS task_id, json_extract(record_json, '$.title') AS title FROM sync_record_views WHERE entity_type = 'task' ORDER BY entity_id"),
+        documents: await run("SELECT *, entity_id AS task_id FROM sync_record_documents WHERE entity_type = 'task' ORDER BY entity_id"),
+        uploads: await run("SELECT *, entity_id AS task_id FROM sync_record_uploads WHERE entity_type = 'task' ORDER BY entity_id"),
+        receipts: await run("SELECT *, entity_id AS task_id FROM sync_record_receipts WHERE entity_type = 'task' ORDER BY request_id"),
       };
     };
     try {

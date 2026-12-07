@@ -15,8 +15,10 @@ test('migrations create the current tables and record the schema version', async
     { name: 'app_data' },
     { name: 'cloud_datasets' },
     { name: 'connected_google_account' },
-    ...['drive_task_bindings', 'drive_task_inbox', 'drive_task_publications'].map(name => ({ name })),
-    ...['sync_task_documents', 'sync_task_receipts', 'sync_task_uploads', 'sync_task_views', 'task_save_confirmations'].map(name => ({ name })),
+    { name: 'current_handbook' },
+    ...['drive_bindings', 'drive_skipped'].map(name => ({ name })),
+    ...['sync_record_documents', 'sync_record_receipts', 'sync_record_uploads', 'sync_record_views'].map(name => ({ name })),
+    { name: 'task_save_confirmations' },
   ]);
 
   const dataset = await db.query('SELECT id FROM app_data');
@@ -51,8 +53,10 @@ test('concurrent startup migrations recheck schema version under the write lock'
     { name: 'app_data' },
     { name: 'cloud_datasets' },
     { name: 'connected_google_account' },
-    ...['drive_task_bindings', 'drive_task_inbox', 'drive_task_publications'].map(name => ({ name })),
-    ...['sync_task_documents', 'sync_task_receipts', 'sync_task_uploads', 'sync_task_views', 'task_save_confirmations'].map(name => ({ name })),
+    { name: 'current_handbook' },
+    ...['drive_bindings', 'drive_skipped'].map(name => ({ name })),
+    ...['sync_record_documents', 'sync_record_receipts', 'sync_record_uploads', 'sync_record_views'].map(name => ({ name })),
+    { name: 'task_save_confirmations' },
   ]);
   assert.equal((await db.query('SELECT id FROM app_data')).length, 1, 'only one dataset ID is created');
   await db.close();
@@ -90,17 +94,5 @@ test('migration list rejects gaps, duplicates, or invalid version ordering', asy
     /ordered|contiguous|version/i,
   );
   assert.deepEqual(await db.query('PRAGMA user_version'), [{ user_version: 0 }]);
-  await db.close();
-});
-
-test('the status column rejects values outside pending, ongoing and done', async () => {
-  const db = createDatabase(createTestDriver());
-  await migrateDatabase(db);
-  const insert = (status: string) => db.execute(
-    "INSERT INTO sync_task_views VALUES ('dataset', 1, ?, 'X', NULL, 'assignment', ?, NULL, 0, '{}', '[]')",
-    [status, status],
-  );
-  await insert('ongoing');
-  await assert.rejects(insert('completed'), /CHECK/);
   await db.close();
 });

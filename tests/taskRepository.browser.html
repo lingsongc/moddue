@@ -64,11 +64,11 @@ addCase('SQLite save and exact payload survive worker close and reopen', async (
   const reopened = createTaskRepository(name);
   try { assert(await reopened.count() === 1, 'reopened worker should read task'); }
   finally { await reopened.close(); }
-  const rows = await databaseRows(name, 'SELECT task_id, title FROM sync_task_views');
-  const operations = await databaseRows(name, 'SELECT task_id, body FROM sync_task_uploads');
+  const rows = await databaseRows(name, "SELECT entity_id AS task_id, json_extract(record_json, '$.title') AS title FROM sync_record_views");
+  const operations = await databaseRows(name, 'SELECT entity_id AS task_id, body FROM sync_record_uploads');
   assert(rows.length === 1 && rows[0].title === 'Keep this title', 'persist trimmed task data');
   assert(operations.length === 1 && operations[0].task_id === rows[0].task_id, 'persist matching upload candidate');
-  const receipts = await databaseRows(name, 'SELECT request_id, result FROM sync_task_receipts');
+  const receipts = await databaseRows(name, 'SELECT request_id, result FROM sync_record_receipts');
   assert(receipts.length === 1 && JSON.parse(receipts[0].result).record.title === 'Keep this title', 'persist original retry receipt');
   const retry = createTaskRepository(name);
   try {
@@ -76,7 +76,7 @@ addCase('SQLite save and exact payload survive worker close and reopen', async (
     assert((await retry.unconfirmedSaves()).length === 1, 'recover unconfirmed committed save');
     await retry.confirmSave('create:persisted');
     assert((await retry.unconfirmedSaves()).length === 0, 'confirm save without consuming upload candidate');
-    assert((await databaseRows(name, 'SELECT * FROM sync_task_uploads')).length === 1, 'upload stays pending');
+    assert((await databaseRows(name, 'SELECT * FROM sync_record_uploads')).length === 1, 'upload stays pending');
   } finally { await retry.close(); }
 });
 
@@ -85,14 +85,14 @@ addCase('SQLite rollback leaves no task and a retry commits both rows', async ()
   const database = await openDatabase(name);
   const repository = createTaskRepository(name, { openDatabase: async () => database });
   try {
-    await database.execute("CREATE TRIGGER reject_pending BEFORE INSERT ON sync_task_uploads BEGIN SELECT RAISE(ABORT, 'injected full storage'); END");
+    await database.execute("CREATE TRIGGER reject_pending BEFORE INSERT ON sync_record_uploads BEGIN SELECT RAISE(ABORT, 'injected full storage'); END");
     let rejected = false;
     try { await repository.save(task('retry')); } catch { rejected = true; }
     assert(rejected, 'outbox failure should reject');
-    assert((await database.query('SELECT task_id FROM sync_task_views')).length === 0, 'failed outbox insert must roll task back');
+    assert((await database.query('SELECT entity_id FROM sync_record_views')).length === 0, 'failed outbox insert must roll task back');
     await database.execute('DROP TRIGGER reject_pending');
     assert((await repository.save(task('retry'))).id === 'retry', 'retry after rollback should succeed');
-    assert((await database.query('SELECT task_id FROM sync_task_uploads')).length === 1, 'retry has one outbox row');
+    assert((await database.query('SELECT entity_id FROM sync_record_uploads')).length === 1, 'retry has one outbox row');
   } finally { await repository.close(); }
 });
 
@@ -103,7 +103,7 @@ addCase('concurrent browser saves keep both SQLite records', async () => {
     await Promise.all([repository.save(task('first')), repository.save(task('second'))]);
     assert(await repository.count() === 2, 'both task writes should survive');
   } finally { await repository.close(); }
-  assert((await databaseRows(name, 'SELECT task_id FROM sync_task_uploads')).length === 2, 'both queued writes should survive');
+  assert((await databaseRows(name, 'SELECT entity_id FROM sync_record_uploads')).length === 2, 'both queued writes should survive');
 });
 
 addCase('worker migration failure rolls back schema and version', async () => {
@@ -135,8 +135,8 @@ addCase('full SQLite rejects a large task without a partial task/outbox', async 
     const reopened = await openDatabase(name);
     const retryRepository = createTaskRepository(name, { openDatabase: async () => reopened });
     try {
-      assert((await reopened.query('SELECT task_id FROM sync_task_views')).length === 0, 'failed large task must roll back');
-      assert((await reopened.query('SELECT task_id FROM sync_task_uploads')).length === 0, 'failed large outbox must roll back');
+      assert((await reopened.query('SELECT entity_id FROM sync_record_views')).length === 0, 'failed large task must roll back');
+      assert((await reopened.query('SELECT entity_id FROM sync_record_uploads')).length === 0, 'failed large outbox must roll back');
       await reopened.execute('PRAGMA max_page_count = 1073741823');
       assert((await retryRepository.save(task('after-full-reopen', 'Retry after reopening'))).id === 'after-full-reopen', 'fresh connection should accept a later task');
     } finally { await retryRepository.close(); }
@@ -200,7 +200,7 @@ if (params.has('app-check')) {
     const db = await openDatabase('moddue');
     try { await db.execute(sql); } finally { await db.close(); }
   };
-  action('Reject app saves', () => alter("CREATE TRIGGER IF NOT EXISTS reject_app_save BEFORE INSERT ON sync_task_uploads BEGIN SELECT RAISE(ABORT, 'injected storage failure'); END"));
+  action('Reject app saves', () => alter("CREATE TRIGGER IF NOT EXISTS reject_app_save BEFORE INSERT ON sync_record_uploads BEGIN SELECT RAISE(ABORT, 'injected storage failure'); END"));
   action('Allow app saves', () => alter('DROP TRIGGER IF EXISTS reject_app_save'));
 }
 const tabToken = params.get('two-tab');

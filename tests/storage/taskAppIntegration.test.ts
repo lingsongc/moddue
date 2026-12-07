@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { createTaskRepository, type NewTask } from '../../src/shared/features/tasks/data-access/taskRepository';
-import { createTaskDocumentStore } from '../../src/shared/sync/taskDocumentStore';
-import { loadTaskDocument, projectTaskDocument } from '../../src/shared/sync/taskDocument';
+import { createTaskDocumentStore } from '../helpers/taskDocuments';
+import { loadTaskDocument, projectTaskDocument } from '../helpers/taskDocuments';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 
 const input: NewTask = {

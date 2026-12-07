@@ -9,7 +9,7 @@ How Moddue is built: its layers, what each owns, and how data moves between them
 | Record formats and data model rules | [Schemas](schemas/README.md) |
 | How records relate | [Class diagrams](diagrams/README.md) |
 | How synced data is identified, stored and sent | [Sync contracts](schemas/sync-contracts.md) |
-| How the manual Drive task sync works | [Manual transport contract](schemas/drive-task-transport.md) |
+| How the Drive record sync works | [Record transport contract](schemas/drive-transport.md) |
 | What happens on conflicts, deletion, restore and account changes | [CONFLICT.md](CONFLICT.md) |
 
 ## Layered overview

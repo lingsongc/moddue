@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import type { Database } from '../../src/shared/data/sqlite/sqlTypes';
+import { createAcademicRepository } from '../../src/shared/features/academic/data-access/academicRepository';
 import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { resolveCloudDataset } from '../../src/shared/sync/drive/cloudDataset';
 import { DriveTransportError, type ClaimFile, type DatasetClaim, type DatasetClaimTransport } from '../../src/shared/sync/drive/driveTransport';
@@ -91,6 +92,18 @@ test('a device with tasks is blocked by existing cloud data', async () => {
   assert.deepEqual(await rows(database), []);
 });
 
+test('a device with only a Handbook is blocked by existing cloud data', async () => {
+  const { database, localId } = await device();
+  await createAcademicRepository('claims-academic', { openDatabase: async () => database }).saveHandbook({
+    id: 'handbook', name: 'AY2026/27 · Semester 1', educationLevel: 'university', studyYear: 2, academicPeriod: 'semester-1',
+    academicYear: '2026/27', institution: null, programmeOrLevel: null, startDate: '2026-08-03', endDate: '2027-01-10',
+  }, 'timetable');
+  const cloud = fakeClaims();
+  cloud.claims.push({ id: 'theirs', appDataId: 'other-id', generation: 1, createdTime: at(1) });
+  assert.partialDeepStrictEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'local-data' });
+  assert.equal(await appDataId(database), localId);
+});
+
 test('a task saved just before joining blocks the join', async () => {
   const { database, repository, localId } = await device();
   const cloud = fakeClaims();
@@ -148,7 +161,7 @@ test('a failed claim listing never counts as an empty cloud', async () => {
 
 test('a workspace bound to another account is never claimed in a new account', async () => {
   const { database, localId } = await device();
-  await database.execute('INSERT INTO drive_task_bindings VALUES (?, 1, ?, NULL, NULL)', [localId, 'account-b']);
+  await database.execute('INSERT INTO drive_bindings VALUES (?, 1, ?, NULL, NULL)', [localId, 'account-b']);
   const cloud = fakeClaims();
   assert.partialDeepStrictEqual(await resolveCloudDataset(database, cloud), { status: 'blocked', reason: 'other-account' });
   assert.equal(cloud.createCalls, 0);
@@ -205,8 +218,8 @@ test('local-data and lost-race results name the winning claim', async () => {
 
 test('tasks left in an old local scope do not block joining', async () => {
   const { database } = await device();
-  await database.execute("INSERT INTO sync_task_documents VALUES ('old-scope', 1, 'old-task', 'body')");
-  await database.execute("INSERT INTO sync_task_views VALUES ('old-scope', 1, 'old-task', 'Old', NULL, 'assignment', 'pending', NULL, 0, '{}', '[]')");
+  await database.execute("INSERT INTO sync_record_documents VALUES ('old-scope', 1, 'task', 'old-task', 'body')");
+  await database.execute("INSERT INTO sync_record_views VALUES ('old-scope', 1, 'task', 'old-task', NULL, '{}', 0, '{}', '[]')");
   const cloud = fakeClaims();
   cloud.claims.push({ id: 'theirs', appDataId: 'other-id', generation: 1, createdTime: at(1) });
   assert.equal((await resolveCloudDataset(database, cloud)).status, 'ready');

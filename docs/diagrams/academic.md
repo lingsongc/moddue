@@ -7,6 +7,9 @@ classDiagram
     class Handbook {
         id
         name
+        educationLevel
+        studyYear
+        academicPeriod
         academicYear
         institution
         programmeOrLevel

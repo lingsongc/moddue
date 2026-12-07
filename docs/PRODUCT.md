@@ -104,7 +104,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Never silently drop a class (including weekend classes) or invent missing details.
 - Breaks apply to every class. There are no per-class cancellations or overrides for single dates.
 - An imported timetable can be merged into the existing one or replace it. Confirming an import twice never duplicates classes.
-- The full timetable is reached through More apps in the app view and the sidebar in the web view.
+- The full timetable is reached through More apps in the app view and the sidebar in the web view. It shows the open Handbook's saved classes and updates as they change. With no Handbook it offers Create Handbook; with no saved classes it offers Enter timetable, which opens [manual entry](#navigation). Edit timetable in the page header also opens manual entry. Pressing a class shows its details (module, day and times, type, location, group, and the timezone when it differs from the device's) with Edit, which opens manual entry with that class's module expanded, and Delete, which asks first and moves the class to the [bin](CONFLICT.md#6-basic-recovery-bin).
 
 ## Notes
 
@@ -130,7 +130,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **Account (web view):** the Google account connection and Sync now, at `/account`. In the app view these sections are in More.
 - **More apps (app view):** lists every internal feature, whether or not it has a fixed navigation slot, followed by the account and sync sections, at `/more`.
 - **New Handbook entry:** Create Handbook opens the full-screen [Handbook creation flow](#creating-a-handbook) at `/handbook-setup`, from the web view's sidebar or a button in the app view's More.
-- **Manual timetable entry:** Manual timetable opens the combined module and weekly class editor at `/manual-timetable`, from the web view's sidebar or a button in the app view's More. It is independent of the Handbook timetable upload step.
+- **Manual timetable entry:** Manual timetable opens the combined module and weekly class editor at `/manual-timetable`, from the web view's sidebar or a button in the app view's More. It edits the open Handbook's modules and classes, which are saved on the device when a module is finished (Done, or moving to another module); removing a saved module asks first and removes its classes too. Without a Handbook it offers Create Handbook instead. It is independent of the Handbook timetable upload step.
 - **Component preview:** a temporary Components destination at `/components` in the web view's sidebar. It is separate from Home and not part of the app view.
 - **Addresses:** the web view is at `app.moddue.com`, with Home at the root and pages at `/calendar`, `/notes` and `/account`. The app view uses the same path style inside the Android app, with `/more` and the Add task page at `/add-task`; in the web view Add task is a dialog and the address doesn't change. An address that isn't a page of the current view opens Home ([ADL-001](ADL.md#adl-001)).
 - The app opens on Home, or on first Handbook setup when the device has no Handbook.

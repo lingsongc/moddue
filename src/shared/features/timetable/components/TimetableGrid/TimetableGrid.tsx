@@ -1,15 +1,17 @@
 // Weekly timetable grid: one row per day, in alternating bands with today tinted, and hours across, scrolling sideways,
 // with module-coloured class blocks and a current-time line it scrolls to on opening. Clashing classes split the row and show their first line only.
 // The bottom line shows the location and then the class group, which is cut off first.
-// Blocks keep 4px inside the outline and 2px clear of the hour lines, which sit centred on the hour.
+// Blocks keep 4px inside the outline and 2px clear of the hour lines, which sit centred on the hour. With onSelectClass,
+// each block is a button that opens that class.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Button } from 'react-aria-components';
 import { formatMinutes, moduleLabel, weekdayLabel, weekdays, type ModuleDraft, type SessionDraft } from '../../timetableDraft';
 import { timetableLayout } from '../../timetableLayout';
 import styles from './TimetableGrid.module.css';
 
-type TimetableGridProps = { modules: ModuleDraft[]; sessions: SessionDraft[] };
+type TimetableGridProps = { modules: ModuleDraft[]; sessions: SessionDraft[]; onSelectClass?: (sessionId: string) => void };
 
-export function TimetableGrid({ modules, sessions }: TimetableGridProps) {
+export function TimetableGrid({ modules, sessions, onSelectClass }: TimetableGridProps) {
   const { startHour, endHour, days } = timetableLayout(modules, sessions);
   const nowMinutes = useMinuteOfDay();
   const today = weekdays[(new Date().getDay() + 6) % 7];
@@ -43,23 +45,28 @@ export function TimetableGrid({ modules, sessions }: TimetableGridProps) {
                     const shown = (className: string) => lanes > 1 ? styles.visuallyHidden : className;
                     const startInset = session.start === startHour * 60 ? 4 : 3;
                     const endInset = session.end === endHour * 60 ? 4 : 3;
+                    const content = <>
+                      <span className={styles.heading}>
+                        <strong>{moduleLabel(module)}</strong>{session.type && ` · ${session.type}`}
+                      </span>
+                      {module.code && module.title && <span className={shown(styles.line)}>{module.title}</span>}
+                      <span className={styles.visuallyHidden}>{formatMinutes(session.start)} to {formatMinutes(session.end)}</span>
+                      {(session.location || session.group) && <span className={shown(`${styles.line} ${styles.where}`)}>
+                        {session.location && <span className={styles.location}>{session.location}</span>}
+                        {session.group && <span className={styles.group}>
+                          {session.location && ' · '}<span className={styles.visuallyHidden}>Group </span>{session.group}
+                        </span>}
+                      </span>}
+                    </>;
                     return <li key={session.id} className={styles.block} style={{
                       insetInlineStart: `calc(${position(session.start!)} + ${startInset}px)`,
                       inlineSize: `calc(${(session.end! - session.start!) / 60} * var(--hour-width) - ${startInset + endInset}px)`,
                       '--lane': lane, '--lanes': lanes,
                       '--module-colour': module.colour ? `var(--module-${module.colour})` : undefined,
                     } as CSSProperties}>
-                      <p className={styles.heading}>
-                        <strong>{moduleLabel(module)}</strong>{session.type && ` · ${session.type}`}
-                      </p>
-                      {module.code && module.title && <p className={shown(styles.line)}>{module.title}</p>}
-                      <p className={styles.visuallyHidden}>{formatMinutes(session.start)} to {formatMinutes(session.end)}</p>
-                      {(session.location || session.group) && <p className={shown(`${styles.line} ${styles.where}`)}>
-                        {session.location && <span className={styles.location}>{session.location}</span>}
-                        {session.group && <span className={styles.group}>
-                          {session.location && ' · '}<span className={styles.visuallyHidden}>Group </span>{session.group}
-                        </span>}
-                      </p>}
+                      {onSelectClass
+                        ? <Button className={styles.content} onPress={() => onSelectClass(session.id)}>{content}</Button>
+                        : <div className={styles.content}>{content}</div>}
                     </li>;
                   })}
                 </ul>}

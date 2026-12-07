@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import { taskRepository } from '../../tasks/data-access/taskStore';
+import { appDatabase } from '../../../data/appDatabase';
+import { countPendingUploads } from '../../../sync/localRecords';
 import { accountConnection } from '../accountConnectionStore';
 import { runFinalSync, type FinalSyncResult } from '../finalSync';
 import { syncNow } from '../syncNowStore';
@@ -44,7 +45,7 @@ export function GoogleAccountSection() {
     setPending('final-sync');
     try {
       const result = await runFinalSync({
-        sync: syncNow, pendingUploads: () => taskRepository.pendingUploads(), canSync: () => accountConnection.grant() !== null,
+        sync: syncNow, pendingUploads: () => appDatabase.run(countPendingUploads), canSync: () => accountConnection.grant() !== null,
       });
       if (!result.ok) { setUnsynced(result); return; }
       await disconnect();
@@ -80,7 +81,7 @@ export function GoogleAccountSection() {
       </p>
       <div role="status" aria-live="polite">
         {error && <InlineNotice tone="error">{error}</InlineNotice>}
-        {syncedFirst && state.status === 'disconnected' && <InlineNotice tone="success">Disconnected. All tasks on this device were synced first.</InlineNotice>}
+        {syncedFirst && state.status === 'disconnected' && <InlineNotice tone="success">Disconnected. Everything on this device was synced first.</InlineNotice>}
       </div>
       {state.status !== 'loading' && <div className={styles.actions}>
         {state.status !== 'connected' && <Button onPress={() => void run('connect')}

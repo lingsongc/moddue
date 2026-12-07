@@ -1,6 +1,6 @@
 import type { Database } from '../../src/shared/data/sqlite/sqlTypes';
 import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
-import { createTaskDocumentStore } from '../../src/shared/sync/taskDocumentStore';
+import { createTaskDocumentStore } from './taskDocuments';
 
 /** Explicit fixture setup, never a production workspace selection or replacement operation. */
 export async function createHarnessReplica(replica: string, datasetId: string, open?: (name: string) => Promise<Database>) {
@@ -13,10 +13,10 @@ export async function createHarnessReplica(replica: string, datasetId: string, o
       const [current] = await tx.query('SELECT id,generation FROM app_data');
       if (current?.id === datasetId && current.generation === 1) return;
       const [{ n: records }] = await tx.query(`SELECT
-        (SELECT COUNT(*) FROM sync_task_documents)+(SELECT COUNT(*) FROM sync_task_views)+
-        (SELECT COUNT(*) FROM sync_task_uploads)+(SELECT COUNT(*) FROM sync_task_receipts)+
+        (SELECT COUNT(*) FROM sync_record_documents)+(SELECT COUNT(*) FROM sync_record_views)+
+        (SELECT COUNT(*) FROM sync_record_uploads)+(SELECT COUNT(*) FROM sync_record_receipts)+
         (SELECT COUNT(*) FROM task_save_confirmations) AS n`);
-      const bindings = await tx.query('SELECT account_sub FROM drive_task_bindings');
+      const bindings = await tx.query('SELECT account_sub FROM drive_bindings');
       if (records !== 0 || bindings.length) throw new Error('Cannot retarget a populated or account-bound fixture. Choose another replica label.');
       await tx.execute('UPDATE app_data SET id=?,generation=1', [datasetId]);
     });

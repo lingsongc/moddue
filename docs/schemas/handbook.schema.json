@@ -19,6 +19,33 @@
       "minLength": 1,
       "pattern": "\\S"
     },
+    "educationLevel": {
+      "enum": [
+        "secondary",
+        "jc",
+        "university"
+      ]
+    },
+    "studyYear": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "academicPeriod": {
+      "anyOf": [
+        {
+          "enum": [
+            "semester-1",
+            "semester-2",
+            "trimester-1",
+            "trimester-2",
+            "trimester-3"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "academicYear": {
       "anyOf": [
         {
@@ -81,6 +108,9 @@
     "id",
     "appDataId",
     "name",
+    "educationLevel",
+    "studyYear",
+    "academicPeriod",
     "academicYear",
     "institution",
     "programmeOrLevel",
@@ -93,6 +123,9 @@
       "id": "handbook-1",
       "appDataId": "app-data-1",
       "name": "Semester 1",
+      "educationLevel": "university",
+      "studyYear": 2,
+      "academicPeriod": "semester-1",
       "academicYear": "2026/27",
       "institution": "NUS",
       "programmeOrLevel": "Undergraduate",

@@ -1,6 +1,6 @@
 # Sync contracts
 
-How synced data is identified, stored and sent. Automerge merges structured records, SQLite stores them on the device, and Google Drive optionally carries them between devices. What should happen in a conflict, deletion, restore or account change is decided in [CONFLICT.md](../CONFLICT.md); this document covers the mechanics. Why these technologies were chosen is in [ADL-009](../ADL.md#adl-009). Terms such as causal history, tombstone and generation are explained at the top of CONFLICT.md. The current Drive sync for tasks is described in the [manual transport contract](drive-task-transport.md).
+How synced data is identified, stored and sent. Automerge merges structured records, SQLite stores them on the device, and Google Drive optionally carries them between devices. What should happen in a conflict, deletion, restore or account change is decided in [CONFLICT.md](../CONFLICT.md); this document covers the mechanics. Why these technologies were chosen is in [ADL-009](../ADL.md#adl-009). Terms such as causal history, tombstone and generation are explained at the top of CONFLICT.md. The Drive sync is described in the [record transport contract](drive-transport.md).
 
 ## 1. Identities
 
@@ -17,7 +17,7 @@ Let Automerge create a fresh actor for each writable copy of a document, includi
 
 ## 2. Documents and changes
 
-Each task is one Automerge document holding the task fields and a `trashed` flag ([CONFLICT.md section 4](../CONFLICT.md#4-task-lifecycle-protocol)). The task record stays at schema version 1 until the first release. Automerge's file format and the Drive file format have their own versions.
+Each record (a task, Handbook, module, timetable or slot) is one Automerge document holding its fields and a `trashed` flag ([CONFLICT.md section 4](../CONFLICT.md#4-task-lifecycle-protocol)). Records stay at schema version 1 until the first release. Automerge's file format and the Drive file format have their own versions.
 
 - Use Automerge's own `change`, `merge`, `save`, `load` and conflict functions directly.
 - Remember the exact version shown in a form. Apply the edit to that version and merge it into the current state, so values that arrived in the background aren't silently treated as seen.
@@ -44,12 +44,12 @@ Connection, replacement, backup copies, account separation and disconnect are de
 
 ## 6. Local tables (SQLite)
 
-Tasks are stored in `sync_task_documents`, `sync_task_views`, `sync_task_uploads` and `sync_task_receipts`. The app's migration and the task store share these table definitions. `app_data` holds the active dataset and generation (1 for a new local database). Before the first release, development databases are reset rather than upgraded. `task_save_confirmations` records that a "task saved" notice was shown; it has nothing to do with uploads. `connected_google_account` holds the one Google account remembered on this device (`sub` and email); access tokens are never stored. `cloud_datasets` records, per account, which cloud dataset this device syncs with and the claim file that decided it ([manual task transport](drive-task-transport.md#cloud-dataset)). Tables for sync progress and notes come later:
+Tasks, Handbooks, modules, timetables and slots share one set of tables for every record kind, keyed by `entity_type` and `entity_id`: `sync_record_documents`, `sync_record_views`, `sync_record_uploads` and `sync_record_receipts`. Each record is one Automerge document with a `trashed` flag, saved and checked the same way for every kind. Its query row keeps the record as JSON with its parent ID (`handbookId` or `timetableId`; tasks have none, since a task can change module); the parent never changes after creation. Several records can be saved in one transaction, such as a module and its classes. Every kind is sent to Drive the same way. The app's migration and the record store share these table definitions. `app_data` holds the active dataset and generation (1 for a new local database). Before the first release, development databases are reset rather than upgraded. `current_handbook` holds the Handbook this device has open in each dataset; it is a device preference and is never synced. `task_save_confirmations` records that a "task saved" notice was shown; it has nothing to do with uploads. `connected_google_account` holds the one Google account remembered on this device (`sub` and email); access tokens are never stored. `cloud_datasets` records, per account, which cloud dataset this device syncs with and the claim file that decided it ([record transport](drive-transport.md#cloud-dataset)). Tables for sync progress and notes come later:
 
 | Storage | Contents | Saved together with |
 |---|---|---|
 | Documents | The Automerge document, its ID and format version | Its query row and pending upload |
-| Query rows (`sync_task_views`) | Field values, deleted flag and conflict summary for screens | Rebuilt from the same saved document |
+| Query rows (`sync_record_views`) | The record as JSON, parent ID, deleted flag and conflict summary for screens | Rebuilt from the same saved document |
 | Pending uploads | The latest version waiting to upload, or the exact file prepared for Drive | The local change; a finished upload clears only the version it sent |
 | Save receipts | Request ID, what was asked for and the saved result | The user's change; reusing a request ID for something else is rejected |
 | Sync progress | Per-account, per-dataset, per-generation position in Drive's change list | The received page it refers to |
@@ -61,7 +61,7 @@ Pending uploads must never lose newer work: if upload A finishes after local sav
 
 ## 7. Drive publication (outline)
 
-The [manual task transport](drive-task-transport.md) is the current implementation for tasks. The points below apply as sync grows beyond tasks.
+The [record transport](drive-transport.md) implements this for every record kind. The points below also apply to what comes later, such as note updates.
 
 - Use the hidden app-data folder and the `drive.appdata` permission. Drive only carries Automerge data and separately stored note and file contents; it doesn't merge anything.
 - Prefer unchangeable, size-limited files so two devices never overwrite each other's only copy. Don't use one editable "latest" file per task.
@@ -72,6 +72,6 @@ The [manual task transport](drive-task-transport.md) is the current implementati
 
 ## 8. Open decisions and validation gaps
 
-- A new cloud dataset is set up with claim files, and the earliest claim wins ([manual task transport](drive-task-transport.md#cloud-dataset)). Still to design: supported versions and size limits for release, and switching over during replacement.
+- A new cloud dataset is set up with claim files, and the earliest claim wins ([record transport](drive-transport.md#cloud-dataset)). Still to design: supported versions and size limits for release, and switching over during replacement.
 - How note updates are sent over Drive (section 4).
 - Choices still open for the user are tracked in the [ADL open decisions](../ADL.md#open-decisions) and [CONFLICT.md](../CONFLICT.md#10-open-decisions).

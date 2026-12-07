@@ -1,30 +1,55 @@
-// Timetable page content: the weekly grid filled with sample classes until saved timetables exist.
-import type { ModuleDraft, SessionDraft } from '../timetableDraft';
+// Timetable page content: the open Handbook's saved classes in the weekly grid, refreshed whenever academic records
+// change, with prompts to create a Handbook or enter classes when there is nothing to show. Pressing a class opens its details.
+import { useEffect, useState } from 'react';
+import { Button } from '../../../components/Button/Button';
+import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
+import { academicRepository } from '../../academic/data-access/academicStore';
+import type { SavedTimetable } from '../../academic/data-access/academicRepository';
+import { timetableContent, type TimetableContent } from '../timetableRecords';
+import { ClassDetails } from './ClassDetails';
 import { TimetableGrid } from './TimetableGrid/TimetableGrid';
+import styles from './TimetableView.module.css';
 
-const sampleModules: ModuleDraft[] = [
-  { id: 'cs2040s', code: 'CS2040S', title: 'Data Structures and Algorithms', colour: 'sky' },
-  { id: 'ma1521', code: 'MA1521', title: 'Calculus for Computing', colour: 'rose' },
-  { id: 'cs2100', code: 'CS2100', title: 'Computer Organisation', colour: 'green' },
-  { id: 'es2660', code: 'ES2660', title: 'Communicating in the Information Age', colour: 'ochre' },
-];
-const sampleSessions: SessionDraft[] = [
-  sample('1', 'cs2040s', 'monday', '10:00', '12:00', 'Lecture', 'LT19'),
-  sample('2', 'ma1521', 'monday', '14:00', '16:00', 'Lecture', 'LT27'),
-  sample('3', 'cs2100', 'tuesday', '12:00', '14:00', 'Lecture', 'I3-AUD'),
-  sample('4', 'cs2040s', 'tuesday', '15:00', '16:00', 'Tutorial', 'COM1-0208', 'T03'),
-  sample('5', 'es2660', 'wednesday', '10:00', '12:00', 'Sectional', 'UTSRC-SR3', 'G07'),
-  sample('6', 'ma1521', 'wednesday', '11:00', '12:00', 'Tutorial', 'S17-0405', 'T12'),
-  sample('7', 'cs2100', 'thursday', '09:00', '10:00', 'Tutorial', 'COM1-0113'),
-  sample('8', 'cs2040s', 'thursday', '13:00', '15:00', 'Lab', 'COM1-B110', 'B05'),
-  sample('9', 'es2660', 'friday', '14:00', '16:00', 'Sectional', 'UTSRC-SR3', 'G07'),
-];
+type TimetableViewProps = {
+  detailsAs: 'dialog' | 'sheet';
+  onCreateHandbook: () => void;
+  onEnterTimetable: (moduleId?: string) => void;
+};
+type Loaded = { status: 'loading' } | { status: 'failed' } | (TimetableContent & { saved?: SavedTimetable });
 
-export function TimetableView() {
-  return <TimetableGrid modules={sampleModules} sessions={sampleSessions} />;
-}
+export function TimetableView({ detailsAs, onCreateHandbook, onEnterTimetable }: TimetableViewProps) {
+  const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-function sample(id: string, moduleId: string, day: string, start: string, end: string, type: string, location: string, group = ''): SessionDraft {
-  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-  return { id, moduleId, day, start: minutes(start), end: minutes(end), location, type, group };
+  useEffect(() => {
+    let active = true;
+    const load = () => academicRepository.loadTimetable().then(
+      saved => { if (active) setLoaded({ ...timetableContent(saved), saved: saved ?? undefined }); },
+      () => { if (active) setLoaded({ status: 'failed' }); },
+    );
+    void load();
+    const unsubscribe = academicRepository.subscribe(load);
+    return () => { active = false; unsubscribe(); };
+  }, []);
+
+  if (loaded.status === 'loading') return <p role="status">Loading your timetable…</p>;
+  if (loaded.status === 'failed') return <InlineNotice tone="error">Couldn’t open your timetable on this device. Reload to try again.</InlineNotice>;
+  if (loaded.status === 'no-handbook') return <div className={styles.prompt}>
+    <InlineNotice tone="info">Create a Handbook to set up your timetable.</InlineNotice>
+    <div><Button onPress={onCreateHandbook}>Create Handbook</Button></div>
+  </div>;
+  if (loaded.status === 'empty') return <div className={styles.prompt}>
+    <InlineNotice tone="info">No classes yet. Enter your modules and their weekly classes to see them here.</InlineNotice>
+    <div><Button onPress={() => onEnterTimetable()}>Enter timetable</Button></div>
+  </div>;
+
+  const slot = loaded.saved?.slots.find(item => item.record.id === selectedId);
+  const session = loaded.sessions.find(item => item.id === selectedId);
+  const module = loaded.modules.find(item => item.id === session?.moduleId);
+  const selected = slot && session && module ? { session, module, timezone: slot.record.timezone } : null;
+  return <>
+    <TimetableGrid modules={loaded.modules} sessions={loaded.sessions} onSelectClass={setSelectedId} />
+    <ClassDetails selected={selected} presentation={detailsAs} onClose={() => setSelectedId(null)}
+      onEdit={onEnterTimetable} onDelete={() => academicRepository.deleteClass(slot!)} />
+  </>;
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDatabaseConnection } from '../../src/shared/data/sqlite/databaseConnection';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
+import { createAcademicRepository } from '../../src/shared/features/academic/data-access/academicRepository';
 import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { DriveTransportError } from '../../src/shared/sync/drive/driveTransport';
 import { createSyncNow } from '../../src/shared/sync/drive/syncNow';
@@ -10,6 +11,10 @@ import { FakeDrive } from '../helpers/fakeDrive';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 
 const grant: GoogleGrant = { accessToken: 'tok', expiresAt: Date.now() + 3_600_000, account: { sub: 'account-a', email: 'a@x.com' } };
+const handbook = (id: string) => ({
+  id, name: 'AY2026/27 · Semester 1', educationLevel: 'university' as const, studyYear: 2, academicPeriod: 'semester-1' as const,
+  academicYear: '2026/27', institution: null, programmeOrLevel: null, startDate: '2026-08-03', endDate: '2027-01-10',
+});
 const draft = (id: string) => ({ id, title: id, moduleId: null, category: 'assignment', status: 'pending' as const, deadline: null });
 
 async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null; renews?: boolean } = {}) {
@@ -17,6 +22,7 @@ async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null; r
   await migrateDatabase(database);
   const connection = createDatabaseConnection(async () => database);
   const repository = createTaskRepository('sync-now', { connection });
+  const academic = createAcademicRepository('sync-now', { connection });
   const calls = { opened: 0, rejected: [] as string[], commits: 0 };
   const account = {
     // Like the real connection, a rejected grant is gone until the user reconnects, unless silent renewal replaces it.
@@ -26,12 +32,12 @@ async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null; r
     reportRejected: async (token: string) => { calls.rejected.push(token); },
   };
   const sync = createSyncNow({
-    account, connection, countTasks: () => repository.count(),
+    account, connection, countRecords: async () => ({ tasks: await repository.count(), handbooks: await academic.countHandbooks() }),
     openTransport: async () => { calls.opened++; return cloud; },
     onRemoteCommit: () => { calls.commits++; },
   });
-  const pending = async () => Number((await database.query('SELECT COUNT(*) AS n FROM sync_task_uploads'))[0].n);
-  return { repository, sync, calls, pending };
+  const pending = async () => Number((await database.query('SELECT COUNT(*) AS n FROM sync_record_uploads'))[0].n);
+  return { repository, academic, sync, calls, pending };
 }
 
 test('first sync claims an empty cloud and publishes local tasks', async () => {
@@ -40,7 +46,7 @@ test('first sync claims an empty cloud and publishes local tasks', async () => {
   await a.repository.save(draft('one'));
   await a.repository.save(draft('two'));
   await a.sync.sync();
-  assert.deepEqual(a.sync.getState(), { status: 'done', published: 2, received: 0, attention: 0, more: false, localTasks: 2 });
+  assert.deepEqual(a.sync.getState(), { status: 'done', published: 2, received: 0, attention: 0, more: false, local: { tasks: 2, handbooks: 0 } });
   assert.equal(cloud.claims.length, 1);
 });
 
@@ -52,7 +58,7 @@ test('a second empty device joins and receives the tasks', async () => {
   await a.sync.sync();
   const b = await device(cloud);
   await b.sync.sync();
-  assert.deepEqual(b.sync.getState(), { status: 'done', published: 0, received: 2, attention: 0, more: false, localTasks: 2 });
+  assert.deepEqual(b.sync.getState(), { status: 'done', published: 0, received: 2, attention: 0, more: false, local: { tasks: 2, handbooks: 0 } });
   assert.equal(b.calls.commits, 2);
 });
 
@@ -80,7 +86,7 @@ test('offline sync keeps tasks and says to retry online', async () => {
   const a = await device(cloud);
   await a.sync.sync();
   assert.deepEqual(a.sync.getState(), {
-    status: 'error', message: "Couldn't reach Google. Your tasks are safe on this device. Try again when you're online.",
+    status: 'error', message: "Couldn't reach Google. Your data is safe on this device. Try again when you're online.",
   });
 });
 
@@ -109,24 +115,36 @@ async function offerSetup(bOptions: { renews?: boolean } = {}) {
 test('a device with its own tasks gets a merge offer with both counts', async () => {
   const { cloud, b } = await offerSetup();
   await b.sync.sync();
-  assert.deepEqual(b.sync.getState(), { status: 'merge-offer', claimId: cloud.claims[0].id, localTasks: 2, cloudTasks: 2 });
+  assert.deepEqual(b.sync.getState(), { status: 'merge-offer', claimId: cloud.claims[0].id, local: { tasks: 2, handbooks: 0 }, cloud: { tasks: 2, handbooks: 0 } });
   assert.equal(await b.pending(), 2);
+});
+
+test('the merge offer counts Handbooks on this device and in the account', async () => {
+  const cloud = new FakeDrive();
+  const a = await device(cloud);
+  await a.academic.saveHandbook(handbook('a-handbook'), 'a-timetable');
+  await a.sync.sync();
+  const b = await device(cloud);
+  await b.academic.saveHandbook(handbook('b-handbook'), 'b-timetable');
+  await b.repository.save(draft('b1'));
+  await b.sync.sync();
+  assert.partialDeepStrictEqual(b.sync.getState(), { status: 'merge-offer', local: { tasks: 1, handbooks: 1 }, cloud: { tasks: 0, handbooks: 1 } });
 });
 
 test('the merge offer shows no cloud count when some cloud files are unlabelled', async () => {
   const { cloud, b } = await offerSetup();
   const [first] = cloud.objects.values();
-  delete first.taskId;
+  delete first.record;
   await b.sync.sync();
-  assert.partialDeepStrictEqual(b.sync.getState(), { status: 'merge-offer', cloudTasks: null });
+  assert.partialDeepStrictEqual(b.sync.getState(), { status: 'merge-offer', cloud: null });
 });
 
 test('a cloud that cannot be listed gives an error, not an offer with zero', async () => {
   const { cloud, b } = await offerSetup();
-  cloud.listTaskIds = async () => { throw new DriveTransportError(0); };
+  cloud.listRecords = async () => { throw new DriveTransportError(0); };
   await b.sync.sync();
   assert.deepEqual(b.sync.getState(), {
-    status: 'error', message: "Couldn't reach Google. Your tasks are safe on this device. Try again when you're online.",
+    status: 'error', message: "Couldn't reach Google. Your data is safe on this device. Try again when you're online.",
   });
 });
 
@@ -211,7 +229,7 @@ test('a workspace linked to another account explains why it will not sync', asyn
   await a.sync.sync();
   assert.deepEqual(a.sync.getState(), {
     status: 'error',
-    message: 'This device’s tasks are linked to a different Google account. Syncing with this account is paused until switching accounts is available. Your tasks stay on this device.',
+    message: 'This device’s data is linked to a different Google account. Syncing with this account is paused until switching accounts is available. Your data stays on this device.',
   });
   assert.equal(cloud.claims.length, 1);
 });
@@ -231,7 +249,7 @@ test('a 401 fixed by silent renewal retries once and finishes', async () => {
   let current: GoogleGrant | null = grant;
   const sync = createSyncNow({
     account: { grant: () => current, reportRejected: async () => { current = { ...grant, accessToken: 'renewed' }; } },
-    connection, countTasks: () => repository.count(), openTransport: async () => cloud,
+    connection, countRecords: async () => ({ tasks: await repository.count(), handbooks: 0 }), openTransport: async () => cloud,
   });
   await repository.save(draft('one'));
   await sync.sync();

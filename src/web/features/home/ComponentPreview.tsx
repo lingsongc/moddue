@@ -23,11 +23,28 @@ import { Spinner } from '../../../shared/components/Loading/Spinner';
 import { ProgressBar } from '../../../shared/components/Loading/ProgressBar';
 import { TaskCard } from '../../../shared/features/tasks/components/TaskCard/TaskCard';
 import { createDeadline } from '../../../shared/features/tasks/domain/task';
-import { moduleColours } from '../../../shared/features/timetable/timetableDraft';
-import { TimetableView } from '../../../shared/features/timetable/components/TimetableView';
+import { moduleColours, type ModuleDraft, type SessionDraft } from '../../../shared/features/timetable/timetableDraft';
+import { TimetableGrid } from '../../../shared/features/timetable/components/TimetableGrid/TimetableGrid';
 import styles from './ComponentPreview.module.css';
 
 const tones: StatusTone[] = ['neutral', 'info', 'success', 'warning', 'error'];
+const sampleModules: ModuleDraft[] = [
+  { id: 'cs2040s', code: 'CS2040S', title: 'Data Structures and Algorithms', colour: 'sky' },
+  { id: 'ma1521', code: 'MA1521', title: 'Calculus for Computing', colour: 'rose' },
+  { id: 'cs2100', code: 'CS2100', title: 'Computer Organisation', colour: 'green' },
+  { id: 'es2660', code: 'ES2660', title: 'Communicating in the Information Age', colour: 'ochre' },
+];
+const sampleSessions: SessionDraft[] = [
+  sampleClass('1', 'cs2040s', 'monday', 10, 12, 'Lecture', 'LT19'),
+  sampleClass('2', 'ma1521', 'monday', 14, 16, 'Lecture', 'LT27'),
+  sampleClass('3', 'cs2100', 'tuesday', 12, 14, 'Lecture', 'I3-AUD'),
+  sampleClass('4', 'cs2040s', 'tuesday', 15, 16, 'Tutorial', 'COM1-0208', 'T03'),
+  sampleClass('5', 'es2660', 'wednesday', 10, 12, 'Sectional', 'UTSRC-SR3', 'G07'),
+  sampleClass('6', 'ma1521', 'wednesday', 11, 12, 'Tutorial', 'S17-0405', 'T12'),
+  sampleClass('7', 'cs2100', 'thursday', 9, 10, 'Tutorial', 'COM1-0113'),
+  sampleClass('8', 'cs2040s', 'thursday', 13, 15, 'Lab', 'COM1-B110', 'B05'),
+  sampleClass('9', 'es2660', 'friday', 14, 16, 'Sectional', 'UTSRC-SR3', 'G07'),
+];
 
 export function ComponentPreview() {
   const [dialog, setDialog] = useState<'small' | 'large' | 'confirmation' | null>(null);
@@ -86,7 +103,7 @@ export function ComponentPreview() {
     </PreviewRow>
     <section className={styles.wide} aria-label="Timetable">
       <p className={styles.label}>Timetable</p>
-      <TimetableView />
+      <TimetableGrid modules={sampleModules} sessions={sampleSessions} />
     </section>
     {tones.map(tone => <PreviewRow key={`badge-${tone}`} label={`Status badge · ${tone}`}><StatusBadge tone={tone}>Status</StatusBadge></PreviewRow>)}
     {tones.map(tone => <PreviewRow key={`notice-${tone}`} label={`Inline notice · ${tone}`}><InlineNotice tone={tone}>Notice</InlineNotice></PreviewRow>)}
@@ -143,4 +160,8 @@ function PreviewRow({ children, label, target, values }: { children: ReactNode; 
       <p className={styles.values}>{values ?? dimensions}</p>
     </div>
   </div>;
+}
+
+function sampleClass(id: string, moduleId: string, day: string, startHour: number, endHour: number, type: string, location: string, group = ''): SessionDraft {
+  return { id, moduleId, day, start: startHour * 60, end: endHour * 60, location, type, group };
 }

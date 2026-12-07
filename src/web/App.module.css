@@ -5,6 +5,7 @@
 .column[data-width='wide-form'] { max-width: 1080px; }
 .header { display: flex; align-items: center; gap: 16px; margin-bottom: 32px; }
 .header h1 { margin: 0; font: var(--type-page); }
+.headerAction { margin-left: auto; }
 .header h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .status:not(:empty) { margin-bottom: 28px; }
 .fullScreen { box-sizing: border-box; min-height: 100dvh; padding: 40px; }
