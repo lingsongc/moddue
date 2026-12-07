@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Tooltip, TooltipTrigger } from 'react-aria-components';
 import { CloudAlert, CloudCheck, CloudOff, CloudSync } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
-import { Icon } from '../../../components/Icon';
 import { syncAnnouncement, type AnnouncedSyncProblem, type SyncStatus } from '../syncStatus';
 import { syncStatus } from '../syncStatusStore';
 import styles from './SyncStatusIndicator.module.css';
@@ -31,9 +30,9 @@ export function SyncStatusIndicator({ compact, onPress, iconSize = 20, className
 
   const liveRegion = <span role="status" className={styles.liveRegion}>{announcement}</span>;
   if (status.kind === 'loading') return liveRegion;
-  const { icon, label } = presentation(status);
+  const { icon: StatusIcon, label } = presentation(status);
   const button = <Button variant={compact ? 'icon' : 'text'} iconSize={iconSize} aria-label={`Sync: ${label}`}
-    icon={<Icon icon={icon} size={iconSize} />} expandTouchTarget className={className} onPress={onPress}>
+    icon={<StatusIcon size={iconSize} />} expandTouchTarget className={className} onPress={onPress}>
     {!compact && label}
   </Button>;
   if (!tooltipClassName) return <>{button}{liveRegion}</>;

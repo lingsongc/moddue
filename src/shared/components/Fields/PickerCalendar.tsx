@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { Calendar, RangeCalendar, Heading, CalendarGrid, CalendarGridHeader, CalendarHeaderCell, CalendarGridBody, CalendarCell, Button } from 'react-aria-components';
 import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
-import { Icon } from '../Icon';
 import styles from './Fields.module.css';
 
 type CalendarCursor = { x: number; y: number; width: number; height: number };
@@ -11,9 +10,9 @@ export function PickerCalendar({ range = false }: { range?: boolean }) {
 
   const content = <>
       <header className={styles.calendarHeader}>
-        <Button slot="previous" className={styles.iconButton} aria-label="Previous month"><Icon size={20} icon={ChevronLeft} aria-hidden="true" /></Button>
+        <Button slot="previous" className={styles.iconButton} aria-label="Previous month"><ChevronLeft size={20} aria-hidden="true" /></Button>
         <Heading className={styles.calendarHeading} />
-        <Button slot="next" className={styles.iconButton} aria-label="Next month"><Icon size={20} icon={ChevronRight} aria-hidden="true" /></Button>
+        <Button slot="next" className={styles.iconButton} aria-label="Next month"><ChevronRight size={20} aria-hidden="true" /></Button>
       </header>
       <CalendarGrid className={styles.calendarGrid}>
         <CalendarGridHeader>{day => <CalendarHeaderCell className={styles.weekday}>{day}</CalendarHeaderCell>}</CalendarGridHeader>

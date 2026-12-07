@@ -8,7 +8,6 @@ import {
 } from 'react-aria-components';
 import { MoreHorizontal } from '@keyline-icons/react';
 import { Button } from '../Button/Button';
-import { Icon } from '../Icon';
 import styles from './ActionMenu.module.css';
 
 type ActionMenuItem = {
@@ -30,7 +29,7 @@ export function ActionMenu({ items, onAction, triggerLabel, triggerStyle = 'tona
   return (
     <MenuTrigger>
       <Button variant={triggerStyle === 'plain' ? 'text' : 'tonal'} color={triggerStyle === 'plain' ? 'var(--text-secondary)' : undefined}
-        height={triggerSize === 'compact' ? 28 : undefined} iconOnly iconSize={16} icon={<Icon icon={MoreHorizontal} />} expandTouchTarget
+        height={triggerSize === 'compact' ? 28 : undefined} iconOnly iconSize={16} icon={<MoreHorizontal size={16} />} expandTouchTarget
         aria-label={triggerLabel} className={triggerSize === 'compact' ? undefined : styles.trigger} />
       <Popover className={styles.popover}>
         <Menu aria-label={triggerLabel} className={styles.menu} onAction={(key) => onAction(String(key))}>

@@ -3,7 +3,6 @@ import { Time } from '@internationalized/date';
 import { X } from '@keyline-icons/react';
 import type { TimeValue } from 'react-aria-components';
 import { Button } from '../../../components/Button/Button';
-import { Icon } from '../../../components/Icon';
 import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
 import { TimePicker } from '../../../components/Fields/TimePicker';
@@ -24,7 +23,7 @@ export function ManualClassFields({ value, index, autoFocus, onChange, onRemove 
   return <fieldset className={styles.classFields}>
     <legend>Class {index + 1}</legend>
     <div className={styles.classActions}>
-      <Button type="button" variant="text" iconOnly icon={<Icon icon={X} />} aria-label={`Remove class ${index + 1}`} onPress={onRemove} />
+      <Button type="button" variant="text" iconOnly icon={<X size={16} />} aria-label={`Remove class ${index + 1}`} onPress={onRemove} />
     </div>
     <Selector label="Weekday" options={weekdayOptions} autoFocus={autoFocus}
       selectedKey={value.day} onSelectionChange={day => onChange({ day: String(day) })} />

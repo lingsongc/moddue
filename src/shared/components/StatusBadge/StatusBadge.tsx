@@ -7,7 +7,6 @@ import {
   CircleX,
   Info,
 } from '@keyline-icons/react';
-import { Icon } from '../Icon';
 import styles from './StatusBadge.module.css';
 
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
@@ -31,7 +30,7 @@ export function StatusBadge({ children, icon, tone = 'neutral' }: StatusBadgePro
   return (
     <span className={styles.badge} data-tone={tone}>
       <span className={styles.icon} aria-hidden="true">
-        {icon ?? <Icon icon={ToneIcon} size={16} strokeWidth={2} />}
+        {icon ?? <ToneIcon size={16} />}
       </span>
       <span className={styles.label}>{children}</span>
     </span>

@@ -8,7 +8,6 @@ import {
 } from 'react-aria-components';
 import { X } from '@keyline-icons/react';
 import { Button } from '../Button/Button';
-import { Icon } from '../Icon';
 import styles from './Dialog.module.css';
 
 type DialogProps = {
@@ -41,7 +40,7 @@ export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer
                 expandTouchTarget
                 className={styles.close}
                 onPress={close}
-              ><Icon icon={X} /></Button>}
+              ><X size={16} /></Button>}
             </header>
             <div className={styles.content}>{children}</div>
             {footer && <footer className={styles.footer}>{footer}</footer>}

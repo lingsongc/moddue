@@ -59,7 +59,7 @@ Date and time values use React Aria types with `@internationalized/date`.
 
 ## ADL-004: Bundled icons and fonts
 
-**Decision:** Use Keyline icons (`@keyline-icons/react`) through the shared `src/shared/components/Icon.tsx` wrapper, with personalised SVGs in `public/icons` for Home, Calendar, Notes and More apps. Bundle Google Sans and Urbanist through `@fontsource-variable/google-sans` and `@fontsource-variable/urbanist`.
+**Decision:** Use Keyline icons (`@keyline-icons/react`), imported directly where they are used, with its fill set (`@keyline-icons/react/fill`) for filled variants. Bundle Google Sans and Urbanist through `@fontsource-variable/google-sans` and `@fontsource-variable/urbanist`.
 
 **Why:** The app must work offline, so fonts load from the bundle rather than a CDN. Both font packages include their SIL Open Font Licence. Each view's `main.tsx` (`src/web`, `src/app`) loads the fonts and theme before mounting it. Icon usage and sizes are in [DESIGN.md](DESIGN.md#icons).
 

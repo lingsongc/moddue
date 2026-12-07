@@ -136,30 +136,27 @@ Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Googl
 
 ## Icons
 
-Keyline is the icon pack. Render all icons through `src/shared/components/Icon.tsx`, which defaults to 16px with `strokeWidth={2}`.
+Keyline is the icon pack. Import icons straight from `@keyline-icons/react`, and filled variants from `@keyline-icons/react/fill`. Pass `size` on every icon; Keyline's default stroke width of 2 is used everywhere.
 
 ```tsx
-import { Plus } from '@keyline-icons/react';
-import { Icon } from './components/Icon';
+import { Home, Plus } from '@keyline-icons/react';
+import { Home as HomeFill } from '@keyline-icons/react/fill';
 import { Button } from './components/Button/Button';
 
-<Button icon={<Icon icon={Plus} />}>Add task</Button>
-<Icon icon="calendar" size={20} aria-hidden="true" />
-<Icon icon="home" filled size={20} aria-hidden="true" />
+<Button icon={<Plus size={16} />}>Add task</Button>
+<Home size={20} aria-hidden="true" />
+<HomeFill size={20} aria-hidden="true" />
 ```
 
-Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon`; `filled` selects the `-fill.svg` asset.
+| Usage | Keyline icon |
+|---|---|
+| Home | `Home` |
+| Calendar, Timetable, Manual timetable, date picker | `Calendar` |
+| Notes, Create Handbook | `Notebook` |
+| More apps, Components | `GridSquares` |
 
-| Usage | Key | Outlined | Filled |
-|---|---|---|---|
-| Home | `home` | `public/icons/home.svg` | `public/icons/home-fill.svg` |
-| Calendar / date picker | `calendar` | `public/icons/calendar.svg` | `public/icons/calendar-fill.svg` |
-| Notes | `notebook` | `public/icons/notebook.svg` | `public/icons/notebook-fill.svg` |
-| More apps | `grid-squares` | `public/icons/grid-squares.svg` | `public/icons/grid-squares-fill.svg` |
-
-- **Custom SVG colouring:** the custom SVGs are used as alpha masks, so their artwork follows `currentColor` in both themes and in every state. Their URLs respect Vite's base path. `strokeWidth` affects only Keyline icons.
 - **Sizes:** 16px by default, 20px in fields, the sidebar and icon tabs, and 24px in the app view's bottom navigation and navigation rail.
-- **Filled variants:** the active sidebar, bottom navigation and navigation rail destinations and selected icon tabs use filled assets. Stroke icons are never filled synthetically, so the Account destination's Keyline `User` icon stays outlined when current.
+- **Filled variants:** the active sidebar, bottom navigation and navigation rail destinations and selected icon tabs use the icon's Keyline fill variant. The Account destination's `User` icon stays outlined when current.
 
 ## Components
 

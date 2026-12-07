@@ -2,7 +2,6 @@
 import type { FormEvent, Ref } from 'react';
 import { Plus, ChevronDown, ChevronUp, Check, X } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
-import { Icon } from '../../../components/Icon';
 import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import {
@@ -46,10 +45,10 @@ export function ModuleSection({
       <span className={styles.dot} style={{ background: `var(--module-${module.colour ?? moduleColours[0].id})` }} />
       <h3><Button ref={toggleRef} variant="text" width="100%" textAlign="left"
         aria-expanded={expanded} aria-controls={`module-${module.id}`} onPress={onToggle}
-        icon={<Icon icon={expanded ? ChevronUp : ChevronDown} />} iconPosition="right">
+        icon={expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />} iconPosition="right">
         {label} · {countLabel(classes.length, 'class', 'classes')}
       </Button></h3>
-      <Button variant="text" iconOnly icon={<Icon icon={X} />} aria-label={`Remove ${label}`} onPress={onRemove} />
+      <Button variant="text" iconOnly icon={<X size={16} />} aria-label={`Remove ${label}`} onPress={onRemove} />
     </div>
     {!expanded && classes.length > 0 && <ClassSummary classes={classes} />}
     {expanded && <form id={`module-${module.id}`} className={styles.moduleBody} onSubmit={submit}>
@@ -65,10 +64,10 @@ export function ModuleSection({
           {classes.map((session, classIndex) => <ManualClassFields key={session.id} value={session} index={classIndex}
             autoFocus={session.id === newClassId}
             onChange={change => onChangeClass(session.id, change)} onRemove={() => onRemoveClass(session.id)} />)}
-          <div><Button type="button" variant="tonal" icon={<Icon icon={Plus} />} onPress={onAddClass}>Add class</Button></div>
+          <div><Button type="button" variant="tonal" icon={<Plus size={16} />} onPress={onAddClass}>Add class</Button></div>
         </div>
       </div>
-      <div className={styles.formActions}><Button type="submit" icon={<Icon icon={Check} />} isPending={saving}>Done</Button></div>
+      <div className={styles.formActions}><Button type="submit" icon={<Check size={16} />} isPending={saving}>Done</Button></div>
     </form>}
   </section>;
 }
@@ -87,7 +86,7 @@ function ModuleColourField({ value, onChange }: { value: string; onChange: (colo
     <div className={styles.colours}>{moduleColours.map(colour => <Button key={colour.id} variant="icon" type="button"
       color={`var(--module-${colour.id})`} onColor="var(--on-module)" aria-label={`${colour.label} module colour`} aria-pressed={value === colour.id}
       onPress={() => onChange(colour.id)}>
-      {value === colour.id && <Icon icon={Check} />}
+      {value === colour.id && <Check size={16} />}
     </Button>)}</div>
   </fieldset>;
 }

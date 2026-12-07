@@ -1,10 +1,10 @@
 // Temporary preview of the shared components with their measured sizes.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Plus } from '@keyline-icons/react';
+import { Calendar, Home, Notebook, Plus } from '@keyline-icons/react';
+import { Calendar as CalendarFill, Home as HomeFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';
 import type { TimeValue } from 'react-aria-components';
 import { getLocalTimeZone, today } from '@internationalized/date';
 import { Button } from '../../../shared/components/Button/Button';
-import { Icon } from '../../../shared/components/Icon';
 import { TextField } from '../../../shared/components/Fields/TextField';
 import { Selector } from '../../../shared/components/Fields/Selector';
 import { DatePicker } from '../../../shared/components/Fields/DatePicker';
@@ -53,16 +53,16 @@ export function ComponentPreview() {
   return <div className={styles.preview}>
     {(['primary', 'tonal', 'text', 'outline', 'icon'] as const).map(variant =>
       <PreviewRow key={variant} label={`Button · ${variant}`}>
-        <Button variant={variant} expandTouchTarget aria-label={variant === 'icon' ? 'Add' : undefined} icon={<Icon icon={Plus} />}>
+        <Button variant={variant} expandTouchTarget aria-label={variant === 'icon' ? 'Add' : undefined} icon={<Plus size={16} />}>
           {variant === 'icon' ? undefined : 'Button'}
         </Button>
       </PreviewRow>)}
     {(['left', 'center', 'right'] as const).map(textAlign =>
       <PreviewRow key={textAlign} label={`Button · fixed width, label ${textAlign}`}>
         <Button width={240} textAlign={textAlign} iconPosition={textAlign === 'right' ? 'right' : 'left'}
-          icon={<Icon icon={Plus} />}>Button</Button>
+          icon={<Plus size={16} />}>Button</Button>
       </PreviewRow>)}
-    <PreviewRow label="Icon"><Icon icon={Plus} aria-label="Plus icon" role="img" /></PreviewRow>
+    <PreviewRow label="Icon"><Plus size={16} aria-label="Plus icon" role="img" /></PreviewRow>
     <PreviewRow label="Text field" target="input"><TextField label="Text Field" placeholder="Placeholder" /></PreviewRow>
     <PreviewRow label="Text field · multiline" target="textarea"><TextField label="Multiline Field" placeholder="Placeholder" multiline /></PreviewRow>
     <PreviewRow label="Selector" target="button"><Selector label="Selector" defaultSelectedKey="one"
@@ -79,9 +79,9 @@ export function ComponentPreview() {
       { id: 'three', label: 'Third', tone: 'success', children: null },
     ]} /></PreviewRow>
     <PreviewRow label="Icon tab switch" target="[role='tablist']"><IconTabSwitch aria-label="Icon tab switch" items={[
-      { id: 'home', label: 'Home view', icon: <Icon icon="home" size={20} />, selectedIcon: <Icon icon="home" filled size={20} />, children: null },
-      { id: 'calendar', label: 'Calendar view', icon: <Icon icon="calendar" size={20} />, selectedIcon: <Icon icon="calendar" filled size={20} />, children: null },
-      { id: 'notes', label: 'Notes view', icon: <Icon icon="notebook" size={20} />, selectedIcon: <Icon icon="notebook" filled size={20} />, children: null },
+      { id: 'home', label: 'Home view', icon: <Home size={20} />, selectedIcon: <HomeFill size={20} />, children: null },
+      { id: 'calendar', label: 'Calendar view', icon: <Calendar size={20} />, selectedIcon: <CalendarFill size={20} />, children: null },
+      { id: 'notes', label: 'Notes view', icon: <Notebook size={20} />, selectedIcon: <NotebookFill size={20} />, children: null },
     ]} /></PreviewRow>
     <PreviewRow label="Action menu" target="button"><ActionMenu triggerLabel="Open action menu" onAction={() => {}}
       items={[{ id: 'edit', label: 'Edit' }, { id: 'delete', label: 'Delete', isDestructive: true }]} /></PreviewRow>

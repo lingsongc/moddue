@@ -1,6 +1,5 @@
 // Shared inline notice with a tone icon and optional live announcement.
 import type { ReactNode } from 'react';
-import { Icon } from '../Icon';
 import { statusToneIcons, type StatusTone } from '../StatusBadge/StatusBadge';
 import styles from './InlineNotice.module.css';
 
@@ -28,7 +27,7 @@ export function InlineNotice({
   return (
     <div className={styles.notice} data-tone={tone} {...announcementProps}>
       <span className={styles.icon} aria-hidden="true">
-        {icon ?? <Icon icon={ToneIcon} size={20} strokeWidth={2} />}
+        {icon ?? <ToneIcon size={20} />}
       </span>
       <div className={styles.content}>
         {title && <div className={styles.title}>{title}</div>}

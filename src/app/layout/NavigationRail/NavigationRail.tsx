@@ -15,8 +15,8 @@ export function NavigationRail({ currentPage, onNavigate, onAddTask, onCancelTas
     <nav className={styles.rail} aria-label="Main navigation">
       <AddTaskButton className={styles.addTask} cancelling={Boolean(onCancelTask)} onPress={onCancelTask ?? onAddTask} />
       <div className={styles.items}>
-        {pages.filter(page => page.inNavigation).map(({ id, title, shortTitle = title, icon }) =>
-          <NavigationDestination key={id} label={shortTitle} icon={icon} current={id === currentPage}
+        {pages.filter(page => page.inNavigation).map(({ id, title, shortTitle = title, icon, filledIcon }) =>
+          <NavigationDestination key={id} label={shortTitle} icon={icon} filledIcon={filledIcon} current={id === currentPage}
             className={styles.destination} onPress={() => onNavigate(id)} />)}
       </div>
     </nav>

@@ -1,8 +1,7 @@
 // Two-row task card: module strip, a one-line title with its action menu, then "module · type" with the deadline badge.
-import { useId, type ComponentProps, type CSSProperties } from 'react';
-import { CircleAlert, CircleCheck, Clock } from '@keyline-icons/react';
+import { useId, type ComponentType, type CSSProperties } from 'react';
+import { Calendar, CircleAlert, CircleCheck, Clock, type IconProps } from '@keyline-icons/react';
 import { ActionMenu } from '../../../../components/ActionMenu/ActionMenu';
-import { Icon } from '../../../../components/Icon';
 import { StatusBadge, type StatusTone } from '../../../../components/StatusBadge/StatusBadge';
 import { deadlineDisplay, type DeadlineState } from '../../deadlineDisplay';
 import type { Deadline, TaskStatus } from '../../domain/task';
@@ -23,8 +22,8 @@ type TaskCardProps = {
 
 const statusLabels: Record<TaskStatus, string> = { pending: 'Pending', ongoing: 'Ongoing', done: 'Done' };
 const stateTones: Record<DeadlineState, StatusTone> = { upcoming: 'neutral', soon: 'warning', overdue: 'error', done: 'success' };
-const stateIcons: Record<DeadlineState, ComponentProps<typeof Icon>['icon']> = {
-  upcoming: 'calendar', soon: Clock, overdue: CircleAlert, done: CircleCheck,
+const stateIcons: Record<DeadlineState, ComponentType<IconProps>> = {
+  upcoming: Calendar, soon: Clock, overdue: CircleAlert, done: CircleCheck,
 };
 
 export function TaskCard({ title, moduleLabel, moduleColour, typeLabel, status, deadline, timeOnly, onAction }: TaskCardProps) {
@@ -32,6 +31,7 @@ export function TaskCard({ title, moduleLabel, moduleColour, typeLabel, status, 
   const shown = deadlineDisplay(deadline, status, {
     now: new Date(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, timeOnly,
   });
+  const StateIcon = shown ? stateIcons[shown.state] : null;
   const moves = (Object.keys(statusLabels) as TaskStatus[]).filter(other => other !== status);
 
   return <article className={styles.card} aria-labelledby={titleId}
@@ -47,7 +47,7 @@ export function TaskCard({ title, moduleLabel, moduleColour, typeLabel, status, 
     <div className={styles.row}>
       <span className={styles.meta}>{moduleLabel} · {typeLabel}</span>
       {shown && <span className={styles.deadline}>
-        <StatusBadge tone={stateTones[shown.state]} icon={<Icon icon={stateIcons[shown.state]} />}>
+        <StatusBadge tone={stateTones[shown.state]} icon={StateIcon && <StateIcon size={16} />}>
           <span className={styles.visuallyHidden}>{shown.stateLabel}: </span>{shown.text}
         </StatusBadge>
       </span>}

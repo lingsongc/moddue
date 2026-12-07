@@ -10,7 +10,6 @@ import { Selector } from '../../../components/Fields/Selector';
 import { DatePicker } from '../../../components/Fields/DatePicker';
 import { DateRangePicker } from '../../../components/Fields/DateRangePicker';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import { Icon } from '../../../components/Icon';
 import { educationLevels, type EducationLevel } from '../educationLevels';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { HandbookRecord } from '../../academic/domain/academicRecords';
@@ -124,7 +123,7 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
         <TextField label="Handbook Name" value={name} onChange={setCustomName} />
       </div>
       <footer className={`${styles.actions} ${styles.end}`}>
-        <Button type="submit" icon={<Icon icon={ChevronRight} />} iconPosition="right">Next</Button>
+        <Button type="submit" icon={<ChevronRight size={16} />} iconPosition="right">Next</Button>
       </footer>
     </form>
   ) : (
@@ -160,9 +159,9 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
       </div>}
       {step === 3 && problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
       <footer className={actionsClass}>
-        <Button type="button" variant="tonal" icon={<Icon icon={ChevronLeft} />}
+        <Button type="button" variant="tonal" icon={<ChevronLeft size={16} />}
           onPress={() => changeStep(step - 1)}>Back</Button>
-        {step < 4 && <Button type="submit" icon={<Icon icon={ChevronRight} />} iconPosition="right" isPending={step === 3 ? saving : undefined}>Next</Button>}
+        {step < 4 && <Button type="submit" icon={<ChevronRight size={16} />} iconPosition="right" isPending={step === 3 ? saving : undefined}>Next</Button>}
       </footer>
     </form>
   );

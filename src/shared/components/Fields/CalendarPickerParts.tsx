@@ -1,8 +1,7 @@
 // Clear and calendar buttons and the calendar popover shared by the date and date-range fields.
 import type { CSSProperties, RefObject } from 'react';
 import { Button, Popover, Dialog } from 'react-aria-components';
-import { X } from '@keyline-icons/react';
-import { Icon } from '../Icon';
+import { Calendar, X } from '@keyline-icons/react';
 import { PickerCalendar } from './PickerCalendar';
 import styles from './Fields.module.css';
 
@@ -22,11 +21,11 @@ export function CalendarButtons({ label, canClear, isDisabled, isReadOnly, input
         onClear();
         inputRef.current?.querySelector<HTMLElement>('[role="spinbutton"]')?.focus();
       }}>
-        <Icon size={20} icon={X} aria-hidden="true" />
+        <X size={20} aria-hidden="true" />
       </Button>
     )}
     <Button className={styles.iconButton} aria-label={`Choose ${label}`} isDisabled={isDisabled || isReadOnly}>
-      <Icon size={20} icon="calendar" aria-hidden="true" />
+      <Calendar size={20} aria-hidden="true" />
     </Button>
   </>;
 }

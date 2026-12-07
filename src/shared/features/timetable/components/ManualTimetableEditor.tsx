@@ -4,7 +4,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Plus } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
-import { Icon } from '../../../components/Icon';
 import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { ConfirmationDialog } from '../../../components/Dialog/Dialog';
@@ -188,7 +187,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
         onChangeClass={(id, change) => { setSessions(items => items.map(item => item.id === id ? { ...item, ...change } : item)); setError(null); }}
         onRemoveClass={id => { setSessions(items => items.filter(item => item.id !== id)); setError(null); }} />)}
     </div>
-    <div><Button ref={addModuleButton} variant="tonal" icon={<Icon icon={Plus} />} onPress={addModule}>Add another module</Button></div>
+    <div><Button ref={addModuleButton} variant="tonal" icon={<Plus size={16} />} onPress={addModule}>Add another module</Button></div>
     <ConfirmationDialog isOpen={removing !== null} onOpenChange={open => { if (!open) setRemoving(null); }} isDestructive
       title={`Remove ${removing ? moduleLabel(removing) || 'this module' : 'module'}?`} confirmLabel="Remove"
       onConfirm={() => { if (removing) void deleteSavedModule(removing); }}>

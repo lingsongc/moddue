@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from '@keyline-icons/react';
 import { Button } from '../../../shared/components/Button/Button';
-import { Icon } from '../../../shared/components/Icon';
 import { HandbookSetupForm } from '../../../shared/features/handbooks/components/HandbookSetupForm';
 import { SetupSteps } from '../../../shared/features/handbooks/components/SetupSteps';
 import type { AppLayout } from '../../layout/useAppLayout';
@@ -22,7 +21,7 @@ export function HandbookSetupPage({ layout, onCancel, onEnterTimetableManually }
     <div className={styles.setup} data-layout={layout}>
       <header className={styles.topbar}>
         <h1 ref={title} tabIndex={-1}>Create Handbook</h1>
-        <Button variant="text" icon={<Icon icon={X} />} onPress={onCancel}>Cancel</Button>
+        <Button variant="text" icon={<X size={16} />} onPress={onCancel}>Cancel</Button>
       </header>
       <div className={wide ? styles.workspace : undefined}>
         <aside className={wide ? styles.steps : undefined}><SetupSteps current={step} orientation={wide ? 'vertical' : 'horizontal'} /></aside>

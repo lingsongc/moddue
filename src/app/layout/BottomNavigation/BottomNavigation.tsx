@@ -30,8 +30,8 @@ export function BottomNavigation({ currentPage, onNavigate, onAddTask, onCancelT
         <path d={surfacePath(width)} />
       </svg>}
       <div className={styles.items}>
-        {pages.filter(page => page.inNavigation).map(({ id, title, shortTitle = title, icon }, index) =>
-          <NavigationDestination key={id} label={shortTitle} icon={icon} current={id === currentPage}
+        {pages.filter(page => page.inNavigation).map(({ id, title, shortTitle = title, icon, filledIcon }, index) =>
+          <NavigationDestination key={id} label={shortTitle} icon={icon} filledIcon={filledIcon} current={id === currentPage}
             className={styles.destination} onPress={() => onNavigate(id)} style={{ gridColumn: index < 2 ? index + 1 : index + 2 }} />)}
         <AddTaskButton className={styles.addTask} cancelling={Boolean(onCancelTask)} onPress={onCancelTask ?? onAddTask} />
       </div>
