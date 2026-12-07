@@ -1,0 +1,52 @@
+// Weekly timetable layout: which days and hours the grid shows, and each class's place in its day row, with
+// clashing classes split into side-by-side lanes.
+import { weekdays, type ModuleDraft, type SessionDraft } from './timetableDraft';
+
+export type TimetableBlock = { session: SessionDraft; module: ModuleDraft; lane: number; lanes: number };
+export type TimetableDay = { day: string; blocks: TimetableBlock[] };
+export type TimetableLayout = { startHour: number; endHour: number; days: TimetableDay[] };
+
+const minimumStartHour = 10;
+const minimumEndHour = 16;
+const weekendDays = ['saturday', 'sunday'];
+
+export function timetableLayout(modules: ModuleDraft[], sessions: SessionDraft[]): TimetableLayout {
+  const timed = sessions.flatMap(session => {
+    const module = modules.find(item => item.id === session.moduleId);
+    const { start, end } = session;
+    return module && weekdays.includes(session.day) && start !== null && end !== null && start < end
+      ? [{ session, module, start, end }] : [];
+  });
+  const startHour = Math.min(minimumStartHour, ...timed.map(item => Math.floor(item.start / 60)));
+  const endHour = Math.max(minimumEndHour, ...timed.map(item => Math.ceil(item.end / 60)));
+  const days = weekdays
+    .filter(day => !weekendDays.includes(day) || timed.some(item => item.session.day === day))
+    .map(day => ({ day, blocks: assignLanes(timed.filter(item => item.session.day === day)) }));
+  return { startHour, endHour, days };
+}
+
+// Classes that overlap, directly or through a chain, form a cluster; each takes the first free lane and the
+// cluster shares one lane count.
+function assignLanes(items: { session: SessionDraft; module: ModuleDraft; start: number; end: number }[]): TimetableBlock[] {
+  const sorted = [...items].sort((a, b) => a.start - b.start || a.end - b.end);
+  const blocks: TimetableBlock[] = [];
+  let cluster: TimetableBlock[] = [];
+  let laneEnds: number[] = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    for (const block of cluster) block.lanes = laneEnds.length;
+    blocks.push(...cluster);
+    cluster = [];
+    laneEnds = [];
+  };
+  for (const item of sorted) {
+    if (cluster.length && item.start >= clusterEnd) flush();
+    let lane = laneEnds.findIndex(end => end <= item.start);
+    if (lane === -1) lane = laneEnds.push(item.end) - 1;
+    else laneEnds[lane] = item.end;
+    cluster.push({ session: item.session, module: item.module, lane, lanes: 1 });
+    clusterEnd = cluster.length === 1 ? item.end : Math.max(clusterEnd, item.end);
+  }
+  flush();
+  return blocks;
+}

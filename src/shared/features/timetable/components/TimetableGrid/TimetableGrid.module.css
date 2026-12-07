@@ -1,0 +1,43 @@
+.timetable { --day-height: 90px; --header-height: 30px; display: flex; min-inline-size: 0; }
+
+.dayLetters { flex: none; display: grid; grid-auto-rows: var(--day-height); inline-size: 36px; padding-block-start: calc(var(--header-height) + 2px); }
+.dayLetters span { display: flex; align-items: center; justify-content: center; font: var(--type-badge); color: var(--text-secondary); }
+
+.scroller { container-type: inline-size; flex: 1; min-inline-size: 0; overflow-x: auto; border-radius: 12px; }
+.scroller:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.grid { --hour-width: max(120px, (100cqi - 5px) / var(--hours)); position: relative; inline-size: calc(var(--hours) * var(--hour-width) + 4px); padding-block-start: var(--header-height); }
+
+/* Outer corners are concentric with the corner blocks: their 20.5px radius plus their 4px inset and the 2px outline. */
+.body { position: relative; overflow: hidden; border: 2px solid var(--border); border-radius: 26.5px; }
+.hourLine { position: absolute; z-index: 1; inset-block: 0; inline-size: 2px; margin-inline-start: -1px; background: var(--border); }
+
+.hours { position: absolute; inset: 0 2px auto; block-size: var(--header-height); }
+.hours span { position: absolute; inset-block-end: 6px; padding-inline-start: 4px; font: var(--type-label); color: var(--text-secondary); }
+
+.day { position: relative; block-size: var(--day-height); }
+.day:nth-of-type(even) { background: var(--surface); }
+.day[data-today] { background: var(--primary-container); }
+.dayLetters [data-today] { color: var(--primary-foreground); }
+
+.blocks { margin: 0; padding: 0; list-style: none; }
+.block {
+  --gap: 4px;
+  position: absolute; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column;
+  inset-block-start: calc(var(--gap) + var(--lane) * (var(--day-height) - var(--gap)) / var(--lanes));
+  block-size: calc((var(--day-height) - var(--gap)) / var(--lanes) - var(--gap));
+  overflow: hidden; padding: 6px 12px; border-radius: 20.5px;
+  background: var(--module-colour, var(--border-control)); color: var(--on-module);
+}
+.block p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.heading { font: var(--type-support); }
+.heading strong { font-weight: 700; }
+.line { font: var(--type-support); }
+.block .where { display: flex; margin-block-start: auto; }
+.location, .group { overflow: hidden; white-space: pre; text-overflow: ellipsis; }
+.location { flex: none; max-inline-size: 100%; font-weight: 600; }
+.group { flex: 0 1 auto; min-inline-size: 0; }
+
+.now { position: absolute; z-index: 3; inset-block: 0; inline-size: 2px; margin-inline-start: -1px; background: var(--primary); pointer-events: none; }
+
+.visuallyHidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

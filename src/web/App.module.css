@@ -1,7 +1,8 @@
 .shell { display: flex; min-height: 100dvh; }
 .page { box-sizing: border-box; flex: 1; min-width: 0; padding: 40px; }
-.column { max-width: 1080px; margin-inline: auto; }
+.column[data-width] { margin-inline: auto; }
 .column[data-width='form'] { max-width: 688px; }
+.column[data-width='wide-form'] { max-width: 1080px; }
 .header { display: flex; align-items: center; gap: 16px; margin-bottom: 32px; }
 .header h1 { margin: 0; font: var(--type-page); }
 .header h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }

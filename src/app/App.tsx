@@ -17,6 +17,7 @@ const addTaskPath = '/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
+const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
 const ManualTimetableEditor = lazy(() => import('../shared/features/timetable/components/ManualTimetableEditor').then(module => ({ default: module.ManualTimetableEditor })));
 const MorePage = lazy(() => import('./features/account/MorePage').then(module => ({ default: module.MorePage })));
 
@@ -90,7 +91,7 @@ export default function App() {
     else go('/', true);
   };
 
-  const { title: pageTitle, fullScreen, formWidth } = pages.find(({ id }) => id === currentPage)!;
+  const { title: pageTitle, fullScreen, width } = pages.find(({ id }) => id === currentPage)!;
   const title = addingTask ? 'Add task' : currentPage === 'home' ? null : pageTitle;
 
   if (fullScreen && !addingTask) return (
@@ -106,7 +107,7 @@ export default function App() {
       {layout === 'wide-app' && <NavigationRail currentPage={addingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
         onCancelTask={addingTask ? closeTask : undefined} />}
       <main ref={page} tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}
-        data-width={addingTask || formWidth ? 'form' : undefined}>
+        data-width={addingTask ? 'form' : width}>
         <header className={styles.header}>
           {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
           <span className={styles.headerStatus}><Suspense fallback={null}>
@@ -114,11 +115,14 @@ export default function App() {
           </Suspense></span>
         </header>
         <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
+        {!addingTask && currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
+          <TimetableView />
+        </Suspense>}
         {!addingTask && currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
           <ManualTimetableEditor />
         </Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
-          <MorePage onOpenHandbook={() => navigate('handbook-setup')} onOpenManualTimetable={() => navigate('manual-timetable')} />
+          <MorePage onOpenHandbook={() => navigate('handbook-setup')} onOpenTimetable={() => navigate('timetable')} onOpenManualTimetable={() => navigate('manual-timetable')} />
         </Suspense>}
         {addingTask && <Suspense fallback={<p role="status">Loading task form…</p>}>
           <AddTaskPage key={taskSession} onSaved={taskSaved} />

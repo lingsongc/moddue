@@ -15,6 +15,7 @@ const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(m
 const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
 const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
+const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
 const AccountSections = lazy(() => import('../shared/features/account/components/AccountSections').then(module => ({ default: module.AccountSections })));
 
@@ -72,7 +73,7 @@ export default function App() {
     else go('/', true);
   };
 
-  const { title: pageTitle, fullScreen, formWidth } = pages.find(({ id }) => id === currentPage)!;
+  const { title: pageTitle, fullScreen, width } = pages.find(({ id }) => id === currentPage)!;
   const title = currentPage === 'home' ? null : pageTitle;
 
   if (fullScreen) return (
@@ -90,9 +91,12 @@ export default function App() {
           <SyncStatusIndicator compact={compressed} className={className} tooltipClassName={tooltipClassName} onPress={() => navigate('account')} />
         </Suspense>} />
       <main tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}>
-        <div className={styles.column} data-width={formWidth ? 'form' : undefined}>
+        <div className={styles.column} data-width={width}>
           {title && <header className={styles.header}><h1 tabIndex={-1}>{title}</h1></header>}
           <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
+          {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
+            <TimetableView />
+          </Suspense>}
           {currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
             <ManualTimetablePage />
           </Suspense>}

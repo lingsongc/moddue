@@ -24,6 +24,7 @@ import { ProgressBar } from '../../../shared/components/Loading/ProgressBar';
 import { TaskCard } from '../../../shared/features/tasks/components/TaskCard/TaskCard';
 import { createDeadline } from '../../../shared/features/tasks/domain/task';
 import { moduleColours } from '../../../shared/features/timetable/timetableDraft';
+import { TimetableView } from '../../../shared/features/timetable/components/TimetableView';
 import styles from './ComponentPreview.module.css';
 
 const tones: StatusTone[] = ['neutral', 'info', 'success', 'warning', 'error'];
@@ -83,6 +84,10 @@ export function ComponentPreview() {
           style={{ background: `var(--module-${id})` }}>{label}</span>)}
       </div>
     </PreviewRow>
+    <section className={styles.wide} aria-label="Timetable">
+      <p className={styles.label}>Timetable</p>
+      <TimetableView />
+    </section>
     {tones.map(tone => <PreviewRow key={`badge-${tone}`} label={`Status badge · ${tone}`}><StatusBadge tone={tone}>Status</StatusBadge></PreviewRow>)}
     {tones.map(tone => <PreviewRow key={`notice-${tone}`} label={`Inline notice · ${tone}`}><InlineNotice tone={tone}>Notice</InlineNotice></PreviewRow>)}
     <PreviewRow label="Spinner"><Spinner size={20} label="Loading" /></PreviewRow>

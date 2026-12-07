@@ -7,8 +7,6 @@
 .page {
   box-sizing: border-box;
   width: 100%;
-  /* The content caps add the 24px side padding. */
-  max-width: calc(1080px + 48px);
   margin: 24px auto 0;
   padding: 0 24px calc(120px + env(safe-area-inset-bottom, 0px));
 }
@@ -21,5 +19,7 @@
 .header h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .fullScreen { box-sizing: border-box; min-height: 100dvh; padding: 24px 24px calc(40px + env(safe-area-inset-bottom, 0px)); }
 
+/* The form caps add the 24px side padding. */
 .page[data-width='form'] { max-width: calc(688px + 48px); }
+.page[data-width='wide-form'] { max-width: calc(1080px + 48px); }
 .shell[data-layout='wide-app'] .page { margin-top: 40px; padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }

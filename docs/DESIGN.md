@@ -37,7 +37,7 @@ Every screen follows one of four layouts. The view is fixed by the build ([ADL-0
 | **Second pane** | Available | None | None | Available |
 
 - **Layout decides arrangement; space decides columns.** The table is the only place window width chooses anything. Within a screen, a component that splits into columns, such as paired form fields or timetable module details beside their class fields, does so by the width it actually has, so the same component works beside a 240px sidebar, a 72px sidebar or a rail. No screen defines its own window breakpoints.
-- **Content width:** content never stretches across a wide window. Every page sits in a centred column: up to about 688px for forms such as Add task, Handbook setup and the account sections, and up to about 1080px for everything else, including lists, the timetable and Home. The page title sits inside the same column. Narrow windows fill the column.
+- **Content width:** form pages such as Add task, Handbook setup and the account sections sit in a centred column of up to about 688px, with the page title inside it. The Manual timetable editor, whose module details sit beside their class fields, uses a wider column of up to about 1080px. Every other page, including lists, the timetable and Home, uses the full width beside the navigation. Long reading text, such as a note body, limits its own line length inside its component rather than capping the page.
 - **Control sizes are the same in every layout.** Type, buttons and fields keep one scale in all four layouts, in line with Material 3 on Android: 16px body text, 40px buttons with 14px labels, and 52px fields. Touch layouts enlarge hit areas to 48px ([Touch targets](#accessibility-and-input)), not the visible controls, and wide app does not step up for tablets.
 - **Home** lays out its one ordered, sized widget list ([PRODUCT](PRODUCT.md#home)) in as many columns as fit: one on a phone, two from about 600px, more in wider windows. Column counts are tuned on devices.
 - **Second pane:** in the wide layouts, Notes and tasks can show the list beside the open item. What fills it is settled with those pages ([Open questions](#open-questions)).
@@ -351,6 +351,15 @@ Holds one task in lists, the calendar and the board.
 - Use shared selectors, text fields, time pickers, notices and buttons. Module creation has no colour controls; assignment follows [Academic structure](PRODUCT.md#academic-structure). Editing an existing module may show named colour swatches with a check mark for the selected colour. Module labels remain visible beside colours. The app’s primary colour is excluded from module colour choices and automatic assignment.
 - Each class has its own labelled group and Remove action inside its module. Add class stays within that module, so there is no repeated module selector. Timezone and weekly repetition are shown explicitly. Manual class start and end time wheels use 15-minute intervals.
 
+### Timetable grid
+
+- **Shape:** one row per day with hours across, scrolling sideways inside the page column. Monday to Friday always show; Saturday and Sunday show only when they have classes. Hours cover at least 10:00–16:00 and widen to whole hours around the earliest and latest classes.
+- **Sizes:** at least 120px per hour, stretching so the hours fill a wider page; 90px day rows and a 30px hour header. Three-letter day labels ("Mon") sit in a 36px column outside the scrolling area, so they stay in view. The rows sit inside a 2px `--border` outline with 26.5px corners, concentric with the corner blocks (their 20.5px radius plus their 4px inset and the outline). Inside it, 2px `--border` lines sit centred on each hour. Days have no lines between them: rows alternate between no fill and `--surface`, and today's row uses `--primary-container` with its day label in `--primary-foreground`.
+- **Class blocks:** filled with the module colour and `--on-module` text, 4px inside the outline and their row (4px apart when split) and 2px clear of the hour lines, with 20.5px corners like the task card; half-height clash blocks round to their height. The first line shows the module label in bold and the class type; the module title follows when the module has a code, and the bottom line shows the location in bold, then the class group after a middle dot ("COM1-0208 · T03"). When space runs out the group is cut off first; screen readers hear it as "Group T03". Class types have no colours.
+- **Clashes:** overlapping classes split the row into equal lanes and show only their first line; the rest stays available to screen readers.
+- **Current time:** a 2px `--primary` line across every row. On opening, the grid scrolls to centre it.
+- **Accessibility:** the scrolling area is a focusable region named "Weekly timetable". Each day is a region named by its full weekday, holding a list of its classes in start order, each with its times in words.
+
 ## Navigation
 
 ### Bottom navigation (app view)
@@ -396,5 +405,5 @@ The navigation of the wide app layout, 840px and wider.
 - Final presentation of the calendar day view ([PRODUCT.md](PRODUCT.md#open-questions)).
 - Home widget header actions, spacing and content layouts.
 - Spinner placement beyond buttons.
-- Colours for task and class types.
+- Colours for task types.
 - Layouts for the bin, backup/restore and account screens. Their behaviour is in [CONFLICT.md](CONFLICT.md).
