@@ -72,7 +72,7 @@ export default function App() {
     else go('/', true);
   };
 
-  const { title: pageTitle, fullScreen } = pages.find(({ id }) => id === currentPage)!;
+  const { title: pageTitle, fullScreen, formWidth } = pages.find(({ id }) => id === currentPage)!;
   const title = currentPage === 'home' ? null : pageTitle;
 
   if (fullScreen) return (
@@ -90,17 +90,19 @@ export default function App() {
           <SyncStatusIndicator compact={compressed} className={className} tooltipClassName={tooltipClassName} onPress={() => navigate('account')} />
         </Suspense>} />
       <main tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}>
-        {title && <header className={styles.header}><h1 tabIndex={-1}>{title}</h1></header>}
-        <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
-        {currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
-          <ManualTimetablePage />
-        </Suspense>}
-        {currentPage === 'components' && <Suspense fallback={<p role="status">Loading components…</p>}>
-          <ComponentPreview />
-        </Suspense>}
-        {currentPage === 'account' && <Suspense fallback={<p role="status">Loading…</p>}>
-          <AccountSections />
-        </Suspense>}
+        <div className={styles.column} data-width={formWidth ? 'form' : undefined}>
+          {title && <header className={styles.header}><h1 tabIndex={-1}>{title}</h1></header>}
+          <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
+          {currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
+            <ManualTimetablePage />
+          </Suspense>}
+          {currentPage === 'components' && <Suspense fallback={<p role="status">Loading components…</p>}>
+            <ComponentPreview />
+          </Suspense>}
+          {currentPage === 'account' && <Suspense fallback={<p role="status">Loading…</p>}>
+            <AccountSections />
+          </Suspense>}
+        </div>
         {taskMounted && <Suspense fallback={<p role="status">Loading task form…</p>}>
           <AddTaskDialog key={taskSession} isOpen={addingTask}
             onClose={closeTask} onExited={() => setTaskMounted(false)} onSaved={taskSaved} />

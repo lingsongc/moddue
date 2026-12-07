@@ -6,7 +6,7 @@
   width: 240px;
   height: 100dvh;
   overflow-y: auto;
-  padding: 24px 12px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -30,9 +30,17 @@
 .destination[data-pressed], .destination[aria-current='page'] { background: var(--primary-container); color: var(--primary-foreground); }
 .sidebar[data-compressed='true'] .action, .sidebar[data-compressed='true'] .destination { width: 40px; padding: 0; }
 .sidebar[data-compressed='true'] .action > span, .sidebar[data-compressed='true'] .destination > span { flex: none; }
+.menuOverlay { position: fixed; z-index: 1000; inset: 0; background: var(--scrim); }
+.menu { position: fixed; inset: 0 auto 0 0; outline: none; }
+.menuPanel { position: static; outline: none; }
 .tooltip { z-index: 1100; max-width: 240px; padding: 8px 12px; border: 2px solid var(--border); border-radius: 15px; background: var(--surface); color: var(--text-primary); font: var(--type-compact); }
 
 @media (prefers-reduced-motion: no-preference) {
+  .menuOverlay { transition: opacity 160ms cubic-bezier(.16, 1, .3, 1); }
+  .menu { transition: translate 160ms cubic-bezier(.16, 1, .3, 1); }
+  .menuOverlay[data-entering], .menuOverlay[data-exiting] { opacity: 0; }
+  .menu[data-entering], .menu[data-exiting] { translate: -100% 0; }
+  .menuOverlay[data-exiting], .menu[data-exiting] { transition-timing-function: cubic-bezier(.7, 0, .84, 0); pointer-events: none; }
   .tooltip { transform-origin: left center; transition: opacity 160ms cubic-bezier(.16, 1, .3, 1), scale 160ms cubic-bezier(.16, 1, .3, 1); }
   .tooltip[data-placement='left'] { transform-origin: right center; }
   .tooltip[data-entering], .tooltip[data-exiting] { opacity: 0; scale: .97; }

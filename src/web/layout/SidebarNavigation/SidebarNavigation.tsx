@@ -1,7 +1,7 @@
-// Web view sidebar navigation that can collapse to icons, or stays collapsed in the narrow layout, with an optional status
-// control at the bottom.
-import { useState, type ReactNode, type Ref } from 'react';
-import { Tooltip, TooltipTrigger } from 'react-aria-components';
+// Web view sidebar navigation that can collapse to icons, with an optional status control at the bottom. In the narrow
+// layout it stays collapsed and its menu button opens the full sidebar over the page.
+import { useEffect, useState, type ReactNode, type Ref } from 'react';
+import { Dialog, Modal, ModalOverlay, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { PanelLeftClose, PanelLeftOpen, Plus } from '@keyline-icons/react';
 import { Button } from '../../../shared/components/Button/Button';
 import { Icon } from '../../../shared/components/Icon';
@@ -19,8 +19,53 @@ type SidebarNavigationProps = {
 
 export function SidebarNavigation({ currentPage, onNavigate, onAddTask, addTaskRef, alwaysCompressed, renderStatus }: SidebarNavigationProps) {
   const [userCompressed, setUserCompressed] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const compressed = alwaysCompressed || userCompressed;
 
+  useEffect(() => setMenuOpen(false), [currentPage, alwaysCompressed]);
+
+  const headerAction = alwaysCompressed
+    ? <Button variant="icon" iconSize={20} aria-label="Open menu" aria-haspopup="dialog" aria-expanded={menuOpen}
+      expandTouchTarget className={styles.toggle} onPress={() => setMenuOpen(true)}>
+      <Icon icon={PanelLeftOpen} />
+    </Button>
+    : <Button variant="icon" iconSize={20} aria-label={compressed ? 'Expand sidebar' : 'Compress sidebar'}
+      aria-expanded={!compressed} aria-controls="sidebar-navigation" expandTouchTarget className={styles.toggle}
+      onPress={() => setUserCompressed(value => !value)}>
+      <Icon icon={compressed ? PanelLeftOpen : PanelLeftClose} />
+    </Button>;
+
+  return (
+    <>
+      <aside className={styles.sidebar} data-compressed={compressed} aria-label="Sidebar">
+        <SidebarContent compressed={compressed} navigationId="sidebar-navigation" headerAction={headerAction}
+          headerActionLabel={alwaysCompressed ? 'Open menu' : 'Expand sidebar'} currentPage={currentPage}
+          onNavigate={onNavigate} onAddTask={onAddTask} addTaskRef={addTaskRef} renderStatus={renderStatus} />
+      </aside>
+      <ModalOverlay isOpen={menuOpen && Boolean(alwaysCompressed)} onOpenChange={setMenuOpen} isDismissable className={styles.menuOverlay}>
+        <Modal className={styles.menu}>
+          <Dialog aria-label="Menu" className={`${styles.sidebar} ${styles.menuPanel}`}>
+            <SidebarContent compressed={false} navigationId="sidebar-menu-navigation" currentPage={currentPage}
+              headerAction={<Button variant="icon" iconSize={20} aria-label="Close menu" expandTouchTarget className={styles.toggle}
+                onPress={() => setMenuOpen(false)}><Icon icon={PanelLeftClose} /></Button>}
+              onNavigate={page => { setMenuOpen(false); onNavigate(page); }}
+              onAddTask={() => { setMenuOpen(false); onAddTask(); }} renderStatus={renderStatus} />
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
+    </>
+  );
+}
+
+type SidebarContentProps = Omit<SidebarNavigationProps, 'alwaysCompressed'> & {
+  compressed: boolean;
+  navigationId: string;
+  headerAction: ReactNode;
+  headerActionLabel?: string;
+};
+
+// The sidebar's header, Add task, destinations and status, shared by the sidebar and its overlay menu.
+function SidebarContent({ compressed, navigationId, headerAction, headerActionLabel = '', currentPage, onNavigate, onAddTask, addTaskRef, renderStatus }: SidebarContentProps) {
   function withTooltip(label: string, button: ReactNode) {
     return <TooltipTrigger delay={350} isDisabled={!compressed}>
       {button}
@@ -28,35 +73,29 @@ export function SidebarNavigation({ currentPage, onNavigate, onAddTask, addTaskR
     </TooltipTrigger>;
   }
 
-  return (
-    <aside className={styles.sidebar} data-compressed={compressed} aria-label="Sidebar">
-      <header className={styles.header}>
-        <span className={styles.logo} aria-label="Moddue">{compressed ? 'M' : 'Moddue'}</span>
-        {!alwaysCompressed && withTooltip('Expand sidebar', <Button variant="icon" iconSize={20} aria-label={compressed ? 'Expand sidebar' : 'Compress sidebar'}
-          aria-expanded={!compressed} aria-controls="sidebar-navigation" expandTouchTarget className={styles.toggle}
-          onPress={() => setUserCompressed(value => !value)}>
-          <Icon icon={compressed ? PanelLeftOpen : PanelLeftClose} />
+  return <>
+    <header className={styles.header}>
+      <span className={styles.logo} aria-label="Moddue">{compressed ? 'M' : 'Moddue'}</span>
+      {withTooltip(headerActionLabel, headerAction)}
+    </header>
+    <div className={styles.actions}>
+      {withTooltip('Add task', <Button variant={compressed ? 'icon' : 'primary'} iconSize={20}
+        ref={addTaskRef} aria-label="Add task" icon={<Icon icon={Plus} />} expandTouchTarget className={styles.action} onPress={onAddTask}>
+        {!compressed && 'Add task'}
+      </Button>)}
+    </div>
+    <nav id={navigationId} className={styles.navigation} aria-label="Main navigation">
+      {pages.map(({ id, title, icon }) => <div key={id} className={styles.item}>
+        {withTooltip(title, <Button
+          variant={compressed ? 'icon' : 'text'} iconSize={20} aria-label={title} aria-current={id === currentPage ? 'page' : undefined}
+          icon={<Icon icon={icon} filled={id === currentPage} />}
+          onPress={() => onNavigate(id)} expandTouchTarget className={styles.destination}>
+          {!compressed && title}
         </Button>)}
-      </header>
-      <div className={styles.actions}>
-        {withTooltip('Add task', <Button variant={compressed ? 'icon' : 'primary'} iconSize={20}
-          ref={addTaskRef} aria-label="Add task" icon={<Icon icon={Plus} />} expandTouchTarget className={styles.action} onPress={onAddTask}>
-          {!compressed && 'Add task'}
-        </Button>)}
-      </div>
-      <nav id="sidebar-navigation" className={styles.navigation} aria-label="Main navigation">
-        {pages.map(({ id, title, icon }) => <div key={id} className={styles.item}>
-          {withTooltip(title, <Button
-            variant={compressed ? 'icon' : 'text'} iconSize={20} aria-label={title} aria-current={id === currentPage ? 'page' : undefined}
-            icon={<Icon icon={icon} filled={id === currentPage} />}
-            onPress={() => onNavigate(id)} expandTouchTarget className={styles.destination}>
-            {!compressed && title}
-          </Button>)}
-        </div>)}
-      </nav>
-      {renderStatus && <div className={styles.status}>
-        {renderStatus({ compressed, className: styles.destination, tooltipClassName: styles.tooltip })}
-      </div>}
-    </aside>
-  );
+      </div>)}
+    </nav>
+    {renderStatus && <div className={styles.status}>
+      {renderStatus({ compressed, className: styles.destination, tooltipClassName: styles.tooltip })}
+    </div>}
+  </>;
 }

@@ -80,3 +80,5 @@
   .radio { min-width: 48px; min-height: 48px; }
   .target { width: 48px; height: 48px; }
 }
+:global(:root[data-touch-first]) .radio { min-width: 48px; min-height: 48px; }
+:global(:root[data-touch-first]) .target { width: 48px; height: 48px; }

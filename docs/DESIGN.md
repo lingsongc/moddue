@@ -12,8 +12,8 @@ Shared components live in `src/shared/components`. The view entry points are `sr
 
 ## Accessibility and input
 
-- **Touch targets:** at least 48×48px (CSS pixels on web, dp on native), including around 40px visible controls. Enable enlarged hit areas with `(pointer: coarse)`, not by viewport width. Reserve nonoverlapping space for them.
-- **Mouse targets:** match the visible control. Never enlarge them.
+- **Touch targets:** at least 48×48px (CSS pixels on web, dp on native), including around 40px visible controls. Reserve nonoverlapping space for them. The web view enlarges hit areas only when the primary pointer is coarse (`(pointer: coarse)`), never by viewport width. The app view is touch-first and always enlarges them, including on tablets used with a trackpad.
+- **Mouse targets:** in the web view they match the visible control exactly. Never enlarge them.
 - **Focus and borders:** keyboard focus is always visible. Focus indicators and component borders are 2px.
 - **Semantics:** controls have accessible labels and useful error announcements, and colour contrast is adequate. Decorative icons are hidden from assistive technology, and icon-only controls have an accessible name.
 - **Motion:** every animation is disabled under `prefers-reduced-motion: reduce`. State changes still apply immediately.
@@ -28,18 +28,20 @@ Every screen follows one of four layouts. The view is fixed by the build ([ADL-0
 |---|---|---|---|---|
 | **When** | Web view, 840px and wider | Web view, below 840px, phone browsers included | App view, below 840px | App view, 840px and wider |
 | **Built for** | Mouse and keyboard | Mouse and keyboard, usable by touch | Touch | Touch, with the web layout's arrangements |
-| **Navigation** | [Sidebar](#sidebar-web-view), expanded or compressed by the user | [Sidebar](#sidebar-web-view), always compressed, with no expand control | [Bottom bar](#bottom-navigation-app-view) | [Navigation rail](#navigation-rail-app-view) |
-| **Add task** | Dialog | Dialog | Page; the bottom bar stays | Page; the rail stays |
+| **Navigation** | [Sidebar](#sidebar-web-view), expanded or compressed by the user | [Sidebar](#sidebar-web-view), always compressed, with a menu button that opens the full sidebar over the page | [Bottom bar](#bottom-navigation-app-view) | [Navigation rail](#navigation-rail-app-view) |
+| **Add task and other short forms** | Dialog | Dialog | Page or bottom sheet; the bottom bar stays | The second pane where the screen has one, otherwise a page or bottom sheet; the rail stays |
+| **Confirmations** | Dialog | Dialog | Dialog | Dialog |
 | **Page padding**, full-screen setup included | 40px | 24px | 24px at the sides; the bottom clears the bottom bar | 24px at the sides |
 | **Sync status** | Sidebar | Sidebar | Page header | Page header |
 | **Setup stepper** | Vertical, with labels | Horizontal markers | Horizontal markers | Vertical, with labels |
 | **Second pane** | Available | None | None | Available |
 
 - **Layout decides arrangement; space decides columns.** The table is the only place window width chooses anything. Within a screen, a component that splits into columns, such as paired form fields or timetable module details beside their class fields, does so by the width it actually has, so the same component works beside a 240px sidebar, a 72px sidebar or a rail. No screen defines its own window breakpoints.
-- **Content width is set per kind of content, not as one cap for the page.** Forms such as Add task, Handbook setup and the account sections keep a readable column of up to about 688px, centred when there is room; lists, the timetable and Home use the space.
+- **Content width:** content never stretches across a wide window. Every page sits in a centred column: up to about 688px for forms such as Add task, Handbook setup and the account sections, and up to about 1080px for everything else, including lists, the timetable and Home. The page title sits inside the same column. Narrow windows fill the column.
+- **Control sizes are the same in every layout.** Type, buttons and fields keep one scale in all four layouts, in line with Material 3 on Android: 16px body text, 40px buttons with 14px labels, and 52px fields. Touch layouts enlarge hit areas to 48px ([Touch targets](#accessibility-and-input)), not the visible controls, and wide app does not step up for tablets.
 - **Home** lays out its one ordered, sized widget list ([PRODUCT](PRODUCT.md#home)) in as many columns as fit: one on a phone, two from about 600px, more in wider windows. Column counts are tuned on devices.
 - **Second pane:** in the wide layouts, Notes and tasks can show the list beside the open item. What fills it is settled with those pages ([Open questions](#open-questions)).
-- **App page scrolling:** the page scrollbar is hidden so it never shifts the content or navigation; scrolling still works.
+- **App page scrolling:** in the app layout the page scrollbar is hidden so it never shifts the content or navigation; scrolling still works. Wide app shows a thin scrollbar with its space reserved, so a tablet used with a mouse or trackpad can see that the page scrolls.
 
 | Item | Value |
 |---|---|
@@ -58,7 +60,7 @@ The app follows the system light/dark appearance by default, and `html[data-them
 | Main text (`--text-primary`) | `#18181A` | `#F7F7F8` |
 | Supporting text/icons (`--text-secondary`) | `#52525A` | `#A3A3A9` |
 | Placeholder (`--text-placeholder`) | `#6B6B73` | `#A3A3A9` |
-| Muted text (`--text-muted`) | `#94949C` | `#76767D` |
+| Disabled text (`--text-disabled`) | `#94949C` | `#76767D` |
 | Primary fill (`--primary`) | `#4F46E5` | `#5C6CFF` |
 | Primary text/icons on neutral surfaces (`--primary-foreground`) | `#4338CA` | `#9CA7FF` |
 | Text/icons on primary fill (`--on-primary`) | `#FFFFFF` | `#FFFFFF` |
@@ -81,7 +83,8 @@ The app follows the system light/dark appearance by default, and `html[data-them
 
 - **Naming:** indigo is primary and teal is secondary. `--text-secondary` is neutral supporting text and is unrelated to `--secondary`.
 - **Success:** success and secondary are separate roles that currently share values.
-- **Task status colours:** Pending is red (`--error`/`--error-container`), Ongoing is blue (`--info`/`--info-container`) and Done is green (`--success`/`--success-container`). Status always also has a label or icon. These colours are theme tokens, not stored task data. The generic progress bar stays primary.
+- **Disabled text:** `--text-disabled` is below the 4.5:1 text contrast minimum, so it is only for disabled controls and decorative content, such as days outside the month. Never use it for text the user needs to read.
+- **Task status colours:** Pending is amber (`--warning`/`--warning-container`), Ongoing is blue (`--info`/`--info-container`) and Done is green (`--success`/`--success-container`). Red stays reserved for overdue tasks and failures. Status always also has a label or icon. These colours are theme tokens, not stored task data. The generic progress bar stays primary.
 - **Module colours:** include a sample palette with the Handbook/module screens. Module codes or titles remain visible so colour is not the only identifier; samples do not settle the final palette.
 
 ## Typography
@@ -90,6 +93,7 @@ Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Googl
 
 | Role / token | Font | Size / line height | Weight |
 |---|---|---|---|
+| Full-screen flow title (`--type-display`) | Urbanist | 40 / 44px | 700 |
 | Page title (`--type-page`) | Urbanist | 28 / 36px | 700 |
 | Section/dialog title (`--type-title`) | Urbanist | 20 / 28px | 700 |
 | Small heading (`--type-heading`) | Urbanist | 16 / 24px | 700 |
@@ -99,7 +103,7 @@ Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Googl
 | Field label (`--type-label`) | Google Sans | 12 / 16px | 400, grade 100 |
 | Supporting/error text (`--type-support`) | Google Sans | 12 / 18px | 400 |
 | Badge label (`--type-badge`) | Google Sans | 12 / 16px | 600 |
-| Bottom navigation (`--type-navigation`) | Google Sans | 12 / 16px | 500 |
+| Navigation labels (`--type-navigation`) | Google Sans | 12 / 16px | 500 |
 | Wordmark (`--type-wordmark`) | Urbanist | 26px / normal | 700 |
 
 - **Selected tabs:** emphasised with Google Sans grade 100 at a constant weight of 400, so their width doesn't change.
@@ -193,7 +197,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 | Supporting text | 12 / 18px, shown only when present |
 
 - **Label casing:** capitalise major words; keep articles, short conjunctions and prepositions such as "a", "an", "the", "and", "or", "of", "in", "on", "at", "to" and "for" lowercase unless they begin the label. Author labels in this case so the visible text and accessible name agree; do not apply CSS capitalisation.
-- **Floating label:** the label straddles the outline. Its upper half matches the surrounding colour (`--field-surrounding`, which defaults to `--background`) and its lower half matches the field fill.
+- **Floating label:** the label straddles the outline. Its upper half matches the surrounding colour (`--field-surrounding`, which defaults to `--background`) and its lower half matches the field fill. Surfaces that hold fields, such as Dialog and the bottom sheet, set `--field-surrounding` to their own fill, so features never set it.
 - **Required and optional:** fields are required by default. Optional fields show "(Optional)" after the label.
 - **Help and errors:** help text comes from `description`. Errors come from `isInvalid`/`errorMessage` or React Aria validation, and replace the help text. Empty supporting areas collapse completely.
 - **Icon buttons:** nested picker/clear buttons use the field radius minus 2px (17.5px), so their corners stay concentric. On hover they fill with `--primary` and the icon turns `--on-primary`. By default the icon is `--text-secondary`.
@@ -211,7 +215,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 
 - **Input:** editable date segments, plus a Clear action when the field is optional.
 - **Calendar size:** a 360px grid of seven 48px day cells with 4px gaps. Narrow viewports scroll inside the popup.
-- **Day states:** today has a 2px inset `--primary` marker. The selected day is `--primary` with `--on-primary` text. Hover uses `--primary-container`. Weekday headings use `--text-placeholder`, and days outside the month use `--text-muted`.
+- **Day states:** today has a 2px inset `--primary` marker. The selected day is `--primary` with `--on-primary` text. Hover uses `--primary-container`. Weekday headings use `--text-placeholder`, and days outside the month use `--text-disabled`.
 - **Focus frame:** keyboard focus is one 2px `--focus-ring` frame that slides between cells.
 
 #### Date range picker
@@ -274,7 +278,14 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - **Edge alignment:** the header and footer rows are offset 8px outward, so Close and the outer footer actions sit 18px from the dialog edges while content keeps 24px padding.
 - **Footer:** actions have 8px gaps. On coarse pointers, footer buttons and Close get 48px hit areas.
 - **Dismissal:** Escape and clicks on the backdrop dismiss the dialog, and focus returns to its trigger. The owner can reject dismissal when there are unsaved changes.
-- **Confirmation dialog:** a tonal Cancel and a primary Confirm (outline in `--error` when destructive).
+- **Confirmation dialog:** a tonal Cancel and a primary Confirm (outline in `--error` when destructive). Confirmations are dialogs in every layout.
+
+### Bottom sheet
+
+Used in the app layouts for quick input of one to three fields, such as renaming or a quick choice. Longer forms, such as Add task, are pages.
+
+- **Shape:** slides up from the bottom over the scrim, with a drag handle, 24px top corners matching the bottom bar, and the bottom safe-area inset. In wide app it is centred and up to about 640px wide.
+- **Dismissal:** swipe down, tap the scrim or press Back. Like a dialog, the owner can reject dismissal when there are unsaved changes, and focus returns to the trigger.
 
 ### Action menu
 
@@ -297,7 +308,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 
 ### Handbook setup
 
-- Full screen, without the sidebar, page header or bottom bar. The page's own heading names the flow, and the step heading names the current step.
+- Full screen, without the sidebar, page header or bottom bar. The page's own heading names the flow, and the step heading names the current step. The flow title uses `--type-display` in web and wide app and `--type-page` in narrow web and app.
 - A Handbook created from inside the app has a Cancel action on every step. First setup has none.
 - Confirm periods and Special weeks have no divider above their footer actions. Dividers separate period sections or special-week rows only.
 - Handbook and teaching periods each use two individual date pickers. Start and End sit side by side when space allows and stack at narrower widths; special weeks use the shared date range picker.
@@ -331,9 +342,10 @@ The navigation of the wide app layout, 840px and wider.
 
 ### Sidebar (web view)
 
-- **By layout:** the web layout starts expanded and the user can compress it. Narrow web always shows it compressed, with no expand control and the expand button's row left empty; widening the window back to the web layout restores the user's last choice. Destinations that outgrow it would move to a menu.
+- **By layout:** the web layout starts expanded and the user can compress it. Narrow web always shows it compressed, at every width including phones, so Add task and every destination stay one tap away. In place of the expand button, a menu button (accessible name "Open menu") opens the full sidebar, with labels, over the page and the scrim; it never pushes the page. The open menu is modal: choosing a destination, tapping the scrim or pressing Escape closes it, and focus returns to the menu button. Widening the window back to the web layout closes the menu and restores the user's last expanded or compressed choice. Every feature has a destination. Rarely used features, such as Create Handbook, are later expected to move into Account rather than into an overflow menu.
 - **Header:** when expanded, the wordmark and the collapse button share a row. When compressed, "M" sits above the expand button. Both header rows are always reserved, so Add task and the navigation never move vertically.
 - **Add task:** comes before the navigation, as a filled primary button. It becomes plus-only when compressed.
+- **Padding:** 12px on every side, so with the 4px row padding every icon sits 16px from the sidebar's edges; the compressed 40px buttons are centred in the 72px width.
 - **Rows:** 48px pitch with 40px buttons. Icons are 20px and stay at fixed horizontal positions; a 10px inset centres them in the 40px compressed button.
 - **Row states:** default rows are transparent. Hover and the current page use `--primary-container` with a `--primary-foreground` foreground.
 - **Tooltips:** compressed controls show tooltips on the right.
@@ -344,11 +356,10 @@ The navigation of the wide app layout, 840px and wider.
 - **States and Keyline icons:** `CloudOff` for local mode (no Google account connected), `CloudSync` while syncing, `CloudCheck` when synced, and `CloudAlert` when changes are not synced yet, the last sync failed or access has ended (Reconnect). None of these block local use.
 - **Labels:** the expanded sidebar shows the icon with a short label. The compressed sidebar and the app view's header show the icon only, with the label in its accessible name; the compressed sidebar also shows it as a tooltip.
 - **Look:** transparent like other sidebar rows, in `--text-secondary`, with `--primary-container` on hover and press. 20px icon in the sidebar, 24px in the app view's header.
-- **Announcements:** state changes are not announced; the accessible name stays current.
+- **Announcements:** routine changes, including the short not-synced-yet state after each save, are not announced; the accessible name stays current. A sync that didn't finish and a needed reconnect are announced politely, once, and again only after a sync succeeds or the account disconnects. The status found when the app opens is not announced.
 
 ## Open questions
 
-- Larger visual defaults for the app view, to be settled during device testing.
 - The second pane for Notes and tasks in the wide layouts: what shows before an item is chosen, what opens beside the list, and what Back does. The form column width is confirmed on devices.
 - The 840px boundary between the narrow and wide layouts, to be reviewed on devices.
 - Final presentation of the calendar day view ([PRODUCT.md](PRODUCT.md#open-questions)).

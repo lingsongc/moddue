@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createSyncStatus } from '../../src/shared/features/account/syncStatus';
+import { createSyncStatus, syncAnnouncement } from '../../src/shared/features/account/syncStatus';
 import type { AccountState } from '../../src/shared/sync/google/accountConnection';
 import type { SyncState } from '../../src/shared/sync/drive/syncNow';
 
@@ -115,4 +115,42 @@ test('a merge offer or a pause shows not synced', async () => {
   assert.deepEqual(s.status.getState(), { kind: 'unsynced', reason: 'pending' });
   s.syncState.set({ status: 'paused' });
   assert.deepEqual(s.status.getState(), { kind: 'unsynced', reason: 'pending' });
+});
+
+const failed = { kind: 'unsynced', reason: 'failed' } as const;
+const reconnect = { kind: 'unsynced', reason: 'reconnect' } as const;
+const pendingUpload = { kind: 'unsynced', reason: 'pending' } as const;
+
+test('a sync that does not finish is announced', () => {
+  assert.deepEqual(syncAnnouncement(null, failed), { message: 'Sync didn’t finish', announced: 'failed' });
+});
+
+test('losing Google access is announced', () => {
+  assert.deepEqual(syncAnnouncement(null, reconnect), { message: 'Reconnect to sync', announced: 'reconnect' });
+});
+
+test('a problem is not announced again while retries keep failing', () => {
+  assert.deepEqual(syncAnnouncement('failed', { kind: 'syncing' }), { message: null, announced: 'failed' });
+  assert.deepEqual(syncAnnouncement('failed', pendingUpload), { message: null, announced: 'failed' });
+  assert.deepEqual(syncAnnouncement('failed', failed), { message: null, announced: 'failed' });
+});
+
+test('a different problem is announced', () => {
+  assert.deepEqual(syncAnnouncement('failed', reconnect), { message: 'Reconnect to sync', announced: 'reconnect' });
+});
+
+test('a problem is announced again after a sync succeeds', () => {
+  assert.deepEqual(syncAnnouncement('failed', { kind: 'synced' }), { message: null, announced: null });
+  assert.deepEqual(syncAnnouncement('reconnect', { kind: 'local' }), { message: null, announced: null });
+});
+
+test('routine sync changes are not announced', () => {
+  assert.deepEqual(syncAnnouncement(null, pendingUpload), { message: null, announced: null });
+  assert.deepEqual(syncAnnouncement(null, { kind: 'syncing' }), { message: null, announced: null });
+});
+
+test('the status shown when the app opens is not announced', () => {
+  assert.deepEqual(syncAnnouncement('opening', { kind: 'loading' }), { message: null, announced: 'opening' });
+  assert.deepEqual(syncAnnouncement('opening', reconnect), { message: null, announced: 'reconnect' });
+  assert.deepEqual(syncAnnouncement('opening', { kind: 'synced' }), { message: null, announced: null });
 });

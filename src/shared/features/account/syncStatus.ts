@@ -64,6 +64,18 @@ export function createSyncStatus({ account, sync, pendingUploads, subscribeTasks
   };
 }
 
+// The sync problem a screen reader has already heard about: announced once, again only after a sync succeeds or the
+// account disconnects. `opening` holds back the status found when the app opens.
+export type AnnouncedSyncProblem = 'opening' | 'failed' | 'reconnect' | null;
+
+export function syncAnnouncement(announced: AnnouncedSyncProblem, next: SyncStatus): { message: string | null; announced: AnnouncedSyncProblem } {
+  if (next.kind === 'loading') return { message: null, announced };
+  if (next.kind === 'synced' || next.kind === 'local') return { message: null, announced: null };
+  if (next.kind !== 'unsynced' || next.reason === 'pending') return { message: null, announced: announced === 'opening' ? null : announced };
+  if (announced === 'opening' || announced === next.reason) return { message: null, announced: next.reason };
+  return { message: next.reason === 'failed' ? 'Sync didn’t finish' : 'Reconnect to sync', announced: next.reason };
+}
+
 function deriveSyncStatus(account: AccountState, sync: SyncState, pending: number | null): SyncStatus {
   if (account.status === 'loading') return { kind: 'loading' };
   if (account.status === 'disconnected') return { kind: 'local' };

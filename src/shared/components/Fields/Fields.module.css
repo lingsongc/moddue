@@ -66,7 +66,7 @@
 .calendarGrid td { padding: 0; }
 .weekday { color: var(--text-placeholder); font-size: inherit; font-weight: 500; height: 32px; }
 .day { display: flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px; border-radius: var(--popover-inner-radius); cursor: pointer; font-variant-numeric: tabular-nums; outline: none; }
-.day[data-outside-month] { color: var(--text-muted); }
+.day[data-outside-month] { color: var(--text-disabled); }
 .day[data-hovered] { background: var(--primary-container); }
 .day[data-today] { box-shadow: inset 0 0 0 2px var(--primary); }
 .day[data-selected] { background: var(--primary); color: var(--on-primary); }

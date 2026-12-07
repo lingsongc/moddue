@@ -4,6 +4,7 @@
   --font-size-body: 1rem;
   --font-size-button: .875rem;
   --line-height-body: 1.5;
+  --type-display: 700 2.5rem/2.75rem var(--font-heading);
   --type-page: 700 1.75rem/2.25rem var(--font-heading);
   --type-title: 700 1.25rem/1.75rem var(--font-heading);
   --type-heading: 700 1rem/1.5rem var(--font-heading);

@@ -81,3 +81,4 @@
 @media (pointer: coarse) {
   .button[data-touch-target]::before { position: absolute; inset: min(0px, calc((var(--button-height) - 48px) / 2)); border-radius: inherit; content: ''; }
 }
+:global(:root[data-touch-first]) .button[data-touch-target]::before { position: absolute; inset: min(0px, calc((var(--button-height) - 48px) / 2)); border-radius: inherit; content: ''; }

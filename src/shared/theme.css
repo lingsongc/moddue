@@ -5,7 +5,7 @@
   --text-primary: light-dark(#18181a, #f7f7f8);
   --text-secondary: light-dark(#52525a, #a3a3a9);
   --text-placeholder: light-dark(#6b6b73, #a3a3a9);
-  --text-muted: light-dark(#94949c, #76767d);
+  --text-disabled: light-dark(#94949c, #76767d);
   --primary: light-dark(#4f46e5, #5c6cff);
   --primary-foreground: light-dark(#4338ca, #9ca7ff);
   --on-primary: #fff;

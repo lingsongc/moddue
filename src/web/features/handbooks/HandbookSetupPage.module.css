@@ -1,9 +1,10 @@
-.setup { container: handbook-setup / inline-size; max-width: 1280px; margin: auto; }
-.topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-.topbar h1 { min-width: 0; font: 700 2.65rem/1.1 var(--font-heading); letter-spacing: -.03em; margin: 0; max-width: 270px; outline: none; }
+.setup { container: handbook-setup / inline-size; max-width: 688px; margin-inline: auto; }
+.setup[data-layout='web'] { max-width: 928px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.topbar h1 { min-width: 0; font: var(--type-page); margin: 0; outline: none; }
+.setup[data-layout='web'] .topbar h1 { font: var(--type-display); }
 .topbar > :last-child { flex: none; }
 .workspace { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 48px; align-items: start; }
 .steps { position: sticky; top: 32px; }
-.content { min-width: 0; max-width: 680px; }
-.narrow { max-width: 688px; margin-inline: auto; }
-@container handbook-setup (max-width: 1020px) { .workspace { grid-template-columns: 170px minmax(0, 1fr); gap: 28px; } }
+.content { min-width: 0; }
+@container handbook-setup (max-width: 760px) { .workspace { grid-template-columns: 170px minmax(0, 1fr); gap: 28px; } }

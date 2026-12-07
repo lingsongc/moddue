@@ -1,8 +1,10 @@
-.setup { max-width: 640px; margin-inline: auto; }
+.setup { container: handbook-setup / inline-size; max-width: 688px; margin-inline: auto; }
+.setup[data-layout='wide-app'] { max-width: 928px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .topbar h1 { min-width: 0; font: var(--type-page); margin: 0; outline: none; }
+.setup[data-layout='wide-app'] .topbar h1 { font: var(--type-display); }
 .topbar > :last-child { flex: none; }
-.setup[data-layout='wide-app'] { max-width: 928px; }
 .workspace { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 48px; align-items: start; }
 .steps { position: sticky; top: 32px; }
-.content { min-width: 0; max-width: 680px; }
+.content { min-width: 0; }
+@container handbook-setup (max-width: 760px) { .workspace { grid-template-columns: 170px minmax(0, 1fr); gap: 28px; } }

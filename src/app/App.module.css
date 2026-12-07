@@ -1,13 +1,15 @@
-/* The bottom bar is fixed, so a classic scrollbar would shift it and narrow the page. */
-:global(html) { scrollbar-width: none; }
-:global(html)::-webkit-scrollbar { display: none; }
+/* The bottom bar is fixed, so a classic scrollbar would shift it and narrow the page. Wide app reserves a thin one instead. */
+:global(html):has([data-layout='app']) { scrollbar-width: none; }
+:global(html):has([data-layout='wide-app']) { scrollbar-width: thin; scrollbar-gutter: stable; }
 
 .shell { display: flex; min-height: 100dvh; }
 .shell[data-layout='wide-app'] { padding-left: calc(80px + env(safe-area-inset-left, 0px)); }
 .page {
   box-sizing: border-box;
   width: 100%;
-  margin-top: 24px;
+  /* The content caps add the 24px side padding. */
+  max-width: calc(1080px + 48px);
+  margin: 24px auto 0;
   padding: 0 24px calc(120px + env(safe-area-inset-bottom, 0px));
 }
 .header { display: flex; align-items: center; gap: 16px; margin-bottom: 32px; }
@@ -19,5 +21,5 @@
 .header h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .fullScreen { box-sizing: border-box; min-height: 100dvh; padding: 24px 24px calc(40px + env(safe-area-inset-bottom, 0px)); }
 
-.page[data-width='form'] { max-width: 688px; margin-inline: auto; }
+.page[data-width='form'] { max-width: calc(688px + 48px); }
 .shell[data-layout='wide-app'] .page { margin-top: 40px; padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }

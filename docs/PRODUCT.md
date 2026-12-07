@@ -126,7 +126,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 - Each view has its own navigation and pages. The app view's navigation and More page together cover what the web view's sidebar holds.
 - **App view:** Home, Calendar, an Add task action, Notes and More, in a bottom bar, or in a navigation rail on the left edge of wide windows such as tablets in landscape ([layouts](DESIGN.md#layouts)). Choosing a destination while Add task is open discards the draft, like Cancel task.
-- **Web view:** a sidebar with Add task followed by Home, Calendar, Notes, every other internal feature and Account. The sidebar can be expanded or compressed, and starts expanded. Narrow windows, phone browsers included, always show it compressed and never use the app view's bottom bar or More ([layouts](DESIGN.md#layouts)).
+- **Web view:** a sidebar with Add task followed by Home, Calendar, Notes, every other internal feature and Account. The sidebar can be expanded or compressed, and starts expanded. Narrow windows, phone browsers included, always show it compressed, with a menu that opens the full sidebar with labels, and never use the app view's bottom bar or More ([layouts](DESIGN.md#layouts)).
 - **Account (web view):** the Google account connection and Sync now, at `/account`. In the app view these sections are in More.
 - **More apps (app view):** lists every internal feature, whether or not it has a fixed navigation slot, followed by the account and sync sections, at `/more`.
 - **New Handbook entry:** Create Handbook opens the full-screen [Handbook creation flow](#creating-a-handbook) at `/handbook-setup`, from the web view's sidebar or a button in the app view's More.
