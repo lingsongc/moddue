@@ -45,6 +45,8 @@ iOS and Windows are design considerations only. Supporting them needs a separate
 
 Date and time values use React Aria types with `@internationalized/date`.
 
+**Gestures:** task card swipes use React Aria's `useMove` hook from `react-aria`, listed as a direct dependency at the version React Aria Components already installs. Moddue owns the commit, snap-back and animation rules on top of it. `useMove` reports pointer, touch and arrow-key movement the same way, so the gesture needs no separate library. react-swipeable (small and maintained, with release speed built in), @use-gesture/react (no release since 2024) and motion (the largest download) were considered.
+
 <a id="adl-003"></a>
 
 ## ADL-003: CSS Modules and design tokens

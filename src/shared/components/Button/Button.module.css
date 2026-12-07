@@ -77,8 +77,8 @@
   .button:is(:active, [data-pressed]:not([aria-expanded='true'])):not([data-disabled], [data-pending]) { scale: .97; }
 }
 
-/* Owners opt in where 4px of nonoverlapping space surrounds the button. */
+/* Owners opt in where nonoverlapping space surrounds the button out to 48px. */
 @media (pointer: coarse) {
-  .button[data-touch-target]::before { position: absolute; inset: min(0px, calc((var(--button-height) - 48px) / 2)); border-radius: inherit; content: ''; }
+  .button[data-touch-target]::before { position: absolute; inset: calc(min(0px, (var(--button-height) - 48px) / 2) - 2px); border-radius: inherit; content: ''; }
 }
-:global(:root[data-touch-first]) .button[data-touch-target]::before { position: absolute; inset: min(0px, calc((var(--button-height) - 48px) / 2)); border-radius: inherit; content: ''; }
+:global(:root[data-touch-first]) .button[data-touch-target]::before { position: absolute; inset: calc(min(0px, (var(--button-height) - 48px) / 2) - 2px); border-radius: inherit; content: ''; }

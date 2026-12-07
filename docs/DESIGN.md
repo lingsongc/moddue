@@ -174,7 +174,7 @@ Personalised SVGs replace the pack's icons for these uses. Pass the key to `Icon
 - **API:** `variant`, `color`, `onColor`, `height`, `width`, `padding` (horizontal), `fontSize`, `iconSize`, `iconPosition`, `iconOnly`, `textAlign` (`left`, `center` or `right`) and `expandTouchTarget`. Numbers are pixels; strings are CSS lengths. Icon-only buttons need `aria-label` or `aria-labelledby`.
 - **Icon-only appearance:** `iconOnly` uses the shared square icon-button layout with any variant, such as a transparent `text` button. It is enabled by default for the `icon` variant; an accessible name is required.
 - **Pending state:** a spinner replaces the icon slot, and the label and width are preserved.
-- **Touch target:** `expandTouchTarget` enlarges the hit area to 48px on coarse pointers. Use it only where 4px of nonoverlapping space surrounds the button.
+- **Touch target:** `expandTouchTarget` enlarges the hit area, measured from the button's outer edge, to 48px on coarse pointers and in the app view. Use it only where nonoverlapping space surrounds the button out to 48px: 4px at the default 40px, 10px at 28px.
 
 ### Form fields
 
@@ -289,12 +289,12 @@ Used in the app layouts for quick input of one to three fields, such as renaming
 
 ### Action menu
 
-- **Trigger:** a 40px tonal button showing a Keyline `MoreHorizontal` icon.
+- **Trigger:** an icon-only button showing a 16px Keyline `MoreHorizontal` icon, 40px by default or 28px compact (the [status badge](#status-badge-and-inline-notice) height) with the same 48px touch target. It is tonal by default; the plain style is a transparent `text` button in `--text-secondary` that shows only the hover and press overlays, for places where the trigger sits beside other content. Task cards use the plain, compact trigger.
 - **Popup:** 8px padding, 16px outer and 8px inner radius, rows at least 48px tall, and a `--shadow-color` shadow. Destructive items use `--error`.
 
 ### Status badge and inline notice
 
-- **Status badge:** compact and tonal, with an icon and a label. 32px nominal height, 12px radius, a 16px icon, and 6px padding on the top, bottom and left with 10px on the right, which places the icon 8px from the edges. Semantic tones use their `*-container` background with the tone colour. Neutral uses `--border` as its fill with `--text-primary` text.
+- **Status badge:** compact and tonal, with an icon and a label. 28px nominal height, 10.5px radius (height × 3/8), a 16px icon 4px from its label, and 4px padding on the top, bottom and left with 8px on the right inside a 2px transparent border, which places the icon 6px from the edges. Semantic tones use their `*-container` background with the tone colour. Neutral uses `--border` as its fill with `--text-primary` text.
 - **Inline notice:** unboxed, with a 20px tone-coloured icon, a `--text-primary` body, an optional title and an optional action. The owner chooses the announcement behaviour (off, polite or assertive).
 
 ### Spinner and progress bar
@@ -303,6 +303,23 @@ Used in the app layouts for quick input of one to three fields, such as renaming
 - **Reduced motion:** the spinner shows a static 60% stroke.
 - **Spinner use:** a standalone spinner needs an accessible label. In a pending button it fills the icon slot.
 - **Progress bar:** an 8px track with 4px corners, `--primary` fill on a `--primary-container` track. A missing, non-finite or invalid value renders as indeterminate rather than inventing progress.
+
+## Tasks
+
+### Task card
+
+Holds one task in lists, the calendar and the board.
+
+- **Shape:** a `--surface` card with a 2px `--border` outline and two 28px rows 4px apart, padded 8px except at the start, where the content sits 14px past the strip. A 20.5px strip down the start edge, as wide as the corner radius, shows the module colour; General uses `--border-control`. The menu's touch target reaches the card edge, so the card does not clip its content.
+- **Corners:** 20.5px, concentric with the status badge and menu button: their 10.5px radius plus their 10px inset (2px border and 8px padding). The height × 3/8 rule is for fixed-height controls; a card's height follows its content, so it takes its corners from the controls it holds.
+- **First row:** the task title in `--type-heading`, on one line with an ellipsis, and a plain [action menu](#action-menu) at the end, with Edit, Move to each other status, and Delete.
+- **Second row:** "module · type" in `--type-support` and `--text-secondary`, using the module code or, without codes, the module title, and General for unassigned tasks. It truncates first. The deadline [status badge](#status-badge-and-inline-notice) sits at the end of the row, below the menu, lined up with the menu button.
+- **Deadline badge:** the weekday, date and time ("Fri 11 Dec, 23:59"), with the year added when it is not the current year. In the calendar, where the day is already shown, it shows only the time. A task without a deadline has no badge. Tone and icon show urgency:
+  - more than 3 days away: neutral, `calendar` icon
+  - due within 3 days: warning, `Clock` icon
+  - overdue: error, `CircleAlert` icon
+  - done, whatever the deadline: success, `CircleCheck` icon. This is how completion shows in the calendar; the card has no status badge.
+- **Accessibility:** the card is labelled by its title, and the deadline badge's accessible text names its state ("Due soon", "Overdue", "Done").
 
 ## Setup screens
 

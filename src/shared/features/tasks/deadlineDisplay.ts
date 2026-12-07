@@ -1,0 +1,38 @@
+// How a task card shows its deadline: the urgency state and the date text in the viewer's timezone.
+import type { Deadline, TaskStatus } from './domain/task';
+
+export type DeadlineState = 'upcoming' | 'soon' | 'overdue' | 'done';
+export type DeadlineDisplay = { state: DeadlineState; stateLabel: string; text: string };
+type DisplayOptions = { now: Date; timeZone: string; timeOnly?: boolean };
+
+const soonWindow = 3 * 24 * 60 * 60 * 1000;
+const stateLabels: Record<DeadlineState, string> = { upcoming: 'Due', soon: 'Due soon', overdue: 'Overdue', done: 'Done' };
+
+export function deadlineDisplay(deadline: Deadline | null, status: TaskStatus, options: DisplayOptions): DeadlineDisplay | null {
+  if (!deadline) return null;
+  const due = new Date(deadline.instant);
+  const state = deadlineState(due, status, options.now);
+  return { state, stateLabel: stateLabels[state], text: formatDeadline(due, options) };
+}
+
+function deadlineState(due: Date, status: TaskStatus, now: Date): DeadlineState {
+  if (status === 'done') return 'done';
+  const remaining = due.getTime() - now.getTime();
+  if (remaining < 0) return 'overdue';
+  return remaining <= soonWindow ? 'soon' : 'upcoming';
+}
+
+function formatDeadline(due: Date, { now, timeZone, timeOnly }: DisplayOptions): string {
+  const part = partsIn(due, timeZone);
+  const time = `${part.hour}:${part.minute}`;
+  if (timeOnly) return time;
+  const year = part.year === partsIn(now, timeZone).year ? '' : ` ${part.year}`;
+  return `${part.weekday} ${part.day} ${part.month}${year}, ${time}`;
+}
+
+function partsIn(date: Date, timeZone: string): Record<string, string> {
+  const format = new Intl.DateTimeFormat('en-GB', {
+    timeZone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+  return Object.fromEntries(format.formatToParts(date).map(({ type, value }) => [type, value]));
+}

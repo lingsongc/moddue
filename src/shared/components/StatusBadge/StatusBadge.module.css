@@ -3,11 +3,11 @@
   display: inline-flex;
   max-inline-size: 100%;
   align-items: center;
-  gap: 6px;
-  min-block-size: 32px;
-  padding: 6px 10px 6px 6px;
+  gap: 4px;
+  min-block-size: 28px;
+  padding: 4px 8px 4px 4px;
   border: 2px solid transparent;
-  border-radius: 12px;
+  border-radius: 10.5px;
   background: var(--status-bg, var(--background));
   color: var(--status-color, var(--text-secondary));
   font: var(--type-badge);

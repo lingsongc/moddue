@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createDeadline } from '../../src/shared/features/tasks/domain/task';
+import { deadlineDisplay } from '../../src/shared/features/tasks/deadlineDisplay';
+
+const timeZone = 'Asia/Singapore';
+const now = new Date('2026-12-07T04:00:00Z'); // Mon 7 Dec 2026, 12:00 in Singapore
+const deadline = (date: string, time = '23:59') => createDeadline(date, time, timeZone);
+
+test('a task without a deadline shows no deadline', () => {
+  assert.equal(deadlineDisplay(null, 'pending', { now, timeZone }), null);
+});
+
+test('a deadline more than three days away is upcoming', () => {
+  const shown = deadlineDisplay(deadline('2026-12-18'), 'pending', { now, timeZone });
+  assert.deepEqual(shown, { state: 'upcoming', stateLabel: 'Due', text: 'Fri 18 Dec, 23:59' });
+});
+
+test('a deadline within three days is due soon, up to exactly three days', () => {
+  assert.equal(deadlineDisplay(deadline('2026-12-10', '12:00'), 'ongoing', { now, timeZone })?.state, 'soon');
+  assert.equal(deadlineDisplay(deadline('2026-12-10', '12:01'), 'ongoing', { now, timeZone })?.state, 'upcoming');
+});
+
+test('a passed deadline is overdue, but the exact deadline minute is not', () => {
+  assert.equal(deadlineDisplay(deadline('2026-12-07', '11:59'), 'pending', { now, timeZone })?.stateLabel, 'Overdue');
+  assert.equal(deadlineDisplay(deadline('2026-12-07', '12:00'), 'pending', { now, timeZone })?.state, 'soon');
+});
+
+test('a done task shows as done whatever its deadline', () => {
+  assert.equal(deadlineDisplay(deadline('2026-12-01'), 'done', { now, timeZone })?.state, 'done');
+  assert.equal(deadlineDisplay(deadline('2027-06-01'), 'done', { now, timeZone })?.stateLabel, 'Done');
+});
+
+test('the date is shown in the viewer timezone, not the timezone it was entered in', () => {
+  const enteredInLondon = createDeadline('2026-12-18', '20:00', 'Europe/London');
+  assert.equal(deadlineDisplay(enteredInLondon, 'pending', { now, timeZone })?.text, 'Sat 19 Dec, 04:00');
+});
+
+test('the year is shown only when it is not the current year', () => {
+  assert.equal(deadlineDisplay(deadline('2027-01-04', '09:00'), 'pending', { now, timeZone })?.text, 'Mon 4 Jan 2027, 09:00');
+});
+
+test('the calendar can show only the time', () => {
+  assert.equal(deadlineDisplay(deadline('2026-12-18', '14:00'), 'done', { now, timeZone, timeOnly: true })?.text, '14:00');
+});

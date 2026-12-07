@@ -1,0 +1,18 @@
+.card {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 8px 8px 8px 34.5px;
+  border: 2px solid var(--border);
+  border-radius: 20.5px;
+  background: linear-gradient(to right, var(--module-colour, var(--border-control)) 20.5px, var(--surface) 20.5px);
+  color: var(--text-primary);
+}
+.title, .meta { flex: 1; min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.title { margin: 0; font: var(--type-heading); }
+.row { display: flex; align-items: center; gap: 8px; min-inline-size: 0; min-block-size: 28px; }
+.meta { font: var(--type-support); color: var(--text-secondary); }
+.deadline { flex: none; display: flex; }
+.visuallyHidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
