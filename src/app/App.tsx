@@ -32,6 +32,7 @@ export default function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLElement>(null);
   const wasAddingTask = useRef(addingTask);
+  const shownPage = useRef(currentPage);
   const notices = useTaskSaveNotices(addingTask);
   const layout = useAppLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => document.querySelector<HTMLElement>('nav[aria-label="Main navigation"] button'));
@@ -60,10 +61,13 @@ export default function App() {
     return () => window.removeEventListener('popstate', changePage);
   }, []);
 
+  // Opening or closing Add task, or a new page, moves focus to the page heading, so screen readers announce it.
   useEffect(() => {
-    if (wasAddingTask.current !== addingTask) (heading.current ?? page.current)?.focus();
+    if (wasAddingTask.current === addingTask && shownPage.current === currentPage) return;
     wasAddingTask.current = addingTask;
-  }, [addingTask]);
+    shownPage.current = currentPage;
+    (heading.current ?? page.current)?.focus();
+  }, [addingTask, currentPage]);
 
   // Closing the Add task page steps back over its own entry, so Back neither repeats the page nor reopens
   // the form; a page opened straight from its address is replaced instead.

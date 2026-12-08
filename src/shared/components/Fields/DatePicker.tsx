@@ -9,7 +9,7 @@ import { CalendarButtons, CalendarPopover } from './CalendarPickerParts';
 import { FieldSupport } from './FieldSupport';
 import styles from './Fields.module.css';
 
-type DatePickerProps = Omit<AriaDatePickerProps<DateValue>, 'children' | 'className'> & {
+type DatePickerProps = Omit<AriaDatePickerProps<DateValue>, 'children' | 'className' | 'granularity' | 'shouldForceLeadingZeros'> & {
   label: string;
   description?: string;
   errorMessage?: string;
@@ -19,7 +19,7 @@ export function DatePicker({ label, description, errorMessage, isRequired = true
   const { fieldRef, onOpenChange, popoverStyle } = useFieldPopoverStyle();
 
   return (
-    <AriaDatePicker {...props} isRequired={isRequired} ref={fieldRef} granularity="day" className={styles.field}
+    <AriaDatePicker {...props} isRequired={isRequired} ref={fieldRef} granularity="day" shouldForceLeadingZeros className={styles.field}
       onOpenChange={isOpen => onOpenChange(isOpen, props.onOpenChange)}>
       {({ state }) => <>
         <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>

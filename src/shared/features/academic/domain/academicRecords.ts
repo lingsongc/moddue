@@ -1,10 +1,11 @@
 // Handbook, module, timetable and slot record schemas, matching docs/schemas, and how the shared record store keeps each
 // kind: its editable fields, the fields that never change after creation and the field that names its parent.
 import * as v from 'valibot';
+import { parseRealDate } from '../../../time/realDate';
 
 const nonBlank = (message: string) => v.pipe(v.string(message), v.check(text => text.trim().length > 0, message));
 const optionalText = (message: string) => v.nullable(nonBlank(message));
-const date = v.pipe(v.string('Invalid date'), v.isoDate('Invalid date'), v.check(isRealDate, 'Invalid date'));
+const date = v.pipe(v.string('Invalid date'), v.isoDate('Invalid date'), v.check(text => parseRealDate(text) !== null, 'Invalid date'));
 const localTime = v.pipe(v.string('Invalid time'), v.regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Invalid time'));
 const timezone = v.pipe(v.string('Invalid timezone'), v.check(isTimezone, 'Invalid timezone'));
 const base = { schemaVersion: v.literal(1, 'Unsupported record version'), id: nonBlank('Invalid record ID'), appDataId: nonBlank('Invalid dataset ID') };
@@ -67,11 +68,6 @@ export const academicRecordKinds: Record<AcademicRecordType, RecordKind> = {
   timetable: { schema: timetableRecordSchema, fields: v.strictObject({}), fixed: ['handbookId'], parent: 'handbookId' },
   slot: { schema: slotRecordSchema, fields: slotFields, fixed: ['timetableId'], parent: 'timetableId' },
 };
-
-function isRealDate(text: string): boolean {
-  const parsed = new Date(`${text}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(text);
-}
 
 function isTimezone(text: string): boolean {
   try { return new Intl.DateTimeFormat('en', { timeZone: text }).resolvedOptions().timeZone.length > 0; }

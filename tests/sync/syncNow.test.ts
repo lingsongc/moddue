@@ -37,7 +37,7 @@ async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null; r
     onRemoteCommit: () => { calls.commits++; },
   });
   const pending = async () => Number((await database.query('SELECT COUNT(*) AS n FROM sync_record_uploads'))[0].n);
-  return { repository, academic, sync, calls, pending };
+  return { database, repository, academic, sync, calls, pending };
 }
 
 test('first sync claims an empty cloud and publishes local tasks', async () => {
@@ -46,7 +46,7 @@ test('first sync claims an empty cloud and publishes local tasks', async () => {
   await a.repository.save(draft('one'));
   await a.repository.save(draft('two'));
   await a.sync.sync();
-  assert.deepEqual(a.sync.getState(), { status: 'done', published: 2, received: 0, attention: 0, more: false, local: { tasks: 2, handbooks: 0 } });
+  assert.deepEqual(a.sync.getState(), { status: 'done', published: 2, received: 0, attention: 0, tooLarge: 0, more: false, local: { tasks: 2, handbooks: 0 } });
   assert.equal(cloud.claims.length, 1);
 });
 
@@ -58,7 +58,7 @@ test('a second empty device joins and receives the tasks', async () => {
   await a.sync.sync();
   const b = await device(cloud);
   await b.sync.sync();
-  assert.deepEqual(b.sync.getState(), { status: 'done', published: 0, received: 2, attention: 0, more: false, local: { tasks: 2, handbooks: 0 } });
+  assert.deepEqual(b.sync.getState(), { status: 'done', published: 0, received: 2, attention: 0, tooLarge: 0, more: false, local: { tasks: 2, handbooks: 0 } });
   assert.equal(b.calls.commits, 2);
 });
 
@@ -88,6 +88,36 @@ test('offline sync keeps tasks and says to retry online', async () => {
   assert.deepEqual(a.sync.getState(), {
     status: 'error', message: "Couldn't reach Google. Your data is safe on this device. Try again when you're online.",
   });
+});
+
+test('full storage while saving received data says to check storage', async () => {
+  const cloud = new FakeDrive();
+  const a = await device(cloud);
+  await a.repository.save(draft('from-a'));
+  await a.sync.sync();
+  const b = await device(cloud);
+  await b.database.execute("CREATE TRIGGER full BEFORE INSERT ON sync_record_views BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END");
+  await b.sync.sync();
+  assert.deepEqual(b.sync.getState(), {
+    status: 'error', message: "Couldn't save synced data on this device. Check available storage and try again.",
+  });
+});
+
+test('two tabs syncing at once both finish, one after the other, without duplicate uploads', async () => {
+  const cloud = new FakeDrive();
+  const database = openTestDatabase(':memory:');
+  await migrateDatabase(database);
+  const repository = createTaskRepository('two-tabs', { openDatabase: async () => database });
+  await repository.save(draft('one')); await repository.save(draft('two'));
+  const tab = () => createSyncNow({
+    account: { grant: () => grant, reportRejected: async () => {} }, connection: createDatabaseConnection(async () => database),
+    countRecords: async () => ({ tasks: await repository.count(), handbooks: 0 }), openTransport: async () => cloud,
+  });
+  const first = tab(), second = tab();
+  await Promise.all([first.sync(), second.sync()]);
+  assert.partialDeepStrictEqual(first.getState(), { status: 'done' });
+  assert.partialDeepStrictEqual(second.getState(), { status: 'done' });
+  assert.equal(cloud.creates.length, 2);
 });
 
 test('two quick syncs run once', async () => {
@@ -189,6 +219,22 @@ test("a reset during a run discards that run's result", async () => {
   b.sync.reset();
   await running;
   assert.deepEqual(b.sync.getState(), { status: 'idle' });
+});
+
+test('disconnecting during a run stops it before more uploads are acknowledged', async () => {
+  const cloud = new FakeDrive();
+  const a = await device(cloud);
+  await a.repository.save(draft('one')); await a.repository.save(draft('two'));
+  const create = cloud.create.bind(cloud);
+  cloud.create = async (...args: Parameters<FakeDrive['create']>) => {
+    const stored = await create(...args);
+    a.sync.reset();
+    return stored;
+  };
+  await a.sync.sync();
+  assert.deepEqual(a.sync.getState(), { status: 'idle' });
+  assert.equal(cloud.creates.length, 1);
+  assert.equal(await a.pending(), 2, 'nothing was acknowledged after the disconnect');
 });
 
 test('Sync now pressed while a reset run finishes gets a run of its own', async () => {

@@ -1,9 +1,16 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { moduleToRecord, recordToModule, sessionToSlot, slotToSession, timetableContent } from '../../src/shared/features/timetable/timetableRecords';
+import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession, timetableContent } from '../../src/shared/features/timetable/timetableRecords';
 import type { SessionDraft } from '../../src/shared/features/timetable/timetableDraft';
 
 const scope = { appDataId: 'workspace', handbookId: 'handbook', timetableId: 'timetable', timezone: 'Asia/Singapore' };
+
+test('a typed timezone is stored in its canonical spelling, and an unknown one is rejected', () => {
+  assert.equal(canonicalTimeZone(' asia/singapore '), 'Asia/Singapore');
+  assert.equal(canonicalTimeZone('Europe/London'), 'Europe/London');
+  assert.equal(canonicalTimeZone('Mars/Olympus'), null);
+  assert.equal(canonicalTimeZone('  '), null);
+});
 
 test('blank module text is stored as null and comes back as empty text', () => {
   const record = moduleToRecord({ id: 'm', code: ' CS2040S ', title: '  ', colour: 'sky' }, scope);

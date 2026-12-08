@@ -19,6 +19,11 @@ export class IncompatibleRecordRootsError extends Error {
   constructor() { super('Incompatible record roots'); }
 }
 
+// Two valid documents whose combined fields break a record rule, such as a class ending before it starts.
+export class InvalidMergedRecordError extends Error {
+  constructor() { super('Merged record is invalid'); }
+}
+
 const identityFields = ['schemaVersion', 'id', 'appDataId'] as const;
 // Automerge documents are immutable snapshots, so a projection or root hash never changes for one object.
 const views = new WeakMap<RecordDocument, RecordView>();
@@ -48,7 +53,7 @@ export function mergeRecordDocuments(type: RecordType, left: RecordDocument, rig
   if (root !== recordRoot(right)) throw new IncompatibleRecordRootsError();
   const doc = A.merge(A.clone(left), A.clone(right));
   roots.set(doc, root);
-  projectRecordDocument(type, doc);
+  try { projectRecordDocument(type, doc); } catch { throw new InvalidMergedRecordError(); }
   return doc;
 }
 

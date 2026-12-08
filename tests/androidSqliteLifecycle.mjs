@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import canonicalize from 'canonicalize';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -82,15 +83,7 @@ function delay(ms) {
 }
 
 function safeHash(value) {
-  return createHash('sha256').update(JSON.stringify(canonicalize(value))).digest('hex');
-}
-
-function canonicalize(value) {
-  if (Array.isArray(value)) return value.map(canonicalize);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]));
-  }
-  return value;
+  return createHash('sha256').update(canonicalize(value)).digest('hex');
 }
 
 function assertSamePrivatePayload(actual, expected, message) {
@@ -131,7 +124,8 @@ async function readSqlStores(cdp) {
 
 async function getStatus(cdp) {
   return cdp.evaluate(`(() => {
-    const status = document.querySelector('[role="status"]')?.textContent?.trim() ?? '';
+    // The app has several live regions (sync status, save notices); read them all.
+    const status = [...document.querySelectorAll('[role="status"]')].map((region) => region.textContent.trim()).filter(Boolean).join(' ');
     const error = document.querySelector('[role="alert"]')?.textContent?.trim() ?? '';
     return { status, error, ready: Boolean(document.querySelector('main')) };
   })()`);

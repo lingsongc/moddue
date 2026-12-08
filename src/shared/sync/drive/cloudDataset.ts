@@ -31,9 +31,10 @@ export async function resolveCloudDataset(database: Database, transport: Dataset
     // A listing that fails throws here, so an unreachable cloud is never mistaken for an empty one.
     const [winner] = await transport.listClaims();
     if (winner) return adopt(database, accountSub, winner);
-    binding = { ...local, claimFileId: await transport.generateId(), status: 'claiming' };
-    await database.execute('INSERT INTO cloud_datasets VALUES (?, ?, ?, ?, ?)',
-      [accountSub, binding.appDataId, binding.generation, binding.claimFileId, 'claiming']);
+    // Another run may have started a claim meanwhile; its claim ID is reused.
+    await database.execute('INSERT INTO cloud_datasets VALUES (?, ?, ?, ?, ?) ON CONFLICT(account_sub) DO NOTHING',
+      [accountSub, local.appDataId, local.generation, await transport.generateId(), 'claiming']);
+    binding = (await readBinding(database, accountSub))!;
   }
 
   try {
@@ -65,10 +66,12 @@ async function adopt(database: Database, accountSub: string, winner: ClaimFile):
   });
 }
 
-// Account A's workspace is never claimed in, or uploaded to, account B.
+// Account A's workspace is never claimed in, or uploaded to, account B. A claim started in A counts even before its
+// first sync binds it, because the claim file may already be in A's Drive.
 export async function linkedToOtherAccount(executor: SqlExecutor, workspace: RecordScope, accountSub: string): Promise<boolean> {
-  const rows = await executor.query('SELECT account_sub FROM drive_bindings WHERE app_data_id = ? AND generation = ? AND account_sub <> ?',
-    [workspace.appDataId, workspace.generation, accountSub]);
+  const scope = [workspace.appDataId, workspace.generation, accountSub];
+  const rows = await executor.query(`SELECT account_sub FROM drive_bindings WHERE app_data_id = ? AND generation = ? AND account_sub <> ?
+    UNION ALL SELECT account_sub FROM cloud_datasets WHERE app_data_id = ? AND generation = ? AND account_sub <> ?`, [...scope, ...scope]);
   return rows.length > 0;
 }
 

@@ -59,7 +59,7 @@ public class TaskPersistenceTest {
         evaluate(app,
             "(() => { window.__moddueCount = undefined;"
             + "const sqlite = Capacitor.Plugins.CapacitorSQLite; const database = " + JSONObject.quote(DATABASE) + ";"
-            + "const query = () => sqlite.query({ database, readonly: false, statement: 'SELECT COUNT(*) AS n FROM sync_task_views v JOIN sync_task_documents d USING(app_data_id,generation,task_id) JOIN sync_task_uploads u USING(app_data_id,generation,task_id) WHERE v.deleted=0 AND v.title = ? AND EXISTS (SELECT 1 FROM sync_task_receipts r WHERE r.app_data_id=v.app_data_id AND r.generation=v.generation AND r.task_id=v.task_id)', values: [" + quotedTitle + "] });"
+            + "const query = () => sqlite.query({ database, readonly: false, statement: \"SELECT COUNT(*) AS n FROM sync_record_views v JOIN sync_record_documents d USING(app_data_id,generation,entity_type,entity_id) JOIN sync_record_uploads u USING(app_data_id,generation,entity_type,entity_id) WHERE v.entity_type='task' AND v.deleted=0 AND json_extract(v.record_json,'$.title') = ? AND EXISTS (SELECT 1 FROM sync_record_receipts r WHERE r.app_data_id=v.app_data_id AND r.generation=v.generation AND r.entity_type=v.entity_type AND r.entity_id=v.entity_id)\", values: [" + quotedTitle + "] });"
             + "query().catch(async () => {"
             + "  await sqlite.createConnection({ database, encrypted: false, mode: 'no-encryption', version: 1, readonly: false });"
             + "  await sqlite.open({ database, readonly: false });"

@@ -168,6 +168,21 @@ test('a workspace bound to another account is never claimed in a new account', a
   assert.deepEqual(await rows(database), []);
 });
 
+test('a claim left unconfirmed in one account blocks claiming the workspace in another', async () => {
+  const { database } = await device();
+  const first = fakeClaims();
+  const listClaims = first.listClaims;
+  let lists = 0;
+  first.listClaims = async () => { if (++lists === 2) throw new DriveTransportError(0); return listClaims(); };
+  await assert.rejects(resolveCloudDataset(database, first), DriveTransportError);
+  assert.equal(first.claims.length, 1);
+
+  const second = fakeClaims();
+  second.accountSub = 'account-b';
+  assert.partialDeepStrictEqual(await resolveCloudDataset(database, second), { status: 'blocked', reason: 'other-account' });
+  assert.equal(second.createCalls, 0);
+});
+
 test('an empty bound device that later sees an earlier claim joins it', async () => {
   const { database } = await device();
   const cloud = fakeClaims();

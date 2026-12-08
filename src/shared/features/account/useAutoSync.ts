@@ -7,7 +7,7 @@ export function useAutoSync() {
     let active = true;
     void import('./autoSyncStore').then(({ startAutoSync }) => {
       if (active) stop = startAutoSync();
-    }).catch(() => {});
+    }).catch(() => { console.warn('Automatic sync could not start'); });
     return () => { active = false; stop?.(); };
   }, []);
 }

@@ -48,6 +48,75 @@ test('academic records sync between replicas in the same run as tasks', async ()
   } finally { await a.repository.close(); await a.database.close(); await b.repository.close(); await b.database.close(); }
 });
 
+test('two valid edits that combine into an invalid record are set aside and sync keeps going', async () => {
+  const a = await replica('clash-a'), b = await replica('clash-b'), cloud = new FakeDrive();
+  try {
+    const handbook = {
+      schemaVersion: 1 as const, id: 'handbook', appDataId: scope.appDataId, name: 'AY2026/27 · Semester 1', educationLevel: 'university' as const,
+      studyYear: 2, academicPeriod: 'semester-1' as const, academicYear: '2026/27', institution: null, programmeOrLevel: null,
+      startDate: '2026-08-03', endDate: '2027-01-10',
+    };
+    await a.records.save({ requestId: 'create-handbook', type: 'handbook', id: 'handbook', command: { kind: 'create', record: handbook } });
+    const ar = await a.runner(cloud), br = await b.runner(cloud);
+    await ar.sync(); await br.sync();
+    const patch = async (side: typeof a, requestId: string, fields: Record<string, unknown>) => side.records.save({
+      requestId, type: 'handbook', id: 'handbook',
+      command: { kind: 'change', context: (await side.records.read('handbook', 'handbook'))!.bytes, edit: { kind: 'patch', fields } },
+    });
+    await patch(a, 'later-start', { startDate: '2027-01-05' });
+    await patch(b, 'earlier-end', { endDate: '2026-12-01' });
+    await a.repository.save(draft('task-after-clash'));
+
+    await ar.sync();
+    const reportB = await br.sync();
+    const reportA = await ar.sync();
+
+    assert.equal(reportB.attention, 1); assert.equal(reportA.attention, 1);
+    assert.equal(await b.repository.count(), 1, 'other records still arrive');
+    assert.equal((await a.records.read('handbook', 'handbook'))!.view.record.startDate, '2027-01-05');
+    assert.equal((await b.records.read('handbook', 'handbook'))!.view.record.endDate, '2026-12-01');
+    const reasons = await b.database.query('SELECT reason FROM drive_skipped');
+    assert.deepEqual(reasons.map(row => row.reason), ['incompatible']);
+  } finally { await a.repository.close(); await a.database.close(); await b.repository.close(); await b.database.close(); }
+});
+
+test('a local record over the size limit stays pending while other uploads and discovery carry on', async () => {
+  const a = await replica('large-a'), b = await replica('large-b'), cloud = new FakeDrive();
+  try {
+    await b.repository.save(draft('from-b'));
+    await (await b.runner(cloud)).sync();
+    await a.repository.save({ ...draft('huge'), title: 'x'.repeat(harnessSnapshotLimits.projectedBytes + 1) });
+    await a.repository.save(draft('small'));
+    const ar = await a.runner(cloud);
+
+    const first = await ar.sync();
+    assert.deepEqual({ published: first.published, applied: first.applied, tooLarge: first.tooLarge, more: first.more },
+      { published: 1, applied: 1, tooLarge: 1, more: false });
+    assert.deepEqual((await a.records.pending()).map(item => item.id), ['huge']);
+    assert.equal(await a.repository.count(), 3);
+    assert.equal((await ar.sync()).tooLarge, 1, 'the record stays pending on later runs');
+  } finally { await a.repository.close(); await a.database.close(); await b.repository.close(); await b.database.close(); }
+});
+
+test('a saved listing token Drive rejects restarts the listing once', async () => {
+  const a = await replica('relist-a'), b = await replica('relist-b'), cloud = new FakeDrive();
+  try {
+    await b.repository.save(draft('from-b'));
+    await (await b.runner(cloud)).sync();
+    const ar = await a.runner(cloud);
+    await a.database.execute('UPDATE drive_bindings SET progress_json=?', [JSON.stringify({ phase: 'listing', baseline: 'c0', token: 'stale' })]);
+    const list = cloud.list.bind(cloud);
+    let rejected = 0;
+    cloud.list = async (source, token) => {
+      if (token === 'stale') { rejected++; throw new DriveTransportError(400); }
+      return list(source, token);
+    };
+    await ar.sync();
+    assert.equal(rejected, 1);
+    assert.equal(await a.repository.count(), 1);
+  } finally { await a.repository.close(); await a.database.close(); await b.repository.close(); await b.database.close(); }
+});
+
 test('two replicas converge without upload echoes across duplicate, paginated delivery', async () => {
   const a = await replica('a'), b = await replica('b'), cloud = new FakeDrive();
   try {

@@ -30,6 +30,19 @@ test('Drive adapter verifies identity and uses app-data scope and pre-generated 
   assert.equal(calls[2].init?.credentials, 'omit');
 });
 
+test('cancelling a run aborts its pending Drive request as a connection failure', async () => {
+  const controller = new AbortController();
+  const api = await createDriveTransport({ accessToken: 'token', expiresAt: Date.now() + 60_000 }, scope.accountSub, {
+    signal: controller.signal,
+    fetch: async (url, init) => String(url).includes('userinfo')
+      ? Response.json({ sub: 'account-a', email_verified: true })
+      : new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))),
+  });
+  const listing = api.list(scope);
+  controller.abort();
+  await assert.rejects(listing, (error: unknown) => error instanceof DriveTransportError && error.status === 0);
+});
+
 test('identity mismatch prevents all Drive calls and expired/rejected access stays an error', async () => {
   let calls = 0;
   await assert.rejects(createDriveTransport({ accessToken: 'token', expiresAt: Date.now() + 60_000 }, 'other-account', {

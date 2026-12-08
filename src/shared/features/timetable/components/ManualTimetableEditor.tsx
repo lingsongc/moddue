@@ -12,7 +12,7 @@ import { academicRepository } from '../../academic/data-access/academicStore';
 import type { CurrentHandbook, Editable } from '../../academic/data-access/academicRepository';
 import type { ModuleRecord, SlotRecord } from '../../academic/domain/academicRecords';
 import { completeModuleDraft, hasOverlaps, moduleLabel, type ModuleDraft, type SessionDraft } from '../timetableDraft';
-import { moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
+import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
 import { ModuleSection } from './ModuleSection';
 import styles from './ManualTimetableEditor.module.css';
 
@@ -33,7 +33,8 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const [openId, setOpenId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<ModuleDraft | null>(null);
-  const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  // Used until the timetable has classes; PRODUCT sets Asia/Singapore when no institution timezone is known.
+  const [timezone, setTimezone] = useState('Asia/Singapore');
   const [timezoneError, setTimezoneError] = useState<string | undefined>();
   const [error, setError] = useState<{ moduleId: string; message: string } | null>(null);
   const [newClassId, setNewClassId] = useState<string | null>(null);
@@ -87,8 +88,10 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     if (savingId) return false;
     const result = completeModuleDraft(id, modules, sessions, usesCodes);
     if (result.error !== null) { setError({ moduleId: id, message: result.error }); return false; }
-    if (!isTimezone(timezone)) { setError({ moduleId: id, message: 'Enter a valid timezone, such as Asia/Singapore.' }); return false; }
-    const scope = { appDataId: current!.handbook.appDataId, handbookId: current!.handbook.id, timetableId: current!.timetable.id, timezone };
+    const zone = canonicalTimeZone(timezone);
+    if (!zone) { setError({ moduleId: id, message: 'Enter a valid timezone, such as Asia/Singapore.' }); return false; }
+    setTimezone(zone);
+    const scope = { appDataId: current!.handbook.appDataId, handbookId: current!.handbook.id, timetableId: current!.timetable.id, timezone: zone };
     const classes = sessions.filter(item => item.moduleId === id);
     const record = moduleToRecord(result.module, scope);
     setSavingId(id);
@@ -166,7 +169,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     <div className={styles.settings}>
       <TextField label="Timezone" value={timezone} isInvalid={Boolean(timezoneError)} errorMessage={timezoneError}
         onChange={value => { setTimezone(value); setTimezoneError(undefined); }}
-        onBlur={() => setTimezoneError(isTimezone(timezone) ? undefined : 'Enter a valid timezone, such as Asia/Singapore.')} />
+        onBlur={() => setTimezoneError(canonicalTimeZone(timezone) ? undefined : 'Enter a valid timezone, such as Asia/Singapore.')} />
     </div>
     <div className={styles.heading}><h2>Modules and classes</h2>
       <span>{current!.handbook.name} · {countLabel(modules.length, 'module', 'modules')} · {countLabel(sessions.length, 'class', 'classes')} · Weekly</span>
@@ -194,9 +197,4 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
       Its classes are removed from your timetable too.
     </ConfirmationDialog>
   </div>;
-}
-
-function isTimezone(value: string): boolean {
-  try { new Intl.DateTimeFormat('en', { timeZone: value }).format(); return value.trim().length > 0; }
-  catch { return false; }
 }

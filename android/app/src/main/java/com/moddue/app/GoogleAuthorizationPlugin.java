@@ -25,13 +25,13 @@ public class GoogleAuthorizationPlugin extends Plugin {
     public void clear(PluginCall call) {
         String token = call.getString("token");
         if (token == null || token.trim().isEmpty()) {
-            call.reject("Missing rejected access token");
+            call.reject("Missing rejected access token", "FAILED");
             return;
         }
         Identity.getAuthorizationClient(getActivity())
             .clearToken(ClearTokenRequest.builder().setToken(token).build())
             .addOnSuccessListener(unused -> call.resolve())
-            .addOnFailureListener(error -> call.reject("Rejected-token cache cleanup failed"));
+            .addOnFailureListener(error -> call.reject("Rejected-token cache cleanup failed", "FAILED"));
     }
 
     @PluginMethod

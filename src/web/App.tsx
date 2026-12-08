@@ -29,6 +29,9 @@ export default function App() {
   const latestSession = useRef(0);
   const addTaskButton = useRef<HTMLButtonElement>(null);
   const wasAddingTask = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const page = useRef<HTMLElement>(null);
+  const shownPage = useRef(currentPage);
   const notices = useTaskSaveNotices(addingTask);
   const layout = useWebLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => addTaskButton.current);
@@ -50,6 +53,13 @@ export default function App() {
     if (wasAddingTask.current && !addingTask) addTaskButton.current?.focus();
     wasAddingTask.current = addingTask;
   }, [addingTask]);
+
+  // A new page moves focus to its heading, so screen readers announce it.
+  useEffect(() => {
+    if (shownPage.current === currentPage) return;
+    shownPage.current = currentPage;
+    (heading.current ?? page.current)?.focus();
+  }, [currentPage]);
 
   const openTask = () => {
     latestSession.current += 1;
@@ -91,9 +101,9 @@ export default function App() {
         renderStatus={({ compressed, className, tooltipClassName }) => <Suspense fallback={null}>
           <SyncStatusIndicator compact={compressed} className={className} tooltipClassName={tooltipClassName} onPress={() => navigate('account')} />
         </Suspense>} />
-      <main tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}>
+      <main ref={page} tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}>
         <div className={styles.column} data-width={width}>
-          {title && <header className={styles.header}><h1 tabIndex={-1}>{title}</h1>
+          {title && <header className={styles.header}><h1 ref={heading} tabIndex={-1}>{title}</h1>
             {currentPage === 'timetable' && <EditTimetableButton className={styles.headerAction} onPress={() => navigate('manual-timetable')} />}
           </header>}
           <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
@@ -111,7 +121,7 @@ export default function App() {
             <AccountSections />
           </Suspense>}
         </div>
-        {taskMounted && <Suspense fallback={<p role="status">Loading task form…</p>}>
+        {taskMounted && <Suspense fallback={null}>
           <AddTaskDialog key={taskSession} isOpen={addingTask}
             onClose={closeTask} onExited={() => setTaskMounted(false)} onSaved={taskSaved} />
         </Suspense>}

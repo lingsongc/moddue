@@ -4,7 +4,8 @@ import { driveAppDataScope, GoogleSignInError, readGoogleAccount, type GoogleCre
 
 export type HelperMessage =
   | { type: 'grant'; accessToken: string; expiresAt: number; scope: string }
-  | { type: 'error'; reason: SignInFailure };
+  // A blocked window is detected here, so the helper page never reports it.
+  | { type: 'error'; reason: Exclude<SignInFailure, 'blocked'> };
 
 interface WebCredentialsOptions {
   // Returns null when the browser blocked the window.

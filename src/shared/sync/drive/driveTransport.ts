@@ -62,7 +62,7 @@ export class DriveContentError extends Error {
 }
 
 export async function createDriveTransport(
-  input: DriveGrant, expectedSub?: string, options: { fetch?: typeof fetch } = {},
+  input: DriveGrant, expectedSub?: string, options: { fetch?: typeof fetch; signal?: AbortSignal } = {},
 ): Promise<DriveTransport & DatasetClaimTransport> {
   const grant = { ...input };
   const send = options.fetch ?? fetch;
@@ -73,7 +73,8 @@ export async function createDriveTransport(
     let response: Response;
     try {
       response = await send(url, {
-        ...init, signal: AbortSignal.timeout(20_000), credentials: 'omit', cache: 'no-store',
+        ...init, signal: options.signal ? AbortSignal.any([AbortSignal.timeout(20_000), options.signal]) : AbortSignal.timeout(20_000),
+        credentials: 'omit', cache: 'no-store',
         headers: { ...init.headers, Authorization: `Bearer ${grant.accessToken}` },
       });
     } catch {

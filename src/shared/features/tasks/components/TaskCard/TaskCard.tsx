@@ -1,5 +1,6 @@
 // Two-row task card: module strip, a one-line title with its action menu, then "module · type" with the deadline badge.
 import { useId, type ComponentType, type CSSProperties } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import { Calendar, CircleAlert, CircleCheck, Clock, type IconProps } from '@keyline-icons/react';
 import { ActionMenu } from '../../../../components/ActionMenu/ActionMenu';
 import { StatusBadge, type StatusTone } from '../../../../components/StatusBadge/StatusBadge';
@@ -48,7 +49,7 @@ export function TaskCard({ title, moduleLabel, moduleColour, typeLabel, status, 
       <span className={styles.meta}>{moduleLabel} · {typeLabel}</span>
       {shown && <span className={styles.deadline}>
         <StatusBadge tone={stateTones[shown.state]} icon={StateIcon && <StateIcon size={16} />}>
-          <span className={styles.visuallyHidden}>{shown.stateLabel}: </span>{shown.text}
+          <VisuallyHidden elementType="span">{shown.stateLabel}: </VisuallyHidden>{shown.text}
         </StatusBadge>
       </span>}
     </div>

@@ -110,8 +110,10 @@ export function createAcademicRepository(databaseName: string, options: Academic
           ...await Promise.all(slots.map(slot => writeRequest(store, 'slot', slot))),
           ...removedSlots.map(slot => deleteRequest('slot', slot)),
         ].filter(request => request !== null);
-        if (requests.length) await store.saveAll(requests);
-        saved();
+        if (requests.length) {
+          await store.saveAll(requests);
+          saved();
+        }
         const moduleId = recordOf(module).id;
         return {
           module: await readEditable(store, 'module', moduleId),

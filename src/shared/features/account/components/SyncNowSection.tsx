@@ -42,7 +42,10 @@ export function SyncNowSection({ canSync }: { canSync: boolean }) {
         {state.status === 'done' && <>
           <p>Synced. Sent {state.published}, received {state.received}. {records(state.local)} on this device.</p>
           {state.more && <p>There’s more to sync. Press Sync now again.</p>}
-          {state.attention > 0 && <p>{state.attention} cloud files were set aside and kept for review.</p>}
+          {state.attention > 0 && <p>{countLabel(state.attention, 'cloud file was', 'cloud files were')} set aside and kept for review.</p>}
+          {state.tooLarge > 0 && <p>{state.tooLarge === 1
+            ? '1 item on this device is too large to sync. It stays on this device.'
+            : `${state.tooLarge} items on this device are too large to sync. They stay on this device.`}</p>}
         </>}
         {state.status === 'paused' && <p>Syncing is paused. Your data stays on this device. Press Sync now to choose again.</p>}
         {state.status === 'error' && <InlineNotice tone="error">{state.message}</InlineNotice>}

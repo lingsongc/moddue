@@ -1,5 +1,7 @@
 // Unsaved timetable draft types, validation, labels and module colours (each id names a `--module-<id>` theme colour),
 // independent of storage and calendar calculation.
+import { minutesToClock } from '../../time/clockTime';
+
 export type ModuleDraft = { id: string; code: string; title: string; colour: string | null };
 export type SessionDraft = {
   id: string; moduleId: string; day: string; start: number | null; end: number | null;
@@ -18,7 +20,7 @@ export function weekdayLabel(day: string): string {
 }
 
 export function formatMinutes(minutes: number | null): string {
-  return minutes === null ? '—' : `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  return minutes === null ? '—' : minutesToClock(minutes);
 }
 
 export function moduleLabel(module: ModuleDraft): string {

@@ -146,3 +146,4 @@ Still to design or test (the product rules above are decided):
 - How the container and shared-file rules map onto each record type, including simultaneous moves and records that arrive in pieces.
 - How replacement, merging across generations, backup packages, missing files, disconnect downloads, device removal and Empty bin work in detail: formats, storage locations and screens.
 - Restoring with an unsaved draft is deferred and doesn't block current work.
+- How a record is resolved when changes to different fields combine into an invalid record, such as one device moving a class's start and another its end so that it ends before it starts. Until this is decided, the other device's file is set aside and each device keeps its own version.

@@ -5,16 +5,18 @@ import { Button } from '../../../components/Button/Button';
 import { BottomSheet } from '../../../components/BottomSheet/BottomSheet';
 import { ConfirmationDialog, Dialog } from '../../../components/Dialog/Dialog';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
+import type { Editable } from '../../academic/data-access/academicRepository';
+import type { SlotRecord } from '../../academic/domain/academicRecords';
 import { formatMinutes, moduleLabel, weekdayLabel, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import styles from './ClassDetails.module.css';
 
-export type SelectedClass = { session: SessionDraft; module: ModuleDraft; timezone: string };
+export type SelectedClass = { slot: Editable<SlotRecord>; session: SessionDraft; module: ModuleDraft; timezone: string };
 type ClassDetailsProps = {
   selected: SelectedClass | null;
   presentation: 'dialog' | 'sheet';
   onClose(): void;
   onEdit(moduleId: string): void;
-  onDelete(): Promise<void>;
+  onDelete(slot: Editable<SlotRecord>): Promise<void>;
 };
 
 const deleteError = 'Couldn’t delete this class on this device. Check available storage and try again.';
@@ -26,8 +28,8 @@ export function ClassDetails({ selected, presentation, onClose, onEdit, onDelete
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState(false);
   if (selected && selected !== shown) {
+    if (selected.session.id !== shown?.session.id) setError(false);
     setShown(selected);
-    setError(false);
   }
   if (!shown) return null;
 
@@ -36,9 +38,11 @@ export function ClassDetails({ selected, presentation, onClose, onEdit, onDelete
   const when = `${weekdayLabel(session.day)}, ${formatMinutes(session.start)}–${formatMinutes(session.end)}`;
   const description = [label, session.type].filter(Boolean).join(' ');
   const remove = async () => {
+    // The class was removed meanwhile, by a sync or another tab.
+    if (!selected) { onClose(); return; }
     setDeleting(true);
     try {
-      await onDelete();
+      await onDelete(selected.slot);
       onClose();
     } catch {
       setError(true);

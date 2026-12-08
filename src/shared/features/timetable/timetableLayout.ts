@@ -1,5 +1,6 @@
 // Weekly timetable layout: which days and hours the grid shows, and each class's place in its day row, with
-// clashing classes split into side-by-side lanes.
+// clashing classes split into side-by-side lanes; also the current day and time in the timetable's timezone.
+import { fromDate } from '@internationalized/date';
 import { weekdays, type ModuleDraft, type SessionDraft } from './timetableDraft';
 
 export type TimetableBlock = { session: SessionDraft; module: ModuleDraft; lane: number; lanes: number };
@@ -23,6 +24,13 @@ export function timetableLayout(modules: ModuleDraft[], sessions: SessionDraft[]
     .filter(day => !weekendDays.includes(day) || timed.some(item => item.session.day === day))
     .map(day => ({ day, blocks: assignLanes(timed.filter(item => item.session.day === day)) }));
   return { startHour, endHour, days };
+}
+
+// Today and the minute of the day at this instant in the timetable's timezone, where its classes are scheduled.
+export function timetableClock(timezone: string, at: Date): { day: string; minutes: number } {
+  const local = fromDate(at, timezone);
+  const weekday = new Date(Date.UTC(local.year, local.month - 1, local.day)).getUTCDay();
+  return { day: weekdays[(weekday + 6) % 7], minutes: local.hour * 60 + local.minute };
 }
 
 // Classes that overlap, directly or through a chain, form a cluster; each takes the first free lane and the

@@ -1,12 +1,11 @@
 // Sync status indicator: a cloud icon for local mode, syncing, synced or not synced, announcing sync problems once; each
 // view decides which page it opens.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Tooltip, TooltipTrigger, VisuallyHidden } from 'react-aria-components';
 import { CloudAlert, CloudCheck, CloudOff, CloudSync } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { syncAnnouncement, type AnnouncedSyncProblem, type SyncStatus } from '../syncStatus';
 import { syncStatus } from '../syncStatusStore';
-import styles from './SyncStatusIndicator.module.css';
 
 type SyncStatusIndicatorProps = {
   compact: boolean;
@@ -28,7 +27,7 @@ export function SyncStatusIndicator({ compact, onPress, iconSize = 20, className
     else if (next.announced === null) setAnnouncement('');
   }, [status]);
 
-  const liveRegion = <span role="status" className={styles.liveRegion}>{announcement}</span>;
+  const liveRegion = <VisuallyHidden elementType="span" role="status">{announcement}</VisuallyHidden>;
   if (status.kind === 'loading') return liveRegion;
   const { icon: StatusIcon, label } = presentation(status);
   const button = <Button variant={compact ? 'icon' : 'text'} iconSize={iconSize} aria-label={`Sync: ${label}`}

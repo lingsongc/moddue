@@ -2,7 +2,7 @@
 // record versions, merging received ones and the files set aside for review.
 import type { Database, SqlExecutor } from '../../data/sqlite/sqlTypes';
 import { canonicalJson } from '../encoding';
-import { IncompatibleRecordRootsError } from '../recordDocument';
+import { IncompatibleRecordRootsError, InvalidMergedRecordError } from '../recordDocument';
 import type { RecordDocumentStore } from '../recordDocumentStore';
 import type { RecordType } from '../recordKinds';
 import type { DriveScope } from './driveTransport';
@@ -10,6 +10,11 @@ import type { ValidatedRecordSnapshot } from './recordSnapshot';
 
 export type Progress = { phase: 'listing' | 'changes'; baseline: string; token: string | null };
 export type SkipReason = 'invalid' | 'unsupported' | 'oversize' | 'unavailable' | 'incompatible';
+
+// This run's session was ended by a disconnect, a newer run or a workspace change; the run stops without writing.
+export class TransportSessionEndedError extends Error {
+  constructor() { super('Transport session is no longer active'); }
+}
 
 export async function createRecordTransportStore(database: Database, records: RecordDocumentStore, input: DriveScope) {
   const scope = { ...input }, partition = [scope.accountSub, scope.appDataId, scope.generation];
@@ -29,7 +34,7 @@ export async function createRecordTransportStore(database: Database, records: Re
     const [row] = await tx.query('SELECT account_sub,session_id FROM drive_bindings WHERE app_data_id=? AND generation=?', [scope.appDataId, scope.generation]);
     const [active] = await tx.query('SELECT id,generation FROM app_data');
     if (row?.account_sub !== scope.accountSub || row.session_id !== session
-      || active?.id !== scope.appDataId || active.generation !== scope.generation) throw new Error('Transport session is no longer active');
+      || active?.id !== scope.appDataId || active.generation !== scope.generation) throw new TransportSessionEndedError();
   }
   async function state(tx: SqlExecutor): Promise<Progress | null> {
     const [row] = await tx.query('SELECT progress_json FROM drive_bindings WHERE app_data_id=? AND generation=?', [scope.appDataId, scope.generation]);
@@ -57,7 +62,7 @@ export async function createRecordTransportStore(database: Database, records: Re
       return database.transaction(async tx => { await guard(tx); await records.acknowledgeInTransaction(tx, key.type, key.id, token); });
     },
     // Merges one downloaded record in a transaction and returns whether local data changed. A document that can't be
-    // combined with the local one is set aside instead.
+    // combined with the local one, or whose combination breaks a record rule, is set aside instead.
     receive(fileId: string, snapshot: ValidatedRecordSnapshot) {
       return database.transaction(async tx => {
         await guard(tx);
@@ -67,7 +72,7 @@ export async function createRecordTransportStore(database: Database, records: Re
           const view = await records.receive(tx, snapshot.type, snapshot.id, snapshot.bytes, scope);
           return before?.heads_json !== JSON.stringify(view.heads);
         } catch (error) {
-          if (!(error instanceof IncompatibleRecordRootsError)) throw error;
+          if (!(error instanceof IncompatibleRecordRootsError || error instanceof InvalidMergedRecordError)) throw error;
           await skip(tx, fileId, 'incompatible');
           return false;
         }

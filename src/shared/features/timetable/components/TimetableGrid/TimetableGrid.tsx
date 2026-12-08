@@ -3,18 +3,20 @@
 // The bottom line shows the location and then the class group, which is cut off first.
 // Blocks keep 4px inside the outline and 2px clear of the hour lines, which sit centred on the hour. With onSelectClass,
 // each block is a button that opens that class.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { Button } from 'react-aria-components';
-import { formatMinutes, moduleLabel, weekdayLabel, weekdays, type ModuleDraft, type SessionDraft } from '../../timetableDraft';
-import { timetableLayout } from '../../timetableLayout';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { getLocalTimeZone } from '@internationalized/date';
+import { Button, VisuallyHidden } from 'react-aria-components';
+import { formatMinutes, moduleLabel, weekdayLabel, type ModuleDraft, type SessionDraft } from '../../timetableDraft';
+import { timetableClock, timetableLayout } from '../../timetableLayout';
 import styles from './TimetableGrid.module.css';
 
-type TimetableGridProps = { modules: ModuleDraft[]; sessions: SessionDraft[]; onSelectClass?: (sessionId: string) => void };
+type TimetableGridProps = {
+  modules: ModuleDraft[]; sessions: SessionDraft[]; timezone?: string; onSelectClass?: (sessionId: string) => void;
+};
 
-export function TimetableGrid({ modules, sessions, onSelectClass }: TimetableGridProps) {
+export function TimetableGrid({ modules, sessions, timezone = getLocalTimeZone(), onSelectClass }: TimetableGridProps) {
   const { startHour, endHour, days } = timetableLayout(modules, sessions);
-  const nowMinutes = useMinuteOfDay();
-  const today = weekdays[(new Date().getDay() + 6) % 7];
+  const { day: today, minutes: nowMinutes } = useTimetableClock(timezone);
   const scroller = useRef<HTMLDivElement>(null);
   const showsNow = nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60;
   const hours = Array.from({ length: endHour - startHour }, (_, index) => startHour + index);
@@ -42,21 +44,23 @@ export function TimetableGrid({ modules, sessions, onSelectClass }: TimetableGri
               <section key={day} className={styles.day} aria-label={weekdayLabel(day)} data-today={day === today || undefined}>
                 {blocks.length > 0 && <ul className={styles.blocks}>
                   {blocks.map(({ session, module, lane, lanes }) => {
-                    const shown = (className: string) => lanes > 1 ? styles.visuallyHidden : className;
+                    // Narrow side-by-side blocks keep secondary lines for screen readers only.
+                    const line = (className: string, children: ReactNode) => lanes > 1
+                      ? <VisuallyHidden elementType="span">{children}</VisuallyHidden> : <span className={className}>{children}</span>;
                     const startInset = session.start === startHour * 60 ? 4 : 3;
                     const endInset = session.end === endHour * 60 ? 4 : 3;
                     const content = <>
                       <span className={styles.heading}>
                         <strong>{moduleLabel(module)}</strong>{session.type && ` · ${session.type}`}
                       </span>
-                      {module.code && module.title && <span className={shown(styles.line)}>{module.title}</span>}
-                      <span className={styles.visuallyHidden}>{formatMinutes(session.start)} to {formatMinutes(session.end)}</span>
-                      {(session.location || session.group) && <span className={shown(`${styles.line} ${styles.where}`)}>
+                      {module.code && module.title && line(styles.line, module.title)}
+                      <VisuallyHidden elementType="span">{formatMinutes(session.start)} to {formatMinutes(session.end)}</VisuallyHidden>
+                      {(session.location || session.group) && line(`${styles.line} ${styles.where}`, <>
                         {session.location && <span className={styles.location}>{session.location}</span>}
                         {session.group && <span className={styles.group}>
-                          {session.location && ' · '}<span className={styles.visuallyHidden}>Group </span>{session.group}
+                          {session.location && ' · '}<VisuallyHidden elementType="span">Group </VisuallyHidden>{session.group}
                         </span>}
-                      </span>}
+                      </>)}
                     </>;
                     return <li key={session.id} className={styles.block} style={{
                       insetInlineStart: `calc(${position(session.start!)} + ${startInset}px)`,
@@ -80,12 +84,11 @@ export function TimetableGrid({ modules, sessions, onSelectClass }: TimetableGri
   );
 }
 
-function useMinuteOfDay(): number {
-  const read = () => { const now = new Date(); return now.getHours() * 60 + now.getMinutes(); };
-  const [minutes, setMinutes] = useState(read);
+function useTimetableClock(timezone: string): { day: string; minutes: number } {
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = setInterval(() => setMinutes(read()), 30_000);
+    const timer = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  return minutes;
+  return timetableClock(timezone, now);
 }

@@ -189,7 +189,7 @@ import { Button } from './components/Button/Button';
 
 ### Form fields
 
-`TextField`, `Selector`, `DatePicker`, `DateRangePicker` and `TimePicker` are in `src/shared/components/Fields`.
+`TextField`, `Selector`, `DatePicker`, `DateRangePicker` and `TimePicker` are in `src/shared/components/Fields`. Every date field and calendar uses day/month/year order (`dd/mm/yyyy`, with leading zeros), set once for each view's root.
 
 | Property | Default |
 |---|---|
@@ -224,7 +224,7 @@ import { Button } from './components/Button/Button';
 
 #### Date picker
 
-- **Input:** editable date segments, plus a Clear action when the field is optional.
+- **Input:** editable `dd/mm/yyyy` date segments, plus a Clear action when the field is optional.
 - **Calendar size:** a 360px grid of seven 48px day cells with 4px gaps. Narrow viewports scroll inside the popup.
 - **Day states:** today has a 2px inset `--primary` marker. The selected day is `--primary` with `--on-primary` text. Hover uses `--primary-container`. Weekday headings use `--text-placeholder`, and days outside the month use `--text-disabled`.
 - **Focus frame:** keyboard focus is one 2px `--focus-ring` frame that slides between cells.
@@ -296,7 +296,7 @@ import { Button } from './components/Button/Button';
 Used in the app layouts for quick input of one to three fields, such as renaming or a quick choice. Longer forms, such as Add task, are pages.
 
 - **Shape:** slides up from the bottom over the scrim, with a drag handle, 24px top corners matching the bottom bar, and the bottom safe-area inset. In wide app it is centred and up to about 640px wide.
-- **Dismissal:** swipe down, tap the scrim or press Back. Like a dialog, the owner can reject dismissal when there are unsaved changes, and focus returns to the trigger.
+- **Dismissal:** swipe the sheet down, tap the scrim or press Back; the scrim fades with the swipe. The sheet is built on React Aria's `Sheet`. While the owner refuses dismissal, for example with unsaved changes, swiping, the scrim and Escape leave the sheet open. Focus returns to the trigger.
 
 ### Action menu
 

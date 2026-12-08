@@ -1,11 +1,11 @@
 // Inline weekly class fields inside a module's manual timetable editor.
-import { Time } from '@internationalized/date';
 import { X } from '@keyline-icons/react';
 import type { TimeValue } from 'react-aria-components';
 import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
 import { TimePicker } from '../../../components/Fields/TimePicker';
+import { minutesToTime, timeToMinutes } from '../../../time/clockTime';
 import { weekdayOptions, type SessionDraft } from '../timetableDraft';
 import styles from './ManualTimetableEditor.module.css';
 
@@ -41,9 +41,9 @@ export function ManualClassFields({ value, index, autoFocus, onChange, onRemove 
 }
 
 function toTime(minutes: number | null) {
-  return minutes === null ? null : new Time(Math.floor(minutes / 60), minutes % 60);
+  return minutes === null ? null : minutesToTime(minutes);
 }
 
 function toMinutes(time: TimeValue | null) {
-  return time ? time.hour * 60 + time.minute : null;
+  return time ? timeToMinutes(time) : null;
 }

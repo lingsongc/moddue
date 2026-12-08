@@ -1,7 +1,7 @@
 // Web view sidebar navigation that can collapse to icons, with the theme toggle and an optional status control at the bottom. In the narrow
 // layout it stays collapsed and its menu button opens the full sidebar over the page.
 import { useEffect, useState, type ReactNode, type Ref } from 'react';
-import { Dialog, Modal, ModalOverlay, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Dialog, Modal, ModalOverlay, Tooltip, TooltipTrigger, VisuallyHidden } from 'react-aria-components';
 import { Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun } from '@keyline-icons/react';
 import { Button } from '../../../shared/components/Button/Button';
 import { setTheme, useTheme } from '../../../shared/shell/themePreference';
@@ -30,7 +30,7 @@ export function SidebarNavigation({ currentPage, onNavigate, onAddTask, addTaskR
       <PanelLeftOpen size={16} />
     </Button>
     : <Button variant="icon" iconSize={20} aria-label={compressed ? 'Expand sidebar' : 'Compress sidebar'}
-      aria-expanded={!compressed} aria-controls="sidebar-navigation" expandTouchTarget className={styles.toggle}
+      expandTouchTarget className={styles.toggle}
       onPress={() => setUserCompressed(value => !value)}>
       {compressed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
     </Button>;
@@ -78,7 +78,7 @@ function SidebarContent({ compressed, navigationId, headerAction, headerActionLa
 
   return <>
     <header className={styles.header}>
-      <span className={styles.logo} aria-label="Moddue">{compressed ? 'M' : 'Moddue'}</span>
+      <span className={styles.logo}>{compressed ? <><span aria-hidden="true">M</span><VisuallyHidden elementType="span">Moddue</VisuallyHidden></> : 'Moddue'}</span>
       {withTooltip(headerActionLabel, headerAction)}
     </header>
     <div className={styles.actions}>

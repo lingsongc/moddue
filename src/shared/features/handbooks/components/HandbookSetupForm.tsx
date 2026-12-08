@@ -11,6 +11,7 @@ import { DatePicker } from '../../../components/Fields/DatePicker';
 import { DateRangePicker } from '../../../components/Fields/DateRangePicker';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { educationLevels, type EducationLevel } from '../educationLevels';
+import { handbookNameError } from '../handbookName';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { HandbookRecord } from '../../academic/domain/academicRecords';
 import { setupSteps } from './SetupSteps';
@@ -120,7 +121,7 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
       {university && <Selector label="Academic Period" options={semesters}
         selectedKey={semester} onSelectionChange={value => setSemester(value as typeof semester)} />}
       <div className={styles.nameSection}>
-        <TextField label="Handbook Name" value={name} onChange={setCustomName} />
+        <TextField label="Handbook Name" value={name} onChange={setCustomName} validate={handbookNameError} />
       </div>
       <footer className={`${styles.actions} ${styles.end}`}>
         <Button type="submit" icon={<ChevronRight size={16} />} iconPosition="right">Next</Button>
@@ -132,7 +133,9 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
         <h2 ref={heading} tabIndex={-1}>{setupSteps[step - 1]}</h2>
         <p>{name}</p>
       </div>
-      {step < 4 && <InlineNotice tone="info">Dates are estimates.</InlineNotice>}
+      {step < 4 && <InlineNotice tone="info">
+        Dates are estimates. {step === 2 ? 'The teaching period isn’t saved yet.' : 'Special weeks aren’t saved yet.'}
+      </InlineNotice>}
       {step === 2 && <>
         <PeriodFields title="Handbook period" value={handbook} onChange={setHandbook} />
         <PeriodFields title="Teaching period" caption="Week 0–Finals Week 2" value={term} onChange={setTerm} />

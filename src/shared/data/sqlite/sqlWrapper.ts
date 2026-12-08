@@ -88,6 +88,8 @@ export function createDatabase(driver: SqlDriver): Database {
           try {
             await driver.execute(ROLLBACK_TRANSACTION);
           } catch (rollbackError) {
+            // Full storage, I/O and memory errors can make SQLite roll back by itself; the transaction is already gone.
+            if (rollbackError instanceof Error && /no transaction is active/i.test(rollbackError.message)) throw error;
             isPoisoned = true;
             poisonReason = rollbackError;
             throw new AggregateError([error, rollbackError], 'Transaction failed and rollback failed');

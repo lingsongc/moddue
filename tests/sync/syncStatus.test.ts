@@ -5,7 +5,7 @@ import type { AccountState } from '../../src/shared/sync/google/accountConnectio
 import type { SyncState } from '../../src/shared/sync/drive/syncNow';
 
 const account = { sub: 'account-a', email: 'a@x.com' };
-const done = (more = false): SyncState => ({ status: 'done', published: 1, received: 0, attention: 0, more, local: { tasks: 1, handbooks: 0 } });
+const done = (more = false): SyncState => ({ status: 'done', published: 1, received: 0, attention: 0, tooLarge: 0, more, local: { tasks: 1, handbooks: 0 } });
 
 function observable<T>(initial: T) {
   let value = initial;

@@ -1,7 +1,8 @@
-// Shared bottom sheet built on React Aria: a modal that slides up from the bottom, dismissed by the scrim, Escape or a
-// downward swipe from its handle and header. The app view uses it where the web view uses a dialog.
-import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
-import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
+// Shared bottom sheet built on React Aria's Sheet: a modal that slides up from the bottom, dismissed by the scrim, Escape or a
+// downward swipe. The owner can refuse dismissal, for example while there are unsaved changes. The app view uses it where
+// the web view uses a dialog.
+import type { ReactNode } from 'react';
+import { Heading, Sheet, SheetBackdrop, SheetContent, SheetOverlay } from 'react-aria-components';
 import styles from './BottomSheet.module.css';
 
 type BottomSheetProps = {
@@ -10,42 +11,23 @@ type BottomSheetProps = {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  preventDismissal?: boolean;
 };
 
-// How far the header must be dragged down before releasing it closes the sheet.
-const dismissDistance = 80;
-
-export function BottomSheet({ isOpen, onOpenChange, title, children, footer }: BottomSheetProps) {
-  const [drag, setDrag] = useState(0);
-  const start = useRef<number | null>(null);
-
-  const beginDrag = (event: PointerEvent) => {
-    start.current = event.clientY;
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const moveDrag = (event: PointerEvent) => {
-    if (start.current !== null) setDrag(Math.max(0, event.clientY - start.current));
-  };
-  const endDrag = (commit: boolean) => {
-    if (start.current === null) return;
-    start.current = null;
-    setDrag(0);
-    if (commit && drag >= dismissDistance) onOpenChange(false);
-  };
-
+export function BottomSheet({ isOpen, onOpenChange, title, children, footer, preventDismissal = false }: BottomSheetProps) {
   return (
-    <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={styles.overlay}>
-      <Modal className={styles.modal} style={{ '--drag': `${drag}px` } as CSSProperties} data-dragging={drag > 0 || undefined}>
-        <AriaDialog className={styles.sheet}>
-          <header className={styles.header} onPointerDown={beginDrag} onPointerMove={moveDrag}
-            onPointerUp={() => endDrag(true)} onPointerCancel={() => endDrag(false)}>
+    <SheetOverlay isOpen={isOpen} onOpenChange={onOpenChange} preventDismissal={preventDismissal} className={styles.overlay}>
+      <SheetBackdrop className={styles.backdrop} swipeAnimation={styles.fade} />
+      <Sheet className={styles.modal}>
+        <SheetContent className={styles.sheet}>
+          <header className={styles.header}>
             <span className={styles.handle} aria-hidden="true" />
             <Heading slot="title" className={styles.title}>{title}</Heading>
           </header>
           <div className={styles.content}>{children}</div>
           {footer && <footer className={styles.footer}>{footer}</footer>}
-        </AriaDialog>
-      </Modal>
-    </ModalOverlay>
+        </SheetContent>
+      </Sheet>
+    </SheetOverlay>
   );
 }

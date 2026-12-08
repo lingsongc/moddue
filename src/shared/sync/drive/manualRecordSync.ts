@@ -8,7 +8,7 @@ import {
   type DriveFile, type DriveScope, type DriveTransport,
 } from './driveTransport';
 import { decodeRecordSnapshot, encodeRecordSnapshot, SnapshotError, type SnapshotLimits, type ValidatedRecordSnapshot } from './recordSnapshot';
-import { createRecordTransportStore, type Progress, type SkipReason } from './recordTransportStore';
+import { createRecordTransportStore, TransportSessionEndedError, type Progress, type SkipReason } from './recordTransportStore';
 
 export async function createManualRecordSync(options: {
   database: Database; records: RecordDocumentStore; transport: DriveTransport; scope: DriveScope;
@@ -24,7 +24,7 @@ export async function createManualRecordSync(options: {
 
   // Every transport write also checks the session in its own transaction; this check stops a stale run before more Drive work.
   async function current() {
-    if (!active || transport.accountSub !== scope.accountSub) throw new Error('Transport session is no longer active');
+    if (!active || transport.accountSub !== scope.accountSub) throw new TransportSessionEndedError();
     await state.guard();
   }
   const matches = (properties: Record<string, unknown>) => properties.moddueTransport === transportMarker
@@ -38,16 +38,24 @@ export async function createManualRecordSync(options: {
 
   // Uploads each pending record version as a new file under a fresh ID, checks what Drive stored (size and checksum, or
   // the bytes when Drive reports no checksum), then acknowledges that version. A failed or unclear upload leaves it
-  // pending, so the next run uploads it again as another file; receiving a duplicate changes nothing.
-  async function publishPending(): Promise<number> {
+  // pending, so the next run uploads it again as another file; receiving a duplicate changes nothing. A record over the
+  // size limit stays pending and is counted, and the run carries on with the others.
+  async function publishPending(): Promise<{ published: number; tooLarge: number }> {
     const pending = (await records.pending()).slice(0, budget);
-    if (!pending.length) return 0;
+    if (!pending.length) return { published: 0, tooLarge: 0 };
     const ids = await transport.generateIds(pending.length);
-    let published = 0;
+    let published = 0, tooLarge = 0;
     for (const [index, candidate] of pending.entries()) {
       const fileId = ids[index], key = { type: candidate.type, id: candidate.id };
-      const body = await encodeRecordSnapshot(fileId, scope, key, candidate.bytes, limits);
-      const snapshot = await decodeRecordSnapshot(body, fileId, scope, limits);
+      let body: string, snapshot: ValidatedRecordSnapshot;
+      try {
+        body = await encodeRecordSnapshot(fileId, scope, key, candidate.bytes, limits);
+        snapshot = await decodeRecordSnapshot(body, fileId, scope, limits);
+      } catch (error) {
+        if (!(error instanceof SnapshotError && error.classification === 'oversize')) throw error;
+        tooLarge++;
+        continue;
+      }
       if (candidate.token !== canonicalJson(snapshot.view.heads)) throw new Error('Pending record head token mismatch');
       const stored = await transport.create(fileId, scope, body, key);
       const same = stored.size === new TextEncoder().encode(body).length && (stored.sha256 !== null
@@ -57,20 +65,29 @@ export async function createManualRecordSync(options: {
       await state.acknowledge(key, candidate.token);
       published++;
     }
-    return published;
+    return { published, tooLarge };
   }
 
   // Lists matching files first, then follows Changes from the saved baseline. The position moves past a page only once
   // every file on it is handled, so a page read again after a crash re-merges files already applied, which changes
-  // nothing. Stops at a page boundary once the run's budget of files is used.
+  // nothing. Stops at a page boundary once the run's budget of files is used. A saved listing token Drive rejects
+  // restarts the listing once per run; merging files again changes nothing.
   async function discover(): Promise<{ applied: number; complete: boolean }> {
-    let applied = 0, handled = 0;
+    let applied = 0, handled = 0, relisted = false;
     while (handled < budget) {
       await current();
       const progress = (await state.progress())!;
       let files: DriveFile[], next: Progress, final = false;
       if (progress.phase === 'listing') {
-        const page = await transport.list(scope, progress.token ?? undefined);
+        let page: Awaited<ReturnType<DriveTransport['list']>>;
+        try {
+          page = await transport.list(scope, progress.token ?? undefined);
+        } catch (error) {
+          if (relisted || !progress.token || !(error instanceof DriveTransportError && error.status === 400)) throw error;
+          relisted = true;
+          await state.setProgress(progress, { ...progress, token: null });
+          continue;
+        }
         if (page.next && page.next === progress.token) throw new Error('Drive listing repeated its page token');
         files = page.files.map(id => ({ id, removed: false }));
         next = page.next ? { ...progress, token: page.next } : { phase: 'changes', baseline: progress.baseline, token: progress.baseline };
@@ -123,17 +140,18 @@ export async function createManualRecordSync(options: {
 
   return {
     async disconnect() { active = false; await state.disconnect(); },
-    async sync(): Promise<{ published: number; applied: number; attention: number; more: boolean }> {
+    async sync(): Promise<{ published: number; applied: number; attention: number; tooLarge: number; more: boolean }> {
       if (running) throw new Error('Manual sync is already running');
       running = true;
       try {
         await current();
         await ensureProgress();
-        const published = await publishPending();
+        const { published, tooLarge } = await publishPending();
         const { applied, complete } = await discover();
         const attention = await state.attention();
-        const more = !complete || (await records.pending()).length > 0;
-        return { published, applied, attention, more };
+        // Records too large to upload stay pending but don't need another run.
+        const more = !complete || (await records.pending()).length > tooLarge;
+        return { published, applied, attention, tooLarge, more };
       } finally { running = false; }
     },
   };

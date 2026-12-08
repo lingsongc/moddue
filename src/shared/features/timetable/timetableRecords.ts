@@ -1,12 +1,20 @@
 // Converts between the Manual timetable editor's drafts and stored module and slot records. Blank text is stored as null,
-// and manual classes repeat every week.
+// manual classes repeat every week, and timezones are stored in their canonical spelling.
 import type { ModuleRecord, SlotRecord } from '../academic/domain/academicRecords';
 import type { ModuleDraft, SessionDraft } from './timetableDraft';
+import { clockToMinutes, minutesToClock } from '../../time/clockTime';
 
 type Scope = { appDataId: string; handbookId: string; timetableId: string; timezone: string };
 const weekdayCodes: Record<string, SlotRecord['weekday']> = {
   monday: 'MON', tuesday: 'TUE', wednesday: 'WED', thursday: 'THU', friday: 'FRI', saturday: 'SAT', sunday: 'SUN',
 };
+
+// The canonical IANA name for a timezone the user typed, such as Asia/Singapore for asia/singapore; null if unknown.
+export function canonicalTimeZone(value: string): string | null {
+  if (!value.trim()) return null;
+  try { return new Intl.DateTimeFormat('en', { timeZone: value.trim() }).resolvedOptions().timeZone; }
+  catch { return null; }
+}
 
 export function moduleToRecord(module: ModuleDraft, scope: Scope): ModuleRecord {
   return { schemaVersion: 1, id: module.id, appDataId: scope.appDataId, handbookId: scope.handbookId,
@@ -20,27 +28,19 @@ export function recordToModule(record: ModuleRecord): ModuleDraft {
 export function sessionToSlot(session: SessionDraft, scope: Scope): SlotRecord {
   return {
     schemaVersion: 1, id: session.id, appDataId: scope.appDataId, timetableId: scope.timetableId, moduleId: session.moduleId,
-    weekday: weekdayCodes[session.day], startTime: clock(session.start!), endTime: clock(session.end!), timezone: scope.timezone,
+    weekday: weekdayCodes[session.day], startTime: minutesToClock(session.start!), endTime: minutesToClock(session.end!), timezone: scope.timezone,
     location: textOrNull(session.location), sessionType: textOrNull(session.type), classNumber: textOrNull(session.group), weekPattern: { kind: 'all' },
   };
 }
 
 export function slotToSession(slot: SlotRecord): SessionDraft {
   const day = Object.keys(weekdayCodes).find(key => weekdayCodes[key] === slot.weekday)!;
-  return { id: slot.id, moduleId: slot.moduleId, day, start: minutes(slot.startTime), end: minutes(slot.endTime),
+  return { id: slot.id, moduleId: slot.moduleId, day, start: clockToMinutes(slot.startTime), end: clockToMinutes(slot.endTime),
     location: slot.location ?? '', type: slot.sessionType ?? '', group: slot.classNumber ?? '' };
 }
 
 function textOrNull(text: string): string | null {
   return text.trim() ? text.trim() : null;
-}
-
-function clock(value: number): string {
-  return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
-}
-
-function minutes(time: string): number {
-  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 }
 
 export type TimetableContent = { status: 'no-handbook' } | { status: 'empty' } | { status: 'ready'; modules: ModuleDraft[]; sessions: SessionDraft[] };

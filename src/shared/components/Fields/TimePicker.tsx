@@ -91,8 +91,8 @@ function TimeWheel({ label, value, values, onChange, onConfirm }: TimeWheelProps
   const unlockFrame = useRef<number | undefined>(undefined);
   const programmatic = useRef(false);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const change = useRef(onChange);
-  change.current = index => onChange(values[index]);
+  const change = useRef<(index: number) => void>(() => {});
+  useLayoutEffect(() => { change.current = index => onChange(values[index]); });
 
   useLayoutEffect(() => {
     if (!initialised.current || logicalValue.current !== selectedIndex || previousCount.current !== count) {
@@ -152,8 +152,7 @@ function TimeWheel({ label, value, values, onChange, onConfirm }: TimeWheelProps
       element.scrollTop += shift * wheelRowHeight;
     }
     index.current = next;
-    logicalValue.current = wrapWheelValue(next, count);
-    change.current(logicalValue.current);
+    commit(wrapWheelValue(next, count));
     programmatic.current = true;
     element.setAttribute('data-animating', 'true');
     const start = element.scrollTop;
@@ -171,6 +170,11 @@ function TimeWheel({ label, value, values, onChange, onConfirm }: TimeWheelProps
       else { animation.current = undefined; recentre(); }
     };
     animation.current = requestAnimationFrame(tick);
+  }
+  function commit(next: number) {
+    if (next === logicalValue.current) return;
+    logicalValue.current = next;
+    change.current(next);
   }
   function handleKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Enter') {
@@ -201,8 +205,7 @@ function TimeWheel({ label, value, values, onChange, onConfirm }: TimeWheelProps
     if (element.scrollTop < count * wheelRowHeight) element.scrollTop += count * 2 * wheelRowHeight;
     else if (element.scrollTop >= count * 4 * wheelRowHeight) element.scrollTop -= count * 2 * wheelRowHeight;
     index.current = Math.round(element.scrollTop / wheelRowHeight);
-    logicalValue.current = wrapWheelValue(index.current, count);
-    change.current(logicalValue.current);
+    commit(wrapWheelValue(index.current, count));
     clearTimeout(settleTimer.current);
     settleTimer.current = setTimeout(() => {
       programmatic.current = true;

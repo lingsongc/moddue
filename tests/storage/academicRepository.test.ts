@@ -102,6 +102,17 @@ test('saving a loaded module changes its fields, updates kept classes and delete
   assert.deepEqual(after.slots.map(item => [item.record.id, item.record.startTime]), [['a', '09:00']]);
 });
 
+test('saving a module with no changes notifies no one', async () => {
+  const { repo, appDataId } = await withHandbook();
+  await repo.saveModule({ module: module(appDataId), slots: [slot(appDataId, 'a')], removedSlots: [] });
+  const loaded = (await repo.loadTimetable())!;
+  let saves = 0;
+  const unsubscribe = repo.subscribeSaves(() => { saves++; });
+  await repo.saveModule({ module: loaded.modules[0], slots: loaded.slots, removedSlots: [] });
+  unsubscribe();
+  assert.equal(saves, 0);
+});
+
 test('a module whose first save already landed is updated, not created twice', async () => {
   const { repo, appDataId } = await withHandbook();
   await repo.saveModule({ module: module(appDataId), slots: [], removedSlots: [] });

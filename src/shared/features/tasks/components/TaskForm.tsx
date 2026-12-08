@@ -2,7 +2,8 @@
 // duplicate a task. Each view adds its own submit control, inside the form or linked to it by id.
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { getLocalTimeZone, parseTime } from '@internationalized/date';
-import type { DateValue, TimeValue } from 'react-aria-components';
+import { VisuallyHidden, type DateValue, type TimeValue } from 'react-aria-components';
+import { timeToClock } from '../../../time/clockTime';
 import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
 import { DatePicker } from '../../../components/Fields/DatePicker';
@@ -68,7 +69,7 @@ export function TaskForm({ id: formId, onSaved, onSavingChange, children }: Task
       try {
         // A two-digit year is read as a year in the first century.
         if (date.year < earliestYear) throw new RangeError('Deadline year is too early');
-        deadline = createDeadline(date.toString(), formatTime(time), getLocalTimeZone());
+        deadline = createDeadline(date.toString(), timeToClock(time), getLocalTimeZone());
       } catch (error) {
         if (!(error instanceof DeadlineTimeError)) {
           setDateInvalid(true);
@@ -123,7 +124,7 @@ export function TaskForm({ id: formId, onSaved, onSavingChange, children }: Task
         <div className={styles.sectionHeading}>
           <h2 id="task-deadline-heading">Deadline <span className={styles.optional}>(Optional)</span></h2>
           <Switch isSelected={hasDeadline} onChange={edited(setHasDeadline)}>
-            <span className={styles.srOnly}>Set a deadline</span>
+            <VisuallyHidden elementType="span">Set a deadline</VisuallyHidden>
           </Switch>
         </div>
         {hasDeadline && <div className={styles.pairedFields}>
@@ -140,8 +141,4 @@ export function TaskForm({ id: formId, onSaved, onSavingChange, children }: Task
       {children}
     </form>
   );
-}
-
-function formatTime(time: TimeValue) {
-  return `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`;
 }

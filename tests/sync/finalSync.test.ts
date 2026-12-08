@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { runFinalSync } from '../../src/shared/features/account/finalSync';
 import type { SyncState } from '../../src/shared/sync/drive/syncNow';
 
-const done = (more = false): SyncState => ({ status: 'done', published: 0, received: 0, attention: 0, more, local: { tasks: 0, handbooks: 0 } });
+const done = (more = false): SyncState => ({ status: 'done', published: 0, received: 0, attention: 0, tooLarge: 0, more, local: { tasks: 0, handbooks: 0 } });
 
 // A Sync now stand-in that finishes each run with the next scripted state.
 function fakeSync(results: SyncState[], initial: SyncState = { status: 'idle' }) {

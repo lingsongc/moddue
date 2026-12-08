@@ -1,8 +1,10 @@
 // Mounts the web view and loads the fonts and theme.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { I18nProvider } from 'react-aria-components';
 import App from './App';
 import { applyStoredTheme } from '../shared/shell/themePreference';
+import { dateLocale } from '../shared/shell/dateLocale';
 import '@fontsource-variable/google-sans/full.css';
 import '@fontsource-variable/urbanist';
 import '../shared/theme.css';
@@ -11,6 +13,8 @@ import '../shared/fonts.css';
 applyStoredTheme();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <I18nProvider locale={dateLocale}>
+      <App />
+    </I18nProvider>
   </StrictMode>,
 );

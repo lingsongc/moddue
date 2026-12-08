@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createAutoSync } from '../../src/shared/sync/drive/autoSync';
 import type { SyncState } from '../../src/shared/sync/drive/syncNow';
 
-const done = (more = false): SyncState => ({ status: 'done', published: 0, received: 0, attention: 0, more, local: { tasks: 0, handbooks: 0 } });
+const done = (more = false): SyncState => ({ status: 'done', published: 0, received: 0, attention: 0, tooLarge: 0, more, local: { tasks: 0, handbooks: 0 } });
 
 // A Sync now stand-in whose runs finish only when the test releases them.
 function fakeSync(results: SyncState[] = []) {

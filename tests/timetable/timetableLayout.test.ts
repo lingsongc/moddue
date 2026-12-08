@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { timetableLayout } from '../../src/shared/features/timetable/timetableLayout';
+import { timetableClock, timetableLayout } from '../../src/shared/features/timetable/timetableLayout';
 import type { ModuleDraft, SessionDraft } from '../../src/shared/features/timetable/timetableDraft';
 
 const module: ModuleDraft = { id: 'module', code: 'CS2040S', title: '', colour: 'sky' };
@@ -8,6 +8,12 @@ const session = (id: string, day: string, start: number | null, end: number | nu
   ({ id, moduleId: 'module', day, start, end, location: '', type: '', group: '' });
 const placement = (day: { blocks: { session: SessionDraft; lane: number; lanes: number }[] }) =>
   day.blocks.map(block => [block.session.id, block.lane, block.lanes]);
+
+test("today and the current time follow the timetable's timezone, not the device's", () => {
+  const instant = new Date('2026-12-07T23:30:00Z');
+  assert.deepEqual(timetableClock('Asia/Singapore', instant), { day: 'tuesday', minutes: 7 * 60 + 30 });
+  assert.deepEqual(timetableClock('Europe/London', instant), { day: 'monday', minutes: 23 * 60 + 30 });
+});
 
 test('an empty timetable shows Monday to Friday from 10:00 to 16:00', () => {
   const layout = timetableLayout([], []);

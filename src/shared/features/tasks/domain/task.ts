@@ -1,6 +1,7 @@
 // Task record schemas and types, task categories and deadline rules (entered local time, its timezone and the matching UTC instant).
-import { CalendarDateTime, parseDate, toCalendarDateTime, toZoned } from '@internationalized/date';
+import { CalendarDateTime, toCalendarDateTime, toZoned } from '@internationalized/date';
 import * as v from 'valibot';
+import { parseRealDate } from '../../../time/realDate';
 
 // A deadline is valid only when its instant is exactly what the entered local date and time mean in its timezone.
 const deadlineSchema = v.pipe(
@@ -60,7 +61,6 @@ export class DeadlineTimeError extends Error {
   }
 }
 
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const instantPattern = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:00Z$/;
 
@@ -68,7 +68,7 @@ export function createDeadline(enteredDate: string, enteredTime: string | null |
   const time = enteredTime ?? defaultDeadlineTime;
   const timeMatch = timePattern.exec(time);
   if (!timeMatch) throw new Error('Invalid deadline time');
-  const date = parseRealDate(enteredDate);
+  const date = parseDeadlineDate(enteredDate);
   if (!isValidTimeZone(timezone)) throw new Error('Invalid deadline timezone');
   const local = new CalendarDateTime(date.year, date.month, date.day, Number(timeMatch[1]), Number(timeMatch[2]));
   const earlier = toZoned(local, timezone, 'earlier');
@@ -92,12 +92,9 @@ function nonBlank(message: string) {
   return v.pipe(v.string(message), v.check(value => value.trim() !== '', message));
 }
 
-function parseRealDate(value: string) {
-  if (!datePattern.test(value)) throw new Error('Invalid deadline date');
-  let date;
-  try { date = parseDate(value); } catch { throw new Error('Invalid deadline date'); }
-  // Reject dates such as 2026-02-30 rather than letting them roll into another day.
-  if (date.toString() !== value) throw new Error('Invalid deadline date');
+function parseDeadlineDate(value: string) {
+  const date = parseRealDate(value);
+  if (!date) throw new Error('Invalid deadline date');
   return date;
 }
 

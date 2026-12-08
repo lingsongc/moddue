@@ -181,6 +181,22 @@ test('rollback failure poisons the connection until it is closed', async () => {
   await db.close();
 });
 
+test('a transaction SQLite already rolled back reports its own error and leaves the connection usable', async () => {
+  const db = createDatabase(createTestDriver());
+  await db.execute('CREATE TABLE records (id TEXT PRIMARY KEY)');
+
+  await assert.rejects(
+    db.transaction(async (tx) => {
+      await tx.execute('INSERT INTO records (id) VALUES (?)', ['rolled-back']);
+      await tx.execute('ROLLBACK');
+      throw new Error('database or disk is full');
+    }),
+    /database or disk is full/,
+  );
+  assert.deepEqual(await db.query('SELECT id FROM records'), []);
+  await db.close();
+});
+
 test('close waits for queued work and rejects later operations', async () => {
   const db = createDatabase(createTestDriver());
   await db.execute('CREATE TABLE events (value TEXT NOT NULL)');

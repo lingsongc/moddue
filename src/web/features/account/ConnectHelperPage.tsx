@@ -11,12 +11,14 @@ export function ConnectHelperPage({ nonce }: { nonce: string }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const sent = useRef(false);
+  const [finished, setFinished] = useState(false);
   const validSession = isValidSession(nonce);
 
   // The app waits for exactly one result, so send it once; closing the window early counts as cancelling.
   function send(message: HelperMessage) {
     if (sent.current) return;
     sent.current = true;
+    setFinished(true);
     sendHelperMessage(nonce, message);
   }
 
@@ -54,7 +56,7 @@ export function ConnectHelperPage({ nonce }: { nonce: string }) {
       <h1>Connect Google</h1>
       <p>Moddue asks for your email and access to its own hidden folder in your Google Drive. It can’t see your other files.</p>
       {validSession
-        ? <Button onPress={() => void continueWithGoogle()} isDisabled={!api || sent.current} isPending={busy}>Continue with Google</Button>
+        ? <Button onPress={() => void continueWithGoogle()} isDisabled={!api || finished} isPending={busy}>Continue with Google</Button>
         : <InlineNotice tone="error">Open this page from Moddue’s Connect Google button.</InlineNotice>}
       <div role="status" aria-live="polite">{problem && <InlineNotice tone="info">{problem}</InlineNotice>}</div>
     </main>

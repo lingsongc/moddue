@@ -46,10 +46,11 @@ export function TimetableView({ detailsAs, onCreateHandbook, onEnterTimetable }:
   const slot = loaded.saved?.slots.find(item => item.record.id === selectedId);
   const session = loaded.sessions.find(item => item.id === selectedId);
   const module = loaded.modules.find(item => item.id === session?.moduleId);
-  const selected = slot && session && module ? { session, module, timezone: slot.record.timezone } : null;
+  const selected = slot && session && module ? { slot, session, module, timezone: slot.record.timezone } : null;
   return <>
-    <TimetableGrid modules={loaded.modules} sessions={loaded.sessions} onSelectClass={setSelectedId} />
+    <TimetableGrid modules={loaded.modules} sessions={loaded.sessions} timezone={loaded.saved?.slots[0]?.record.timezone}
+      onSelectClass={setSelectedId} />
     <ClassDetails selected={selected} presentation={detailsAs} onClose={() => setSelectedId(null)}
-      onEdit={onEnterTimetable} onDelete={() => academicRepository.deleteClass(slot!)} />
+      onEdit={onEnterTimetable} onDelete={item => academicRepository.deleteClass(item)} />
   </>;
 }
