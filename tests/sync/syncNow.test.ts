@@ -13,7 +13,7 @@ import { openTestDatabase } from '../helpers/sqliteDriver';
 const grant: GoogleGrant = { accessToken: 'tok', expiresAt: Date.now() + 3_600_000, account: { sub: 'account-a', email: 'a@x.com' } };
 const handbook = (id: string) => ({
   id, name: 'AY2026/27 · Semester 1', educationLevel: 'university' as const, studyYear: 2, academicPeriod: 'semester-1' as const,
-  academicYear: '2026/27', institution: null, programmeOrLevel: null, startDate: '2026-08-03', endDate: '2027-01-10',
+  academicYear: '2026/27', institution: null, programmeOrLevel: null, startDate: '2026-08-03', endDate: '2027-01-10', teachingPeriod: null, specialWeeks: [],
 });
 const draft = (id: string) => ({ id, title: id, moduleId: null, category: 'assignment', status: 'pending' as const, deadline: null });
 

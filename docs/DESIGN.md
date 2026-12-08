@@ -123,6 +123,7 @@ Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Googl
 - **Selected tabs:** emphasised with Google Sans grade 100 at a constant weight of 400, so their width doesn't change.
 - **Numbers:** aligned numeric displays use tabular numbers.
 - **Form headings:** small form-group headings use the small-heading role. Picker headings use the field's content size.
+- **Casing:** labels and names use title case: field labels, form section and group headings (Handbook Period), and the names of things chosen or listed, such as menu options, special weeks and period names (Secondary School, Self Revision, July Semester). Capitalise major words; keep articles, short conjunctions and prepositions such as "a", "an", "the", "and", "or", "of", "in", "on", "at", "to" and "for" lowercase unless they begin the label (Year of Study). Page and flow titles, setup step names, buttons, navigation, tabs and anything written as a sentence (help text, errors, notices, captions) use sentence case. Author text in its case so the visible text and accessible name agree; never apply CSS capitalisation.
 
 ## Shape and motion
 
@@ -197,7 +198,7 @@ import { Button } from './components/Button/Button';
 | Content font | Google Sans 16px |
 | Corners | Height × 3/8 (19.5px) |
 | Content inset | 16px inside the 2px border |
-| Label | Title case with minor words lowercased (for example, Year of Study), 12 / 16px, grade 100; aligned with the content |
+| Label | [Title case](#typography), 12 / 16px, grade 100; aligned with the content |
 | Fill / content | `--surface` / `--text-primary` |
 | Placeholder | `--text-placeholder` |
 | Label and help text | `--text-secondary`; the label turns `--primary-foreground` when focused |
@@ -207,7 +208,6 @@ import { Button } from './components/Button/Button';
 | Picker/clear icon buttons | max(48px, field height − 4px) square |
 | Supporting text | 12 / 18px, shown only when present |
 
-- **Label casing:** capitalise major words; keep articles, short conjunctions and prepositions such as "a", "an", "the", "and", "or", "of", "in", "on", "at", "to" and "for" lowercase unless they begin the label. Author labels in this case so the visible text and accessible name agree; do not apply CSS capitalisation.
 - **Floating label:** the label straddles the outline. Its upper half matches the surrounding colour (`--field-surrounding`, which defaults to `--background`) and its lower half matches the field fill. Surfaces that hold fields, such as Dialog and the bottom sheet, set `--field-surrounding` to their own fill, so features never set it.
 - **Required and optional:** fields are required by default. Optional fields show "(Optional)" after the label.
 - **Help and errors:** help text comes from `description`. Errors come from `isInvalid`/`errorMessage` or React Aria validation, and replace the help text. Empty supporting areas collapse completely.

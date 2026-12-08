@@ -66,7 +66,7 @@ export function ComponentPreview() {
     <PreviewRow label="Text field" target="input"><TextField label="Text Field" placeholder="Placeholder" /></PreviewRow>
     <PreviewRow label="Text field · multiline" target="textarea"><TextField label="Multiline Field" placeholder="Placeholder" multiline /></PreviewRow>
     <PreviewRow label="Selector" target="button"><Selector label="Selector" defaultSelectedKey="one"
-      options={[{ id: 'one', label: 'Option one' }, { id: 'two', label: 'Option two' }]} /></PreviewRow>
+      options={[{ id: 'one', label: 'Option One' }, { id: 'two', label: 'Option Two' }]} /></PreviewRow>
     <PreviewRow label="Date picker" target="[role='group']"><DatePicker label="Date Picker" /></PreviewRow>
     <PreviewRow label="Date range picker" target="[role='group']"><DateRangePicker label="Date Range" /></PreviewRow>
     <PreviewRow label="Time picker" target="[role='group']"><TimePicker label="Time Picker" value={time} onChange={setTime} /></PreviewRow>

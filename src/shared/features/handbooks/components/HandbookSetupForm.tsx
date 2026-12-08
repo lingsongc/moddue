@@ -1,6 +1,7 @@
-// Handbook setup step forms shared by both views, with editable sample details and periods held in component state.
-// Leaving Special weeks confirms the Handbook: it is saved on this device and opened. Each view's page places the title bar
-// and step markers around it.
+// Handbook setup step forms shared by both views, with details and dates held in component state. Leaving Handbook
+// details prefills the dates from the calendar estimate when the details changed; leaving Special weeks checks the dates
+// and confirms the Handbook: it is saved on this device and opened. Each view's page places the title bar and step markers
+// around it.
 import { useRef, useState, type FormEvent } from 'react';
 import { parseDate } from '@internationalized/date';
 import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
@@ -12,26 +13,14 @@ import { DateRangePicker } from '../../../components/Fields/DateRangePicker';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { educationLevels, type EducationLevel } from '../educationLevels';
 import { handbookNameError } from '../handbookName';
+import { academicPeriodsFor, institutionFor, isInstitutionLevel, schoolFor, schools, specialWeekName, type AcademicPeriod, type SchoolId } from '../schools';
+import { estimateCalendar } from '../calendarEstimate';
+import { periodProblems, setupDatesFrom, sortedWeeks, weekProblems, type PeriodProblems, type SetupDates, type WeekProblems } from '../setupDates';
 import { academicRepository } from '../../academic/data-access/academicStore';
-import type { HandbookRecord } from '../../academic/domain/academicRecords';
 import { setupSteps } from './SetupSteps';
 import styles from './HandbookSetupForm.module.css';
 
-type Period = { id: string; label: string; start: string; end: string };
-const semesters: { id: NonNullable<HandbookRecord['academicPeriod']>; label: string }[] = [
-  { id: 'semester-1', label: 'Semester 1' },
-  { id: 'semester-2', label: 'Semester 2' },
-  { id: 'trimester-1', label: 'Trimester 1' },
-  { id: 'trimester-2', label: 'Trimester 2' },
-  { id: 'trimester-3', label: 'Trimester 3' },
-];
 const saveError = 'Couldn’t save the Handbook on this device. Your details are still here. Check available storage and try again.';
-const samplePeriods: Period[] = [
-  { id: 'orientation', label: 'Orientation · Week 0', start: '2026-08-03', end: '2026-08-09' },
-  { id: 'recess', label: 'Recess', start: '2026-09-19', end: '2026-09-27' },
-  { id: 'reading', label: 'Reading', start: '2026-11-14', end: '2026-11-20' },
-  { id: 'exams', label: 'Finals', start: '2026-11-21', end: '2026-12-05' },
-];
 
 type HandbookSetupFormProps = {
   step: number;
@@ -44,23 +33,31 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
   const [level, setLevel] = useState<EducationLevel>('university');
   const [year, setYear] = useState('2026');
   const [study, setStudy] = useState('2');
-  const [semester, setSemester] = useState<(typeof semesters)[number]['id']>('semester-1');
+  const [schoolId, setSchoolId] = useState<SchoolId>('nus');
+  const [semester, setSemester] = useState<AcademicPeriod>('semester-1');
   const [customName, setCustomName] = useState<string | null>(null);
-  const [periods, setPeriods] = useState(samplePeriods);
-  const [handbook, setHandbook] = useState<[string, string]>(['2026-08-03', '2027-01-10']);
-  const [term, setTerm] = useState<[string, string]>(['2026-08-03', '2026-12-05']);
+  const institutional = isInstitutionLevel(level);
+  const school = schoolFor(level, schoolId);
+  const estimateInput = { level, school: schoolId, period: institutional ? semester : null, startingYear: Number(year) };
+  const estimateKey = JSON.stringify(estimateInput);
+  const estimatedDates = () => setupDatesFrom(estimateCalendar(estimateInput), kind => specialWeekName(kind, school));
+  // Remembers which details the dates were estimated for, so going Back without changing them keeps the user's edits.
+  const [dates, setDates] = useState<SetupDates & { key: string }>(() => ({ key: estimateKey, ...estimatedDates() }));
+  const [periodErrors, setPeriodErrors] = useState<PeriodProblems>({});
+  const [weekErrors, setWeekErrors] = useState<WeekProblems>({});
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Fixed for this setup, so saving again after Back updates the same Handbook instead of creating another.
   const ids = useRef({ handbook: crypto.randomUUID(), timetable: crypto.randomUUID() });
   const heading = useRef<HTMLHeadingElement>(null);
-  const university = level === 'university';
+  const form = useRef<HTMLFormElement>(null);
   const schoolLabel = level === 'secondary' ? `Secondary ${study}` : `JC ${study}`;
-  const periodLabel = semesters.find(item => item.id === semester)!.label;
+  const periodOptions = academicPeriodsFor(school);
+  const periodLabel = periodOptions.find(item => item.id === semester)?.label ?? '';
   const validYear = /^[1-9][0-9]{3}$/.test(year);
-  const yearLabel = university && validYear ? `${year}/${String(Number(year) + 1).slice(-2)}` : year;
-  const name = customName ?? (university ? `AY${yearLabel} · ${periodLabel}` : `${year} · ${schoolLabel}`);
-  const studyOptions = Array.from({ length: level === 'secondary' ? 5 : level === 'jc' ? 2 : 6 }, (_, i) => ({
+  const yearLabel = institutional && validYear ? `${year}/${String(Number(year) + 1).slice(-2)}` : year;
+  const name = customName ?? (institutional ? `AY${yearLabel} · ${periodLabel}` : `${year} · ${schoolLabel}`);
+  const studyOptions = Array.from({ length: level === 'secondary' ? 5 : level === 'jc' ? 2 : level === 'polytechnic' ? 3 : 6 }, (_, i) => ({
     id: String(i + 1),
     label: level === 'secondary' ? `Secondary ${i + 1}` : level === 'jc' ? `JC ${i + 1}` : `Year ${i + 1}`,
   }));
@@ -71,15 +68,28 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
       window.scrollTo(0, 0);
     });
   };
+  const showProblems = () => requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
   const next = async (event: FormEvent) => {
     event.preventDefault();
+    if (step === 1 && dates.key !== estimateKey) {
+      setDates({ key: estimateKey, ...estimatedDates() });
+      setPeriodErrors({});
+      setWeekErrors({});
+    }
+    if (step === 2) {
+      const problems = periodProblems(dates);
+      setPeriodErrors(problems);
+      if (Object.keys(problems).length) return showProblems();
+    }
     if (step === 3 && !await confirmHandbook()) return;
     changeStep(step + 1);
   };
   async function confirmHandbook(): Promise<boolean> {
     if (saving) return false;
-    if (!handbook[0] || !handbook[1]) {
-      setProblem('Enter the Handbook period’s start and end dates.');
+    const problems = weekProblems(dates);
+    setWeekErrors(problems);
+    if (Object.keys(problems).length) {
+      showProblems();
       return false;
     }
     setSaving(true);
@@ -87,8 +97,10 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
     try {
       await academicRepository.saveHandbook({
         id: ids.current.handbook, name: name.trim(), educationLevel: level, studyYear: Number(study),
-        academicPeriod: university ? semester : null, academicYear: yearLabel, institution: null, programmeOrLevel: null,
-        startDate: handbook[0], endDate: handbook[1],
+        academicPeriod: institutional ? semester : null, academicYear: yearLabel, institution: institutional ? institutionFor(schoolId) : null, programmeOrLevel: null,
+        startDate: dates.handbook[0], endDate: dates.handbook[1],
+        teachingPeriod: { start: dates.teaching[0], end: dates.teaching[1] },
+        specialWeeks: sortedWeeks(dates.specialWeeks).map(({ kind, start, end }) => ({ kind, start, end })),
       }, ids.current.timetable);
       return true;
     } catch {
@@ -98,6 +110,18 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
       setSaving(false);
     }
   }
+  const studyField = <Selector label={institutional ? 'Year of Study' : 'School Level'} options={studyOptions}
+    selectedKey={study} onSelectionChange={value => setStudy(String(value))} />;
+  const yearField = <TextField label="Academic Year (Starting)" value={year} onChange={setYear}
+    inputMode="numeric" pattern="[1-9][0-9]{3}" validationBehavior="native"
+    description={institutional && validYear ? yearLabel : undefined}
+    errorMessage="Enter a four-digit starting year." />;
+  // Keeps the chosen academic period when the school offers it.
+  const chooseSchool = (schoolLevel: EducationLevel, next: SchoolId) => {
+    setSchoolId(next);
+    const options = academicPeriodsFor(schoolFor(schoolLevel, next));
+    if (!options.some(option => option.id === semester)) setSemester(options[0].id);
+  };
   const actionsClass = `${styles.actions}${stickyActions ? ` ${styles.sticky}` : ''}`;
 
   return step === 1 ? (
@@ -106,20 +130,24 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
         <h2 ref={heading} tabIndex={-1}>{setupSteps[0]}</h2>
       </div>
       <Selector label="Education Level" options={educationLevels} selectedKey={level} onSelectionChange={value => {
-        setLevel(value as EducationLevel);
+        const next = value as EducationLevel;
+        setLevel(next);
         setStudy('1');
         setCustomName(null);
+        if (isInstitutionLevel(next) && next !== level) chooseSchool(next, schools[next][0].id);
       }} />
-      <div className={styles.fieldPair}>
-        <Selector label={university ? 'Year of Study' : 'School Level'} options={studyOptions}
-          selectedKey={study} onSelectionChange={value => setStudy(String(value))} />
-        <TextField label="Academic Year (Starting)" value={year} onChange={setYear}
-          inputMode="numeric" pattern="[1-9][0-9]{3}" validationBehavior="native"
-          description={university && validYear ? yearLabel : undefined}
-          errorMessage="Enter a four-digit starting year." />
-      </div>
-      {university && <Selector label="Academic Period" options={semesters}
-        selectedKey={semester} onSelectionChange={value => setSemester(value as typeof semester)} />}
+      {institutional ? <>
+        <div className={styles.fieldPair}>
+          <Selector label={level === 'polytechnic' ? 'Polytechnic' : 'University'} options={schools[level]} selectedKey={schoolId}
+            onSelectionChange={value => chooseSchool(level, value as SchoolId)} />
+          {studyField}
+        </div>
+        <div className={styles.fieldPair}>
+          <Selector label="Academic Period" options={periodOptions}
+            selectedKey={semester} onSelectionChange={value => setSemester(value as AcademicPeriod)} />
+          {yearField}
+        </div>
+      </> : <div className={styles.fieldPair}>{studyField}{yearField}</div>}
       <div className={styles.nameSection}>
         <TextField label="Handbook Name" value={name} onChange={setCustomName} validate={handbookNameError} />
       </div>
@@ -128,31 +156,39 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
       </footer>
     </form>
   ) : (
-    <form onSubmit={next} className={styles.form}>
+    <form ref={form} onSubmit={next} className={styles.form}>
       <div className={styles.sectionHeader}>
         <h2 ref={heading} tabIndex={-1}>{setupSteps[step - 1]}</h2>
         <p>{name}</p>
       </div>
-      {step < 4 && <InlineNotice tone="info">
-        Dates are estimates. {step === 2 ? 'The teaching period isn’t saved yet.' : 'Special weeks aren’t saved yet.'}
-      </InlineNotice>}
+      {step < 4 && <InlineNotice tone="info">Dates are estimates.</InlineNotice>}
       {step === 2 && <>
-        <PeriodFields title="Handbook period" value={handbook} onChange={setHandbook} />
-        <PeriodFields title="Teaching period" caption="Week 0–Finals Week 2" value={term} onChange={setTerm} />
+        <PeriodFields title="Handbook Period" value={dates.handbook} error={periodErrors.handbook} onChange={handbook => {
+          setDates(current => ({ ...current, handbook }));
+          setPeriodErrors(current => ({ ...current, handbook: undefined }));
+        }} />
+        <PeriodFields title="Teaching Period" caption={institutional ? 'Week 1 to the end of finals' : 'Term 1 to the end of Term 4'}
+          value={dates.teaching} error={periodErrors.teaching} onChange={teaching => {
+            setDates(current => ({ ...current, teaching }));
+            setPeriodErrors(current => ({ ...current, teaching: undefined }));
+          }} />
       </>}
       {step === 3 && (
         <div className={styles.periodList}>
-          {periods.map((period, index) => (
-            <section key={period.id} className={styles.periodRow}>
+          {dates.specialWeeks.map((week, index) => (
+            <section key={week.kind} className={styles.periodRow}>
               <div className={styles.periodLabel}>
                 <span className={styles.periodIndex}>{String(index + 1).padStart(2, '0')}</span>
-                <h3>{period.label}</h3>
+                <h3>{week.label}</h3>
               </div>
-              <DateRangePicker label={period.label}
-                value={period.start && period.end ? { start: parseDate(period.start), end: parseDate(period.end) } : null}
-                onChange={value => setPeriods(current => current.map(item => item.id === period.id ? {
-                  ...item, start: value?.start.toString() ?? '', end: value?.end.toString() ?? '',
-                } : item))} />
+              <DateRangePicker label={week.label} isInvalid={Boolean(weekErrors[week.kind])} errorMessage={weekErrors[week.kind]}
+                value={week.start && week.end ? { start: parseDate(week.start), end: parseDate(week.end) } : null}
+                onChange={value => {
+                  setDates(current => ({ ...current, specialWeeks: current.specialWeeks.map(item => item.kind === week.kind ? {
+                    ...item, start: value?.start.toString() ?? '', end: value?.end.toString() ?? '',
+                  } : item) }));
+                  setWeekErrors(current => ({ ...current, [week.kind]: undefined }));
+                }} />
             </section>
           ))}
         </div>
@@ -170,14 +206,18 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
   );
 }
 
-function PeriodFields({ title, caption, value, onChange }: {
+// The error shows under Start while the start date is missing, and under End otherwise.
+function PeriodFields({ title, caption, value, error, onChange }: {
   title: string;
   caption?: string;
   value: [string, string];
+  error?: string;
   onChange: (value: [string, string]) => void;
 }) {
   const start = value[0] ? parseDate(value[0]) : null;
   const end = value[1] ? parseDate(value[1]) : null;
+  const startError = error && !start ? error : undefined;
+  const endError = error && start ? error : undefined;
   return (
     <section className={styles.rangeSection} role="group" aria-label={title}>
       <div className={styles.rangeHeading}>
@@ -185,8 +225,9 @@ function PeriodFields({ title, caption, value, onChange }: {
         {caption && <span className={styles.count}>{caption}</span>}
       </div>
       <div className={styles.datePair}>
-        <DatePicker label="Start" value={start} onChange={date => onChange([date?.toString() ?? '', value[1]])} />
-        <DatePicker label="End" minValue={start ?? undefined} value={end}
+        <DatePicker label="Start" value={start} isInvalid={Boolean(error)} errorMessage={startError}
+          onChange={date => onChange([date?.toString() ?? '', value[1]])} />
+        <DatePicker label="End" minValue={start ?? undefined} value={end} isInvalid={Boolean(error)} errorMessage={endError}
           onChange={date => onChange([value[0], date?.toString() ?? ''])} />
       </div>
     </section>

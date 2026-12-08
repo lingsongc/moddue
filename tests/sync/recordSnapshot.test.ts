@@ -29,7 +29,7 @@ test('an academic record travels in the same snapshot format', async () => {
   const handbook = {
     schemaVersion: 1 as const, id: 'handbook', appDataId: task.appDataId, name: 'AY2026/27 · Semester 1', educationLevel: 'university' as const,
     studyYear: 2, academicPeriod: 'semester-1' as const, academicYear: '2026/27', institution: null, programmeOrLevel: null,
-    startDate: '2026-08-03', endDate: '2027-01-10',
+    startDate: '2026-08-03', endDate: '2027-01-10', teachingPeriod: null, specialWeeks: [],
   };
   const bytes = saveRecordDocument('handbook', createRecordDocument('handbook', handbook));
   const body = await encodeRecordSnapshot('file-2', scope, { type: 'handbook', id: 'handbook' }, bytes, harnessSnapshotLimits);

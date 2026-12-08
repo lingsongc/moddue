@@ -23,6 +23,7 @@
       "enum": [
         "secondary",
         "jc",
+        "polytechnic",
         "university"
       ]
     },
@@ -101,6 +102,59 @@
           "type": "null"
         }
       ]
+    },
+    "teachingPeriod": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "start": {
+              "$ref": "common.schema.json#/$defs/date"
+            },
+            "end": {
+              "$ref": "common.schema.json#/$defs/date"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "specialWeeks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "recess",
+              "reading",
+              "finals",
+              "march-holidays",
+              "june-holidays",
+              "september-holidays"
+            ]
+          },
+          "start": {
+            "$ref": "common.schema.json#/$defs/date"
+          },
+          "end": {
+            "$ref": "common.schema.json#/$defs/date"
+          }
+        },
+        "required": [
+          "kind",
+          "start",
+          "end"
+        ]
+      }
     }
   },
   "required": [
@@ -115,7 +169,9 @@
     "institution",
     "programmeOrLevel",
     "startDate",
-    "endDate"
+    "endDate",
+    "teachingPeriod",
+    "specialWeeks"
   ],
   "examples": [
     {
@@ -127,10 +183,31 @@
       "studyYear": 2,
       "academicPeriod": "semester-1",
       "academicYear": "2026/27",
-      "institution": "NUS",
+      "institution": "nus",
       "programmeOrLevel": "Undergraduate",
-      "startDate": null,
-      "endDate": null
+      "startDate": "2026-08-03",
+      "endDate": "2027-01-10",
+      "teachingPeriod": {
+        "start": "2026-08-10",
+        "end": "2026-12-05"
+      },
+      "specialWeeks": [
+        {
+          "kind": "recess",
+          "start": "2026-09-19",
+          "end": "2026-09-27"
+        },
+        {
+          "kind": "reading",
+          "start": "2026-11-14",
+          "end": "2026-11-20"
+        },
+        {
+          "kind": "finals",
+          "start": "2026-11-21",
+          "end": "2026-12-05"
+        }
+      ]
     }
   ]
 }

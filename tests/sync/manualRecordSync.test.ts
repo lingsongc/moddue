@@ -37,7 +37,7 @@ test('academic records sync between replicas in the same run as tasks', async ()
     const handbook = {
       schemaVersion: 1 as const, id: 'handbook', appDataId: scope.appDataId, name: 'AY2026/27 · Semester 1', educationLevel: 'university' as const,
       studyYear: 2, academicPeriod: 'semester-1' as const, academicYear: '2026/27', institution: null, programmeOrLevel: null,
-      startDate: '2026-08-03', endDate: '2027-01-10',
+      startDate: '2026-08-03', endDate: '2027-01-10', teachingPeriod: null, specialWeeks: [],
     };
     await a.records.save({ requestId: 'create-handbook', type: 'handbook', id: 'handbook', command: { kind: 'create', record: handbook } });
     await a.repository.save(draft('task-a'));
@@ -54,7 +54,7 @@ test('two valid edits that combine into an invalid record are set aside and sync
     const handbook = {
       schemaVersion: 1 as const, id: 'handbook', appDataId: scope.appDataId, name: 'AY2026/27 · Semester 1', educationLevel: 'university' as const,
       studyYear: 2, academicPeriod: 'semester-1' as const, academicYear: '2026/27', institution: null, programmeOrLevel: null,
-      startDate: '2026-08-03', endDate: '2027-01-10',
+      startDate: '2026-08-03', endDate: '2027-01-10', teachingPeriod: null, specialWeeks: [],
     };
     await a.records.save({ requestId: 'create-handbook', type: 'handbook', id: 'handbook', command: { kind: 'create', record: handbook } });
     const ar = await a.runner(cloud), br = await b.runner(cloud);
@@ -64,7 +64,7 @@ test('two valid edits that combine into an invalid record are set aside and sync
       command: { kind: 'change', context: (await side.records.read('handbook', 'handbook'))!.bytes, edit: { kind: 'patch', fields } },
     });
     await patch(a, 'later-start', { startDate: '2027-01-05' });
-    await patch(b, 'earlier-end', { endDate: '2026-12-01' });
+    await patch(b, 'earlier-end', { endDate: '2026-12-01', teachingPeriod: null, specialWeeks: [] });
     await a.repository.save(draft('task-after-clash'));
 
     await ar.sync();

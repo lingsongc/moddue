@@ -16,7 +16,7 @@ async function setup() {
 
 const draft = (id: string, name = 'AY2026/27 · Semester 1'): HandbookDraft => ({
   id, name, educationLevel: 'university', studyYear: 2, academicPeriod: 'semester-1', academicYear: '2026/27',
-  institution: null, programmeOrLevel: null, startDate: '2026-08-03', endDate: '2027-01-10',
+  institution: null, programmeOrLevel: null, startDate: '2026-08-03', endDate: '2027-01-10', teachingPeriod: null, specialWeeks: [],
 });
 
 test('no Handbook is open on a new device', async () => {
@@ -46,6 +46,18 @@ test('saving the same Handbook again updates its details without a second Handbo
   assert.equal((await store.list('timetable')).length, 1);
 });
 
+test('a Handbook keeps its teaching period and special weeks when saved and updated', async () => {
+  const { repo } = await setup();
+  const teachingPeriod = { start: '2026-08-10', end: '2026-12-05' };
+  const recess = { kind: 'recess' as const, start: '2026-09-19', end: '2026-09-27' };
+  await repo.saveHandbook({ ...draft('handbook'), teachingPeriod, specialWeeks: [recess] }, 'timetable');
+  const finals = { kind: 'finals' as const, start: '2026-11-21', end: '2026-12-05' };
+  await repo.saveHandbook({ ...draft('handbook'), teachingPeriod, specialWeeks: [recess, finals] }, 'timetable');
+  const open = await repo.currentHandbook();
+  assert.deepEqual(open?.handbook.teachingPeriod, teachingPeriod);
+  assert.deepEqual(open?.handbook.specialWeeks, [recess, finals]);
+});
+
 test('a newer Handbook becomes the open one and the earlier one is kept', async () => {
   const { db, repo } = await setup();
   await repo.saveHandbook(draft('first'), 'first-timetable');
@@ -58,7 +70,7 @@ test('a newer Handbook becomes the open one and the earlier one is kept', async 
 test('an invalid Handbook is not saved and does not change the open Handbook', async () => {
   const { repo } = await setup();
   await repo.saveHandbook(draft('first'), 'first-timetable');
-  await assert.rejects(repo.saveHandbook({ ...draft('broken'), endDate: '2026-01-01' }, 'broken-timetable'));
+  await assert.rejects(repo.saveHandbook({ ...draft('broken'), endDate: '2026-01-01', teachingPeriod: null, specialWeeks: [] }, 'broken-timetable'));
   assert.equal((await repo.currentHandbook())?.handbook.id, 'first');
 });
 

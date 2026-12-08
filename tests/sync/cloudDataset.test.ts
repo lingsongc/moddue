@@ -96,7 +96,7 @@ test('a device with only a Handbook is blocked by existing cloud data', async ()
   const { database, localId } = await device();
   await createAcademicRepository('claims-academic', { openDatabase: async () => database }).saveHandbook({
     id: 'handbook', name: 'AY2026/27 · Semester 1', educationLevel: 'university', studyYear: 2, academicPeriod: 'semester-1',
-    academicYear: '2026/27', institution: null, programmeOrLevel: null, startDate: '2026-08-03', endDate: '2027-01-10',
+    academicYear: '2026/27', institution: null, programmeOrLevel: null, startDate: '2026-08-03', endDate: '2027-01-10', teachingPeriod: null, specialWeeks: [],
   }, 'timetable');
   const cloud = fakeClaims();
   cloud.claims.push({ id: 'theirs', appDataId: 'other-id', generation: 1, createdTime: at(1) });

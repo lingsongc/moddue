@@ -43,7 +43,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const toggles = useRef(new Map<string, HTMLButtonElement>());
   const addModuleButton = useRef<HTMLButtonElement>(null);
   const current = loaded.status === 'ready' ? loaded.current : null;
-  const usesCodes = current?.handbook.educationLevel === 'university';
+  const usesCodes = current?.handbook.educationLevel === 'university' || current?.handbook.educationLevel === 'polytechnic';
 
   useEffect(() => {
     let active = true;

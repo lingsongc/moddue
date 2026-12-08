@@ -10,8 +10,14 @@ const localTime = v.pipe(v.string('Invalid time'), v.regex(/^([01]\d|2[0-3]):[0-
 const timezone = v.pipe(v.string('Invalid timezone'), v.check(isTimezone, 'Invalid timezone'));
 const base = { schemaVersion: v.literal(1, 'Unsupported record version'), id: nonBlank('Invalid record ID'), appDataId: nonBlank('Invalid dataset ID') };
 
-export const educationLevelIds = ['secondary', 'jc', 'university'] as const;
+export const educationLevelIds = ['secondary', 'jc', 'polytechnic', 'university'] as const;
 export const academicPeriodIds = ['semester-1', 'semester-2', 'trimester-1', 'trimester-2', 'trimester-3'] as const;
+export const specialWeekKinds = ['recess', 'reading', 'finals', 'march-holidays', 'june-holidays', 'september-holidays'] as const;
+
+const dateRange = (message: string) => v.pipe(v.strictObject({ start: date, end: date }, message),
+  v.check(range => range.start <= range.end, message));
+const specialWeek = v.pipe(v.strictObject({ kind: v.picklist(specialWeekKinds, 'Invalid special week'), start: date, end: date }, 'Invalid special week'),
+  v.check(week => week.start <= week.end, 'Special week ends before it starts'));
 
 const handbookFields = v.strictObject({
   name: nonBlank('Enter a Handbook name.'),
@@ -23,6 +29,10 @@ const handbookFields = v.strictObject({
   programmeOrLevel: optionalText('Invalid programme or level'),
   startDate: v.nullable(date),
   endDate: v.nullable(date),
+  teachingPeriod: v.nullable(dateRange('Teaching period ends before it starts')),
+  specialWeeks: v.pipe(v.array(specialWeek, 'Invalid special weeks'),
+    v.check(weeks => new Set(weeks.map(week => week.kind)).size === weeks.length, 'Repeated special week'),
+    v.check(weeks => weeks.every((week, i) => i === 0 || weeks[i - 1].end < week.start), 'Special weeks overlap or are out of order')),
 });
 const moduleFields = v.strictObject({
   code: optionalText('Invalid module code'),
@@ -47,7 +57,11 @@ const slotFields = v.strictObject({
 });
 
 export const handbookRecordSchema = v.pipe(v.strictObject({ ...base, ...handbookFields.entries }, 'Invalid Handbook'),
-  v.check(record => !record.startDate || !record.endDate || record.startDate <= record.endDate, 'Handbook ends before it starts'));
+  v.check(record => !record.startDate || !record.endDate || record.startDate <= record.endDate, 'Handbook ends before it starts'),
+  v.check(record => !record.teachingPeriod || ((!record.startDate || record.startDate <= record.teachingPeriod.start)
+    && (!record.endDate || record.teachingPeriod.end <= record.endDate)), 'Teaching period is outside the Handbook period'),
+  v.check(record => record.specialWeeks.every(week => record.teachingPeriod
+    && record.teachingPeriod.start <= week.start && week.end <= record.teachingPeriod.end), 'Special week is outside the teaching period'));
 export const moduleRecordSchema = v.pipe(v.strictObject({ ...base, handbookId: nonBlank('Invalid Handbook ID'), ...moduleFields.entries }, 'Invalid module'),
   v.check(record => record.code !== null || record.name !== null, 'Enter a module code or name.'));
 export const timetableRecordSchema = v.strictObject({ ...base, handbookId: nonBlank('Invalid Handbook ID') }, 'Invalid timetable');

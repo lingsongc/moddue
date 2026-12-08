@@ -15,6 +15,8 @@ classDiagram
         programmeOrLevel
         startDate
         endDate
+        teachingPeriod
+        specialWeeks
     }
     class Module {
         id

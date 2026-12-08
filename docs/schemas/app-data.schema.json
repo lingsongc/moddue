@@ -135,11 +135,16 @@
           "id": "handbook-1",
           "appDataId": "app-data-1",
           "name": "Semester 1",
+          "educationLevel": "university",
+          "studyYear": 2,
+          "academicPeriod": "semester-1",
           "academicYear": "2026/27",
-          "institution": "NUS",
+          "institution": "nus",
           "programmeOrLevel": "Undergraduate",
           "startDate": null,
-          "endDate": null
+          "endDate": null,
+          "teachingPeriod": null,
+          "specialWeeks": []
         }
       ],
       "modules": [
