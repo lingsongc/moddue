@@ -25,6 +25,11 @@ export const schemaMigrations: readonly Migration[] = [
         app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, handbook_id TEXT NOT NULL,
         PRIMARY KEY(app_data_id, generation)
       )`,
+      // Device-local, never synced: this device's unfinished Handbook setup in each dataset, as JSON.
+      `CREATE TABLE handbook_setup_draft (
+        app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, draft_json TEXT NOT NULL,
+        PRIMARY KEY(app_data_id, generation)
+      )`,
       `CREATE TABLE task_save_confirmations (
         app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, request_id TEXT NOT NULL,
         PRIMARY KEY(app_data_id, generation, request_id)

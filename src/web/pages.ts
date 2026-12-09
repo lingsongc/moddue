@@ -13,7 +13,7 @@ export const pages: { id: PageId; title: string; icon: PageIcon; filledIcon?: Pa
   { id: 'home', title: 'Home', icon: Home, filledIcon: HomeFill },
   { id: 'calendar', title: 'Calendar', icon: Calendar, filledIcon: CalendarFill },
   { id: 'notes', title: 'Notes', icon: Notebook, filledIcon: NotebookFill },
-  { id: 'handbook-setup', title: 'Create Handbook', icon: Notebook, filledIcon: NotebookFill, fullScreen: true },
+  { id: 'handbook-setup', title: 'New Handbook', icon: Notebook, filledIcon: NotebookFill, fullScreen: true },
   { id: 'timetable', title: 'Timetable', icon: Calendar, filledIcon: CalendarFill },
   { id: 'manual-timetable', title: 'Manual timetable', icon: Calendar, filledIcon: CalendarFill, width: 'wide-form' },
   { id: 'components', title: 'Components', icon: GridSquares, filledIcon: GridSquaresFill },

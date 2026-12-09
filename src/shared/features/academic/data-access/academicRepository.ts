@@ -29,6 +29,10 @@ interface AcademicRepository {
   deleteModule(module: Editable<ModuleRecord>, slots: Editable<SlotRecord>[]): Promise<void>;
   deleteClass(slot: Editable<SlotRecord>): Promise<void>;
   countHandbooks(): Promise<number>;
+  listHandbooks(): Promise<HandbookRecord[]>;
+  loadSetupDraft(): Promise<unknown>;
+  saveSetupDraft(draft: object): Promise<void>;
+  clearSetupDraft(): Promise<void>;
   subscribe(listener: () => void): () => void;
   subscribeSaves(listener: () => void): () => void;
   close(): Promise<void>;
@@ -73,6 +77,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
             ]);
           }
           await openHandbook(tx, scope, draft.id);
+          await tx.execute('DELETE FROM handbook_setup_draft WHERE app_data_id=? AND generation=?', [scope.appDataId, scope.generation]);
           return readCurrent(tx, scope);
         });
         saved();
@@ -144,6 +149,39 @@ export function createAcademicRepository(databaseName: string, options: Academic
         const rows = await database.query(`SELECT COUNT(*) AS count FROM sync_record_views
           WHERE app_data_id=? AND generation=? AND entity_type='handbook' AND deleted=0`, [scope.appDataId, scope.generation]);
         return Number(rows[0]?.count ?? 0);
+      });
+    },
+
+    listHandbooks() {
+      return connection.run(async database => {
+        const store = await createRecordDocumentStore(database, await readLocalScope(database));
+        return (await store.list('handbook')).filter(view => !view.deleted).map(view => view.record);
+      });
+    },
+
+    // This device's unfinished Handbook setup, kept apart from records and never synced. Saving the Handbook removes it.
+    loadSetupDraft() {
+      return connection.run(async database => {
+        const scope = await readLocalScope(database);
+        const [row] = await database.query('SELECT draft_json FROM handbook_setup_draft WHERE app_data_id=? AND generation=?',
+          [scope.appDataId, scope.generation]);
+        if (!row) return null;
+        try { return JSON.parse(String(row.draft_json)) as unknown; } catch { return null; }
+      });
+    },
+
+    saveSetupDraft(draft) {
+      return connection.run(async database => {
+        const scope = await readLocalScope(database);
+        await database.execute(`INSERT INTO handbook_setup_draft VALUES (?, ?, ?)
+          ON CONFLICT(app_data_id, generation) DO UPDATE SET draft_json=excluded.draft_json`, [scope.appDataId, scope.generation, JSON.stringify(draft)]);
+      });
+    },
+
+    clearSetupDraft() {
+      return connection.run(async database => {
+        const scope = await readLocalScope(database);
+        await database.execute('DELETE FROM handbook_setup_draft WHERE app_data_id=? AND generation=?', [scope.appDataId, scope.generation]);
       });
     },
 

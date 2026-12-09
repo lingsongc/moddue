@@ -19,6 +19,31 @@ const draft = (id: string, name = 'AY2026/27 · Semester 1'): HandbookDraft => (
   institution: null, programmeOrLevel: null, startDate: '2026-08-03', endDate: '2027-01-10', teachingPeriod: null, specialWeeks: [],
 });
 
+test('every saved Handbook is listed, not only the open one', async () => {
+  const { repo } = await setup();
+  assert.deepEqual(await repo.listHandbooks(), []);
+  await repo.saveHandbook(draft('first'), 'first-timetable');
+  await repo.saveHandbook(draft('second', 'AY2026/27 · Semester 2'), 'second-timetable');
+  assert.deepEqual((await repo.listHandbooks()).map(handbook => handbook.id).sort(), ['first', 'second']);
+});
+
+test('an unfinished setup draft is kept on the device until it is cleared', async () => {
+  const { repo } = await setup();
+  assert.equal(await repo.loadSetupDraft(), null);
+  await repo.saveSetupDraft({ version: 1, step: 2 });
+  await repo.saveSetupDraft({ version: 1, step: 3 });
+  assert.deepEqual(await repo.loadSetupDraft(), { version: 1, step: 3 });
+  await repo.clearSetupDraft();
+  assert.equal(await repo.loadSetupDraft(), null);
+});
+
+test('saving the Handbook removes the setup draft', async () => {
+  const { repo } = await setup();
+  await repo.saveSetupDraft({ version: 1, step: 3 });
+  await repo.saveHandbook(draft('handbook'), 'timetable');
+  assert.equal(await repo.loadSetupDraft(), null);
+});
+
 test('no Handbook is open on a new device', async () => {
   const { repo } = await setup();
   assert.equal(await repo.currentHandbook(), null);

@@ -1,8 +1,9 @@
-// Handbook setup step forms shared by both views, with details and dates held in component state. Leaving Handbook
-// details prefills the dates from the calendar estimate when the details changed; leaving Special weeks checks the dates
-// and confirms the Handbook: it is saved on this device and opened. Each view's page places the title bar and step markers
-// around it.
-import { useRef, useState, type FormEvent } from 'react';
+// Handbook setup step forms shared by both views, with details and dates held in component state, starting from the given
+// details. It reports whether the user has changed a draft that is not yet saved, and warns about another Handbook for the
+// same period and how the dates meet the current Handbook. Leaving Handbook details prefills the dates from the calendar
+// estimate when the details changed; leaving Special weeks checks the dates and confirms the Handbook: it is saved on this
+// device and opened. Each view's page places the title bar and step markers around it.
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { parseDate } from '@internationalized/date';
 import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
@@ -11,7 +12,10 @@ import { Selector } from '../../../components/Fields/Selector';
 import { DatePicker } from '../../../components/Fields/DatePicker';
 import { DateRangePicker } from '../../../components/Fields/DateRangePicker';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import { educationLevels, type EducationLevel } from '../educationLevels';
+import { educationLevels, studyYearsFor, type EducationLevel } from '../educationLevels';
+import type { SetupStart } from '../useSetupStart';
+import type { SetupDraft } from '../setupDraft';
+import { duplicateHandbook, handoverFrom, type Handover } from '../setupWarnings';
 import { handbookNameError } from '../handbookName';
 import { academicPeriodsFor, institutionFor, isInstitutionLevel, schoolFor, schools, specialWeekName, type AcademicPeriod, type SchoolId } from '../schools';
 import { estimateCalendar } from '../calendarEstimate';
@@ -23,29 +27,33 @@ import styles from './HandbookSetupForm.module.css';
 const saveError = 'Couldn’t save the Handbook on this device. Your details are still here. Check available storage and try again.';
 
 type HandbookSetupFormProps = {
+  start: SetupStart;
   step: number;
   stickyActions?: boolean;
   onStepChange: (step: number) => void;
   onEnterTimetableManually: () => void;
+  onSkipTimetable: () => void;
+  onStartedChange?: (started: boolean) => void;
 };
 
-export function HandbookSetupForm({ step, stickyActions = false, onStepChange, onEnterTimetableManually }: HandbookSetupFormProps) {
-  const [level, setLevel] = useState<EducationLevel>('university');
-  const [year, setYear] = useState('2026');
-  const [study, setStudy] = useState('2');
-  const [schoolId, setSchoolId] = useState<SchoolId>('nus');
-  const [semester, setSemester] = useState<AcademicPeriod>('semester-1');
-  const [customName, setCustomName] = useState<string | null>(null);
+export function HandbookSetupForm({ start: { details: initial, draft, current, handbooks }, step, stickyActions = false, onStepChange, onEnterTimetableManually, onSkipTimetable, onStartedChange }: HandbookSetupFormProps) {
+  const [level, setLevel] = useState<EducationLevel>(draft?.level ?? initial.level);
+  const [year, setYear] = useState(draft?.year ?? String(initial.startingYear));
+  const [study, setStudy] = useState(draft?.study ?? String(initial.studyYear));
+  const [schoolId, setSchoolId] = useState<SchoolId>(draft?.schoolId ?? initial.schoolId);
+  const [semester, setSemester] = useState<AcademicPeriod>(draft?.period ?? initial.period);
+  const [customName, setCustomName] = useState<string | null>(draft?.customName ?? null);
   const institutional = isInstitutionLevel(level);
   const school = schoolFor(level, schoolId);
   const estimateInput = { level, school: schoolId, period: institutional ? semester : null, startingYear: Number(year) };
   const estimateKey = JSON.stringify(estimateInput);
   const estimatedDates = () => setupDatesFrom(estimateCalendar(estimateInput), kind => specialWeekName(kind, school));
   // Remembers which details the dates were estimated for, so going Back without changing them keeps the user's edits.
-  const [dates, setDates] = useState<SetupDates & { key: string }>(() => ({ key: estimateKey, ...estimatedDates() }));
+  const [dates, setDates] = useState<SetupDates & { key: string }>(() => draft?.dates ?? { key: estimateKey, ...estimatedDates() });
   const [periodErrors, setPeriodErrors] = useState<PeriodProblems>({});
   const [weekErrors, setWeekErrors] = useState<WeekProblems>({});
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Fixed for this setup, so saving again after Back updates the same Handbook instead of creating another.
   const ids = useRef({ handbook: crypto.randomUUID(), timetable: crypto.randomUUID() });
@@ -57,10 +65,37 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
   const validYear = /^[1-9][0-9]{3}$/.test(year);
   const yearLabel = institutional && validYear ? `${year}/${String(Number(year) + 1).slice(-2)}` : year;
   const name = customName ?? (institutional ? `AY${yearLabel} · ${periodLabel}` : `${year} · ${schoolLabel}`);
-  const studyOptions = Array.from({ length: level === 'secondary' ? 5 : level === 'jc' ? 2 : level === 'polytechnic' ? 3 : 6 }, (_, i) => ({
+  const studyOptions = Array.from({ length: studyYearsFor(level) }, (_, i) => ({
     id: String(i + 1),
     label: level === 'secondary' ? `Secondary ${i + 1}` : level === 'jc' ? `JC ${i + 1}` : `Year ${i + 1}`,
   }));
+  const period = {
+    id: ids.current.handbook, educationLevel: level, institution: institutional ? institutionFor(schoolId) : null,
+    academicYear: yearLabel, academicPeriod: institutional ? semester : null,
+  };
+  const duplicate = duplicateHandbook(handbooks, period);
+  const handover = handoverFrom(current, dates.handbook[0]);
+  // A draft counts as started once anything differs from how setup opened, or when it was resumed, until the Handbook is
+  // saved. A started draft is kept on this device a moment after each change; one changed back to how setup opened is removed.
+  const snapshot = JSON.stringify([level, year, study, schoolId, semester, customName, dates.handbook, dates.teaching, dates.specialWeeks]);
+  const openingSnapshot = useRef(snapshot);
+  const started = !saved && (Boolean(draft) || snapshot !== openingSnapshot.current);
+  const storedDraft = useRef(Boolean(draft));
+  useEffect(() => onStartedChange?.(started), [started, onStartedChange]);
+  useEffect(() => {
+    if (saving || saved || step > 3) return;
+    if (!started) {
+      if (storedDraft.current) void academicRepository.clearSetupDraft().catch(() => undefined);
+      storedDraft.current = false;
+      return;
+    }
+    const keep: SetupDraft = { version: 1, step: step as SetupDraft['step'], level, schoolId, period: semester, study, year, customName, dates };
+    const timer = setTimeout(() => {
+      storedDraft.current = true;
+      void academicRepository.saveSetupDraft(keep).catch(() => undefined);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [started, snapshot, step, saving, saved]);
   const changeStep = (value: number) => {
     onStepChange(value);
     requestAnimationFrame(() => {
@@ -96,12 +131,12 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
     setProblem(null);
     try {
       await academicRepository.saveHandbook({
-        id: ids.current.handbook, name: name.trim(), educationLevel: level, studyYear: Number(study),
-        academicPeriod: institutional ? semester : null, academicYear: yearLabel, institution: institutional ? institutionFor(schoolId) : null, programmeOrLevel: null,
+        ...period, name: name.trim(), studyYear: Number(study), programmeOrLevel: null,
         startDate: dates.handbook[0], endDate: dates.handbook[1],
         teachingPeriod: { start: dates.teaching[0], end: dates.teaching[1] },
         specialWeeks: sortedWeeks(dates.specialWeeks).map(({ kind, start, end }) => ({ kind, start, end })),
       }, ids.current.timetable);
+      setSaved(true);
       return true;
     } catch {
       setProblem(saveError);
@@ -148,6 +183,7 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
           {yearField}
         </div>
       </> : <div className={styles.fieldPair}>{studyField}{yearField}</div>}
+      {duplicate && <InlineNotice tone="warning" announcement="polite">You already have a Handbook for this period: {duplicate.name}.</InlineNotice>}
       <div className={styles.nameSection}>
         <TextField label="Handbook Name" value={name} onChange={setCustomName} validate={handbookNameError} />
       </div>
@@ -166,7 +202,9 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
         <PeriodFields title="Handbook Period" value={dates.handbook} error={periodErrors.handbook} onChange={handbook => {
           setDates(current => ({ ...current, handbook }));
           setPeriodErrors(current => ({ ...current, handbook: undefined }));
-        }} />
+        }}>
+          {handover && <InlineNotice tone={handover.kind === 'joins' ? 'info' : 'warning'}>{handoverMessage(handover)}</InlineNotice>}
+        </PeriodFields>
         <PeriodFields title="Teaching Period" caption={institutional ? 'Week 1 to the end of finals' : 'Term 1 to the end of Term 4'}
           value={dates.teaching} error={periodErrors.teaching} onChange={teaching => {
             setDates(current => ({ ...current, teaching }));
@@ -200,19 +238,21 @@ export function HandbookSetupForm({ step, stickyActions = false, onStepChange, o
       <footer className={actionsClass}>
         <Button type="button" variant="tonal" icon={<ChevronLeft size={16} />}
           onPress={() => changeStep(step - 1)}>Back</Button>
-        {step < 4 && <Button type="submit" icon={<ChevronRight size={16} />} iconPosition="right" isPending={step === 3 ? saving : undefined}>Next</Button>}
+        {step < 4 ? <Button type="submit" icon={<ChevronRight size={16} />} iconPosition="right" isPending={step === 3 ? saving : undefined}>Next</Button>
+          : <Button type="button" variant="text" onPress={onSkipTimetable}>Skip for now</Button>}
       </footer>
     </form>
   );
 }
 
-// The error shows under Start while the start date is missing, and under End otherwise.
-function PeriodFields({ title, caption, value, error, onChange }: {
+// The error shows under Start while the start date is missing, and under End otherwise. Children show below the dates.
+function PeriodFields({ title, caption, value, error, onChange, children }: {
   title: string;
   caption?: string;
   value: [string, string];
   error?: string;
   onChange: (value: [string, string]) => void;
+  children?: ReactNode;
 }) {
   const start = value[0] ? parseDate(value[0]) : null;
   const end = value[1] ? parseDate(value[1]) : null;
@@ -230,6 +270,15 @@ function PeriodFields({ title, caption, value, error, onChange }: {
         <DatePicker label="End" minValue={start ?? undefined} value={end} isInvalid={Boolean(error)} errorMessage={endError}
           onChange={date => onChange([value[0], date?.toString() ?? ''])} />
       </div>
+      {children}
     </section>
   );
+}
+
+function handoverMessage({ kind, name, end, days }: Handover): string {
+  const ends = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${end}T00:00:00Z`));
+  const dayCount = `${days} ${days === 1 ? 'day' : 'days'}`;
+  if (kind === 'joins') return `Starts the day after ${name} ends on ${ends}.`;
+  if (kind === 'gap') return `Starts ${dayCount} after ${name} ends on ${ends}.`;
+  return `Overlaps ${name} by ${dayCount}. It ends on ${ends}.`;
 }

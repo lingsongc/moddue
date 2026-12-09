@@ -153,7 +153,7 @@ import { Button } from './components/Button/Button';
 |---|---|
 | Home | `Home` |
 | Calendar, Timetable, Manual timetable, date picker | `Calendar` |
-| Notes, Create Handbook | `Notebook` |
+| Notes, New Handbook | `Notebook` |
 | More apps, Components | `GridSquares` |
 
 - **Sizes:** 16px by default, 20px in fields, the sidebar and icon tabs, and 24px in the app view's bottom navigation and navigation rail.
@@ -382,7 +382,7 @@ The navigation of the wide app layout, 840px and wider.
 
 ### Sidebar (web view)
 
-- **By layout:** the web layout starts expanded and the user can compress it. Narrow web always shows it compressed, at every width including phones, so Add task and every destination stay one tap away. In place of the expand button, a menu button (accessible name "Open menu") opens the full sidebar, with labels, over the page and the scrim; it never pushes the page. The open menu is modal: choosing a destination, tapping the scrim or pressing Escape closes it, and focus returns to the menu button. Widening the window back to the web layout closes the menu and restores the user's last expanded or compressed choice. Every feature has a destination. Rarely used features, such as Create Handbook, are later expected to move into Account rather than into an overflow menu.
+- **By layout:** the web layout starts expanded and the user can compress it. Narrow web always shows it compressed, at every width including phones, so Add task and every destination stay one tap away. In place of the expand button, a menu button (accessible name "Open menu") opens the full sidebar, with labels, over the page and the scrim; it never pushes the page. The open menu is modal: choosing a destination, tapping the scrim or pressing Escape closes it, and focus returns to the menu button. Widening the window back to the web layout closes the menu and restores the user's last expanded or compressed choice. Every feature has a destination. Rarely used features, such as New Handbook, are later expected to move into Account rather than into an overflow menu.
 - **Header:** when expanded, the wordmark and the collapse button share a row. When compressed, "M" sits above the expand button. Both header rows are always reserved, so Add task and the navigation never move vertically.
 - **Add task:** comes before the navigation, as a filled primary button. It becomes plus-only when compressed.
 - **Padding:** 12px on every side, so with the 4px row padding every icon sits 16px from the sidebar's edges; the compressed 40px buttons are centred in the 72px width.

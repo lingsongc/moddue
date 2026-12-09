@@ -1,4 +1,5 @@
-// Web view shell: sidebar navigation, path-based pages, the Add task dialog and full-screen Handbook setup.
+// Web view shell: sidebar navigation, path-based pages, the Add task dialog and full-screen Handbook setup, which opens on
+// its own as first setup when the device has no Handbook.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
 import { useWebLayout } from './layout/useWebLayout';
@@ -6,6 +7,7 @@ import { pages, type PageId } from './pages';
 import { go, pathFor, requestedModuleId } from '../shared/shell/navigation';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
+import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
 import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
 import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
 import type { TaskRecord } from '../shared/features/tasks/domain/task';
@@ -36,6 +38,7 @@ export default function App() {
   const layout = useWebLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => addTaskButton.current);
   useAutoSync();
+  const [firstSetup, finishFirstSetup] = useFirstSetup();
 
   useEffect(() => {
     const changePage = () => {
@@ -87,10 +90,14 @@ export default function App() {
   const { title: pageTitle, fullScreen, width } = pages.find(({ id }) => id === currentPage)!;
   const title = currentPage === 'home' ? null : pageTitle;
 
-  if (fullScreen) return (
+  // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
+  if (firstSetup === 'checking') return null;
+  if (fullScreen || firstSetup === 'needed') return (
     <main ref={shell} className={styles.fullScreen} data-layout={layout}>
       <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
-        <HandbookSetupPage layout={layout} onCancel={leaveFullScreen} onEnterTimetableManually={() => go(pathFor('manual-timetable'), true)} />
+        <HandbookSetupPage layout={layout} onCancel={firstSetup === 'needed' ? undefined : leaveFullScreen}
+          onEnterTimetableManually={() => { finishFirstSetup(); go(pathFor('manual-timetable'), true); }}
+          onSkipTimetable={() => { finishFirstSetup(); go('/', true); }} />
       </Suspense>
     </main>
   );

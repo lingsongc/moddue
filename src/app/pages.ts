@@ -14,7 +14,7 @@ export const pages: { id: PageId; title: string; shortTitle?: string; icon: Page
   { id: 'calendar', title: 'Calendar', icon: Calendar, filledIcon: CalendarFill, inNavigation: true },
   { id: 'notes', title: 'Notes', icon: Notebook, filledIcon: NotebookFill, inNavigation: true },
   { id: 'more', title: 'More apps', shortTitle: 'More', icon: GridSquares, filledIcon: GridSquaresFill, inNavigation: true, width: 'form' },
-  { id: 'handbook-setup', title: 'Create Handbook', icon: Notebook, filledIcon: NotebookFill, fullScreen: true },
+  { id: 'handbook-setup', title: 'New Handbook', icon: Notebook, filledIcon: NotebookFill, fullScreen: true },
   { id: 'timetable', title: 'Timetable', icon: Calendar, filledIcon: CalendarFill },
   { id: 'manual-timetable', title: 'Manual timetable', icon: Calendar, filledIcon: CalendarFill, width: 'wide-form' },
 ];

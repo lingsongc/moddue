@@ -17,6 +17,7 @@ test('migrations create the current tables and record the schema version', async
     { name: 'connected_google_account' },
     { name: 'current_handbook' },
     ...['drive_bindings', 'drive_skipped'].map(name => ({ name })),
+    { name: 'handbook_setup_draft' },
     ...['sync_record_documents', 'sync_record_receipts', 'sync_record_uploads', 'sync_record_views'].map(name => ({ name })),
     { name: 'task_save_confirmations' },
   ]);
@@ -55,6 +56,7 @@ test('concurrent startup migrations recheck schema version under the write lock'
     { name: 'connected_google_account' },
     { name: 'current_handbook' },
     ...['drive_bindings', 'drive_skipped'].map(name => ({ name })),
+    { name: 'handbook_setup_draft' },
     ...['sync_record_documents', 'sync_record_receipts', 'sync_record_uploads', 'sync_record_views'].map(name => ({ name })),
     { name: 'task_save_confirmations' },
   ]);

@@ -12,7 +12,7 @@ export function MorePage({ onOpenHandbook, onOpenTimetable, onOpenManualTimetabl
   return (
     <div className={styles.page}>
       <div className={styles.shortcuts}>
-        <Button onPress={onOpenHandbook}>Create Handbook</Button>
+        <Button onPress={onOpenHandbook}>New Handbook</Button>
         <Button onPress={onOpenTimetable}>Timetable</Button>
         <Button onPress={onOpenManualTimetable}>Manual timetable</Button>
       </div>
