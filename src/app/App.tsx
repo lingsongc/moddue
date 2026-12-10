@@ -13,6 +13,7 @@ import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices'
 import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
 import type { TaskRecord } from '../shared/features/tasks/domain/task';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
+import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
 import styles from './App.module.css';
 
 const addTaskPath = '/add-task';
@@ -127,6 +128,7 @@ export default function App() {
             <SyncStatusIndicator compact iconSize={24} className={styles.statusButton} onPress={() => navigate('more')} />
           </Suspense></span>
         </header>
+        {!addingTask && currentPage !== 'manual-timetable' && currentPage !== 'timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
         <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
         {!addingTask && currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
           <TimetableView detailsAs="sheet" onCreateHandbook={() => navigate('handbook-setup')}

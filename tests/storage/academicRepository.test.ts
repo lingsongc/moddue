@@ -117,6 +117,17 @@ test('without an open Handbook there is no timetable to load', async () => {
   assert.equal(await repo.loadTimetable(), null);
 });
 
+test('timetable setup is complete while the open Handbook has a saved module', async () => {
+  const { repo: empty } = await setup();
+  assert.equal(await empty.timetableSetup(), 'no-handbook');
+  const { repo, appDataId } = await withHandbook();
+  assert.equal(await repo.timetableSetup(), 'incomplete');
+  const saved = await repo.saveModule({ module: module(appDataId), slots: [], removedSlots: [] });
+  assert.equal(await repo.timetableSetup(), 'complete');
+  await repo.deleteModule(saved.module, []);
+  assert.equal(await repo.timetableSetup(), 'incomplete');
+});
+
 test('a saved module and its classes load back for the open Handbook', async () => {
   const { repo, appDataId } = await withHandbook();
   await repo.saveModule({ module: module(appDataId), slots: [slot(appDataId, 'a'), slot(appDataId, 'b', '08:00')], removedSlots: [] });

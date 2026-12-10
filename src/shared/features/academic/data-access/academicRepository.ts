@@ -12,6 +12,8 @@ import type { AcademicRecordType as RecordType, HandbookRecord, ModuleRecord, Sl
 
 export type HandbookDraft = Omit<HandbookRecord, 'schemaVersion' | 'appDataId'>;
 export type CurrentHandbook = { handbook: HandbookRecord; timetable: TimetableRecord };
+// Timetable setup is complete once the open Handbook has a saved module; removing every module makes it incomplete again.
+export type TimetableSetup = 'no-handbook' | 'incomplete' | 'complete';
 // A record with the exact stored version it was read from, which later edits are applied to.
 export type Editable<T> = { record: T; context: Uint8Array };
 export type SavedTimetable = CurrentHandbook & { modules: Editable<ModuleRecord>[]; slots: Editable<SlotRecord>[] };
@@ -30,6 +32,7 @@ interface AcademicRepository {
   deleteClass(slot: Editable<SlotRecord>): Promise<void>;
   countHandbooks(): Promise<number>;
   listHandbooks(): Promise<HandbookRecord[]>;
+  timetableSetup(): Promise<TimetableSetup>;
   loadSetupDraft(): Promise<unknown>;
   saveSetupDraft(draft: object): Promise<void>;
   clearSetupDraft(): Promise<void>;
@@ -156,6 +159,18 @@ export function createAcademicRepository(databaseName: string, options: Academic
       return connection.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
         return (await store.list('handbook')).filter(view => !view.deleted).map(view => view.record);
+      });
+    },
+
+    timetableSetup() {
+      return connection.run(async database => {
+        const scope = await readLocalScope(database);
+        const current = await readCurrent(database, scope);
+        if (!current) return 'no-handbook';
+        const rows = await database.query(`SELECT COUNT(*) AS count FROM sync_record_views
+          WHERE app_data_id=? AND generation=? AND entity_type='module' AND parent_id=? AND deleted=0`,
+          [scope.appDataId, scope.generation, current.handbook.id]);
+        return Number(rows[0]?.count ?? 0) > 0 ? 'complete' : 'incomplete';
       });
     },
 

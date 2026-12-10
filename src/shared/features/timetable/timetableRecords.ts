@@ -43,11 +43,13 @@ function textOrNull(text: string): string | null {
   return text.trim() ? text.trim() : null;
 }
 
-export type TimetableContent = { status: 'no-handbook' } | { status: 'empty' } | { status: 'ready'; modules: ModuleDraft[]; sessions: SessionDraft[] };
+export type TimetableContent = { status: 'no-handbook' } | { status: 'setup-incomplete' } | { status: 'empty' } | { status: 'ready'; modules: ModuleDraft[]; sessions: SessionDraft[] };
 
-// What the Timetable page shows for the open Handbook's saved timetable: it is empty until a class is saved.
+// What the Timetable page shows for the open Handbook's saved timetable: locked until timetable setup is complete (a module
+// is saved), then empty until a class is saved.
 export function timetableContent(saved: { modules: { record: ModuleRecord }[]; slots: { record: SlotRecord }[] } | null): TimetableContent {
   if (!saved) return { status: 'no-handbook' };
+  if (!saved.modules.length) return { status: 'setup-incomplete' };
   if (!saved.slots.length) return { status: 'empty' };
   return { status: 'ready', modules: saved.modules.map(({ record }) => recordToModule(record)), sessions: saved.slots.map(({ record }) => slotToSession(record)) };
 }

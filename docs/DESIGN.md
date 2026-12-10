@@ -357,7 +357,8 @@ Holds one task in lists, the calendar and the board.
 - **Current time:** a 2px `--primary` line across every row. On opening, the grid scrolls to centre it.
 - **Header action:** a tonal button with a pen icon labelled "Edit" (named "Edit timetable" for screen readers) at the right of the page header, before the app view's sync status.
 - **Class details:** each class block is a button. It opens a small dialog in the web view and a bottom sheet in the app view, titled with the module label, listing the class's details as label and value rows, with an outline `--error` Delete and a primary Edit in the footer. Delete opens a destructive confirmation dialog.
-- **Empty states:** with no Handbook or no saved classes, the page shows an info notice and one button below it (Create Handbook or Enter timetable) instead of the grid.
+- **Empty states:** with no Handbook, incomplete timetable setup or no saved classes, the page shows an info notice and one button below it (Create Handbook, Complete setup or Enter timetable) instead of the grid.
+- **Setup warning:** while the open Handbook's timetable setup is incomplete, every page shows a warning notice below its title, with a Complete setup text button that opens the Manual timetable editor. It has no dismiss. The Timetable page and the Manual timetable editor leave it out, since their own content leads to setup, and full-screen Handbook setup has none.
 - **Accessibility:** the scrolling area is a focusable region named "Weekly timetable". Each day is a region named by its full weekday, holding a list of its classes in start order, each with its times in words.
 
 ## Navigation

@@ -32,6 +32,7 @@ test('a class becomes a weekly slot in the editor timezone and converts back unc
 
 test('the timetable asks for a Handbook when none is open and is empty until a class is saved', () => {
   assert.deepEqual(timetableContent(null), { status: 'no-handbook' });
+  assert.deepEqual(timetableContent({ modules: [], slots: [] }), { status: 'setup-incomplete' });
   const module = moduleToRecord({ id: 'm', code: 'CS2040S', title: '', colour: 'sky' }, scope);
   assert.deepEqual(timetableContent({ modules: [{ record: module }], slots: [] }), { status: 'empty' });
 });

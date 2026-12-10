@@ -1,5 +1,5 @@
 // Timetable page content: the open Handbook's saved classes in the weekly grid, refreshed whenever academic records
-// change, with prompts to create a Handbook or enter classes when there is nothing to show. Pressing a class opens its details.
+// change, with prompts to create a Handbook, complete timetable setup or enter classes when there is nothing to show. Pressing a class opens its details.
 import { useEffect, useState } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
@@ -37,6 +37,10 @@ export function TimetableView({ detailsAs, onCreateHandbook, onEnterTimetable }:
   if (loaded.status === 'no-handbook') return <div className={styles.prompt}>
     <InlineNotice tone="info">Create a Handbook to set up your timetable.</InlineNotice>
     <div><Button onPress={onCreateHandbook}>Create Handbook</Button></div>
+  </div>;
+  if (loaded.status === 'setup-incomplete') return <div className={styles.prompt}>
+    <InlineNotice tone="info">Complete timetable setup to see your timetable here.</InlineNotice>
+    <div><Button onPress={() => onEnterTimetable()}>Complete setup</Button></div>
   </div>;
   if (loaded.status === 'empty') return <div className={styles.prompt}>
     <InlineNotice tone="info">No classes yet. Enter your modules and their weekly classes to see them here.</InlineNotice>
