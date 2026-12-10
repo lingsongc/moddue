@@ -32,7 +32,7 @@ Every screen follows one of four layouts. The view is fixed by the build ([ADL-0
 | **Add task and other short forms** | Dialog | Dialog | Page or bottom sheet; the bottom bar stays | The second pane where the screen has one, otherwise a page or bottom sheet; the rail stays |
 | **Confirmations** | Dialog | Dialog | Dialog | Dialog |
 | **Page padding**, full-screen setup included | 40px | 24px | 24px at the sides; the bottom clears the bottom bar | 24px at the sides |
-| **Sync status** | Sidebar | Sidebar | Page header | Page header |
+| **Sync status** | Sidebar account button | Sidebar account button | Page header | Page header |
 | **Setup stepper** | Vertical, with labels | Horizontal markers | Horizontal markers | Vertical, with labels |
 | **Second pane** | Available | None | None | Available |
 
@@ -45,13 +45,13 @@ Every screen follows one of four layouts. The view is fixed by the build ([ADL-0
 
 | Item | Value |
 |---|---|
-| Sidebar width | 240px expanded, 72px compressed |
+| Sidebar width | 240px expanded, 56px compressed |
 | Navigation rail width | About 80px plus the left safe-area inset |
 | Paired form fields | Two columns, stacking when the fields have 420px or less |
 
 ## Colour
 
-The app follows the system light/dark appearance by default, and `html[data-theme]` forces the user's choice ([PRODUCT](PRODUCT.md#general-usability)). The web view's sidebar has a theme row above the sync status: a `Moon` icon with "Dark mode" in light mode, a `Sun` icon with "Light mode" in dark mode, styled like the sidebar's other rows and icon-only with a tooltip when compressed. The app view's More has a "Dark mode" switch. Tokens are defined in [src/shared/theme.css](../src/shared/theme.css). Components use role tokens, never hex values.
+The app follows the system light/dark appearance by default, and `html[data-theme]` forces the user's choice ([PRODUCT](PRODUCT.md#general-usability)). The choice is the Theme row on the [Account page](#account-page). Tokens are defined in [src/shared/theme.css](../src/shared/theme.css). Components use role tokens, never hex values.
 
 | Role / token | Light | Dark |
 |---|---|---|
@@ -127,7 +127,7 @@ Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Googl
 
 ## Shape and motion
 
-- **Rounded corners:** height × 3/8 for buttons, icon buttons, tabs and fields (15px at 40px, 19.5px at 52px). Nested surfaces subtract the gap or border so their corners stay concentric.
+- **Rounded corners:** height × 3/8 for buttons, icon buttons, tabs, fields and account pictures, which are rounded squares, never circles (15px at 40px, 19.5px at 52px, 36px at 96px). Nested surfaces subtract the gap or border so their corners stay concentric.
 - **Popovers:** enter over 160ms from scale 0.97, opacity 0 and a −8px vertical offset (+8px when placed above the trigger), using `cubic-bezier(.16, 1, .3, 1)`. The transform origin follows the trigger. This applies to selector, calendar, time and action-menu popovers.
 - **Dialogs:** grow from the centre over 160ms, from scale 0.97 with a fade, using the popover curve. The scrim fades with them.
 - **Tooltips:** grow from the edge nearest their control (the left edge for sidebar tooltips) over 160ms, from scale 0.97 with a fade, using the popover curve.
@@ -152,14 +152,19 @@ import { Button } from './components/Button/Button';
 | Usage | Keyline icon |
 |---|---|
 | Home | `Home` |
-| Calendar, Timetable, Manual timetable, date picker | `Calendar` |
+| Calendar, date picker | `Calendar` |
+| Timetable, Manual timetable | `CalendarClock` |
 | Notes | `Notebook` |
 | Handbooks, New Handbook | `Book` |
 | More apps, Components | `GridSquares` |
 | Edit timetable | `SquarePen` |
+| Theme | `SunMoon` |
+| Sync now | `RefreshCw` |
+| Disconnect | `LogOut` |
+| Welcome page points | `Smartphone`, `Book`, `CloudSync` |
 
 - **Sizes:** 20px in buttons unless a button sets another size, and in fields, the sidebar and icon tabs; 16px elsewhere by default, such as status badges and the menu trigger; 24px in the app view's bottom navigation and navigation rail.
-- **Filled variants:** the active sidebar, bottom navigation and navigation rail destinations and selected icon tabs use the icon's Keyline fill variant. The Account destination's `User` icon stays outlined when current.
+- **Filled variants:** the active sidebar, bottom navigation and navigation rail destinations and selected icon tabs use the icon's Keyline fill variant.
 
 ## Components
 
@@ -347,6 +352,19 @@ Holds one task in lists, the calendar and the board.
 
 - A form page in the app's navigation, opened from a Handbook's details; the web sidebar keeps Handbooks current. It starts with the Handbook's summary line and a caption that education level, school and academic period can't be changed, then Handbook Name, the Handbook and Teaching Period date pairs and a Special Weeks section with setup's date fields and errors. Its footer has Cancel and Save; Cancel asks before discarding changes ("Discard your changes?", Keep editing and Discard), and Save returns to Handbooks.
 
+## Account page
+
+- One page for the web view's Account and the app view's More, in the page's content width.
+- **Header:** a 96px rounded-square picture (36px corners) in `--primary-container` with the account email's first letter in `--primary` (a `User` icon when not connected), then the email or "Not connected" in `--type-title` and a `--text-secondary` status line: Synced, Changes waiting to sync, Syncing…, The last sync didn't finish, Google access has ended, or Everything stays on this device. Connect Google or Reconnect sits under them as a filled button. Below 360px of page width the picture is 64px (24px corners) and the button takes its own full-width row under the picture and name.
+- **Feature tiles (app view):** under a Features label, the shared feature tiles: a grid of tiles at least 96px wide, each a 56px icon square with 20px corners and a 2px `--border` outline, the icon in `--primary`, and the feature name below.
+- **Rows:** grouped under a `--type-label` heading in `--text-secondary` (Settings, Sync), with no card around them and a 1px `--border` line between rows. Each row is at least 56px tall: a 20px icon in `--text-secondary`, the label, a `--text-secondary` value on the right where it has one, and a chevron when it opens a choice. Hover and press tint the row. Disconnect uses `--error` for its icon and label. A row with a running action shows a spinner in place of its icon.
+- **Theme choice:** a dialog in the web view and a bottom sheet in the app view, with System, Light and Dark radios. Choosing one applies it and closes.
+- **Sync results:** the last Sync now result, the merge offer with Merge and sync and Cancel, and errors sit under the Sync rows.
+
+## Welcome page
+
+- Full screen, like Handbook setup, centred and up to 560px wide. "Welcome to Moddue" in `--type-display`, then three points, each with a 48px `--primary-container` icon square with 16px corners. Get started (filled) and Use my Google account (tonal) follow, with any error above them.
+
 ## Setup screens
 
 ### Handbook setup
@@ -373,7 +391,7 @@ Holds one task in lists, the calendar and the board.
 - **Header action:** a tonal button with a pen icon labelled "Edit" (named "Edit timetable" for screen readers) at the right of the page header, before the app view's sync status.
 - **Class details:** each class block is a button. It opens a small dialog in the web view and a bottom sheet in the app view, titled with the module label, listing the class's details as label and value rows, with an outline `--error` Delete and a primary Edit in the footer. Delete opens a destructive confirmation dialog.
 - **Empty states:** with no Handbook or no saved classes, the page shows an info notice and one button below it (Create Handbook or Enter timetable) instead of the grid. While timetable setup is incomplete it shows only the setup warning.
-- **Setup warning:** while the open Handbook's timetable setup is incomplete, every page shows a warning notice below its title, centred and up to about 688px wide like the form column, with a Complete setup text button at the end of its line that opens the Manual timetable editor. It has no dismiss. The Manual timetable editor leaves it out, since it is where setup happens, and full-screen Handbook setup has none.
+- **Setup warning:** while the open Handbook's timetable setup is incomplete, every page shows a warning notice below its title, centred and up to about 688px wide like the form column, reading "Timetable not set up." with a Set up text button (named "Set up timetable" for screen readers) at the end of its line that opens the Manual timetable editor. The short wording keeps both on one line at phone width. It has no dismiss. The Manual timetable editor leaves it out, since it is where setup happens, and full-screen Handbook setup has none.
 - **Accessibility:** the scrolling area is a focusable region named "Weekly timetable". Each day is a region named by its full weekday, holding a list of its classes in start order, each with its times in words.
 
 ## Navigation
@@ -401,17 +419,18 @@ The navigation of the wide app layout, 840px and wider.
 - **By layout:** the web layout starts expanded and the user can compress it. Narrow web always shows it compressed, at every width including phones, so Add task and every destination stay one tap away. In place of the expand button, a menu button (accessible name "Open menu") opens the full sidebar, with labels, over the page and the scrim; it never pushes the page. The open menu is modal: choosing a destination, tapping the scrim or pressing Escape closes it, and focus returns to the menu button. Widening the window back to the web layout closes the menu and restores the user's last expanded or compressed choice. Every feature has a destination. Rarely used features are later expected to move into Account rather than into an overflow menu.
 - **Header:** when expanded, the wordmark and the collapse button share a row. When compressed, "M" sits above the expand button. Both header rows are always reserved, so Add task and the navigation never move vertically.
 - **Add task:** comes before the navigation, as a filled primary button. It becomes plus-only when compressed.
-- **Padding:** 12px on every side, so with the 4px row padding every icon sits 16px from the sidebar's edges; the compressed 40px buttons are centred in the 72px width.
-- **Rows:** 48px pitch with 40px buttons. Icons are 20px and stay at fixed horizontal positions; a 10px inset centres them in the 40px compressed button.
+- **Padding:** 8px on every side, so every button sits 8px from the sidebar's edges, and the compressed sidebar is 56px wide around its 40px buttons.
+- **Corners:** the top and bottom right corners are rounded 23px, the 15px button radius plus the 8px padding, so they follow the curve of the collapse button at the top and the account button at the bottom.
+- **Rows:** 40px buttons 4px apart. Icons are 20px and stay at fixed horizontal positions; a 10px inset centres them in the 40px compressed button.
 - **Row states:** default rows are transparent. Hover and the current page use `--primary-container` with a `--primary-foreground` foreground.
 - **Tooltips:** compressed controls show tooltips on the right.
+- **Account button:** at the bottom, in place of a destination. Expanded, it shows a 40px rounded-square picture (15px corners) (the email's first letter in `--primary` on `--primary-container`, or a `User` icon when not connected), then the email or "Not connected" in `--type-button`, cut off with an ellipsis, over the sync status icon and label in `--type-support` and `--text-secondary`. Compressed, it shows the picture alone in a 40px button, with a 10px `--warning` dot on its corner while changes are not synced, the last sync failed or access has ended, and a tooltip with the email and status. It uses the sidebar buttons' 15px corner radius, expanded and compressed. Hover, press and the current page use `--primary-container`. Its accessible name gives the account and the sync status.
 
 ### Sync status
 
-- **Placement:** at the bottom of the web view's sidebar, and at the right of the app view's page header. Pressing it opens Account in the web view and More in the app view; both hold the Sync section with the details and Sync now.
+- **Placement:** inside the web sidebar's [account button](#sidebar-web-view), and at the right of the app view's page header, where pressing it opens More.
 - **States and Keyline icons:** `CloudOff` for local mode (no Google account connected), `CloudSync` while syncing, `CloudCheck` when synced, and `CloudAlert` when changes are not synced yet, the last sync failed or access has ended (Reconnect). None of these block local use.
-- **Labels:** the expanded sidebar shows the icon with a short label. The compressed sidebar and the app view's header show the icon only, with the label in its accessible name; the compressed sidebar also shows it as a tooltip.
-- **Look:** transparent like other sidebar rows, in `--text-secondary`, with `--primary-container` on hover and press. 20px icon in the sidebar, 24px in the app view's header.
+- **Labels:** the expanded sidebar's account button shows a 16px icon with a short label; the compressed one marks problems on the picture. The app view's header shows a 24px icon only, with the label in its accessible name.
 - **Announcements:** routine changes, including the short not-synced-yet state after each save, are not announced; the accessible name stays current. A sync that didn't finish and a needed reconnect are announced politely, once, and again only after a sync succeeds or the account disconnects. The status found when the app opens is not announced.
 
 ## Open questions

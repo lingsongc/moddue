@@ -1,5 +1,5 @@
 // App view shell: the bottom bar, or the navigation rail in the wide layout, path-based pages, the Add task page and
-// full-screen Handbook setup, which opens on its own as first setup when the device has no Handbook.
+// full-screen Handbook setup, which opens on its own as first setup, after the welcome page, when the device has no Handbook.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { NavigationRail } from './layout/NavigationRail/NavigationRail';
@@ -19,6 +19,7 @@ import styles from './App.module.css';
 const addTaskPath = '/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
+const WelcomePage = lazy(() => import('../shared/features/handbooks/components/WelcomePage').then(module => ({ default: module.WelcomePage })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
 const HandbookEditForm = lazy(() => import('../shared/features/handbooks/components/HandbookEditForm').then(module => ({ default: module.HandbookEditForm })));
 const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
@@ -42,6 +43,8 @@ export default function App() {
   const shell = useKeepFocusAcrossLayouts(layout, () => document.querySelector<HTMLElement>('nav[aria-label="Main navigation"] button'));
   useAutoSync();
   const [firstSetup, finishFirstSetup] = useFirstSetup();
+  // First setup opens on the welcome page; Get started moves on to Handbook setup.
+  const [welcomed, setWelcomed] = useState(false);
 
   const showTask = (opening: boolean) => {
     setAddingTask(opening);
@@ -107,16 +110,17 @@ export default function App() {
   };
 
   const { title: pageTitle, fullScreen, width } = pages.find(({ id }) => id === currentPage)!;
-  const title = addingTask ? 'Add task' : currentPage === 'home' ? null : pageTitle;
+  const title = addingTask ? 'Add task' : pageTitle;
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
   if (firstSetup === 'checking') return null;
   if ((fullScreen && !addingTask) || firstSetup === 'needed') return (
     <main ref={shell} className={styles.fullScreen} data-layout={layout}>
       <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
-        <HandbookSetupPage layout={layout} onCancel={firstSetup === 'needed' ? undefined : leaveFullScreen}
+        {firstSetup === 'needed' && !welcomed ? <WelcomePage onGetStarted={() => setWelcomed(true)}
+          onRestored={() => { finishFirstSetup(); go('/', true); }} /> : <HandbookSetupPage layout={layout} onCancel={firstSetup === 'needed' ? undefined : leaveFullScreen}
           onEnterTimetableManually={() => { finishFirstSetup(); go(pathFor('manual-timetable'), true); }}
-          onSkipTimetable={() => { finishFirstSetup(); go('/', true); }} />
+          onSkipTimetable={() => { finishFirstSetup(); go('/', true); }} />}
       </Suspense>
     </main>
   );

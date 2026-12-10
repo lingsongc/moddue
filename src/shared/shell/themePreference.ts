@@ -1,53 +1,52 @@
-// Light or dark appearance: follows the system until the user picks one, which this device remembers and applies
-// as `data-theme` on the document.
+// Appearance choice: System follows the device's light or dark setting; Light or Dark is remembered on this device and
+// applied as `data-theme` on the document.
 import { useSyncExternalStore } from 'react';
 
-export type Theme = 'light' | 'dark';
+export type ThemeChoice = 'system' | 'light' | 'dark';
 
 const storageKey = 'moddue-theme';
-const systemDark = '(prefers-color-scheme: dark)';
 const listeners = new Set<() => void>();
 
 export function applyStoredTheme(): void {
-  const stored = storedTheme();
-  if (stored) document.documentElement.dataset.theme = stored;
-  else delete document.documentElement.dataset.theme;
+  const stored = storedChoice();
+  if (stored === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = stored;
 }
 
-export function setTheme(theme: Theme): void {
-  try { localStorage.setItem(storageKey, theme); } catch { /* storage refused: the choice applies to this page only */ }
-  document.documentElement.dataset.theme = theme;
+export function setThemeChoice(choice: ThemeChoice): void {
+  try {
+    if (choice === 'system') localStorage.removeItem(storageKey);
+    else localStorage.setItem(storageKey, choice);
+  } catch { /* storage refused: the choice applies to this page only */ }
+  if (choice === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = choice;
   listeners.forEach(listener => listener());
 }
 
-export function useTheme(): Theme {
-  return useSyncExternalStore(subscribe, currentTheme);
+export function useThemeChoice(): ThemeChoice {
+  return useSyncExternalStore(subscribe, currentChoice);
 }
 
-function currentTheme(): Theme {
+function currentChoice(): ThemeChoice {
   const forced = document.documentElement.dataset.theme;
-  if (forced === 'light' || forced === 'dark') return forced;
-  return matchMedia(systemDark).matches ? 'dark' : 'light';
+  return forced === 'light' || forced === 'dark' ? forced : 'system';
 }
 
-function storedTheme(): Theme | null {
+function storedChoice(): ThemeChoice {
   try {
     const value = localStorage.getItem(storageKey);
-    return value === 'light' || value === 'dark' ? value : null;
+    return value === 'light' || value === 'dark' ? value : 'system';
   } catch {
-    return null;
+    return 'system';
   }
 }
 
 function subscribe(listener: () => void): () => void {
-  const media = matchMedia(systemDark);
   const storage = (event: StorageEvent) => { if (event.key === storageKey) { applyStoredTheme(); listener(); } };
   listeners.add(listener);
-  media.addEventListener('change', listener);
   window.addEventListener('storage', storage);
   return () => {
     listeners.delete(listener);
-    media.removeEventListener('change', listener);
     window.removeEventListener('storage', storage);
   };
 }

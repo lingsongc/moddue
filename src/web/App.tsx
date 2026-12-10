@@ -1,5 +1,5 @@
 // Web view shell: sidebar navigation, path-based pages, the Add task dialog and full-screen Handbook setup, which opens on
-// its own as first setup when the device has no Handbook.
+// its own as first setup, after the welcome page, when the device has no Handbook.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
 import { useWebLayout } from './layout/useWebLayout';
@@ -17,13 +17,14 @@ import styles from './App.module.css';
 
 const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(module => ({ default: module.AddTaskDialog })));
 const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
-const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
+const SidebarAccountButton = lazy(() => import('./features/account/SidebarAccountButton').then(module => ({ default: module.SidebarAccountButton })));
+const WelcomePage = lazy(() => import('../shared/features/handbooks/components/WelcomePage').then(module => ({ default: module.WelcomePage })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
 const HandbookEditForm = lazy(() => import('../shared/features/handbooks/components/HandbookEditForm').then(module => ({ default: module.HandbookEditForm })));
 const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
-const AccountSections = lazy(() => import('../shared/features/account/components/AccountSections').then(module => ({ default: module.AccountSections })));
+const AccountPage = lazy(() => import('../shared/features/account/components/AccountPage').then(module => ({ default: module.AccountPage })));
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
@@ -42,6 +43,8 @@ export default function App() {
   const shell = useKeepFocusAcrossLayouts(layout, () => addTaskButton.current);
   useAutoSync();
   const [firstSetup, finishFirstSetup] = useFirstSetup();
+  // First setup opens on the welcome page; Get started moves on to Handbook setup.
+  const [welcomed, setWelcomed] = useState(false);
 
   useEffect(() => {
     const changePage = () => {
@@ -95,17 +98,17 @@ export default function App() {
     else go('/', true);
   };
 
-  const { title: pageTitle, fullScreen, width } = pages.find(({ id }) => id === currentPage)!;
-  const title = currentPage === 'home' ? null : pageTitle;
+  const { title, fullScreen, width } = pages.find(({ id }) => id === currentPage)!;
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
   if (firstSetup === 'checking') return null;
   if (fullScreen || firstSetup === 'needed') return (
     <main ref={shell} className={styles.fullScreen} data-layout={layout}>
       <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
-        <HandbookSetupPage layout={layout} onCancel={firstSetup === 'needed' ? undefined : leaveFullScreen}
+        {firstSetup === 'needed' && !welcomed ? <WelcomePage onGetStarted={() => setWelcomed(true)}
+          onRestored={() => { finishFirstSetup(); go('/', true); }} /> : <HandbookSetupPage layout={layout} onCancel={firstSetup === 'needed' ? undefined : leaveFullScreen}
           onEnterTimetableManually={() => { finishFirstSetup(); go(pathFor('manual-timetable'), true); }}
-          onSkipTimetable={() => { finishFirstSetup(); go('/', true); }} />
+          onSkipTimetable={() => { finishFirstSetup(); go('/', true); }} />}
       </Suspense>
     </main>
   );
@@ -113,14 +116,14 @@ export default function App() {
   return (
     <div ref={shell} className={styles.shell} data-layout={layout}>
       <SidebarNavigation addTaskRef={addTaskButton} alwaysCompressed={layout === 'narrow-web'} currentPage={sidebarPage(currentPage)} onAddTask={openTask} onNavigate={navigate}
-        renderStatus={({ compressed, className, tooltipClassName }) => <Suspense fallback={null}>
-          <SyncStatusIndicator compact={compressed} className={className} tooltipClassName={tooltipClassName} onPress={() => navigate('account')} />
+        renderStatus={({ compressed, tooltipClassName }) => <Suspense fallback={null}>
+          <SidebarAccountButton compressed={compressed} current={currentPage === 'account'} tooltipClassName={tooltipClassName} onPress={() => navigate('account')} />
         </Suspense>} />
-      <main ref={page} tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}>
+      <main ref={page} tabIndex={-1} className={styles.page}>
         <div className={styles.column} data-width={width}>
-          {title && <header className={styles.header}><h1 ref={heading} tabIndex={-1}>{title}</h1>
+          <header className={styles.header}><h1 ref={heading} tabIndex={-1}>{title}</h1>
             {currentPage === 'timetable' && <EditTimetableButton className={styles.headerAction} onPress={() => navigate('manual-timetable')} />}
-          </header>}
+          </header>
           {currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
           <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
           {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
@@ -140,7 +143,7 @@ export default function App() {
             <ComponentPreview />
           </Suspense>}
           {currentPage === 'account' && <Suspense fallback={<p role="status">Loading…</p>}>
-            <AccountSections />
+            <AccountPage presentation="dialog" />
           </Suspense>}
         </div>
         {taskMounted && <Suspense fallback={null}>

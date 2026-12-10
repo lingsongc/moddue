@@ -1,0 +1,26 @@
+.page { container: account-page / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.header { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 20px; }
+.avatar {
+  grid-row: span 2; display: inline-flex; align-items: center; justify-content: center;
+  inline-size: 96px; block-size: 96px; border-radius: 36px;
+  background: var(--primary-container); color: var(--primary); font: var(--type-display);
+}
+.identity { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-inline-size: 0; }
+.identity h2 { margin: 0; font: var(--type-title); overflow-wrap: anywhere; }
+.identity h2:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.identity p { margin: 0; font: var(--type-compact); color: var(--text-secondary); }
+.identity:has(+ .headerAction) { align-self: end; }
+.headerAction { align-self: start; }
+.notices:empty { display: none; }
+.features { display: grid; gap: 12px; }
+.groupTitle { margin: 0; padding-inline: 4px; font: var(--type-label); color: var(--text-secondary); }
+.syncResult { display: grid; gap: 8px; margin-top: -16px; }
+.syncResult:empty { display: none; }
+.syncResult p { margin: 0; }
+.mergeActions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: -16px; }
+@container account-page (max-width: 360px) {
+  .header { gap: 16px; }
+  .avatar { grid-row: auto; inline-size: 64px; block-size: 64px; border-radius: 24px; font: var(--type-page); }
+  .identity:has(+ .headerAction) { align-self: center; }
+  .headerAction { grid-column: 1 / -1; display: grid; }
+}

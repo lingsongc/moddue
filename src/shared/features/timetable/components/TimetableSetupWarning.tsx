@@ -1,5 +1,5 @@
-// The persistent warning at the top of the app while the open Handbook's timetable setup is incomplete, offering Complete
-// setup. It follows academic record changes, so saving the first module clears it and removing every module brings it back.
+// The persistent warning at the top of the app while the open Handbook's timetable setup is incomplete, offering Set up.
+// It follows academic record changes, so saving the first module clears it and removing every module brings it back.
 import { useEffect, useState } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
@@ -18,8 +18,8 @@ export function TimetableSetupWarning({ className, onCompleteSetup }: { classNam
 
   if (setup !== 'incomplete') return null;
   return <div className={className}>
-    <InlineNotice tone="warning" actionPlacement="end" action={<Button variant="text" onPress={onCompleteSetup}>Complete setup</Button>}>
-      Your timetable isn’t set up yet.
+    <InlineNotice tone="warning" actionPlacement="end" action={<Button variant="text" aria-label="Set up timetable" onPress={onCompleteSetup}>Set up</Button>}>
+      Timetable not set up.
     </InlineNotice>
   </div>;
 }

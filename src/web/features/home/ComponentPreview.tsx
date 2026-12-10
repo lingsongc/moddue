@@ -1,6 +1,6 @@
 // Temporary preview of the shared components with their measured sizes.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Calendar, Home, Notebook, Plus } from '@keyline-icons/react';
+import { Book, Calendar, CalendarClock, Home, LogOut, Notebook, Plus, RefreshCw, SunMoon } from '@keyline-icons/react';
 import { Calendar as CalendarFill, Home as HomeFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';
 import type { TimeValue } from 'react-aria-components';
 import { getLocalTimeZone, today } from '@internationalized/date';
@@ -16,6 +16,8 @@ import { RadioGroup } from '../../../shared/components/RadioGroup/RadioGroup';
 import { Tabs } from '../../../shared/components/Tabs/Tabs';
 import { IconTabSwitch } from '../../../shared/components/IconTabSwitch/IconTabSwitch';
 import { ActionMenu } from '../../../shared/components/ActionMenu/ActionMenu';
+import { FeatureTiles } from '../../../shared/components/FeatureTile/FeatureTile';
+import { ListGroup, ListRow } from '../../../shared/components/ListRow/ListRow';
 import { Dialog, ConfirmationDialog } from '../../../shared/components/Dialog/Dialog';
 import { StatusBadge, type StatusTone } from '../../../shared/components/StatusBadge/StatusBadge';
 import { InlineNotice } from '../../../shared/components/InlineNotice/InlineNotice';
@@ -91,6 +93,19 @@ export function ComponentPreview() {
         {size === 'confirmation' ? 'Confirmation dialog' : size === 'small' ? 'Small dialog' : 'Large dialog'}
       </Button>
     </PreviewRow>)}
+    <PreviewRow label="List rows" target="button">
+      <ListGroup title="Group">
+        <ListRow icon={<SunMoon size={20} />} label="With value" value="Value" opens onPress={() => {}} />
+        <ListRow icon={<RefreshCw size={20} />} label="Pending" isPending onPress={() => {}} />
+        <ListRow icon={<LogOut size={20} />} label="Destructive" tone="destructive" onPress={() => {}} />
+      </ListGroup>
+    </PreviewRow>
+    <PreviewRow label="Feature tiles" target="button">
+      <FeatureTiles features={[
+        { id: 'handbooks', label: 'Handbooks', icon: Book, onPress: () => {} },
+        { id: 'timetable', label: 'Timetable', icon: CalendarClock, onPress: () => {} },
+      ]} />
+    </PreviewRow>
     <PreviewRow label="Task card">
       <TaskCard title="Problem set 3" moduleLabel="CS2040S" moduleColour="sky" typeLabel="Assignment" status="pending"
         onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).toString(), '23:59', getLocalTimeZone())} />
@@ -107,6 +122,8 @@ export function ComponentPreview() {
     </section>
     {tones.map(tone => <PreviewRow key={`badge-${tone}`} label={`Status badge · ${tone}`}><StatusBadge tone={tone}>Status</StatusBadge></PreviewRow>)}
     {tones.map(tone => <PreviewRow key={`notice-${tone}`} label={`Inline notice · ${tone}`}><InlineNotice tone={tone}>Notice</InlineNotice></PreviewRow>)}
+    <PreviewRow label="Inline notice · action below"><InlineNotice tone="warning" action={<Button variant="tonal">Action</Button>}>Notice</InlineNotice></PreviewRow>
+    <PreviewRow label="Inline notice · action at end"><InlineNotice tone="warning" actionPlacement="end" action={<Button variant="text">Action</Button>}>Notice</InlineNotice></PreviewRow>
     <PreviewRow label="Spinner"><Spinner size={20} label="Loading" /></PreviewRow>
     <PreviewRow label="Progress bar" target="[role='progressbar'] > div"><ProgressBar label="Progress" value={60} /></PreviewRow>
     <PreviewRow label="Progress bar · indeterminate" target="[role='progressbar'] > div"><ProgressBar label="Loading" isIndeterminate /></PreviewRow>

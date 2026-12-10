@@ -1,22 +1,12 @@
-// App view More page: shortcuts to features without a navigation slot, the dark mode switch, then the account and sync sections.
-import { Button } from '../../../shared/components/Button/Button';
-import { Switch } from '../../../shared/components/Switch/Switch';
-import { AccountSections } from '../../../shared/features/account/components/AccountSections';
-import { setTheme, useTheme } from '../../../shared/shell/themePreference';
-import styles from './MorePage.module.css';
+// App view More page: the shared Account page, with a tile for each feature that has no navigation slot.
+import { Book, CalendarClock } from '@keyline-icons/react';
+import { AccountPage } from '../../../shared/features/account/components/AccountPage';
 
 type MorePageProps = { onOpenHandbooks: () => void; onOpenTimetable: () => void };
 
 export function MorePage({ onOpenHandbooks, onOpenTimetable }: MorePageProps) {
-  const theme = useTheme();
-  return (
-    <div className={styles.page}>
-      <div className={styles.shortcuts}>
-        <Button onPress={onOpenHandbooks}>Handbooks</Button>
-        <Button onPress={onOpenTimetable}>Timetable</Button>
-      </div>
-      <Switch isSelected={theme === 'dark'} onChange={dark => setTheme(dark ? 'dark' : 'light')}>Dark mode</Switch>
-      <AccountSections />
-    </div>
-  );
+  return <AccountPage presentation="sheet" features={[
+    { id: 'handbooks', label: 'Handbooks', icon: Book, onPress: onOpenHandbooks },
+    { id: 'timetable', label: 'Timetable', icon: CalendarClock, onPress: onOpenTimetable },
+  ]} />;
 }
