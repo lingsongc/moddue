@@ -13,6 +13,7 @@ import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNot
 import type { TaskRecord } from '../shared/features/tasks/domain/task';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
+import { UpdateNotice } from './features/update/UpdateNotice';
 import styles from './App.module.css';
 
 const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(module => ({ default: module.AddTaskDialog })));
@@ -128,6 +129,7 @@ export default function App() {
           {!ownHeading && <header className={styles.header}><h1 ref={heading} tabIndex={-1}>{title}</h1>
             {currentPage === 'timetable' && <EditTimetableButton className={styles.headerAction} onPress={() => navigate('manual-timetable')} />}
           </header>}
+          <UpdateNotice className={styles.setupWarning} />
           {currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
           <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
           {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>

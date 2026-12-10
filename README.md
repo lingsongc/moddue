@@ -30,7 +30,7 @@ npm run typecheck
 npm run build
 ```
 
-- `npm run build` typechecks, then builds the web view into `dist/web/` and the app view into `dist/app/`. `npm run build:app` builds only the app view; `npm run preview` and `npm run preview:app` serve the builds.
+- `npm run build` typechecks, then builds the web view into `dist/web/` and the app view into `dist/app/`. `npm run build:app` builds only the app view; `npm run preview` and `npm run preview:app` serve the builds. Only the built web view registers its service worker, which keeps the app on the device so it reopens offline ([ADL-014](docs/ADL.md#adl-014)).
 
 - `npm test` runs the storage, task and sync tests with Node's built-in test runner. They use real SQLite, and the Drive tests use a fake Drive. Node may print an experimental warning for its SQLite module. These tests don't replace the browser, Android or real Drive checks.
 - `npm run typecheck` checks both `src` and `tests`, because the test launcher doesn't check types.

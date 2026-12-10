@@ -19,6 +19,7 @@ A chosen technology may not be installed yet; check `package.json`. How the piec
 - [ADL-011: Gemini for timetable parsing](#adl-011)
 - [ADL-012: Valibot for runtime validation](#adl-012)
 - [ADL-013: Separate web and app views](#adl-013)
+- [ADL-014: Service worker for the web view](#adl-014)
 - [Open decisions](#open-decisions)
 
 <a id="adl-001"></a>
@@ -226,6 +227,18 @@ Pages, navigation shells and page-level layouts belong to one view and are never
 **Consequences:** a feature used in both views has a page in each, and a page change applies to one view only. Shared code must not depend on which view renders it.
 
 **Layouts:** each view has a narrow and a wide layout ([DESIGN](DESIGN.md#layouts)), split at one window-width boundary held by a shared hook in `src/shared/shell`. Each shell names its layout (`web`, `narrow-web`, `app` or `wide-app`), sets it as `data-layout` on its root and passes it to its own pages. Shared components never receive a layout name; a page passes them view-neutral options instead, such as a stepper orientation. Columns inside a component use container queries on the component's own width. The app view marks its document `data-touch-first`, and shared controls read it to always enlarge touch targets; it names an input mode, not a view. No other CSS or code queries the window width. Shared media queries in every file were rejected because the boundary would be copied into each file and could not tell narrow web from app; container queries alone were rejected because navigation and how Add task opens are view decisions, not space decisions.
+
+<a id="adl-014"></a>
+
+## ADL-014: Service worker for the web view
+
+**Decision:** The web view registers a service worker built by `vite-plugin-pwa` 2.0.0 with Workbox 7.4.1 (both MIT). At build time it lists every file of `dist/web/` except the sign-in helper; after the first visit the browser keeps them and serves the app from that copy, online or offline, with page addresses falling back to `index.html`. The app view has none, because the Android app bundles its files ([ADL-005](#adl-005)).
+
+- **Updates:** a new version downloads in the background and waits. The page then shows "A new version is ready" with Reload ([DESIGN](DESIGN.md), beside the setup warning); otherwise it takes over once every tab of the app has closed. It never reloads a page by itself, so an unsaved form is never lost.
+- **SQLite's worker:** SQLite starts its OPFS worker with a `?vfs=` parameter that the worker reads from its own address, so that file is also kept under each address it is started with. Kept files keep their cross-origin isolation headers.
+- **Development:** the dev server registers no service worker; `npm run build` and `npm run preview` do.
+
+**Why:** the web view must reopen offline after the first load ([ADL-007](#adl-007)). Workbox handles file lists, cache clean-up and update waiting, which a hand-written worker would have to repeat.
 
 ## Open decisions
 

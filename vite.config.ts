@@ -1,9 +1,11 @@
 // Vite build and dev-server settings for the web view (default mode) and the app view (`--mode app`), including the
-// cross-origin isolation headers SQLite OPFS needs.
+// cross-origin isolation headers SQLite OPFS needs and the web view's service worker, which keeps the built app on the
+// device so it opens offline.
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 
 // The Google sign-in helper must not be cross-origin isolated, or Google's popup cannot report back to it.
 const helperHeaders = {
@@ -38,6 +40,33 @@ function signInHelperHeaders(): Plugin {
   };
 }
 
+// The Android app bundles its files, so only the web view needs this. A new version waits until the user reloads from
+// its notice, or every tab closes. The sign-in helper is left to the network, since it only works online.
+function offlineShell() {
+  return VitePWA({
+    registerType: 'prompt',
+    injectRegister: false,
+    manifest: false,
+    workbox: {
+      globPatterns: ['**/*.{js,css,html,wasm,woff2,svg,png,ico}'],
+      globIgnores: ['connect.html'],
+      // SQLite and Automerge ship WebAssembly files of a few megabytes.
+      maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
+      navigateFallback: '/index.html',
+      navigateFallbackDenylist: [/^\/connect\.html/],
+      cleanupOutdatedCaches: true,
+      // SQLite starts its OPFS worker with a ?vfs= parameter that the worker reads from its own address, so the worker is
+      // also stored under each address it is started with.
+      manifestTransforms: [entries => ({
+        manifest: entries.flatMap(entry => /sqlite3-opfs-async-proxy/.test(entry.url)
+          ? [entry, ...['opfs', 'opfs-wl'].map(vfs => ({ ...entry, url: `${entry.url}?vfs=${vfs}` }))]
+          : [entry]),
+        warnings: [],
+      })],
+    },
+  });
+}
+
 export default defineConfig(({ mode }) => {
   // The app view has its own root and output so its build holds only what the Android app bundles.
   const app = mode === 'app';
@@ -51,7 +80,7 @@ export default defineConfig(({ mode }) => {
     // The web app is served from the root of its own origin, as is Capacitor's bundle.
     base: '/',
     // Only the web view signs in through the helper page; Android uses the native plugin.
-    plugins: app ? [react()] : [react(), signInHelperHeaders()],
+    plugins: app ? [react()] : [react(), signInHelperHeaders(), offlineShell()],
     build: {
       // The oldest engines with native Uint8Array base64 and hex; Android enforces the same floor.
       target: ['chrome140', 'edge140', 'firefox133', 'safari18.2'],

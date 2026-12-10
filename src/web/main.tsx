@@ -1,8 +1,9 @@
-// Mounts the web view and loads the fonts and theme.
+// Mounts the web view, loads the fonts and theme, and registers the service worker that keeps the app offline.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nProvider } from 'react-aria-components';
 import App from './App';
+import './features/update/appUpdate';
 import { applyStoredTheme } from '../shared/shell/themePreference';
 import { dateLocale } from '../shared/shell/dateLocale';
 import '@fontsource-variable/google-sans/full.css';
