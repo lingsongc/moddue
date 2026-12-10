@@ -18,7 +18,7 @@ import styles from './App.module.css';
 const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(module => ({ default: module.AddTaskDialog })));
 const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
 const SidebarAccountButton = lazy(() => import('./features/account/SidebarAccountButton').then(module => ({ default: module.SidebarAccountButton })));
-const WelcomePage = lazy(() => import('../shared/features/handbooks/components/WelcomePage').then(module => ({ default: module.WelcomePage })));
+const WelcomePage = lazy(() => import('../shared/features/handbooks/components/welcome/WelcomePage').then(module => ({ default: module.WelcomePage })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
 const HandbookEditForm = lazy(() => import('../shared/features/handbooks/components/HandbookEditForm').then(module => ({ default: module.HandbookEditForm })));
 const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
@@ -102,13 +102,15 @@ export default function App() {
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
   if (firstSetup === 'checking') return null;
+  if (firstSetup === 'needed' && !welcomed) return <Suspense fallback={null}>
+    <WelcomePage onGetStarted={() => setWelcomed(true)} onRestored={() => { finishFirstSetup(); go('/', true); }} />
+  </Suspense>;
   if (fullScreen || firstSetup === 'needed') return (
     <main ref={shell} className={styles.fullScreen} data-layout={layout}>
       <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
-        {firstSetup === 'needed' && !welcomed ? <WelcomePage onGetStarted={() => setWelcomed(true)}
-          onRestored={() => { finishFirstSetup(); go('/', true); }} /> : <HandbookSetupPage layout={layout} onCancel={firstSetup === 'needed' ? undefined : leaveFullScreen}
+        <HandbookSetupPage layout={layout} onCancel={firstSetup === 'needed' ? undefined : leaveFullScreen}
           onEnterTimetableManually={() => { finishFirstSetup(); go(pathFor('manual-timetable'), true); }}
-          onSkipTimetable={() => { finishFirstSetup(); go('/', true); }} />}
+          onSkipTimetable={() => { finishFirstSetup(); go('/', true); }} />
       </Suspense>
     </main>
   );

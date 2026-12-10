@@ -38,7 +38,7 @@ Every screen follows one of four layouts. The view is fixed by the build ([ADL-0
 
 - **Layout decides arrangement; space decides columns.** The table is the only place window width chooses anything. Within a screen, a component that splits into columns, such as paired form fields or timetable module details beside their class fields, does so by the width it actually has, so the same component works beside a 240px sidebar, a 72px sidebar or a rail. No screen defines its own window breakpoints.
 - **Content width:** form pages such as Add task, Handbook setup and the account sections sit in a centred column of up to about 688px, with the page title inside it. The Manual timetable editor, whose module details sit beside their class fields, uses a wider column of up to about 1080px. Every other page, including lists, the timetable and Home, uses the full width beside the navigation. Long reading text, such as a note body, limits its own line length inside its component rather than capping the page.
-- **Control sizes are the same in every layout.** Type, buttons and fields keep one scale in all four layouts, in line with Material 3 on Android: 16px body text, 40px buttons with 14px labels, and 52px fields. Touch layouts enlarge hit areas to 48px ([Touch targets](#accessibility-and-input)), not the visible controls, and wide app does not step up for tablets.
+- **Control sizes are the same in every layout.** Type, buttons and fields keep one scale in all four layouts, in line with Material 3 on Android: 16px body text, 40px buttons with 14px labels (52px on the [welcome page](#welcome-page)), and 52px fields. Touch layouts enlarge hit areas to 48px ([Touch targets](#accessibility-and-input)), not the visible controls, and wide app does not step up for tablets.
 - **Home** lays out its one ordered, sized widget list ([PRODUCT](PRODUCT.md#home)) in as many columns as fit: one on a phone, two from about 600px, more in wider windows. Column counts are tuned on devices.
 - **Second pane:** in the wide layouts, Notes and tasks can show the list beside the open item. What fills it is settled with those pages ([Open questions](#open-questions)).
 - **App page scrolling:** in the app layout the page scrollbar is hidden so it never shifts the content or navigation; scrolling still works. Wide app shows a thin scrollbar with its space reserved, so a tablet used with a mouse or trackpad can see that the page scrolls.
@@ -103,7 +103,7 @@ The app follows the system light/dark appearance by default, and `html[data-them
 
 ## Typography
 
-Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Google Sans** for body text and controls. Tokens are in [src/shared/fonts.css](../src/shared/fonts.css) and use rem sizes; the pixel values below assume a 16px browser default.
+Sans-serif only. **Urbanist 700** is used for headings and the app name beside the logo; **Google Sans** for body text and controls. Tokens are in [src/shared/fonts.css](../src/shared/fonts.css) and use rem sizes; the pixel values below assume a 16px browser default.
 
 | Role / token | Font | Size / line height | Weight |
 |---|---|---|---|
@@ -118,7 +118,6 @@ Sans-serif only. **Urbanist 700** is used for the wordmark and headings; **Googl
 | Supporting/error text (`--type-support`) | Google Sans | 12 / 18px | 400 |
 | Badge label (`--type-badge`) | Google Sans | 12 / 16px | 600 |
 | Navigation labels (`--type-navigation`) | Google Sans | 12 / 16px | 500 |
-| Wordmark (`--type-wordmark`) | Urbanist | 26px / normal | 700 |
 
 - **Selected tabs:** emphasised with Google Sans grade 100 at a constant weight of 400, so their width doesn't change.
 - **Numbers:** aligned numeric displays use tabular numbers.
@@ -161,7 +160,7 @@ import { Button } from './components/Button/Button';
 | Theme | `SunMoon` |
 | Sync now | `RefreshCw` |
 | Disconnect | `LogOut` |
-| Welcome page points | `Smartphone`, `Book`, `CloudSync` |
+| Welcome steps | `ArrowLeft`, `ArrowRight`, `Check`, `RefreshCw` |
 
 - **Sizes:** 20px in buttons unless a button sets another size, and in fields, the sidebar and icon tabs; 16px elsewhere by default, such as status badges and the menu trigger; 24px in the app view's bottom navigation and navigation rail.
 - **Filled variants:** the active sidebar, bottom navigation and navigation rail destinations and selected icon tabs use the icon's Keyline fill variant.
@@ -363,7 +362,18 @@ Holds one task in lists, the calendar and the board.
 
 ## Welcome page
 
-- Full screen, like Handbook setup, centred and up to 560px wide. "Welcome to Moddue" in `--type-display`, then three points, each with a 48px `--primary-container` icon square with 16px corners. Get started (filled) and Use my Google account (tonal) follow, with any error above them.
+- **Layout:** full screen, with an illustrated stage and a `--surface` panel. Wide windows put the stage beside the panel (1.1 : 1, the panel at least 360px), running under the panel's 32px rounded left corners. Narrow windows put the stage above the panel, running under its 32px rounded top corners, with the panel's content in a centred column up to 480px wide. Wide app and wide web look the same, as do narrow app and narrow web.
+- **Panel:** the logo (40px) and "Moddue" at the top left, hidden on the first step and in narrow windows, and a Skip text button at the top right, hidden on the last step. Then the step's title in `--type-page` and its text in `--text-secondary`, step dots (8px, the current one 28px wide in `--primary`), and the buttons. "Moddue" in the first title is the only text with a gradient, from `--primary` to `--secondary`.
+- **Buttons stay put:** the text area keeps the height of the longest step, and space for the last step's legal line and two buttons is kept on every step. Buttons are 52px: a tonal Back icon button and a filled Get started or Next with an arrow; on the last step, Continue with Google (white, with Google's "G" and border) and Continue on this device (outlined in `--border`). Any error sits above the legal line.
+- **Stage:** each step has an illustration over its own background, an uncoloured echo of the step with a few faint splashes of module colour, under a slight darker tint:
+  | Step | Illustration | Background |
+  |---|---|---|
+  | Welcome | The logo on a rounded square of `--background` with a short soft edge, sized to the stage up to 560px | A diagonal marquee of module, subject, school and term tags, with still, label-less tags above and below |
+  | Deadlines | Three fanned task cards and a tick | A tilted wall of empty task cards |
+  | Timetable | A week grid with classes, their labels shrinking with the grid | An empty week grid with tall gaps |
+  | Sync | A tablet, laptop and phone in a triangle around the sync icon | Rings centred on the sync icon, cut along both upper diagonals into a Wi-Fi symbol |
+  | Choice | A Handbook card with its dates and modules, an older one behind | A term timeline of teaching, recess, reading and exam weeks |
+- **Motion:** every step's entrance lasts 800ms, with a 120ms stagger. The logo zooms in, the task cards are dealt, the classes drop into the grid, the devices orbit the sync icon a quarter turn and settle upright, and the Handbook card is dealt with its modules popping in. Only the sync icon keeps turning, and the marquee keeps scrolling. With reduced motion, nothing moves.
 
 ## Setup screens
 
@@ -417,7 +427,7 @@ The navigation of the wide app layout, 840px and wider.
 ### Sidebar (web view)
 
 - **By layout:** the web layout starts expanded and the user can compress it. Narrow web always shows it compressed, at every width including phones, so Add task and every destination stay one tap away. In place of the expand button, a menu button (accessible name "Open menu") opens the full sidebar, with labels, over the page and the scrim; it never pushes the page. The open menu is modal: choosing a destination, tapping the scrim or pressing Escape closes it, and focus returns to the menu button. Widening the window back to the web layout closes the menu and restores the user's last expanded or compressed choice. Every feature has a destination. Rarely used features are later expected to move into Account rather than into an overflow menu.
-- **Header:** when expanded, the wordmark and the collapse button share a row. When compressed, "M" sits above the expand button. Both header rows are always reserved, so Add task and the navigation never move vertically.
+- **Header:** when expanded, the logo (`public/moddue-logo.svg`, 32px wide) and "Moddue" in `--type-title` and `--text-primary` share a row with the collapse button. When compressed, the logo alone sits above the expand button. The logo is centred on the same 28px line as the destination icons in both states, so it doesn't move when the sidebar collapses. Both header rows are always reserved, so Add task and the navigation never move vertically.
 - **Add task:** comes before the navigation, as a filled primary button. It becomes plus-only when compressed.
 - **Padding:** 8px on every side, so every button sits 8px from the sidebar's edges, and the compressed sidebar is 56px wide around its 40px buttons.
 - **Corners:** the top and bottom right corners are rounded 23px, the 15px button radius plus the 8px padding, so they follow the curve of the collapse button at the top and the account button at the bottom.

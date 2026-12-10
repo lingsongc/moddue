@@ -74,7 +74,10 @@ function SidebarContent({ compressed, navigationId, headerAction, headerActionLa
 
   return <>
     <header className={styles.header}>
-      <span className={styles.logo}>{compressed ? <><span aria-hidden="true">M</span><VisuallyHidden elementType="span">Moddue</VisuallyHidden></> : 'Moddue'}</span>
+      <span className={styles.logo}>
+        <img src="/moddue-logo.svg" alt="" className={styles.mark} />
+        {compressed ? <VisuallyHidden elementType="span">Moddue</VisuallyHidden> : 'Moddue'}
+      </span>
       {withTooltip(headerActionLabel, headerAction)}
     </header>
     <div className={styles.actions}>

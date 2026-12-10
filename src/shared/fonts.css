@@ -15,7 +15,6 @@
   --type-support: 400 .75rem/1.125rem var(--font-body);
   --type-badge: 600 .75rem/1rem var(--font-body);
   --type-navigation: 500 .75rem/1rem var(--font-body);
-  --type-wordmark: 700 1.625rem/normal var(--font-heading);
   font-family: var(--font-body);
   font-size: 100%;
   font-weight: 400;

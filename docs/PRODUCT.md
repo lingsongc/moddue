@@ -35,9 +35,11 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ### Welcome page
 
-- Shown full screen on a device with no Handbook, before first setup. It says that Moddue works on the device without an account or internet, that a Handbook holds one semester or school year, and that a Google account can be connected at any time to sync.
-- **Get started** opens first setup.
-- **Use my Google account** is for data already on another device: it connects the account and syncs. If a Handbook arrives, the latest one opens and setup is skipped; if the account has none, first setup opens. If connecting is cancelled or the sync fails, the welcome page stays, with the error.
+- Shown full screen on a device with no Handbook, before first setup, as five steps: what Moddue is, deadlines, the timetable, syncing between devices, and a choice of how to start.
+- **Get started** and **Next** move forward, **Back** moves back, and **Skip** goes straight to the choice. The step dots, the arrow keys and swiping the illustration also move between steps.
+- **Continue with Google** is for data already on another device: it connects the account and syncs. If a Handbook arrives, the latest one opens and setup is skipped; if the account has none, first setup opens. If connecting is cancelled or the sync fails, the welcome page stays, with the error.
+- **Continue on this device** opens first setup.
+- Under the choice, a line says that continuing means agreeing to Moddue's Terms of Service and Privacy Policy.
 - It is shown only then; there is no way back to it.
 
 ### Creating a Handbook
