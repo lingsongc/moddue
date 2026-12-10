@@ -88,7 +88,7 @@ function SidebarContent({ compressed, navigationId, headerAction, headerActionLa
       </Button>)}
     </div>
     <nav id={navigationId} className={styles.navigation} aria-label="Main navigation">
-      {pages.filter(page => !page.fullScreen).map(({ id, title, icon: Outline, filledIcon: Filled = Outline }) => <div key={id} className={styles.item}>
+      {pages.filter(page => page.inSidebar !== false).map(({ id, title, icon: Outline, filledIcon: Filled = Outline }) => <div key={id} className={styles.item}>
         {withTooltip(title, <Button
           variant={compressed ? 'icon' : 'text'} iconSize={20} aria-label={title} aria-current={id === currentPage ? 'page' : undefined}
           icon={id === currentPage ? <Filled size={16} /> : <Outline size={16} />}

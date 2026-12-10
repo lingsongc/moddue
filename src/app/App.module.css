@@ -15,7 +15,7 @@
 .statusButton[data-variant] { background: transparent; color: var(--text-secondary); }
 .statusButton[data-hovered], .statusButton[data-pressed] { background: var(--primary-container); color: var(--primary-foreground); }
 .status:not(:empty) { margin-bottom: 28px; }
-.setupWarning { margin-bottom: 28px; }
+.setupWarning { max-inline-size: 688px; margin: 0 auto 28px; }
 .header h1 { margin: 0; font: var(--type-page); }
 .header h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .fullScreen { box-sizing: border-box; min-height: 100dvh; padding: 24px 24px calc(40px + env(safe-area-inset-bottom, 0px)); }

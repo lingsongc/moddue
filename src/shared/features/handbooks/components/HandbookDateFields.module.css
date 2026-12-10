@@ -1,0 +1,12 @@
+.datePair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 24px 16px; }
+.rangeSection { display: grid; gap: 24px; border-bottom: 1px solid var(--border); padding: 4px 0 30px; }
+.rangeSection h3 { font: var(--type-heading); margin: 0; }
+.rangeHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.caption { font: var(--type-support); color: var(--text-secondary); }
+.periodList { display: grid; }
+.periodRow { padding: 22px 0 26px; border-bottom: 1px solid var(--border); }
+.periodRow:first-child { padding-top: 4px; }
+.rangeSection:last-of-type, .periodRow:last-child { border-bottom: 0; }
+.periodLabel { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; }
+.periodLabel h3 { font: var(--type-compact); margin: 0; }
+.periodIndex { font: var(--type-support); color: var(--text-placeholder); font-variant-numeric: tabular-nums; }

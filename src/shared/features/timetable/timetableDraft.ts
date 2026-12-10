@@ -3,9 +3,12 @@
 import { minutesToClock } from '../../time/clockTime';
 
 export type ModuleDraft = { id: string; code: string; title: string; colour: string | null };
+// Which teaching weeks a class runs in; a class without one runs every week. Selected weeks come from other sources and
+// are kept, but the editor offers only every, odd and even weeks.
+export type WeekPattern = { kind: 'all' | 'odd' | 'even' } | { kind: 'selected'; weeks: number[] };
 export type SessionDraft = {
   id: string; moduleId: string; day: string; start: number | null; end: number | null;
-  location: string; type: string; group: string;
+  location: string; type: string; group: string; weeks?: WeekPattern;
 };
 export const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 export const weekdayOptions = weekdays.map(day => ({ id: day, label: weekdayLabel(day) }));
@@ -17,6 +20,13 @@ export const moduleColours = [
 
 export function weekdayLabel(day: string): string {
   return day.charAt(0).toUpperCase() + day.slice(1);
+}
+
+// Null for a class that runs every week.
+export function weeksLabel(weeks: WeekPattern | undefined): string | null {
+  if (!weeks) return null;
+  if (weeks.kind !== 'selected') return weeks.kind === 'all' ? null : weeks.kind === 'odd' ? 'Odd Weeks' : 'Even Weeks';
+  return `${weeks.weeks.length === 1 ? 'Week' : 'Weeks'} ${[...weeks.weeks].sort((a, b) => a - b).join(', ')}`;
 }
 
 export function formatMinutes(minutes: number | null): string {
@@ -55,17 +65,23 @@ export function sessionError(candidate: SessionDraft, sessions: SessionDraft[], 
   if (!hasValidTimes(candidate)) return 'End time must be after start time on the same day.';
   if (sessions.some(item => item.id !== candidate.id && item.moduleId === candidate.moduleId &&
     item.day === candidate.day && item.start === candidate.start && item.end === candidate.end &&
-    item.location.trim() === candidate.location.trim() && item.type === candidate.type && item.group.trim() === candidate.group.trim())) {
+    item.location.trim() === candidate.location.trim() && item.type === candidate.type && item.group.trim() === candidate.group.trim() &&
+    JSON.stringify(item.weeks ?? { kind: 'all' }) === JSON.stringify(candidate.weeks ?? { kind: 'all' }))) {
     return 'This class is already in the timetable.';
   }
   return null;
 }
 
-// Sessions without a valid time range are left out, since they cannot overlap anything yet.
+// Sessions without a valid time range are left out, since they cannot overlap anything yet. Odd-week and even-week
+// classes never meet, so they don't overlap each other.
 export function hasOverlaps(sessions: SessionDraft[]): boolean {
   const timed = sessions.filter(hasValidTimes);
   return timed.some((item, index) => timed.slice(index + 1).some(other =>
-    item.day === other.day && item.start! < other.end! && other.start! < item.end!));
+    item.day === other.day && item.start! < other.end! && other.start! < item.end! && !alternateWeeks(item.weeks, other.weeks)));
+}
+
+function alternateWeeks(a: WeekPattern | undefined, b: WeekPattern | undefined): boolean {
+  return (a?.kind === 'odd' && b?.kind === 'even') || (a?.kind === 'even' && b?.kind === 'odd');
 }
 
 export function moduleSetupError(candidate: ModuleDraft, modules: ModuleDraft[], sessions: SessionDraft[], usesCodes: boolean): string | null {

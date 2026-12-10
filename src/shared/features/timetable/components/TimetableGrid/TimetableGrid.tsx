@@ -1,12 +1,13 @@
 // Weekly timetable grid: one row per day, in alternating bands with today tinted, and hours across, scrolling sideways,
 // with module-coloured class blocks and a current-time line it scrolls to on opening. Clashing classes split the row and show their first line only.
-// The bottom line shows the location and then the class group, which is cut off first.
+// The first line shows the module label, class type and, unless the class runs every week, its weeks. The bottom line
+// shows the location and then the class group, which is cut off first.
 // Blocks keep 4px inside the outline and 2px clear of the hour lines, which sit centred on the hour. With onSelectClass,
 // each block is a button that opens that class.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { getLocalTimeZone } from '@internationalized/date';
 import { Button, VisuallyHidden } from 'react-aria-components';
-import { formatMinutes, moduleLabel, weekdayLabel, type ModuleDraft, type SessionDraft } from '../../timetableDraft';
+import { formatMinutes, moduleLabel, weekdayLabel, weeksLabel, type ModuleDraft, type SessionDraft } from '../../timetableDraft';
 import { timetableClock, timetableLayout } from '../../timetableLayout';
 import styles from './TimetableGrid.module.css';
 
@@ -51,7 +52,7 @@ export function TimetableGrid({ modules, sessions, timezone = getLocalTimeZone()
                     const endInset = session.end === endHour * 60 ? 4 : 3;
                     const content = <>
                       <span className={styles.heading}>
-                        <strong>{moduleLabel(module)}</strong>{session.type && ` · ${session.type}`}
+                        <strong>{moduleLabel(module)}</strong>{session.type && ` · ${session.type}`}{weeksLabel(session.weeks) && ` · ${weeksLabel(session.weeks)}`}
                       </span>
                       {module.code && module.title && line(styles.line, module.title)}
                       <VisuallyHidden elementType="span">{formatMinutes(session.start)} to {formatMinutes(session.end)}</VisuallyHidden>

@@ -3,14 +3,11 @@
 // same period and how the dates meet the current Handbook. Leaving Handbook details prefills the dates from the calendar
 // estimate when the details changed; leaving Special weeks checks the dates and confirms the Handbook: it is saved on this
 // device and opened. Each view's page places the title bar and step markers around it.
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { parseDate } from '@internationalized/date';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
-import { DatePicker } from '../../../components/Fields/DatePicker';
-import { DateRangePicker } from '../../../components/Fields/DateRangePicker';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { educationLevels, studyYearsFor, type EducationLevel } from '../educationLevels';
 import type { SetupStart } from '../useSetupStart';
@@ -21,6 +18,7 @@ import { academicPeriodsFor, institutionFor, isInstitutionLevel, schoolFor, scho
 import { estimateCalendar } from '../calendarEstimate';
 import { periodProblems, setupDatesFrom, sortedWeeks, weekProblems, type PeriodProblems, type SetupDates, type WeekProblems } from '../setupDates';
 import { academicRepository } from '../../academic/data-access/academicStore';
+import { PeriodFields, SpecialWeekFields } from './HandbookDateFields';
 import { setupSteps } from './SetupSteps';
 import styles from './HandbookSetupForm.module.css';
 
@@ -211,26 +209,10 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
             setPeriodErrors(current => ({ ...current, teaching: undefined }));
           }} />
       </>}
-      {step === 3 && (
-        <div className={styles.periodList}>
-          {dates.specialWeeks.map((week, index) => (
-            <section key={week.kind} className={styles.periodRow}>
-              <div className={styles.periodLabel}>
-                <span className={styles.periodIndex}>{String(index + 1).padStart(2, '0')}</span>
-                <h3>{week.label}</h3>
-              </div>
-              <DateRangePicker label={week.label} isInvalid={Boolean(weekErrors[week.kind])} errorMessage={weekErrors[week.kind]}
-                value={week.start && week.end ? { start: parseDate(week.start), end: parseDate(week.end) } : null}
-                onChange={value => {
-                  setDates(current => ({ ...current, specialWeeks: current.specialWeeks.map(item => item.kind === week.kind ? {
-                    ...item, start: value?.start.toString() ?? '', end: value?.end.toString() ?? '',
-                  } : item) }));
-                  setWeekErrors(current => ({ ...current, [week.kind]: undefined }));
-                }} />
-            </section>
-          ))}
-        </div>
-      )}
+      {step === 3 && <SpecialWeekFields weeks={dates.specialWeeks} errors={weekErrors} onChange={(kind, range) => {
+        setDates(current => ({ ...current, specialWeeks: current.specialWeeks.map(item => item.kind === kind ? { ...item, ...range } : item) }));
+        setWeekErrors(current => ({ ...current, [kind]: undefined }));
+      }} />}
       {step === 4 && <div className={styles.timetableOptions}>
         <Button type="button" onPress={onEnterTimetableManually}>Enter manually</Button>
       </div>}
@@ -242,36 +224,6 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
           : <Button type="button" variant="text" onPress={onSkipTimetable}>Skip for now</Button>}
       </footer>
     </form>
-  );
-}
-
-// The error shows under Start while the start date is missing, and under End otherwise. Children show below the dates.
-function PeriodFields({ title, caption, value, error, onChange, children }: {
-  title: string;
-  caption?: string;
-  value: [string, string];
-  error?: string;
-  onChange: (value: [string, string]) => void;
-  children?: ReactNode;
-}) {
-  const start = value[0] ? parseDate(value[0]) : null;
-  const end = value[1] ? parseDate(value[1]) : null;
-  const startError = error && !start ? error : undefined;
-  const endError = error && start ? error : undefined;
-  return (
-    <section className={styles.rangeSection} role="group" aria-label={title}>
-      <div className={styles.rangeHeading}>
-        <h3>{title}</h3>
-        {caption && <span className={styles.count}>{caption}</span>}
-      </div>
-      <div className={styles.datePair}>
-        <DatePicker label="Start" value={start} isInvalid={Boolean(error)} errorMessage={startError}
-          onChange={date => onChange([date?.toString() ?? '', value[1]])} />
-        <DatePicker label="End" minValue={start ?? undefined} value={end} isInvalid={Boolean(error)} errorMessage={endError}
-          onChange={date => onChange([value[0], date?.toString() ?? ''])} />
-      </div>
-      {children}
-    </section>
   );
 }
 

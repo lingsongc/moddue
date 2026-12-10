@@ -156,8 +156,9 @@ import { Button } from './components/Button/Button';
 | Notes | `Notebook` |
 | Handbooks, New Handbook | `Book` |
 | More apps, Components | `GridSquares` |
+| Edit timetable | `SquarePen` |
 
-- **Sizes:** 16px by default, 20px in fields, the sidebar and icon tabs, and 24px in the app view's bottom navigation and navigation rail.
+- **Sizes:** 20px in buttons unless a button sets another size, and in fields, the sidebar and icon tabs; 16px elsewhere by default, such as status badges and the menu trigger; 24px in the app view's bottom navigation and navigation rail.
 - **Filled variants:** the active sidebar, bottom navigation and navigation rail destinations and selected icon tabs use the icon's Keyline fill variant. The Account destination's `User` icon stays outlined when current.
 
 ## Components
@@ -307,7 +308,7 @@ Used in the app layouts for quick input of one to three fields, such as renaming
 ### Status badge and inline notice
 
 - **Status badge:** compact and tonal, with an icon and a label. 28px nominal height, 10.5px radius (height × 3/8), a 16px icon 4px from its label, and 4px padding on the top, bottom and left with 8px on the right inside a 2px transparent border, which places the icon 6px from the edges. Semantic tones use their `*-container` background with the tone colour. Neutral uses `--border` as its fill with `--text-primary` text.
-- **Inline notice:** unboxed, with a 20px tone-coloured icon, a `--text-primary` body, an optional title and an optional action. The owner chooses the announcement behaviour (off, polite or assertive).
+- **Inline notice:** unboxed, with a 20px tone-coloured icon, a `--text-primary` body, an optional title and an optional action. The action sits below the text by default; a short, untitled message may place it at the end of its line, wrapping below the text when the line runs out of room. The owner chooses the announcement behaviour (off, polite or assertive).
 
 ### Spinner and progress bar
 
@@ -337,10 +338,14 @@ Holds one task in lists, the calendar and the board.
 
 ### Handbooks page
 
-- A web sidebar destination and an app view More shortcut. The page has a New Handbook button, then a grid of Handbook cards, latest start date first, that drops to one column when narrow.
+- A web sidebar destination and an app view More shortcut. The page has a New Handbook button, then a grid of Handbook cards, latest start date first, at least 360px wide so a suggested name and the Current badge share a line, that drops to one column when narrow.
 - **Date ranges:** a spaced hyphen, with the year written once and a repeated month dropped: 3 Aug 2026 - 10 Jan 2027, 21 Nov - 5 Dec 2026, 19 - 27 Sep 2026.
 - **Card:** a `--surface` card with a 2px `--border` outline, 20px corners and 16px padding. It shows the Handbook name with a Current info badge on the open Handbook (below the name when both don't fit on one line), the school and year of study (NUS · Year 2, Secondary 3), the Handbook period and the module count. The whole card is one button.
-- **Details:** pressing a card opens a dialog in the web view and a bottom sheet in the app view, titled with the Handbook name. Under the title, a secondary line names the school, academic period and year of study (NUS · Semester 1 · Year 2), or the school level and year (Secondary 3 · 2026). A Dates section lists Handbook, Teaching and each special week under the school's name for it; a Modules section lists module labels, or "No modules yet". Its footer has Cancel and Switch; the open Handbook's details have only Close.
+- **Details:** pressing a card opens a dialog in the web view and a bottom sheet in the app view, titled with the Handbook name. Under the title, a secondary line names the school, academic period and year of study (NUS · Semester 1 · Year 2), or the school level and year (Secondary 3 · 2026). A Dates section lists Handbook, Teaching and each special week under the school's name for it; a Modules section lists module labels, or "No modules yet". Its footer has Edit at the start, then Cancel and Switch at the end; the open Handbook's details have Edit and Close.
+
+### Edit Handbook
+
+- A form page in the app's navigation, opened from a Handbook's details; the web sidebar keeps Handbooks current. It starts with the Handbook's summary line and a caption that education level, school and academic period can't be changed, then Handbook Name, the Handbook and Teaching Period date pairs and a Special Weeks section with setup's date fields and errors. Its footer has Cancel and Save; Cancel asks before discarding changes ("Discard your changes?", Keep editing and Discard), and Save returns to Handbooks.
 
 ## Setup screens
 
@@ -362,13 +367,13 @@ Holds one task in lists, the calendar and the board.
 
 - **Shape:** one row per day with hours across, scrolling sideways inside the page column. Monday to Friday always show; Saturday and Sunday show only when they have classes. Hours cover at least 10:00–16:00 and widen to whole hours around the earliest and latest classes.
 - **Sizes:** at least 120px per hour, stretching so the hours fill a wider page; 90px day rows and a 30px hour header. Three-letter day labels ("Mon") sit in a 36px column outside the scrolling area, so they stay in view. The rows sit inside a 2px `--border` outline with 26.5px corners, concentric with the corner blocks (their 20.5px radius plus their 4px inset and the outline). Inside it, 2px `--border` lines sit centred on each hour. Days have no lines between them: rows alternate between no fill and `--surface`, and today's row uses `--primary-container` with its day label in `--primary-foreground`.
-- **Class blocks:** filled with the module colour and `--on-module` text, 4px inside the outline and their row (4px apart when split) and 2px clear of the hour lines, with 20.5px corners like the task card; half-height clash blocks round to their height. The first line shows the module label in bold and the class type; the module title follows when the module has a code, and the bottom line shows the location in bold, then the class group after a middle dot ("COM1-0208 · T03"). When space runs out the group is cut off first; screen readers hear it as "Group T03". Class types have no colours.
+- **Class blocks:** filled with the module colour and `--on-module` text, 4px inside the outline and their row (4px apart when split) and 2px clear of the hour lines, with 20.5px corners like the task card; half-height clash blocks round to their height. The first line shows the module label in bold, the class type and, for a class that doesn't run every week, its weeks (Odd Weeks); the module title follows when the module has a code, and the bottom line shows the location in bold, then the class group after a middle dot ("COM1-0208 · T03"). When space runs out the group is cut off first; screen readers hear it as "Group T03". Class types have no colours.
 - **Clashes:** overlapping classes split the row into equal lanes and show only their first line; the rest stays available to screen readers.
 - **Current time:** a 2px `--primary` line across every row. On opening, the grid scrolls to centre it.
 - **Header action:** a tonal button with a pen icon labelled "Edit" (named "Edit timetable" for screen readers) at the right of the page header, before the app view's sync status.
 - **Class details:** each class block is a button. It opens a small dialog in the web view and a bottom sheet in the app view, titled with the module label, listing the class's details as label and value rows, with an outline `--error` Delete and a primary Edit in the footer. Delete opens a destructive confirmation dialog.
-- **Empty states:** with no Handbook, incomplete timetable setup or no saved classes, the page shows an info notice and one button below it (Create Handbook, Complete setup or Enter timetable) instead of the grid.
-- **Setup warning:** while the open Handbook's timetable setup is incomplete, every page shows a warning notice below its title, with a Complete setup text button that opens the Manual timetable editor. It has no dismiss. The Timetable page and the Manual timetable editor leave it out, since their own content leads to setup, and full-screen Handbook setup has none.
+- **Empty states:** with no Handbook or no saved classes, the page shows an info notice and one button below it (Create Handbook or Enter timetable) instead of the grid. While timetable setup is incomplete it shows only the setup warning.
+- **Setup warning:** while the open Handbook's timetable setup is incomplete, every page shows a warning notice below its title, centred and up to about 688px wide like the form column, with a Complete setup text button at the end of its line that opens the Manual timetable editor. It has no dismiss. The Manual timetable editor leaves it out, since it is where setup happens, and full-screen Handbook setup has none.
 - **Accessibility:** the scrolling area is a focusable region named "Weekly timetable". Each day is a region named by its full weekday, holding a list of its classes in start order, each with its times in words.
 
 ## Navigation

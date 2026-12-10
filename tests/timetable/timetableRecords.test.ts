@@ -27,7 +27,16 @@ test('a class becomes a weekly slot in the editor timezone and converts back unc
   assert.equal(slot.endTime, '15:00');
   assert.equal(slot.classNumber, null);
   assert.deepEqual(slot.weekPattern, { kind: 'all' });
+  assert.deepEqual(slotToSession(slot), { ...session, weeks: { kind: 'all' } });
+});
+
+test('a class’s weeks are stored as its week pattern and come back unchanged', () => {
+  const session: SessionDraft = { id: 's', moduleId: 'm', day: 'friday', start: 600, end: 720, location: '', type: 'Tutorial', group: '', weeks: { kind: 'odd' } };
+  const slot = sessionToSlot(session, scope);
+  assert.deepEqual(slot.weekPattern, { kind: 'odd' });
   assert.deepEqual(slotToSession(slot), session);
+  assert.deepEqual(slotToSession({ ...slot, weekPattern: { kind: 'selected', weeks: [2, 4] } }).weeks, { kind: 'selected', weeks: [2, 4] });
+  assert.deepEqual(slotToSession({ ...slot, weekPattern: null }).weeks, { kind: 'all' });
 });
 
 test('the timetable asks for a Handbook when none is open and is empty until a class is saved', () => {
@@ -39,7 +48,7 @@ test('the timetable asks for a Handbook when none is open and is empty until a c
 
 test('saved modules and classes fill the timetable', () => {
   const module = moduleToRecord({ id: 'm', code: 'CS2040S', title: '', colour: 'sky' }, scope);
-  const session: SessionDraft = { id: 's', moduleId: 'm', day: 'monday', start: 600, end: 720, location: '', type: 'Lecture', group: '' };
+  const session: SessionDraft = { id: 's', moduleId: 'm', day: 'monday', start: 600, end: 720, location: '', type: 'Lecture', group: '', weeks: { kind: 'all' } };
   const content = timetableContent({ modules: [{ record: module }], slots: [{ record: sessionToSlot(session, scope) }] });
   assert.deepEqual(content, { status: 'ready', modules: [recordToModule(module)], sessions: [session] });
 });

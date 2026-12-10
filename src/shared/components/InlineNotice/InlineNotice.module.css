@@ -23,6 +23,9 @@
 .body { min-inline-size: 0; }
 .action { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 8px; }
 .action > * { max-inline-size: 100%; }
+.content[data-action-placement='end'] { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; }
+.content[data-action-placement='end'] .body { flex: 0 1 auto; }
+.content[data-action-placement='end'] .action { padding-block-start: 0; margin-block: -8px; margin-inline: -8px; }
 
 @container notice (max-width: 360px) {
   .content { padding-inline-start: 8px; }

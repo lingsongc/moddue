@@ -1,6 +1,6 @@
 // Handbooks page content shared by both views: a New Handbook button and a card for each saved Handbook, latest first,
 // refreshed whenever academic records change. Pressing a card opens its details in a dialog (web) or bottom sheet (app),
-// where Switch opens that Handbook on this device; the open Handbook's details offer only Close.
+// where Switch opens that Handbook on this device (the open Handbook's details offer Close instead) and Edit opens Edit Handbook.
 import { Fragment, useEffect, useState } from 'react';
 import { Plus } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
@@ -15,13 +15,13 @@ import { recordToModule } from '../../timetable/timetableRecords';
 import { formatRange, handbookContext, handbookDates, handbookSummary } from '../handbookDisplay';
 import styles from './HandbooksView.module.css';
 
-type HandbooksViewProps = { detailsAs: 'dialog' | 'sheet'; onNewHandbook: () => void };
+type HandbooksViewProps = { detailsAs: 'dialog' | 'sheet'; onNewHandbook: () => void; onEdit: (handbookId: string) => void };
 type Loaded = { status: 'loading' } | { status: 'failed' } | ({ status: 'ready' } & HandbookOverviews);
 type Overview = HandbookOverviews['handbooks'][number];
 
 const switchError = 'Couldn’t switch Handbooks on this device. Reload and try again.';
 
-export function HandbooksView({ detailsAs, onNewHandbook }: HandbooksViewProps) {
+export function HandbooksView({ detailsAs, onNewHandbook, onEdit }: HandbooksViewProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -61,15 +61,16 @@ export function HandbooksView({ detailsAs, onNewHandbook }: HandbooksViewProps) 
       })}
     </ul>
     <HandbookDetails selected={selected} current={selected?.handbook.id === loaded.currentId} presentation={detailsAs}
-      onClose={() => setSelectedId(null)} />
+      onClose={() => setSelectedId(null)} onEdit={onEdit} />
   </div>;
 }
 
-function HandbookDetails({ selected, current, presentation, onClose }: {
+function HandbookDetails({ selected, current, presentation, onClose, onEdit }: {
   selected: Overview | null;
   current: boolean;
   presentation: 'dialog' | 'sheet';
   onClose(): void;
+  onEdit(handbookId: string): void;
 }) {
   // The last Handbook shown stays rendered while the dialog or sheet animates closed.
   const [shown, setShown] = useState(selected);
@@ -108,9 +109,11 @@ function HandbookDetails({ selected, current, presentation, onClose }: {
     </section>
     {error && <InlineNotice tone="error" announcement="assertive">{switchError}</InlineNotice>}
   </div>;
+  const edit = <span className={styles.editAction}><Button variant="text" onPress={() => onEdit(handbook.id)}>Edit</Button></span>;
   const footer = current
-    ? <Button onPress={onClose}>Close</Button>
+    ? <>{edit}<Button onPress={onClose}>Close</Button></>
     : <>
+      {edit}
       <Button variant="tonal" onPress={onClose}>Cancel</Button>
       <Button isPending={switching} onPress={() => void switchTo()}>Switch</Button>
     </>;

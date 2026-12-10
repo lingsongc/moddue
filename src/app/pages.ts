@@ -4,7 +4,7 @@ import type { ComponentType } from 'react';
 import { Book, Calendar, GridSquares, Home, Notebook, type IconProps } from '@keyline-icons/react';
 import { Book as BookFill, Calendar as CalendarFill, GridSquares as GridSquaresFill, Home as HomeFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';
 
-export type PageId = 'home' | 'calendar' | 'notes' | 'more' | 'handbooks' | 'handbook-setup' | 'timetable' | 'manual-timetable';
+export type PageId = 'home' | 'calendar' | 'notes' | 'more' | 'handbooks' | 'handbook-edit' | 'handbook-setup' | 'timetable' | 'manual-timetable';
 
 type PageIcon = ComponentType<IconProps>;
 
@@ -15,6 +15,7 @@ export const pages: { id: PageId; title: string; shortTitle?: string; icon: Page
   { id: 'notes', title: 'Notes', icon: Notebook, filledIcon: NotebookFill, inNavigation: true },
   { id: 'more', title: 'More apps', shortTitle: 'More', icon: GridSquares, filledIcon: GridSquaresFill, inNavigation: true, width: 'form' },
   { id: 'handbooks', title: 'Handbooks', icon: Book, filledIcon: BookFill },
+  { id: 'handbook-edit', title: 'Edit Handbook', icon: Book, filledIcon: BookFill, width: 'form' },
   { id: 'handbook-setup', title: 'New Handbook', icon: Book, filledIcon: BookFill, fullScreen: true },
   { id: 'timetable', title: 'Timetable', icon: Calendar, filledIcon: CalendarFill },
   { id: 'manual-timetable', title: 'Manual timetable', icon: Calendar, filledIcon: CalendarFill, width: 'wide-form' },

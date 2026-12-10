@@ -18,7 +18,7 @@ export function TimetableSetupWarning({ className, onCompleteSetup }: { classNam
 
   if (setup !== 'incomplete') return null;
   return <div className={className}>
-    <InlineNotice tone="warning" action={<Button variant="text" onPress={onCompleteSetup}>Complete setup</Button>}>
+    <InlineNotice tone="warning" actionPlacement="end" action={<Button variant="text" onPress={onCompleteSetup}>Complete setup</Button>}>
       Your timetable isn’t set up yet.
     </InlineNotice>
   </div>;

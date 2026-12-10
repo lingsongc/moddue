@@ -6,10 +6,11 @@ import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
 import { TimePicker } from '../../../components/Fields/TimePicker';
 import { minutesToTime, timeToMinutes } from '../../../time/clockTime';
-import { weekdayOptions, type SessionDraft } from '../timetableDraft';
+import { weekdayOptions, weeksLabel, type SessionDraft, type WeekPattern } from '../timetableDraft';
 import styles from './ManualTimetableEditor.module.css';
 
 const classTypes = ['', 'Lecture', 'Tutorial', 'Lab', 'Recitation', 'Sectional'].map(type => ({ id: type, label: type || 'None' }));
+const repeatOptions = [{ id: 'all', label: 'Every Week' }, { id: 'odd', label: 'Odd Weeks' }, { id: 'even', label: 'Even Weeks' }];
 
 type ManualClassFieldsProps = {
   value: SessionDraft;
@@ -25,8 +26,14 @@ export function ManualClassFields({ value, index, autoFocus, onChange, onRemove 
     <div className={styles.classActions}>
       <Button type="button" variant="text" iconOnly icon={<X size={16} />} aria-label={`Remove class ${index + 1}`} onPress={onRemove} />
     </div>
-    <Selector label="Weekday" options={weekdayOptions} autoFocus={autoFocus}
-      selectedKey={value.day} onSelectionChange={day => onChange({ day: String(day) })} />
+    <div className={styles.pair}>
+      <Selector label="Weekday" options={weekdayOptions} autoFocus={autoFocus}
+        selectedKey={value.day} onSelectionChange={day => onChange({ day: String(day) })} />
+      <Selector label="Repeats" options={value.weeks?.kind === 'selected' ? [...repeatOptions, { id: 'selected', label: weeksLabel(value.weeks)! }] : repeatOptions}
+        selectedKey={value.weeks?.kind ?? 'all'} onSelectionChange={kind => {
+          if (kind !== 'selected') onChange({ weeks: { kind: kind as Exclude<WeekPattern['kind'], 'selected'> } });
+        }} />
+    </div>
     <div className={styles.pair}>
       <TimePicker minuteStep={15} label="Start Time" value={toTime(value.start)} onChange={time => onChange({ start: toMinutes(time) })} />
       <TimePicker minuteStep={15} label="End Time" value={toTime(value.end)} onChange={time => onChange({ end: toMinutes(time) })} />

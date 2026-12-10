@@ -1,5 +1,6 @@
 // Converts between the Manual timetable editor's drafts and stored module and slot records. Blank text is stored as null,
-// manual classes repeat every week, and timezones are stored in their canonical spelling.
+// a class's weeks are stored as its week pattern (every week when none is given), and timezones are stored in their
+// canonical spelling.
 import type { ModuleRecord, SlotRecord } from '../academic/domain/academicRecords';
 import type { ModuleDraft, SessionDraft } from './timetableDraft';
 import { clockToMinutes, minutesToClock } from '../../time/clockTime';
@@ -29,14 +30,14 @@ export function sessionToSlot(session: SessionDraft, scope: Scope): SlotRecord {
   return {
     schemaVersion: 1, id: session.id, appDataId: scope.appDataId, timetableId: scope.timetableId, moduleId: session.moduleId,
     weekday: weekdayCodes[session.day], startTime: minutesToClock(session.start!), endTime: minutesToClock(session.end!), timezone: scope.timezone,
-    location: textOrNull(session.location), sessionType: textOrNull(session.type), classNumber: textOrNull(session.group), weekPattern: { kind: 'all' },
+    location: textOrNull(session.location), sessionType: textOrNull(session.type), classNumber: textOrNull(session.group), weekPattern: session.weeks ?? { kind: 'all' },
   };
 }
 
 export function slotToSession(slot: SlotRecord): SessionDraft {
   const day = Object.keys(weekdayCodes).find(key => weekdayCodes[key] === slot.weekday)!;
   return { id: slot.id, moduleId: slot.moduleId, day, start: clockToMinutes(slot.startTime), end: clockToMinutes(slot.endTime),
-    location: slot.location ?? '', type: slot.sessionType ?? '', group: slot.classNumber ?? '' };
+    location: slot.location ?? '', type: slot.sessionType ?? '', group: slot.classNumber ?? '', weeks: slot.weekPattern ?? { kind: 'all' } };
 }
 
 function textOrNull(text: string): string | null {

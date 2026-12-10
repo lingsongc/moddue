@@ -5,7 +5,7 @@ import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import {
-  formatMinutes, moduleColours, moduleLabel, weekdayLabel, type ModuleDraft, type SessionDraft,
+  formatMinutes, moduleColours, moduleLabel, weekdayLabel, weeksLabel, type ModuleDraft, type SessionDraft,
 } from '../timetableDraft';
 import { countLabel } from '../../../text/countLabel';
 import { ManualClassFields } from './ManualClassFields';
@@ -76,7 +76,7 @@ function ClassSummary({ classes }: { classes: SessionDraft[] }) {
   return <ul className={styles.summary}>
     {classes.map(item => <li key={item.id}>
       {weekdayLabel(item.day)} · {formatMinutes(item.start)}–{formatMinutes(item.end)}
-      {[item.type, item.group, item.location].filter(Boolean).map((detail, index) => <span key={index}> · {detail}</span>)}
+      {[weeksLabel(item.weeks), item.type, item.group, item.location].filter(Boolean).map((detail, index) => <span key={index}> · {detail}</span>)}
     </li>)}
   </ul>;
 }

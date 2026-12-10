@@ -128,6 +128,19 @@ test('Handbook overviews list every Handbook latest first, with its modules and 
     [['later', []], ['handbook', ['CS2040S']]]);
 });
 
+test('editing a Handbook saves only its changed fields and keeps edits made meanwhile', async () => {
+  const { repo } = await withHandbook();
+  const first = await repo.loadHandbook('handbook');
+  const second = await repo.loadHandbook('handbook');
+  assert.ok(first && second);
+  await repo.updateHandbook({ ...first, record: { ...first.record, name: 'Renamed' } });
+  await repo.updateHandbook({ ...second, record: { ...second.record, endDate: '2027-01-17' } });
+  const saved = await repo.loadHandbook('handbook');
+  assert.equal(saved?.record.name, 'Renamed');
+  assert.equal(saved?.record.endDate, '2027-01-17');
+  assert.equal(await repo.loadHandbook('missing'), null);
+});
+
 test('switching opens another saved Handbook, and an unknown one is refused', async () => {
   const { repo } = await withHandbook();
   await repo.saveHandbook(draft('second'), 'second-timetable');

@@ -36,6 +36,8 @@ interface AcademicRepository {
   listHandbooks(): Promise<HandbookRecord[]>;
   handbookOverviews(): Promise<HandbookOverviews>;
   switchHandbook(id: string): Promise<void>;
+  loadHandbook(id: string): Promise<Editable<HandbookRecord> | null>;
+  updateHandbook(handbook: Editable<HandbookRecord>): Promise<void>;
   openLatestHandbook(): Promise<boolean>;
   timetableSetup(): Promise<TimetableSetup>;
   loadSetupDraft(): Promise<unknown>;
@@ -189,6 +191,25 @@ export function createAcademicRepository(databaseName: string, options: Academic
         if (!target || target.view.deleted) throw new Error('Handbook is missing');
         await database.transaction(tx => openHandbook(tx, scope, id));
         notifyChange(databaseName, changeTopic);
+      });
+    },
+
+    loadHandbook(id) {
+      return connection.run(async database => {
+        const store = await createRecordDocumentStore(database, await readLocalScope(database));
+        const read = await store.read('handbook', id);
+        return read && !read.view.deleted ? { record: read.view.record, context: read.bytes } : null;
+      });
+    },
+
+    // Saves the fields that differ from the version the edit started from, so edits from other devices meanwhile are kept.
+    updateHandbook(handbook) {
+      return connection.run(async database => {
+        const store = await createRecordDocumentStore(database, await readLocalScope(database));
+        const request = await writeRequest(store, 'handbook', handbook);
+        if (!request) return;
+        await store.save(request);
+        saved();
       });
     },
 

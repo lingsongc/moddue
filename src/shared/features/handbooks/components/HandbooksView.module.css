@@ -1,5 +1,5 @@
 .page { display: grid; gap: 24px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .card {
   box-sizing: border-box;
   display: grid;
@@ -22,6 +22,7 @@
 .badge { flex: none; white-space: nowrap; }
 .name { flex: 0 1 auto; min-inline-size: 0; margin: 0; font: var(--type-heading); overflow-wrap: anywhere; }
 .meta { font: var(--type-support); color: var(--text-secondary); }
+.editAction { display: flex; margin-inline-end: auto; }
 .details { display: flex; flex-direction: column; gap: 20px; }
 .summary { margin: -8px 0 0; color: var(--text-secondary); }
 .section { display: grid; gap: 8px; }

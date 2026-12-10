@@ -5,7 +5,7 @@ import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { NavigationRail } from './layout/NavigationRail/NavigationRail';
 import { useAppLayout } from './layout/useAppLayout';
 import { pages, type PageId } from './pages';
-import { go, pathFor, requestedModuleId } from '../shared/shell/navigation';
+import { go, pathFor, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
@@ -20,6 +20,7 @@ const addTaskPath = '/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
+const HandbookEditForm = lazy(() => import('../shared/features/handbooks/components/HandbookEditForm').then(module => ({ default: module.HandbookEditForm })));
 const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
 const ManualTimetableEditor = lazy(() => import('../shared/features/timetable/components/ManualTimetableEditor').then(module => ({ default: module.ManualTimetableEditor })));
@@ -95,6 +96,11 @@ export default function App() {
     const fullScreen = pages.find(({ id }) => id === page)!.fullScreen;
     go(pathFor(page), location.pathname === addTaskPath, fullScreen ? { openedInApp: true } : state ?? null);
   };
+  // Edit Handbook was opened from Handbooks, so leaving steps back there; one opened without a Handbook goes to Handbooks.
+  const leaveEdit = () => {
+    if (requestedHandbookId()) history.back();
+    else go(pathFor('handbooks'), true);
+  };
   const leaveFullScreen = () => {
     if (history.state?.openedInApp) history.back();
     else go('/', true);
@@ -129,7 +135,7 @@ export default function App() {
             <SyncStatusIndicator compact iconSize={24} className={styles.statusButton} onPress={() => navigate('more')} />
           </Suspense></span>
         </header>
-        {!addingTask && currentPage !== 'manual-timetable' && currentPage !== 'timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
+        {!addingTask && currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
         <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
         {!addingTask && currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
           <TimetableView detailsAs="sheet" onCreateHandbook={() => navigate('handbook-setup')}
@@ -138,11 +144,14 @@ export default function App() {
         {!addingTask && currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
           <ManualTimetableEditor onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />
         </Suspense>}
+        {!addingTask && currentPage === 'handbook-edit' && <Suspense fallback={<p role="status">Loading Handbook…</p>}>
+          <HandbookEditForm handbookId={requestedHandbookId()} onDone={leaveEdit} />
+        </Suspense>}
         {!addingTask && currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
-          <HandbooksView detailsAs="sheet" onNewHandbook={() => navigate('handbook-setup')} />
+          <HandbooksView detailsAs="sheet" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />
         </Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
-          <MorePage onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} onOpenManualTimetable={() => navigate('manual-timetable')} />
+          <MorePage onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} />
         </Suspense>}
         {addingTask && <Suspense fallback={<p role="status">Loading task form…</p>}>
           <AddTaskPage key={taskSession} onSaved={taskSaved} />

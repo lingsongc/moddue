@@ -7,7 +7,7 @@ import { ConfirmationDialog, Dialog } from '../../../components/Dialog/Dialog';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import type { Editable } from '../../academic/data-access/academicRepository';
 import type { SlotRecord } from '../../academic/domain/academicRecords';
-import { formatMinutes, moduleLabel, weekdayLabel, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { formatMinutes, moduleLabel, weekdayLabel, weeksLabel, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import styles from './ClassDetails.module.css';
 
 export type SelectedClass = { slot: Editable<SlotRecord>; session: SessionDraft; module: ModuleDraft; timezone: string };
@@ -54,6 +54,7 @@ export function ClassDetails({ selected, presentation, onClose, onEdit, onDelete
     {module.code && module.title && <p className={styles.moduleTitle}>{module.title}</p>}
     <dl className={styles.facts}>
       <dt>When</dt><dd>{when}</dd>
+      {weeksLabel(session.weeks) && <><dt>Repeats</dt><dd>{weeksLabel(session.weeks)}</dd></>}
       {session.type && <><dt>Type</dt><dd>{session.type}</dd></>}
       {session.location && <><dt>Location</dt><dd>{session.location}</dd></>}
       {session.group && <><dt>Group</dt><dd>{session.group}</dd></>}

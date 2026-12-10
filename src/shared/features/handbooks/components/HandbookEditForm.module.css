@@ -1,0 +1,9 @@
+.form { display: flex; flex-direction: column; gap: 28px; }
+.context { display: grid; gap: 4px; }
+.summary { margin: 0; font: var(--type-heading); }
+.caption { margin: 0; font: var(--type-support); color: var(--text-secondary); }
+.periods { display: grid; padding-top: 28px; border-top: 1px solid var(--border); }
+.specialWeeks { display: grid; gap: 24px; padding-top: 28px; border-top: 1px solid var(--border); }
+.specialWeeks h3 { margin: 0; font: var(--type-heading); }
+.actions { display: flex; justify-content: flex-end; gap: 8px; }
+.unavailable { display: grid; gap: 20px; }

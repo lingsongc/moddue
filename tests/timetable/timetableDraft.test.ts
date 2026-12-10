@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
-  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft,
+  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel,
   type ModuleDraft, type SessionDraft,
 } from '../../src/shared/features/timetable/timetableDraft';
 
@@ -41,6 +41,25 @@ test('overlaps warn across modules but adjacent times and different weekdays do 
   assert.equal(hasOverlaps([session, overlapping]), true);
   assert.equal(hasOverlaps([session, { ...overlapping, start: 660 }]), false);
   assert.equal(hasOverlaps([session, { ...overlapping, day: 'saturday' }]), false);
+});
+
+test('the same class in odd and even weeks is not a duplicate, and they never overlap each other', () => {
+  const odd = { ...session, weeks: { kind: 'odd' as const } };
+  const even = { ...session, id: 'other', weeks: { kind: 'even' as const } };
+  assert.equal(sessionError(even, [odd, even], [module]), null);
+  assert.ok(sessionError({ ...odd, id: 'copy' }, [odd, { ...odd, id: 'copy' }], [module]));
+  assert.equal(hasOverlaps([odd, even]), false);
+  assert.equal(hasOverlaps([odd, { ...even, weeks: { kind: 'all' } }]), true);
+  assert.equal(hasOverlaps([odd, { ...odd, id: 'other' }]), true);
+});
+
+test('a class’s weeks read as Odd Weeks, Even Weeks or its week numbers, and nothing for every week', () => {
+  assert.equal(weeksLabel(undefined), null);
+  assert.equal(weeksLabel({ kind: 'all' }), null);
+  assert.equal(weeksLabel({ kind: 'odd' }), 'Odd Weeks');
+  assert.equal(weeksLabel({ kind: 'even' }), 'Even Weeks');
+  assert.equal(weeksLabel({ kind: 'selected', weeks: [5, 2] }), 'Weeks 2, 5');
+  assert.equal(weeksLabel({ kind: 'selected', weeks: [3] }), 'Week 3');
 });
 
 test('classes without a complete time range never count as overlapping', () => {

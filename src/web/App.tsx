@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
 import { useWebLayout } from './layout/useWebLayout';
 import { pages, type PageId } from './pages';
-import { go, pathFor, requestedModuleId } from '../shared/shell/navigation';
+import { go, pathFor, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
@@ -19,6 +19,7 @@ const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(m
 const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
 const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
+const HandbookEditForm = lazy(() => import('../shared/features/handbooks/components/HandbookEditForm').then(module => ({ default: module.HandbookEditForm })));
 const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
@@ -84,6 +85,11 @@ export default function App() {
     // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
     go(pathFor(page), false, pages.find(({ id }) => id === page)!.fullScreen ? { openedInApp: true } : state ?? null);
   };
+  // Edit Handbook was opened from Handbooks, so leaving steps back there; one opened without a Handbook goes to Handbooks.
+  const leaveEdit = () => {
+    if (requestedHandbookId()) history.back();
+    else go(pathFor('handbooks'), true);
+  };
   const leaveFullScreen = () => {
     if (history.state?.openedInApp) history.back();
     else go('/', true);
@@ -106,7 +112,7 @@ export default function App() {
 
   return (
     <div ref={shell} className={styles.shell} data-layout={layout}>
-      <SidebarNavigation addTaskRef={addTaskButton} alwaysCompressed={layout === 'narrow-web'} currentPage={currentPage} onAddTask={openTask} onNavigate={navigate}
+      <SidebarNavigation addTaskRef={addTaskButton} alwaysCompressed={layout === 'narrow-web'} currentPage={sidebarPage(currentPage)} onAddTask={openTask} onNavigate={navigate}
         renderStatus={({ compressed, className, tooltipClassName }) => <Suspense fallback={null}>
           <SyncStatusIndicator compact={compressed} className={className} tooltipClassName={tooltipClassName} onPress={() => navigate('account')} />
         </Suspense>} />
@@ -115,7 +121,7 @@ export default function App() {
           {title && <header className={styles.header}><h1 ref={heading} tabIndex={-1}>{title}</h1>
             {currentPage === 'timetable' && <EditTimetableButton className={styles.headerAction} onPress={() => navigate('manual-timetable')} />}
           </header>}
-          {currentPage !== 'manual-timetable' && currentPage !== 'timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
+          {currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
           <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
           {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
             <TimetableView detailsAs="dialog" onCreateHandbook={() => navigate('handbook-setup')}
@@ -124,8 +130,11 @@ export default function App() {
           {currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
             <ManualTimetablePage onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />
           </Suspense>}
+          {currentPage === 'handbook-edit' && <Suspense fallback={<p role="status">Loading Handbook…</p>}>
+            <HandbookEditForm handbookId={requestedHandbookId()} onDone={leaveEdit} />
+          </Suspense>}
           {currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
-            <HandbooksView detailsAs="dialog" onNewHandbook={() => navigate('handbook-setup')} />
+            <HandbooksView detailsAs="dialog" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />
           </Suspense>}
           {currentPage === 'components' && <Suspense fallback={<p role="status">Loading components…</p>}>
             <ComponentPreview />
@@ -141,6 +150,13 @@ export default function App() {
       </main>
     </div>
   );
+}
+
+// Pages without a sidebar destination keep the destination they were opened from current.
+function sidebarPage(page: PageId): PageId {
+  if (page === 'handbook-edit') return 'handbooks';
+  if (page === 'manual-timetable') return 'timetable';
+  return page;
 }
 
 function readPage(): PageId | null {
