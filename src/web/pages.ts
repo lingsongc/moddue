@@ -1,10 +1,10 @@
-// Web view pages: each is a sidebar destination, and Handbook setup opens full screen outside the shell. Form pages keep a
+// Web view pages: each is a sidebar destination except Handbook setup, which opens full screen outside the shell. Form pages keep a
 // centred column, wider for the Manual timetable editor.
 import type { ComponentType } from 'react';
-import { Calendar, GridSquares, Home, Notebook, User, type IconProps } from '@keyline-icons/react';
-import { Calendar as CalendarFill, GridSquares as GridSquaresFill, Home as HomeFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';
+import { Book, Calendar, GridSquares, Home, Notebook, User, type IconProps } from '@keyline-icons/react';
+import { Book as BookFill, Calendar as CalendarFill, GridSquares as GridSquaresFill, Home as HomeFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';
 
-export type PageId = 'home' | 'calendar' | 'notes' | 'handbook-setup' | 'timetable' | 'manual-timetable' | 'components' | 'account';
+export type PageId = 'home' | 'calendar' | 'notes' | 'handbooks' | 'handbook-setup' | 'timetable' | 'manual-timetable' | 'components' | 'account';
 
 type PageIcon = ComponentType<IconProps>;
 
@@ -13,7 +13,8 @@ export const pages: { id: PageId; title: string; icon: PageIcon; filledIcon?: Pa
   { id: 'home', title: 'Home', icon: Home, filledIcon: HomeFill },
   { id: 'calendar', title: 'Calendar', icon: Calendar, filledIcon: CalendarFill },
   { id: 'notes', title: 'Notes', icon: Notebook, filledIcon: NotebookFill },
-  { id: 'handbook-setup', title: 'New Handbook', icon: Notebook, filledIcon: NotebookFill, fullScreen: true },
+  { id: 'handbooks', title: 'Handbooks', icon: Book, filledIcon: BookFill },
+  { id: 'handbook-setup', title: 'New Handbook', icon: Book, filledIcon: BookFill, fullScreen: true },
   { id: 'timetable', title: 'Timetable', icon: Calendar, filledIcon: CalendarFill },
   { id: 'manual-timetable', title: 'Manual timetable', icon: Calendar, filledIcon: CalendarFill, width: 'wide-form' },
   { id: 'components', title: 'Components', icon: GridSquares, filledIcon: GridSquaresFill },

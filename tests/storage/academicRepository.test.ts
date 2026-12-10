@@ -117,6 +117,39 @@ test('without an open Handbook there is no timetable to load', async () => {
   assert.equal(await repo.loadTimetable(), null);
 });
 
+test('Handbook overviews list every Handbook latest first, with its modules and which one is open', async () => {
+  const { repo, appDataId } = await withHandbook();
+  await repo.saveHandbook({ ...draft('later', 'AY2026/27 · Semester 2'), startDate: '2027-01-11', endDate: '2027-08-01' }, 'later-timetable');
+  await repo.switchHandbook('handbook');
+  await repo.saveModule({ module: module(appDataId), slots: [], removedSlots: [] });
+  const overviews = await repo.handbookOverviews();
+  assert.equal(overviews.currentId, 'handbook');
+  assert.deepEqual(overviews.handbooks.map(item => [item.handbook.id, item.modules.map(module => module.code)]),
+    [['later', []], ['handbook', ['CS2040S']]]);
+});
+
+test('switching opens another saved Handbook, and an unknown one is refused', async () => {
+  const { repo } = await withHandbook();
+  await repo.saveHandbook(draft('second'), 'second-timetable');
+  await repo.switchHandbook('handbook');
+  assert.equal((await repo.currentHandbook())?.handbook.id, 'handbook');
+  await assert.rejects(repo.switchHandbook('missing'));
+  assert.equal((await repo.currentHandbook())?.handbook.id, 'handbook');
+});
+
+test('a device with Handbooks but none open opens the one with the latest start date', async () => {
+  const { db, repo } = await setup();
+  assert.equal(await repo.openLatestHandbook(), false);
+  await repo.saveHandbook(draft('earlier'), 'earlier-timetable');
+  await repo.saveHandbook({ ...draft('later'), startDate: '2027-01-11', endDate: '2027-08-01' }, 'later-timetable');
+  await db.execute('DELETE FROM current_handbook');
+  assert.equal(await repo.openLatestHandbook(), true);
+  assert.equal((await repo.currentHandbook())?.handbook.id, 'later');
+  await repo.switchHandbook('earlier');
+  assert.equal(await repo.openLatestHandbook(), true);
+  assert.equal((await repo.currentHandbook())?.handbook.id, 'earlier');
+});
+
 test('timetable setup is complete while the open Handbook has a saved module', async () => {
   const { repo: empty } = await setup();
   assert.equal(await empty.timetableSetup(), 'no-handbook');

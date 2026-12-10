@@ -14,6 +14,8 @@ export type HandbookDraft = Omit<HandbookRecord, 'schemaVersion' | 'appDataId'>;
 export type CurrentHandbook = { handbook: HandbookRecord; timetable: TimetableRecord };
 // Timetable setup is complete once the open Handbook has a saved module; removing every module makes it incomplete again.
 export type TimetableSetup = 'no-handbook' | 'incomplete' | 'complete';
+// Every saved Handbook with its live modules, latest start date first, and which one this device has open.
+export type HandbookOverviews = { currentId: string | null; handbooks: { handbook: HandbookRecord; modules: ModuleRecord[] }[] };
 // A record with the exact stored version it was read from, which later edits are applied to.
 export type Editable<T> = { record: T; context: Uint8Array };
 export type SavedTimetable = CurrentHandbook & { modules: Editable<ModuleRecord>[]; slots: Editable<SlotRecord>[] };
@@ -32,6 +34,9 @@ interface AcademicRepository {
   deleteClass(slot: Editable<SlotRecord>): Promise<void>;
   countHandbooks(): Promise<number>;
   listHandbooks(): Promise<HandbookRecord[]>;
+  handbookOverviews(): Promise<HandbookOverviews>;
+  switchHandbook(id: string): Promise<void>;
+  openLatestHandbook(): Promise<boolean>;
   timetableSetup(): Promise<TimetableSetup>;
   loadSetupDraft(): Promise<unknown>;
   saveSetupDraft(draft: object): Promise<void>;
@@ -162,6 +167,46 @@ export function createAcademicRepository(databaseName: string, options: Academic
       });
     },
 
+    handbookOverviews() {
+      return connection.run(async database => {
+        const scope = await readLocalScope(database);
+        const store = await createRecordDocumentStore(database, scope);
+        const handbooks = latestFirst((await store.list('handbook')).filter(view => !view.deleted).map(view => view.record));
+        const modules = (await store.list('module')).filter(view => !view.deleted).map(view => view.record);
+        return {
+          currentId: (await readCurrent(database, scope))?.handbook.id ?? null,
+          handbooks: handbooks.map(handbook => ({ handbook, modules: modules.filter(module => module.handbookId === handbook.id) })),
+        };
+      });
+    },
+
+    // Opens another saved Handbook on this device. Which Handbook is open is never synced, so nothing is sent to Drive.
+    switchHandbook(id) {
+      return connection.run(async database => {
+        const scope = await readLocalScope(database);
+        const store = await createRecordDocumentStore(database, scope);
+        const target = await store.read('handbook', id);
+        if (!target || target.view.deleted) throw new Error('Handbook is missing');
+        await database.transaction(tx => openHandbook(tx, scope, id));
+        notifyChange(databaseName, changeTopic);
+      });
+    },
+
+    // A device with Handbooks but none open, such as one that joined a synced dataset, opens the one with the latest start
+    // date. Reports whether a Handbook is open afterwards.
+    openLatestHandbook() {
+      return connection.run(async database => {
+        const scope = await readLocalScope(database);
+        if (await readCurrent(database, scope)) return true;
+        const store = await createRecordDocumentStore(database, scope);
+        const [latest] = latestFirst((await store.list('handbook')).filter(view => !view.deleted).map(view => view.record));
+        if (!latest) return false;
+        await database.transaction(tx => openHandbook(tx, scope, latest.id));
+        notifyChange(databaseName, changeTopic);
+        return true;
+      });
+    },
+
     timetableSetup() {
       return connection.run(async database => {
         const scope = await readLocalScope(database);
@@ -244,6 +289,11 @@ async function writeRequest(store: RecordDocumentStore, type: RecordType, value:
 
 function deleteRequest(type: RecordType, value: Editable<{ id: string }>): RecordSaveRequest {
   return { requestId: crypto.randomUUID(), type, id: value.record.id, command: { kind: 'change', context: value.context, edit: { kind: 'delete' } } };
+}
+
+// Latest start date first; Handbooks without dates come last, then by name.
+function latestFirst(handbooks: HandbookRecord[]): HandbookRecord[] {
+  return [...handbooks].sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? '') || a.name.localeCompare(b.name));
 }
 
 async function openHandbook(tx: SqlExecutor, scope: RecordScope, handbookId: string): Promise<void> {

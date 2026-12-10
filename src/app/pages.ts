@@ -1,10 +1,10 @@
 // App view pages: the navigation destinations, pages opened from More, and Handbook setup opened full screen. Form pages
 // keep a readable column in wide windows.
 import type { ComponentType } from 'react';
-import { Calendar, GridSquares, Home, Notebook, type IconProps } from '@keyline-icons/react';
-import { Calendar as CalendarFill, GridSquares as GridSquaresFill, Home as HomeFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';
+import { Book, Calendar, GridSquares, Home, Notebook, type IconProps } from '@keyline-icons/react';
+import { Book as BookFill, Calendar as CalendarFill, GridSquares as GridSquaresFill, Home as HomeFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';
 
-export type PageId = 'home' | 'calendar' | 'notes' | 'more' | 'handbook-setup' | 'timetable' | 'manual-timetable';
+export type PageId = 'home' | 'calendar' | 'notes' | 'more' | 'handbooks' | 'handbook-setup' | 'timetable' | 'manual-timetable';
 
 type PageIcon = ComponentType<IconProps>;
 
@@ -14,7 +14,8 @@ export const pages: { id: PageId; title: string; shortTitle?: string; icon: Page
   { id: 'calendar', title: 'Calendar', icon: Calendar, filledIcon: CalendarFill, inNavigation: true },
   { id: 'notes', title: 'Notes', icon: Notebook, filledIcon: NotebookFill, inNavigation: true },
   { id: 'more', title: 'More apps', shortTitle: 'More', icon: GridSquares, filledIcon: GridSquaresFill, inNavigation: true, width: 'form' },
-  { id: 'handbook-setup', title: 'New Handbook', icon: Notebook, filledIcon: NotebookFill, fullScreen: true },
+  { id: 'handbooks', title: 'Handbooks', icon: Book, filledIcon: BookFill },
+  { id: 'handbook-setup', title: 'New Handbook', icon: Book, filledIcon: BookFill, fullScreen: true },
   { id: 'timetable', title: 'Timetable', icon: Calendar, filledIcon: CalendarFill },
   { id: 'manual-timetable', title: 'Manual timetable', icon: Calendar, filledIcon: CalendarFill, width: 'wide-form' },
 ];

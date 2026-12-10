@@ -5,14 +5,14 @@ import { AccountSections } from '../../../shared/features/account/components/Acc
 import { setTheme, useTheme } from '../../../shared/shell/themePreference';
 import styles from './MorePage.module.css';
 
-type MorePageProps = { onOpenHandbook: () => void; onOpenTimetable: () => void; onOpenManualTimetable: () => void };
+type MorePageProps = { onOpenHandbooks: () => void; onOpenTimetable: () => void; onOpenManualTimetable: () => void };
 
-export function MorePage({ onOpenHandbook, onOpenTimetable, onOpenManualTimetable }: MorePageProps) {
+export function MorePage({ onOpenHandbooks, onOpenTimetable, onOpenManualTimetable }: MorePageProps) {
   const theme = useTheme();
   return (
     <div className={styles.page}>
       <div className={styles.shortcuts}>
-        <Button onPress={onOpenHandbook}>New Handbook</Button>
+        <Button onPress={onOpenHandbooks}>Handbooks</Button>
         <Button onPress={onOpenTimetable}>Timetable</Button>
         <Button onPress={onOpenManualTimetable}>Manual timetable</Button>
       </div>

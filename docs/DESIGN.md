@@ -6,7 +6,7 @@ Shared components live in `src/shared/components`. The view entry points are `sr
 
 ## Principles
 
-- **No nested cards.** Group content with spacing, headings and dividers. Home widgets and kanban columns are unboxed groups with no card background, border or shadow; only task cards are cards.
+- **No nested cards.** Group content with spacing, headings and dividers. Home widgets and kanban columns are unboxed groups with no card background, border or shadow; only task cards and Handbook cards are cards.
 - **Separate web and app views.** The web view and the app view have their own pages and navigation, built from the same components ([ADL-013](ADL.md#adl-013)). A stretched app page is not the web design, and a narrow web window is not the app view.
 - **Shared components are product-neutral.** Feature-specific designs belong to their feature.
 
@@ -153,7 +153,8 @@ import { Button } from './components/Button/Button';
 |---|---|
 | Home | `Home` |
 | Calendar, Timetable, Manual timetable, date picker | `Calendar` |
-| Notes, New Handbook | `Notebook` |
+| Notes | `Notebook` |
+| Handbooks, New Handbook | `Book` |
 | More apps, Components | `GridSquares` |
 
 - **Sizes:** 16px by default, 20px in fields, the sidebar and icon tabs, and 24px in the app view's bottom navigation and navigation rail.
@@ -332,6 +333,15 @@ Holds one task in lists, the calendar and the board.
   - done, whatever the deadline: success, `CircleCheck` icon. This is how completion shows in the calendar; the card has no status badge.
 - **Accessibility:** the card is labelled by its title, and the deadline badge's accessible text names its state ("Due soon", "Overdue", "Done").
 
+## Handbooks
+
+### Handbooks page
+
+- A web sidebar destination and an app view More shortcut. The page has a New Handbook button, then a grid of Handbook cards, latest start date first, that drops to one column when narrow.
+- **Date ranges:** a spaced hyphen, with the year written once and a repeated month dropped: 3 Aug 2026 - 10 Jan 2027, 21 Nov - 5 Dec 2026, 19 - 27 Sep 2026.
+- **Card:** a `--surface` card with a 2px `--border` outline, 20px corners and 16px padding. It shows the Handbook name with a Current info badge on the open Handbook (below the name when both don't fit on one line), the school and year of study (NUS · Year 2, Secondary 3), the Handbook period and the module count. The whole card is one button.
+- **Details:** pressing a card opens a dialog in the web view and a bottom sheet in the app view, titled with the Handbook name. Under the title, a secondary line names the school, academic period and year of study (NUS · Semester 1 · Year 2), or the school level and year (Secondary 3 · 2026). A Dates section lists Handbook, Teaching and each special week under the school's name for it; a Modules section lists module labels, or "No modules yet". Its footer has Cancel and Switch; the open Handbook's details have only Close.
+
 ## Setup screens
 
 ### Handbook setup
@@ -383,7 +393,7 @@ The navigation of the wide app layout, 840px and wider.
 
 ### Sidebar (web view)
 
-- **By layout:** the web layout starts expanded and the user can compress it. Narrow web always shows it compressed, at every width including phones, so Add task and every destination stay one tap away. In place of the expand button, a menu button (accessible name "Open menu") opens the full sidebar, with labels, over the page and the scrim; it never pushes the page. The open menu is modal: choosing a destination, tapping the scrim or pressing Escape closes it, and focus returns to the menu button. Widening the window back to the web layout closes the menu and restores the user's last expanded or compressed choice. Every feature has a destination. Rarely used features, such as New Handbook, are later expected to move into Account rather than into an overflow menu.
+- **By layout:** the web layout starts expanded and the user can compress it. Narrow web always shows it compressed, at every width including phones, so Add task and every destination stay one tap away. In place of the expand button, a menu button (accessible name "Open menu") opens the full sidebar, with labels, over the page and the scrim; it never pushes the page. The open menu is modal: choosing a destination, tapping the scrim or pressing Escape closes it, and focus returns to the menu button. Widening the window back to the web layout closes the menu and restores the user's last expanded or compressed choice. Every feature has a destination. Rarely used features are later expected to move into Account rather than into an overflow menu.
 - **Header:** when expanded, the wordmark and the collapse button share a row. When compressed, "M" sits above the expand button. Both header rows are always reserved, so Add task and the navigation never move vertically.
 - **Add task:** comes before the navigation, as a filled primary button. It becomes plus-only when compressed.
 - **Padding:** 12px on every side, so with the 4px row padding every icon sits 16px from the sidebar's edges; the compressed 40px buttons are centred in the 72px width.

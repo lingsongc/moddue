@@ -20,6 +20,7 @@ const addTaskPath = '/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
+const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
 const ManualTimetableEditor = lazy(() => import('../shared/features/timetable/components/ManualTimetableEditor').then(module => ({ default: module.ManualTimetableEditor })));
 const MorePage = lazy(() => import('./features/account/MorePage').then(module => ({ default: module.MorePage })));
@@ -137,8 +138,11 @@ export default function App() {
         {!addingTask && currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
           <ManualTimetableEditor onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />
         </Suspense>}
+        {!addingTask && currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
+          <HandbooksView detailsAs="sheet" onNewHandbook={() => navigate('handbook-setup')} />
+        </Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
-          <MorePage onOpenHandbook={() => navigate('handbook-setup')} onOpenTimetable={() => navigate('timetable')} onOpenManualTimetable={() => navigate('manual-timetable')} />
+          <MorePage onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} onOpenManualTimetable={() => navigate('manual-timetable')} />
         </Suspense>}
         {addingTask && <Suspense fallback={<p role="status">Loading task form…</p>}>
           <AddTaskPage key={taskSession} onSaved={taskSaved} />

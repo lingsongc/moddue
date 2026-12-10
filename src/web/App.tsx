@@ -19,6 +19,7 @@ const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(m
 const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
 const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
+const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
 const AccountSections = lazy(() => import('../shared/features/account/components/AccountSections').then(module => ({ default: module.AccountSections })));
@@ -122,6 +123,9 @@ export default function App() {
           </Suspense>}
           {currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
             <ManualTimetablePage onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />
+          </Suspense>}
+          {currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
+            <HandbooksView detailsAs="dialog" onNewHandbook={() => navigate('handbook-setup')} />
           </Suspense>}
           {currentPage === 'components' && <Suspense fallback={<p role="status">Loading components…</p>}>
             <ComponentPreview />
