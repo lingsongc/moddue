@@ -196,6 +196,16 @@ test('saving a loaded module changes its fields, updates kept classes and delete
   assert.deepEqual(after.slots.map(item => [item.record.id, item.record.startTime]), [['a', '09:00']]);
 });
 
+test('saving only a module’s details keeps its classes', async () => {
+  const { repo, appDataId } = await withHandbook();
+  await repo.saveModule({ module: module(appDataId), slots: [slot(appDataId, 'a'), slot(appDataId, 'b')], removedSlots: [] });
+  const loaded = (await repo.loadTimetable())!;
+  await repo.saveModule({ module: { ...loaded.modules[0], record: { ...loaded.modules[0].record, code: 'CS2040C', colour: 'rose' } }, slots: [], removedSlots: [] });
+  const after = (await repo.loadTimetable())!;
+  assert.deepEqual([after.modules[0].record.code, after.modules[0].record.colour], ['CS2040C', 'rose']);
+  assert.deepEqual(after.slots.map(item => item.record.id).sort(), ['a', 'b']);
+});
+
 test('saving a module with no changes notifies no one', async () => {
   const { repo, appDataId } = await withHandbook();
   await repo.saveModule({ module: module(appDataId), slots: [slot(appDataId, 'a')], removedSlots: [] });

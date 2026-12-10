@@ -24,6 +24,8 @@ const HandbookEditForm = lazy(() => import('../shared/features/handbooks/compone
 const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
+const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
+const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
 const AccountPage = lazy(() => import('../shared/features/account/components/AccountPage').then(module => ({ default: module.AccountPage })));
 
 export default function App() {
@@ -98,7 +100,7 @@ export default function App() {
     else go('/', true);
   };
 
-  const { title, fullScreen, width } = pages.find(({ id }) => id === currentPage)!;
+  const { title, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
   if (firstSetup === 'checking') return null;
@@ -123,9 +125,9 @@ export default function App() {
         </Suspense>} />
       <main ref={page} tabIndex={-1} className={styles.page}>
         <div className={styles.column} data-width={width}>
-          <header className={styles.header}><h1 ref={heading} tabIndex={-1}>{title}</h1>
+          {!ownHeading && <header className={styles.header}><h1 ref={heading} tabIndex={-1}>{title}</h1>
             {currentPage === 'timetable' && <EditTimetableButton className={styles.headerAction} onPress={() => navigate('manual-timetable')} />}
-          </header>
+          </header>}
           {currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
           <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
           {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
@@ -140,6 +142,13 @@ export default function App() {
           </Suspense>}
           {currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
             <HandbooksView detailsAs="dialog" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />
+          </Suspense>}
+          {currentPage === 'modules' && <Suspense fallback={<p role="status">Loading modules…</p>}>
+            <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} />
+          </Suspense>}
+          {currentPage === 'module' && <Suspense fallback={<p role="status">Loading module…</p>}>
+            <ModuleView moduleId={requestedModuleId()} editAs="dialog" onOpenModules={() => navigate('modules')}
+              onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
           </Suspense>}
           {currentPage === 'components' && <Suspense fallback={<p role="status">Loading components…</p>}>
             <ComponentPreview />
@@ -161,6 +170,7 @@ export default function App() {
 function sidebarPage(page: PageId): PageId {
   if (page === 'handbook-edit') return 'handbooks';
   if (page === 'manual-timetable') return 'timetable';
+  if (page === 'module') return 'modules';
   return page;
 }
 

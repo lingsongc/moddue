@@ -11,7 +11,7 @@ import { countLabel } from '../../../text/countLabel';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { CurrentHandbook, Editable } from '../../academic/data-access/academicRepository';
 import type { ModuleRecord, SlotRecord } from '../../academic/domain/academicRecords';
-import { completeModuleDraft, hasOverlaps, moduleLabel, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { completeModuleDraft, hasOverlaps, moduleLabel, usesModuleCodes, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
 import { ModuleSection } from './ModuleSection';
 import styles from './ManualTimetableEditor.module.css';
@@ -43,7 +43,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const toggles = useRef(new Map<string, HTMLButtonElement>());
   const addModuleButton = useRef<HTMLButtonElement>(null);
   const current = loaded.status === 'ready' ? loaded.current : null;
-  const usesCodes = current?.handbook.educationLevel === 'university' || current?.handbook.educationLevel === 'polytechnic';
+  const usesCodes = current ? usesModuleCodes(current.handbook.educationLevel) : false;
 
   useEffect(() => {
     let active = true;

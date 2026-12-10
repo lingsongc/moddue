@@ -33,6 +33,11 @@ export function formatMinutes(minutes: number | null): string {
   return minutes === null ? '—' : minutesToClock(minutes);
 }
 
+// Universities and polytechnics identify modules by code; other education levels by title.
+export function usesModuleCodes(educationLevel: string): boolean {
+  return educationLevel === 'university' || educationLevel === 'polytechnic';
+}
+
 export function moduleLabel(module: ModuleDraft): string {
   return module.code || module.title;
 }

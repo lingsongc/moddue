@@ -14,15 +14,11 @@
 .details, .classList { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .classList h4 { margin: 0; font: var(--type-heading); }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 24px 16px; }
-.colourField { margin: 0; border: 0; padding: 0; }
-.colourField legend { padding: 0; margin-bottom: 12px; font: var(--type-label); color: var(--text-secondary); }
-.colours { display: flex; gap: 12px; flex-wrap: wrap; }
-.colours [aria-pressed='true'] { outline: 2px solid var(--text-primary); outline-offset: 3px; }
 .formActions { display: flex; justify-content: flex-end; }
 .classFields { position: relative; display: flex; flex-direction: column; gap: 24px; min-width: 0; margin: 0; padding: 0 0 24px; border: 0; border-bottom: 1px solid var(--border); }
 .classFields legend { float: left; font: var(--type-compact); color: var(--text-secondary); padding: 0; min-height: 40px; display: flex; align-items: center; }
 .classActions { position: absolute; top: 0; right: 0; }
-.summary { list-style: none; margin: 12px 0 0; margin-inline-start: var(--module-indent); padding: 0; display: grid; gap: 8px; font: var(--type-compact); color: var(--text-secondary); overflow-wrap: anywhere; }
+.summary { margin: 12px 0 0; margin-inline-start: var(--module-indent); }
 @container timetable-module (max-width: 640px) { .columns { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
 @container timetable-editor (max-width: 640px) {
   .heading { align-items: start; }

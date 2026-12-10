@@ -156,7 +156,8 @@ import { Button } from './components/Button/Button';
 | Notes | `Notebook` |
 | Handbooks, New Handbook | `Book` |
 | More apps, Components | `GridSquares` |
-| Edit timetable | `SquarePen` |
+| Edit timetable, Edit module, Edit classes | `SquarePen` |
+| Modules | `LibraryBig` |
 | Theme | `SunMoon` |
 | Sync now | `RefreshCw` |
 | Disconnect | `LogOut` |
@@ -351,9 +352,22 @@ Holds one task in lists, the calendar and the board.
 
 - A form page in the app's navigation, opened from a Handbook's details; the web sidebar keeps Handbooks current. It starts with the Handbook's summary line and a caption that education level, school and academic period can't be changed, then Handbook Name, the Handbook and Teaching Period date pairs and a Special Weeks section with setup's date fields and errors. Its footer has Cancel and Save; Cancel asks before discarding changes ("Discard your changes?", Keep editing and Discard), and Save returns to Handbooks.
 
+## Modules
+
+### Modules page
+
+- A web sidebar destination after Timetable and an app view More shortcut. Without a Handbook it shows the usual Create Handbook prompt; while timetable setup is incomplete it shows only the setup warning.
+- **Card:** a `--surface` card with a 2px `--border` outline and 20px corners, at least 100px wide so three fit across a phone, and at least a sixth of the content width in wider windows. A cap in the module's colour, with `--on-module` text, holds the code in heading type and the title on one line below it, cut off with an ellipsis; without codes it holds the title alone. Under the cap, the class count is centred in support type. The whole card is one button.
+
+### Module page
+
+- A form-width page with no shell header; the web sidebar keeps Modules current. It starts with a band in the module's colour with 24px corners and 24px padding, holding the code as the page heading in page type and the title below it, and an Edit text button at the end. Focus moves to the heading when the page opens.
+- **Classes:** a Classes heading, then each class's summary line as in the Manual timetable editor, or "No classes yet.", then a tonal Add class (`Plus`) or Edit classes (`SquarePen`) button.
+- **Edit module:** a dialog in the web view and a bottom sheet in the app view, with Module Code (where codes are used), Module Title and the colour swatches. Its footer has Cancel and Save; a duplicate code or title shows as an error at the top.
+
 ## Account page
 
-- One page for the web view's Account and the app view's More, in the page's content width.
+- One page for the web view's Account and the app view's More, using the full page width like other pages.
 - **Header:** a 96px rounded-square picture (36px corners) in `--primary-container` with the account email's first letter in `--primary` (a `User` icon when not connected), then the email or "Not connected" in `--type-title` and a `--text-secondary` status line: Synced, Changes waiting to sync, Syncing…, The last sync didn't finish, Google access has ended, or Everything stays on this device. Connect Google or Reconnect sits under them as a filled button. Below 360px of page width the picture is 64px (24px corners) and the button takes its own full-width row under the picture and name.
 - **Feature tiles (app view):** under a Features label, the shared feature tiles: a grid of tiles at least 96px wide, each a 56px icon square with 20px corners and a 2px `--border` outline, the icon in `--primary`, and the feature name below.
 - **Rows:** grouped under a `--type-label` heading in `--text-secondary` (Settings, Sync), with no card around them and a 1px `--border` line between rows. Each row is at least 56px tall: a 20px icon in `--text-secondary`, the label, a `--text-secondary` value on the right where it has one, and a chevron when it opens a choice. Hover and press tint the row. Disconnect uses `--error` for its icon and label. A row with a running action shows a spinner in place of its icon.

@@ -4,11 +4,10 @@ import { Plus, ChevronDown, ChevronUp, Check, X } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import {
-  formatMinutes, moduleColours, moduleLabel, weekdayLabel, weeksLabel, type ModuleDraft, type SessionDraft,
-} from '../timetableDraft';
+import { moduleColours, moduleLabel, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { countLabel } from '../../../text/countLabel';
 import { ManualClassFields } from './ManualClassFields';
+import { ClassSummary, ModuleColourField } from './ModuleParts';
 import styles from './ManualTimetableEditor.module.css';
 
 type ModuleSectionProps = {
@@ -50,7 +49,7 @@ export function ModuleSection({
       </Button></h3>
       <Button variant="text" iconOnly icon={<X size={16} />} aria-label={`Remove ${label}`} onPress={onRemove} />
     </div>
-    {!expanded && classes.length > 0 && <ClassSummary classes={classes} />}
+    {!expanded && classes.length > 0 && <ClassSummary className={styles.summary} classes={classes} />}
     {expanded && <form id={`module-${module.id}`} className={styles.moduleBody} onSubmit={submit}>
       {error && <InlineNotice tone="error" announcement="assertive">{error}</InlineNotice>}
       <div className={styles.columns}>
@@ -70,23 +69,4 @@ export function ModuleSection({
       <div className={styles.formActions}><Button type="submit" icon={<Check size={16} />} isPending={saving}>Done</Button></div>
     </form>}
   </section>;
-}
-
-function ClassSummary({ classes }: { classes: SessionDraft[] }) {
-  return <ul className={styles.summary}>
-    {classes.map(item => <li key={item.id}>
-      {weekdayLabel(item.day)} · {formatMinutes(item.start)}–{formatMinutes(item.end)}
-      {[weeksLabel(item.weeks), item.type, item.group, item.location].filter(Boolean).map((detail, index) => <span key={index}> · {detail}</span>)}
-    </li>)}
-  </ul>;
-}
-
-function ModuleColourField({ value, onChange }: { value: string; onChange: (colour: string) => void }) {
-  return <fieldset className={styles.colourField}><legend>Module Colour</legend>
-    <div className={styles.colours}>{moduleColours.map(colour => <Button key={colour.id} variant="icon" type="button"
-      color={`var(--module-${colour.id})`} onColor="var(--on-module)" aria-label={`${colour.label} module colour`} aria-pressed={value === colour.id}
-      onPress={() => onChange(colour.id)}>
-      {value === colour.id && <Check size={16} />}
-    </Button>)}</div>
-  </fieldset>;
 }

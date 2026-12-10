@@ -25,6 +25,8 @@ const HandbookEditForm = lazy(() => import('../shared/features/handbooks/compone
 const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
 const ManualTimetableEditor = lazy(() => import('../shared/features/timetable/components/ManualTimetableEditor').then(module => ({ default: module.ManualTimetableEditor })));
+const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
+const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
 const MorePage = lazy(() => import('./features/account/MorePage').then(module => ({ default: module.MorePage })));
 
 export default function App() {
@@ -109,8 +111,8 @@ export default function App() {
     else go('/', true);
   };
 
-  const { title: pageTitle, fullScreen, width } = pages.find(({ id }) => id === currentPage)!;
-  const title = addingTask ? 'Add task' : pageTitle;
+  const { title: pageTitle, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
+  const title = addingTask ? 'Add task' : ownHeading ? null : pageTitle;
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
   if (firstSetup === 'checking') return null;
@@ -156,8 +158,15 @@ export default function App() {
         {!addingTask && currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
           <HandbooksView detailsAs="sheet" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />
         </Suspense>}
+        {!addingTask && currentPage === 'modules' && <Suspense fallback={<p role="status">Loading modules…</p>}>
+          <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} />
+        </Suspense>}
+        {!addingTask && currentPage === 'module' && <Suspense fallback={<p role="status">Loading module…</p>}>
+          <ModuleView moduleId={requestedModuleId()} editAs="sheet" onOpenModules={() => navigate('modules')}
+            onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
+        </Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
-          <MorePage onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} />
+          <MorePage onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} onOpenModules={() => navigate('modules')} />
         </Suspense>}
         {addingTask && <Suspense fallback={<p role="status">Loading task form…</p>}>
           <AddTaskPage key={taskSession} onSaved={taskSaved} />

@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
-  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel,
+  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel, usesModuleCodes,
   type ModuleDraft, type SessionDraft,
 } from '../../src/shared/features/timetable/timetableDraft';
 
@@ -125,4 +125,11 @@ test('completing a module drops the code where codes are not used and reports va
   assert.ok(completeModuleDraft('draft', [{ ...draft, title: ' ' }], [], false).error);
   assert.ok(completeModuleDraft('draft', [draft], [{ ...session, moduleId: 'draft', end: null }], true).error);
   assert.ok(completeModuleDraft('missing', [draft], [], true).error);
+});
+
+test('universities and polytechnics identify modules by code, and other education levels by title', () => {
+  assert.equal(usesModuleCodes('university'), true);
+  assert.equal(usesModuleCodes('polytechnic'), true);
+  assert.equal(usesModuleCodes('secondary'), false);
+  assert.equal(usesModuleCodes('jc'), false);
 });

@@ -22,6 +22,11 @@ export function moduleToRecord(module: ModuleDraft, scope: Scope): ModuleRecord 
     code: textOrNull(module.code), name: textOrNull(module.title), colour: module.colour };
 }
 
+// A saved module with its code, title and colour replaced by an edited draft's.
+export function withModuleDetails(record: ModuleRecord, module: ModuleDraft): ModuleRecord {
+  return { ...record, code: textOrNull(module.code), name: textOrNull(module.title), colour: module.colour };
+}
+
 export function recordToModule(record: ModuleRecord): ModuleDraft {
   return { id: record.id, code: record.code ?? '', title: record.name ?? '', colour: record.colour };
 }

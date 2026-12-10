@@ -12,8 +12,9 @@ export function go(path: string, replace = false, state: unknown = null) {
   dispatchEvent(new PopStateEvent('popstate'));
 }
 
-// The module the Timetable page asked the Manual timetable editor to open, and the Handbook the Handbooks page asked Edit
-// Handbook to edit, read from the history entry.
+// The module to show, asked for by Modules when opening a module's page or by the Timetable page and a module's page when
+// opening the Manual timetable editor, and the Handbook the Handbooks page asked Edit Handbook to edit, read from the
+// history entry.
 export function requestedModuleId(): string | undefined {
   const moduleId: unknown = history.state?.moduleId;
   return typeof moduleId === 'string' ? moduleId : undefined;

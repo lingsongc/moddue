@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession, timetableContent } from '../../src/shared/features/timetable/timetableRecords';
+import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession, timetableContent, withModuleDetails } from '../../src/shared/features/timetable/timetableRecords';
 import type { SessionDraft } from '../../src/shared/features/timetable/timetableDraft';
 
 const scope = { appDataId: 'workspace', handbookId: 'handbook', timetableId: 'timetable', timezone: 'Asia/Singapore' };
@@ -17,6 +17,12 @@ test('blank module text is stored as null and comes back as empty text', () => {
   assert.equal(record.code, 'CS2040S');
   assert.equal(record.name, null);
   assert.deepEqual(recordToModule(record), { id: 'm', code: 'CS2040S', title: '', colour: 'sky' });
+});
+
+test('editing a module’s details replaces its code, title and colour and keeps the rest of the record', () => {
+  const record = moduleToRecord({ id: 'm', code: 'CS2040S', title: 'Data Structures', colour: 'sky' }, scope);
+  const edited = withModuleDetails(record, { id: 'm', code: ' CS2040C ', title: ' ', colour: 'rose' });
+  assert.deepEqual(edited, { ...record, code: 'CS2040C', name: null, colour: 'rose' });
 });
 
 test('a class becomes a weekly slot in the editor timezone and converts back unchanged', () => {
