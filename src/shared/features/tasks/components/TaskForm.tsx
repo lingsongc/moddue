@@ -1,6 +1,6 @@
 // Add task form shared by both views: checks the title and deadline, then saves on this device with retries that never
 // duplicate a task. Each view adds its own submit control, inside the form or linked to it by id.
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { getLocalTimeZone, parseTime } from '@internationalized/date';
 import { VisuallyHidden, type DateValue, type TimeValue } from 'react-aria-components';
 import { timeToClock } from '../../../time/clockTime';
@@ -10,9 +10,10 @@ import { DatePicker } from '../../../components/Fields/DatePicker';
 import { TimePicker } from '../../../components/Fields/TimePicker';
 import { Switch } from '../../../components/Switch/Switch';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
+import { academicRepository } from '../../academic/data-access/academicStore';
 import { taskRepository } from '../data-access/taskStore';
 import type { NewTask } from '../data-access/taskRepository';
-import { createDeadline, defaultDeadlineTime, DeadlineTimeError, taskCategories, type TaskRecord } from '../domain/task';
+import { createDeadline, defaultDeadlineTime, DeadlineTimeError, taskCategoriesFor, type TaskRecord } from '../domain/task';
 import styles from './TaskForm.module.css';
 
 type TaskFormProps = { id?: string; onSaved(task: TaskRecord): void; onSavingChange?(saving: boolean): void; children?: ReactNode };
@@ -20,7 +21,6 @@ type TaskFormProps = { id?: string; onSaved(task: TaskRecord): void; onSavingCha
 const generalModule = 'general';
 const moduleOptions = [{ id: generalModule, label: 'General' }];
 const defaultTime = parseTime(defaultDeadlineTime);
-const typeOptions = taskCategories.map(category => ({ id: category.id, label: category.label }));
 const saveError = 'Couldn’t save on this device. Your task is still here. Check available storage and try again.';
 const earliestYear = 2000;
 const dateErrors = {
@@ -37,6 +37,7 @@ export function TaskForm({ id: formId, onSaved, onSavingChange, children }: Task
   const [title, setTitle] = useState('');
   const [module, setModule] = useState<string | number | null>(generalModule);
   const [taskType, setTaskType] = useState<string | number | null>('assignment');
+  const [typeOptions, setTypeOptions] = useState(() => taskCategoriesFor(null));
   const [hasDeadline, setHasDeadline] = useState(true);
   const [date, setDate] = useState<DateValue | null>(null);
   const [time, setTime] = useState<TimeValue | null>(defaultTime);
@@ -50,6 +51,18 @@ export function TaskForm({ id: formId, onSaved, onSavingChange, children }: Task
   // never creates a duplicate, even when an edit was undone in between.
   const attemptIds = useRef(new Map<string, string>());
   const invalidTitle = submitted && !title.trim();
+
+  // The open Handbook's education level decides which types are offered; a type it doesn't offer falls back to the first.
+  useEffect(() => {
+    let active = true;
+    academicRepository.currentHandbook().then(current => {
+      if (!active) return;
+      const offered = taskCategoriesFor(current?.handbook.educationLevel ?? null);
+      setTypeOptions(offered);
+      setTaskType(type => offered.some(category => category.id === type) ? type : offered[0].id);
+    }, () => {});
+    return () => { active = false; };
+  }, []);
   const dateError = submitted && hasDeadline && !date ? 'required' : dateInvalid ? 'invalid' : null;
   const timeError = submitted && hasDeadline && !time ? 'required' : timeProblem;
 

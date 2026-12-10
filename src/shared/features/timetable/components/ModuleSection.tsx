@@ -16,6 +16,7 @@ type ModuleSectionProps = {
   classes: SessionDraft[];
   expanded: boolean;
   usesCodes: boolean;
+  classTypes: string[];
   error: string | null;
   newClassId: string | null;
   saving: boolean;
@@ -30,7 +31,7 @@ type ModuleSectionProps = {
 };
 
 export function ModuleSection({
-  module, index, classes, expanded, usesCodes, error, newClassId, saving, toggleRef,
+  module, index, classes, expanded, usesCodes, classTypes, error, newClassId, saving, toggleRef,
   onToggle, onRemove, onChange, onDone, onAddClass, onChangeClass, onRemoveClass,
 }: ModuleSectionProps) {
   const label = moduleLabel(module) || `Module ${index + 1}`;
@@ -60,7 +61,7 @@ export function ModuleSection({
         </div>
         <div className={styles.classList}>
           <h4>Classes</h4>
-          {classes.map((session, classIndex) => <ManualClassFields key={session.id} value={session} index={classIndex}
+          {classes.map((session, classIndex) => <ManualClassFields key={session.id} value={session} index={classIndex} classTypes={classTypes}
             autoFocus={session.id === newClassId}
             onChange={change => onChangeClass(session.id, change)} onRemove={() => onRemoveClass(session.id)} />)}
           <div><Button type="button" variant="tonal" icon={<Plus size={16} />} onPress={onAddClass}>Add class</Button></div>

@@ -73,7 +73,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - A task has a title, a module (or **General**, the inbox for unassigned tasks), a type, an optional deadline and a status. Capturing a task never requires setting up a module first.
 - Tasks can be created, edited, completed, reopened and deleted (recoverably). Opening a task shows its details with edit options.
 - Tasks sort by deadline or by module. There is no manual ordering.
-- **Types:** the master list is Assignment, Quiz, Exam, Tutorial, Homework, Admin and Event. Each education level offers a subset, and the list may grow.
+- **Types:** the master list is Assignment, Quiz, Exam, Tutorial, Homework, Admin and Event, and may grow. The open Handbook's education level decides which are offered: university and polytechnic offer all but Homework; junior college all but Assignment; secondary school Homework, Quiz, Exam, Admin and Event.
 - **Statuses:** Pending, Ongoing and Done (`pending`, `ongoing`, `done`). Ongoing can be turned off. While it is off, ongoing tasks appear under Pending and keep their stored status; turning it back on shows them under Ongoing again.
 - **Deadlines:** a task may have no deadline. If a time isn't given it defaults to 23:59. Deadlines are shown in the viewer's current timezone.
 
@@ -110,7 +110,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Basic manual setup uses one page with class sessions entered directly beneath their module. Add classes within the module without selecting that module again. Completed module sections collapse to a summary and can be reopened to edit; Add another module starts the next section. There are no separate Modules, Classes or Review phases. Each session requires a module, weekday, start time and end time, and repeats every week, in odd weeks or in even weeks (every week unless changed); location, class type and group are optional. An odd-week and an even-week class at the same time don't overlap. All seven weekdays are available. Module input follows the [education-context requirements](#academic-structure).
 - Completing basic manual setup requires at least one saved module, which may have no sessions. Overlapping classes show a warning but can be saved; invalid time ranges and exact duplicate sessions are rejected.
 - Recurring class times use the institution's timezone, shown explicitly and editable, with Asia/Singapore as the default when no institution-specific timezone is known. Changing the device timezone never moves stored recurring class times.
-- **Class types:** the starting list is Lab, Tutorial, Recitation, Lecture and Sectional. Each education level uses a subset.
+- **Class types:** optional. University offers Lecture, Tutorial, Lab, Recitation and Sectional; polytechnic and junior college offer Lecture, Tutorial and Lab; secondary school offers Class and Lab. A saved type the education level doesn't offer, such as one from an import, is kept and stays selectable.
 - Odd/even weeks, explicit week lists, weekends and late-night classes are supported. A class crossing midnight is split into two slots.
 - Never silently drop a class (including weekend classes) or invent missing details.
 - Breaks apply to every class. There are no per-class cancellations or overrides for single dates.
@@ -178,7 +178,6 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 ## Open questions
 
 - Whether Ongoing is a user setting, whether it is on by default, and whether it syncs or is per device.
-- Which subset of task and class types each education level uses.
 - Calendar day view presentation: a bottom drawer in the app view and a dialog in the web view is preferred, pending review of the implementation.
 - Home header actions, spacing, which widget sizes each widget offers, editing controls, whether the one layout syncs between devices or is kept per device, and whether the widget order is final.
 - Swipe thresholds and feedback, taken from the chosen gesture implementation and tuned on device.

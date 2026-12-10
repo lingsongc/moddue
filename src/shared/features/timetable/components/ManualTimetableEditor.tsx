@@ -11,7 +11,7 @@ import { countLabel } from '../../../text/countLabel';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { CurrentHandbook, Editable } from '../../academic/data-access/academicRepository';
 import type { ModuleRecord, SlotRecord } from '../../academic/domain/academicRecords';
-import { completeModuleDraft, hasOverlaps, moduleLabel, usesModuleCodes, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { completeModuleDraft, hasOverlaps, moduleLabel, usesModuleCodes, classTypesFor, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
 import { ModuleSection } from './ModuleSection';
 import styles from './ManualTimetableEditor.module.css';
@@ -44,6 +44,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const addModuleButton = useRef<HTMLButtonElement>(null);
   const current = loaded.status === 'ready' ? loaded.current : null;
   const usesCodes = current ? usesModuleCodes(current.handbook.educationLevel) : false;
+  const classTypes = current ? classTypesFor(current.handbook.educationLevel) : [];
 
   useEffect(() => {
     let active = true;
@@ -177,7 +178,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     {hasOverlaps(sessions) && <InlineNotice tone="warning">Some classes overlap.</InlineNotice>}
     <div className={styles.moduleList}>
       {modules.map((module, index) => <ModuleSection key={module.id} module={module} index={index}
-        classes={sessions.filter(item => item.moduleId === module.id)} expanded={openId === module.id} usesCodes={usesCodes}
+        classes={sessions.filter(item => item.moduleId === module.id)} expanded={openId === module.id} usesCodes={usesCodes} classTypes={classTypes}
         error={error?.moduleId === module.id ? error.message : null} newClassId={newClassId} saving={savingId === module.id}
         toggleRef={element => {
           if (element) toggles.current.set(module.id, element);

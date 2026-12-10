@@ -44,39 +44,43 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
   const themeChooser = <RadioGroup label="Theme" options={themeOptions} value={theme} isRequired={false}
     onChange={value => { setThemeChoice(value as ThemeChoice); setChoosingTheme(false); }} />;
 
-  return <div className={styles.page}>
-    <section className={styles.header} aria-labelledby="account-name">
-      <span className={styles.avatar} aria-hidden="true">{linked ? linked.email.charAt(0).toUpperCase() : <User size={40} />}</span>
-      <div className={styles.identity}>
-        <h2 ref={name} id="account-name" tabIndex={-1}>
-          {state.status === 'loading' ? 'Checking account…' : linked ? linked.email : 'Not connected'}
-        </h2>
-        <p>{statusLine(status, Boolean(linked))}</p>
+  return <div className={styles.page}><div className={styles.layout}>
+    <div className={styles.account}>
+      <section className={styles.header} aria-labelledby="account-name">
+        <span className={styles.avatar} aria-hidden="true">{linked ? linked.email.charAt(0).toUpperCase() : <User size={40} />}</span>
+        <div className={styles.identity}>
+          <h2 ref={name} id="account-name" tabIndex={-1}>
+            {state.status === 'loading' ? 'Checking account…' : linked ? linked.email : 'Not connected'}
+          </h2>
+          <p>{statusLine(status, Boolean(linked))}</p>
+        </div>
+        {state.status === 'disconnected' && <div className={styles.headerAction}><Button onPress={() => void account.connect()} isPending={pending === 'connect'}>Connect Google</Button></div>}
+        {state.status === 'reconnect' && <div className={styles.headerAction}><Button onPress={() => void account.connect()} isPending={pending === 'connect'}
+          isDisabled={pending === 'disconnect' || pending === 'final-sync'}>Reconnect</Button></div>}
+      </section>
+      <div role="status" aria-live="polite" className={styles.notices}>
+        {error && <InlineNotice tone="error">{error}</InlineNotice>}
+        {account.syncedFirst && state.status === 'disconnected' && <InlineNotice tone="success">Disconnected. Everything on this device was synced first.</InlineNotice>}
       </div>
-      {state.status === 'disconnected' && <div className={styles.headerAction}><Button onPress={() => void account.connect()} isPending={pending === 'connect'}>Connect Google</Button></div>}
-      {state.status === 'reconnect' && <div className={styles.headerAction}><Button onPress={() => void account.connect()} isPending={pending === 'connect'}
-        isDisabled={pending === 'disconnect' || pending === 'final-sync'}>Reconnect</Button></div>}
-    </section>
-    <div role="status" aria-live="polite" className={styles.notices}>
-      {error && <InlineNotice tone="error">{error}</InlineNotice>}
-      {account.syncedFirst && state.status === 'disconnected' && <InlineNotice tone="success">Disconnected. Everything on this device was synced first.</InlineNotice>}
     </div>
-    {features && features.length > 0 && <section className={styles.features} aria-labelledby="account-features">
-      <h2 id="account-features" className={styles.groupTitle}>Features</h2>
-      <FeatureTiles features={features} />
-    </section>}
-    <ListGroup title="Settings">
-      <ListRow icon={<SunMoon size={20} />} label="Theme" value={themeOptions.find(option => option.value === theme)!.label} opens
-        onPress={() => setChoosingTheme(true)} />
-    </ListGroup>
-    {linked && <SyncRows canSync={state.status === 'connected'} disconnecting={pending === 'final-sync' || pending === 'disconnect'}
-      onDisconnect={() => void account.disconnect()} />}
+    <div className={styles.actions}>
+      {features && features.length > 0 && <section className={styles.features} aria-labelledby="account-features">
+        <h2 id="account-features" className={styles.groupTitle}>Features</h2>
+        <FeatureTiles features={features} />
+      </section>}
+      <ListGroup title="Settings">
+        <ListRow icon={<SunMoon size={20} />} label="Theme" value={themeOptions.find(option => option.value === theme)!.label} opens
+          onPress={() => setChoosingTheme(true)} />
+      </ListGroup>
+      {linked && <SyncRows canSync={state.status === 'connected'} disconnecting={pending === 'final-sync' || pending === 'disconnect'}
+        onDisconnect={() => void account.disconnect()} />}
+    </div>
     {presentation === 'dialog'
       ? <Dialog isOpen={choosingTheme} onOpenChange={setChoosingTheme} title="Theme">{themeChooser}</Dialog>
       : <BottomSheet isOpen={choosingTheme} onOpenChange={setChoosingTheme} title="Theme">{themeChooser}</BottomSheet>}
     <DisconnectDialog result={account.unsynced} onRetry={() => void account.retry()} onCancel={account.cancelDisconnect}
       onDisconnect={account.disconnectAnyway} />
-  </div>;
+  </div></div>;
 }
 
 function SyncRows({ canSync, disconnecting, onDisconnect }: { canSync: boolean; disconnecting: boolean; onDisconnect: () => void }) {

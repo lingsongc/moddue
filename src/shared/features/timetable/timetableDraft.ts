@@ -33,6 +33,18 @@ export function formatMinutes(minutes: number | null): string {
   return minutes === null ? '—' : minutesToClock(minutes);
 }
 
+// The class types each education level offers.
+const classTypesByLevel: Record<string, string[]> = {
+  university: ['Lecture', 'Tutorial', 'Lab', 'Recitation', 'Sectional'],
+  polytechnic: ['Lecture', 'Tutorial', 'Lab'],
+  jc: ['Lecture', 'Tutorial', 'Lab'],
+  secondary: ['Class', 'Lab'],
+};
+
+export function classTypesFor(educationLevel: string): string[] {
+  return classTypesByLevel[educationLevel] ?? [];
+}
+
 // Universities and polytechnics identify modules by code; other education levels by title.
 export function usesModuleCodes(educationLevel: string): boolean {
   return educationLevel === 'university' || educationLevel === 'polytechnic';

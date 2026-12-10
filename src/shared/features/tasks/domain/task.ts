@@ -38,7 +38,7 @@ export type TaskStatus = v.InferOutput<typeof taskStatusSchema>;
 export type TaskRecord = v.InferOutput<typeof taskRecordSchema>;
 export type NewTask = v.InferInput<typeof newTaskSchema>;
 
-// Master list; each education level will offer a subset, and the list can grow.
+// Master list; each education level offers a subset, and the list can grow.
 export const taskCategories = [
   { id: 'assignment', label: 'Assignment' },
   { id: 'quiz', label: 'Quiz' },
@@ -48,6 +48,21 @@ export const taskCategories = [
   { id: 'admin', label: 'Admin' },
   { id: 'event', label: 'Event' },
 ] as const;
+
+export type TaskCategory = (typeof taskCategories)[number]['id'];
+
+const categoriesByLevel: Record<string, TaskCategory[]> = {
+  university: ['assignment', 'quiz', 'exam', 'tutorial', 'admin', 'event'],
+  polytechnic: ['assignment', 'quiz', 'exam', 'tutorial', 'admin', 'event'],
+  jc: ['homework', 'tutorial', 'quiz', 'exam', 'admin', 'event'],
+  secondary: ['homework', 'quiz', 'exam', 'admin', 'event'],
+};
+
+// The task types the open Handbook's education level offers, in the master list's order; every type until the Handbook loads.
+export function taskCategoriesFor(educationLevel: string | null): (typeof taskCategories)[number][] {
+  const offered = educationLevel ? categoriesByLevel[educationLevel] : undefined;
+  return offered ? taskCategories.filter(category => offered.includes(category.id)) : [...taskCategories];
+}
 
 export const defaultDeadlineTime = '23:59';
 

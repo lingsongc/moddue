@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
-  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel, usesModuleCodes,
+  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel, usesModuleCodes, classTypesFor,
   type ModuleDraft, type SessionDraft,
 } from '../../src/shared/features/timetable/timetableDraft';
 
@@ -132,4 +132,11 @@ test('universities and polytechnics identify modules by code, and other educatio
   assert.equal(usesModuleCodes('polytechnic'), true);
   assert.equal(usesModuleCodes('secondary'), false);
   assert.equal(usesModuleCodes('jc'), false);
+});
+
+test('each education level offers its own class types', () => {
+  assert.deepEqual(classTypesFor('university'), ['Lecture', 'Tutorial', 'Lab', 'Recitation', 'Sectional']);
+  assert.deepEqual(classTypesFor('polytechnic'), ['Lecture', 'Tutorial', 'Lab']);
+  assert.deepEqual(classTypesFor('jc'), ['Lecture', 'Tutorial', 'Lab']);
+  assert.deepEqual(classTypesFor('secondary'), ['Class', 'Lab']);
 });

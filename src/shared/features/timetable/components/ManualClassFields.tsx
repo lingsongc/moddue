@@ -9,18 +9,21 @@ import { minutesToTime, timeToMinutes } from '../../../time/clockTime';
 import { weekdayOptions, weeksLabel, type SessionDraft, type WeekPattern } from '../timetableDraft';
 import styles from './ManualTimetableEditor.module.css';
 
-const classTypes = ['', 'Lecture', 'Tutorial', 'Lab', 'Recitation', 'Sectional'].map(type => ({ id: type, label: type || 'None' }));
 const repeatOptions = [{ id: 'all', label: 'Every Week' }, { id: 'odd', label: 'Odd Weeks' }, { id: 'even', label: 'Even Weeks' }];
 
 type ManualClassFieldsProps = {
   value: SessionDraft;
   index: number;
+  classTypes: string[];
   autoFocus?: boolean;
   onChange: (change: Partial<SessionDraft>) => void;
   onRemove: () => void;
 };
 
-export function ManualClassFields({ value, index, autoFocus, onChange, onRemove }: ManualClassFieldsProps) {
+export function ManualClassFields({ value, index, classTypes, autoFocus, onChange, onRemove }: ManualClassFieldsProps) {
+  // A saved type the education level doesn't offer, such as one from an import, stays listed so it isn't lost.
+  const typeOptions = ['', ...classTypes, ...(value.type && !classTypes.includes(value.type) ? [value.type] : [])]
+    .map(type => ({ id: type, label: type || 'None' }));
   return <fieldset className={styles.classFields}>
     <legend>Class {index + 1}</legend>
     <div className={styles.classActions}>
@@ -40,7 +43,7 @@ export function ManualClassFields({ value, index, autoFocus, onChange, onRemove 
     </div>
     <TextField label="Location" isRequired={false} value={value.location} onChange={location => onChange({ location })} />
     <div className={styles.pair}>
-      <Selector label="Class Type" isRequired={false} options={classTypes}
+      <Selector label="Class Type" isRequired={false} options={typeOptions}
         selectedKey={value.type} onSelectionChange={type => onChange({ type: String(type) })} />
       <TextField label="Group" isRequired={false} value={value.group} onChange={group => onChange({ group })} />
     </div>
