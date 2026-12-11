@@ -1,15 +1,16 @@
 // Shared list rows for settings-style pages: a titled group of full-width rows, each with an icon, a label, an optional
 // value and, when it opens something, a chevron. A destructive row uses the error colour; a pending row shows a spinner.
-import type { ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { ChevronRight } from '@keyline-icons/react';
 import { Spinner } from '../Loading/Spinner';
 import styles from './ListRow.module.css';
 
-export function ListGroup({ title, children }: { title: string; children: ReactNode }) {
-  const id = `list-group-${title.toLowerCase().replace(/\W+/g, '-')}`;
+// With headingRef, the owner can move focus to the group's title, for example when the row it pressed disappears.
+export function ListGroup({ title, headingRef, children }: { title: string; headingRef?: Ref<HTMLHeadingElement>; children: ReactNode }) {
+  const id = useId();
   return <section className={styles.group} aria-labelledby={id}>
-    <h2 id={id} className={styles.title}>{title}</h2>
+    <h2 ref={headingRef} id={id} tabIndex={headingRef ? -1 : undefined} className={styles.title}>{title}</h2>
     <div className={styles.rows}>{children}</div>
   </section>;
 }

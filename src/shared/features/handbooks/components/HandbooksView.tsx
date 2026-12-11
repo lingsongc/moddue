@@ -1,44 +1,32 @@
-// Handbooks page content shared by both views: a New Handbook button and a card for each saved Handbook, latest first,
-// refreshed whenever academic records change. Pressing a card opens its details in a dialog (web) or bottom sheet (app),
-// where Switch opens that Handbook on this device (the open Handbook's details offer Close instead) and Edit opens Edit Handbook.
-import { Fragment, useEffect, useState } from 'react';
+// Handbooks page content shared by both views: a card for each saved Handbook and its details, with Switch and Edit.
+import { Fragment, useState } from 'react';
 import { Plus } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
-import { BottomSheet } from '../../../components/BottomSheet/BottomSheet';
-import { Dialog } from '../../../components/Dialog/Dialog';
+import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { StatusBadge } from '../../../components/StatusBadge/StatusBadge';
+import { countLabel } from '../../../text/countLabel';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { HandbookOverviews } from '../../academic/data-access/academicRepository';
+import { useAcademicQuery } from '../../academic/useAcademicQuery';
 import { moduleLabel } from '../../timetable/timetableDraft';
 import { recordToModule } from '../../timetable/timetableRecords';
 import { formatRange, handbookContext, handbookDates, handbookSummary } from '../handbookDisplay';
 import styles from './HandbooksView.module.css';
 
-type HandbooksViewProps = { detailsAs: 'dialog' | 'sheet'; onNewHandbook: () => void; onEdit: (handbookId: string) => void };
-type Loaded = { status: 'loading' } | { status: 'failed' } | ({ status: 'ready' } & HandbookOverviews);
+type HandbooksViewProps = { detailsAs: Presentation; onNewHandbook: () => void; onEdit: (handbookId: string) => void };
 type Overview = HandbookOverviews['handbooks'][number];
 
 const switchError = 'Couldn’t switch Handbooks on this device. Reload and try again.';
 
 export function HandbooksView({ detailsAs, onNewHandbook, onEdit }: HandbooksViewProps) {
-  const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
+  const query = useAcademicQuery(academicRepository.handbookOverviews);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    const load = () => academicRepository.handbookOverviews().then(
-      overviews => { if (active) setLoaded({ status: 'ready', ...overviews }); },
-      () => { if (active) setLoaded({ status: 'failed' }); },
-    );
-    void load();
-    const unsubscribe = academicRepository.subscribe(load);
-    return () => { active = false; unsubscribe(); };
-  }, []);
+  if (query.status === 'loading') return <p role="status">Loading your Handbooks…</p>;
+  if (query.status === 'failed') return <InlineNotice tone="error">Couldn’t open your Handbooks on this device. Reload to try again.</InlineNotice>;
 
-  if (loaded.status === 'loading') return <p role="status">Loading your Handbooks…</p>;
-  if (loaded.status === 'failed') return <InlineNotice tone="error">Couldn’t open your Handbooks on this device. Reload to try again.</InlineNotice>;
-
+  const loaded = query.value;
   const selected = loaded.handbooks.find(item => item.handbook.id === selectedId) ?? null;
   return <div className={styles.page}>
     <div><Button icon={<Plus size={16} />} onPress={onNewHandbook}>New Handbook</Button></div>
@@ -55,7 +43,7 @@ export function HandbooksView({ detailsAs, onNewHandbook, onEdit }: HandbooksVie
             </span>
             <span className={styles.meta}>{handbookContext(handbook)}</span>
             {dates && <span className={styles.meta}>{dates}</span>}
-            <span className={styles.meta}>{modules.length === 1 ? '1 module' : `${modules.length} modules`}</span>
+            <span className={styles.meta}>{countLabel(modules.length, 'module', 'modules')}</span>
           </button>
         </li>;
       })}
@@ -68,7 +56,7 @@ export function HandbooksView({ detailsAs, onNewHandbook, onEdit }: HandbooksVie
 function HandbookDetails({ selected, current, presentation, onClose, onEdit }: {
   selected: Overview | null;
   current: boolean;
-  presentation: 'dialog' | 'sheet';
+  presentation: Presentation;
   onClose(): void;
   onEdit(handbookId: string): void;
 }) {
@@ -120,7 +108,5 @@ function HandbookDetails({ selected, current, presentation, onClose, onEdit }: {
   const open = selected !== null;
   const openChange = (next: boolean) => { if (!next) onClose(); };
 
-  return presentation === 'dialog'
-    ? <Dialog isOpen={open} onOpenChange={openChange} title={handbook.name} footer={footer}>{content}</Dialog>
-    : <BottomSheet isOpen={open} onOpenChange={openChange} title={handbook.name} footer={footer}>{content}</BottomSheet>;
+  return <DialogOrSheet presentation={presentation} isOpen={open} onOpenChange={openChange} title={handbook.name} footer={footer}>{content}</DialogOrSheet>;
 }

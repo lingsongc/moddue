@@ -4,8 +4,8 @@
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { countLabel } from '../../../text/countLabel';
-import { useSavedTimetable } from '../../academic/useSavedTimetable';
-import { moduleColours } from '../../timetable/timetableDraft';
+import { useSavedTimetable } from '../../academic/useAcademicQuery';
+import { moduleColourValue } from '../../timetable/timetableDraft';
 import styles from './ModulesView.module.css';
 
 type ModulesViewProps = { onCreateHandbook: () => void; onOpenModule: (moduleId: string) => void };
@@ -25,7 +25,7 @@ export function ModulesView({ onCreateHandbook, onOpenModule }: ModulesViewProps
   return <ul className={styles.cards} aria-label="Modules">
     {modules.map(({ record }) => <li key={record.id}>
       <button type="button" className={styles.card} onClick={() => onOpenModule(record.id)}>
-        <span className={styles.cap} style={{ background: `var(--module-${record.colour ?? moduleColours[0].id})` }}>
+        <span className={styles.cap} style={{ background: moduleColourValue(record.colour) }}>
           <span className={styles.code}>{record.code ?? record.name}</span>
           {record.code && record.name && <span className={styles.title}>{record.name}</span>}
         </span>

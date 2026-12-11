@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
 import { useWebLayout } from './layout/useWebLayout';
 import { pages, type PageId } from './pages';
-import { go, pathFor, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
+import { go, leaveHandbookEdit, pathFor, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
@@ -45,9 +45,7 @@ export default function App() {
   const layout = useWebLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => addTaskButton.current);
   useAutoSync();
-  const [firstSetup, finishFirstSetup] = useFirstSetup();
-  // First setup opens on the welcome page; Get started moves on to Handbook setup.
-  const [welcomed, setWelcomed] = useState(false);
+  const firstSetup = useFirstSetup();
 
   useEffect(() => {
     const changePage = () => {
@@ -91,11 +89,6 @@ export default function App() {
     // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
     go(pathFor(page), false, pages.find(({ id }) => id === page)!.fullScreen ? { openedInApp: true } : state ?? null);
   };
-  // Edit Handbook was opened from Handbooks, so leaving steps back there; one opened without a Handbook goes to Handbooks.
-  const leaveEdit = () => {
-    if (requestedHandbookId()) history.back();
-    else go(pathFor('handbooks'), true);
-  };
   const leaveFullScreen = () => {
     if (history.state?.openedInApp) history.back();
     else go('/', true);
@@ -104,16 +97,12 @@ export default function App() {
   const { title, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
-  if (firstSetup === 'checking') return null;
-  if (firstSetup === 'needed' && !welcomed) return <Suspense fallback={null}>
-    <WelcomePage onGetStarted={() => setWelcomed(true)} onRestored={() => { finishFirstSetup(); go('/', true); }} />
-  </Suspense>;
-  if (fullScreen || firstSetup === 'needed') return (
+  if (firstSetup.stage === 'checking') return null;
+  if (firstSetup.stage === 'welcome') return <Suspense fallback={null}><WelcomePage {...firstSetup.welcome} /></Suspense>;
+  if (fullScreen || firstSetup.stage === 'setup') return (
     <main ref={shell} className={styles.fullScreen} data-layout={layout}>
       <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
-        <HandbookSetupPage layout={layout} onCancel={firstSetup === 'needed' ? undefined : leaveFullScreen}
-          onEnterTimetableManually={() => { finishFirstSetup(); go(pathFor('manual-timetable'), true); }}
-          onSkipTimetable={() => { finishFirstSetup(); go('/', true); }} />
+        <HandbookSetupPage layout={layout} onCancel={firstSetup.stage === 'setup' ? undefined : leaveFullScreen} {...firstSetup.setupExits} />
       </Suspense>
     </main>
   );
@@ -140,7 +129,7 @@ export default function App() {
             <ManualTimetablePage onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />
           </Suspense>}
           {currentPage === 'handbook-edit' && <Suspense fallback={<p role="status">Loading Handbook…</p>}>
-            <HandbookEditForm handbookId={requestedHandbookId()} onDone={leaveEdit} />
+            <HandbookEditForm handbookId={requestedHandbookId()} onDone={leaveHandbookEdit} />
           </Suspense>}
           {currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
             <HandbooksView detailsAs="dialog" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />

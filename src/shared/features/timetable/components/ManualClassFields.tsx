@@ -6,10 +6,12 @@ import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
 import { TimePicker } from '../../../components/Fields/TimePicker';
 import { minutesToTime, timeToMinutes } from '../../../time/clockTime';
-import { weekdayOptions, weeksLabel, type SessionDraft, type WeekPattern } from '../timetableDraft';
+import { classTypeOptions, weekdayOptions, weeksLabel, type SessionDraft, type WeekPattern } from '../timetableDraft';
 import styles from './ManualTimetableEditor.module.css';
 
-const repeatOptions = [{ id: 'all', label: 'Every Week' }, { id: 'odd', label: 'Odd Weeks' }, { id: 'even', label: 'Even Weeks' }];
+const repeatOptions: { id: Exclude<WeekPattern['kind'], 'selected'>; label: string }[] = [
+  { id: 'all', label: 'Every Week' }, { id: 'odd', label: 'Odd Weeks' }, { id: 'even', label: 'Even Weeks' },
+];
 
 type ManualClassFieldsProps = {
   value: SessionDraft;
@@ -21,9 +23,7 @@ type ManualClassFieldsProps = {
 };
 
 export function ManualClassFields({ value, index, classTypes, autoFocus, onChange, onRemove }: ManualClassFieldsProps) {
-  // A saved type the education level doesn't offer, such as one from an import, stays listed so it isn't lost.
-  const typeOptions = ['', ...classTypes, ...(value.type && !classTypes.includes(value.type) ? [value.type] : [])]
-    .map(type => ({ id: type, label: type || 'None' }));
+  const typeOptions = classTypeOptions(classTypes, value.type).map(type => ({ id: type, label: type || 'None' }));
   return <fieldset className={styles.classFields}>
     <legend>Class {index + 1}</legend>
     <div className={styles.classActions}>
@@ -34,7 +34,8 @@ export function ManualClassFields({ value, index, classTypes, autoFocus, onChang
         selectedKey={value.day} onSelectionChange={day => onChange({ day: String(day) })} />
       <Selector label="Repeats" options={value.weeks?.kind === 'selected' ? [...repeatOptions, { id: 'selected', label: weeksLabel(value.weeks)! }] : repeatOptions}
         selectedKey={value.weeks?.kind ?? 'all'} onSelectionChange={kind => {
-          if (kind !== 'selected') onChange({ weeks: { kind: kind as Exclude<WeekPattern['kind'], 'selected'> } });
+          const repeat = repeatOptions.find(option => option.id === kind);
+          if (repeat) onChange({ weeks: { kind: repeat.id } });
         }} />
     </div>
     <div className={styles.pair}>

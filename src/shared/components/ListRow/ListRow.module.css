@@ -1,5 +1,6 @@
 .group { display: grid; gap: 8px; }
 .title { margin: 0; padding-inline: 4px; font: var(--type-label); color: var(--text-secondary); }
+.title:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .rows { display: grid; }
 .row {
   position: relative;

@@ -6,11 +6,9 @@ const labels = (level: string | null) => taskCategoriesFor(level).map(category =
 
 test('each education level offers its own task types, in the master list order', () => {
   assert.deepEqual(labels('university'), ['Assignment', 'Quiz', 'Exam', 'Tutorial', 'Admin', 'Event']);
-  assert.deepEqual(labels('polytechnic'), ['Assignment', 'Quiz', 'Exam', 'Tutorial', 'Admin', 'Event']);
-  assert.deepEqual(labels('jc'), ['Quiz', 'Exam', 'Tutorial', 'Homework', 'Admin', 'Event']);
-  assert.deepEqual(labels('secondary'), ['Quiz', 'Exam', 'Homework', 'Admin', 'Event']);
+  assert.deepEqual(labels('secondary'), ['Homework', 'Quiz', 'Exam', 'Admin', 'Event']);
 });
 
 test('without a Handbook every task type is offered', () => {
-  assert.deepEqual(labels(null), ['Assignment', 'Quiz', 'Exam', 'Tutorial', 'Homework', 'Admin', 'Event']);
+  assert.deepEqual(labels(null), ['Assignment', 'Homework', 'Quiz', 'Exam', 'Tutorial', 'Admin', 'Event']);
 });

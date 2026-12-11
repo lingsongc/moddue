@@ -182,7 +182,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
       });
     },
 
-    // Opens another saved Handbook on this device. Which Handbook is open is never synced, so nothing is sent to Drive.
+    // Nothing is sent to Drive: which Handbook is open is a device preference.
     switchHandbook(id) {
       return connection.run(async database => {
         const scope = await readLocalScope(database);
@@ -240,7 +240,6 @@ export function createAcademicRepository(databaseName: string, options: Academic
       });
     },
 
-    // This device's unfinished Handbook setup, kept apart from records and never synced. Saving the Handbook removes it.
     loadSetupDraft() {
       return connection.run(async database => {
         const scope = await readLocalScope(database);
@@ -312,7 +311,7 @@ function deleteRequest(type: RecordType, value: Editable<{ id: string }>): Recor
   return { requestId: crypto.randomUUID(), type, id: value.record.id, command: { kind: 'change', context: value.context, edit: { kind: 'delete' } } };
 }
 
-// Latest start date first; Handbooks without dates come last, then by name.
+// Handbooks without dates come last; ties sort by name.
 function latestFirst(handbooks: HandbookRecord[]): HandbookRecord[] {
   return [...handbooks].sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? '') || a.name.localeCompare(b.name));
 }

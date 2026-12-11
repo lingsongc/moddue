@@ -2,8 +2,8 @@
 // summary line under its details title, short date ranges, and the dates its details list, using each school's own
 // period and special-week names.
 import type { HandbookRecord } from '../academic/domain/academicRecords';
-import { educationLevels } from './educationLevels';
-import { academicPeriodsFor, schoolFor, specialWeekName, type SchoolId } from './schools';
+import { educationLevels, studyYearLabel } from './educationLevels';
+import { academicPeriodsFor, isInstitutionLevel, schoolOf, specialWeekName } from './schools';
 
 export type HandbookDate = { label: string; range: string };
 
@@ -21,16 +21,14 @@ export function formatRange(start: string | null, end: string | null): string | 
 
 export function handbookContext(handbook: HandbookRecord): string {
   const { educationLevel: level, studyYear } = handbook;
-  if (level === 'secondary') return `Secondary ${studyYear}`;
-  if (level === 'jc') return `JC ${studyYear}`;
-  return `${schoolLabel(handbook)} · Year ${studyYear}`;
+  return isInstitutionLevel(level) ? `${schoolLabel(handbook)} · ${studyYearLabel(level, studyYear)}` : studyYearLabel(level, studyYear);
 }
 
 export function handbookSummary(handbook: HandbookRecord): string {
   const { educationLevel: level, studyYear } = handbook;
-  if (level === 'secondary' || level === 'jc') return [handbookContext(handbook), handbook.academicYear].filter(Boolean).join(' · ');
+  if (!isInstitutionLevel(level)) return [handbookContext(handbook), handbook.academicYear].filter(Boolean).join(' · ');
   const period = academicPeriodsFor(school(handbook)).find(item => item.id === handbook.academicPeriod)?.label;
-  return [schoolLabel(handbook), period, `Year ${studyYear}`].filter(Boolean).join(' · ');
+  return [schoolLabel(handbook), period, studyYearLabel(level, studyYear)].filter(Boolean).join(' · ');
 }
 
 export function handbookDates(handbook: HandbookRecord): HandbookDate[] {
@@ -48,11 +46,11 @@ function parts(date: string) {
 }
 
 function school(handbook: HandbookRecord) {
-  return schoolFor(handbook.educationLevel, (handbook.institution ?? 'others') as SchoolId);
+  return schoolOf(handbook.educationLevel, handbook.institution);
 }
 
 // The school's short name, or the level's name for Others.
 function schoolLabel(handbook: HandbookRecord): string {
-  const named = handbook.institution ? schoolFor(handbook.educationLevel, handbook.institution as SchoolId) : undefined;
+  const named = handbook.institution ? schoolOf(handbook.educationLevel, handbook.institution) : undefined;
   return named?.label ?? educationLevels.find(item => item.id === handbook.educationLevel)!.label;
 }

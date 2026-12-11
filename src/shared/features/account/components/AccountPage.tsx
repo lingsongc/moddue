@@ -1,11 +1,9 @@
-// Account page shared by the web Account page and the app view's More: an account header with the picture, email and
-// sync status (with Connect or Reconnect), optional feature tiles, the Settings rows and, while an account is linked, the
-// Sync rows with Sync now, its results and merge offer, and Disconnect after a final sync.
+// Account page shared by the web Account page and the app view's More: the account, optional feature tiles, settings and
+// sync.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { LogOut, RefreshCw, SunMoon, User } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
-import { BottomSheet } from '../../../components/BottomSheet/BottomSheet';
-import { Dialog } from '../../../components/Dialog/Dialog';
+import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { FeatureTiles, type Feature } from '../../../components/FeatureTile/FeatureTile';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { ListGroup, ListRow } from '../../../components/ListRow/ListRow';
@@ -20,7 +18,7 @@ import { useGoogleAccountActions } from '../useGoogleAccountActions';
 import { DisconnectDialog } from './DisconnectDialog';
 import styles from './AccountPage.module.css';
 
-type AccountPageProps = { features?: Feature[]; presentation: 'dialog' | 'sheet' };
+type AccountPageProps = { features?: Feature[]; presentation: Presentation };
 
 const themeOptions: { value: ThemeChoice; label: string }[] = [
   { value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' },
@@ -33,16 +31,24 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
   const theme = useThemeChoice();
   const [choosingTheme, setChoosingTheme] = useState(false);
   const name = useRef<HTMLHeadingElement>(null);
+  const acted = useRef(false);
   const linked = state.status === 'connected' || state.status === 'reconnect' ? state.account : null;
   const error = state.status === 'loading' ? undefined : state.error;
 
-  // When the pressed button or row disappears, keep focus on the page instead of losing it.
+  // When the button or row the user pressed disappears, keep focus on the page instead of losing it.
   useEffect(() => {
+    if (!acted.current) return;
     if (document.activeElement === document.body) name.current?.focus();
+    if (pending === null) acted.current = false;
   }, [state.status, pending]);
+  const act = (action: () => Promise<void> | void) => () => { acted.current = true; void action(); };
 
   const themeChooser = <RadioGroup label="Theme" options={themeOptions} value={theme} isRequired={false}
-    onChange={value => { setThemeChoice(value as ThemeChoice); setChoosingTheme(false); }} />;
+    onChange={value => {
+      const choice = themeOptions.find(option => option.value === value);
+      if (choice) setThemeChoice(choice.value);
+      setChoosingTheme(false);
+    }} />;
 
   return <div className={styles.page}><div className={styles.layout}>
     <div className={styles.account}>
@@ -54,8 +60,8 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
           </h2>
           <p>{statusLine(status, Boolean(linked))}</p>
         </div>
-        {state.status === 'disconnected' && <div className={styles.headerAction}><Button onPress={() => void account.connect()} isPending={pending === 'connect'}>Connect Google</Button></div>}
-        {state.status === 'reconnect' && <div className={styles.headerAction}><Button onPress={() => void account.connect()} isPending={pending === 'connect'}
+        {state.status === 'disconnected' && <div className={styles.headerAction}><Button onPress={act(account.connect)} isPending={pending === 'connect'}>Connect Google</Button></div>}
+        {state.status === 'reconnect' && <div className={styles.headerAction}><Button onPress={act(account.connect)} isPending={pending === 'connect'}
           isDisabled={pending === 'disconnect' || pending === 'final-sync'}>Reconnect</Button></div>}
       </section>
       <div role="status" aria-live="polite" className={styles.notices}>
@@ -73,25 +79,37 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
           onPress={() => setChoosingTheme(true)} />
       </ListGroup>
       {linked && <SyncRows canSync={state.status === 'connected'} disconnecting={pending === 'final-sync' || pending === 'disconnect'}
-        onDisconnect={() => void account.disconnect()} />}
+        connecting={pending === 'connect'} onDisconnect={act(account.disconnect)} />}
     </div>
-    {presentation === 'dialog'
-      ? <Dialog isOpen={choosingTheme} onOpenChange={setChoosingTheme} title="Theme">{themeChooser}</Dialog>
-      : <BottomSheet isOpen={choosingTheme} onOpenChange={setChoosingTheme} title="Theme">{themeChooser}</BottomSheet>}
-    <DisconnectDialog result={account.unsynced} onRetry={() => void account.retry()} onCancel={account.cancelDisconnect}
-      onDisconnect={account.disconnectAnyway} />
+    <DialogOrSheet presentation={presentation} isOpen={choosingTheme} onOpenChange={setChoosingTheme} title="Theme">{themeChooser}</DialogOrSheet>
+    <DisconnectDialog result={account.unsynced} onRetry={act(account.retry)} onCancel={account.cancelDisconnect}
+      onDisconnect={act(account.disconnectAnyway)} />
   </div></div>;
 }
 
-function SyncRows({ canSync, disconnecting, onDisconnect }: { canSync: boolean; disconnecting: boolean; onDisconnect: () => void }) {
+function SyncRows({ canSync, disconnecting, connecting, onDisconnect }: {
+  canSync: boolean;
+  disconnecting: boolean;
+  connecting: boolean;
+  onDisconnect: () => void;
+}) {
   const state = useSyncExternalStore(syncNow.subscribe, syncNow.getState);
   const offering = state.status === 'merge-offer';
+  const heading = useRef<HTMLHeadingElement>(null);
+  const wasOffering = useRef(offering);
+
+  // When the offer's buttons disappear, focus moves to the Sync title instead of being lost.
+  useEffect(() => {
+    if (wasOffering.current && !offering && document.activeElement === document.body) heading.current?.focus();
+    wasOffering.current = offering;
+  }, [offering]);
+
   return <>
-    <ListGroup title="Sync">
+    <ListGroup title="Sync" headingRef={heading}>
       {!offering && <ListRow icon={<RefreshCw size={20} />} label="Sync now" value={canSync ? undefined : 'Reconnect to sync'}
         isPending={state.status === 'running'} isDisabled={!canSync} onPress={() => void syncNow.sync()} />}
       <ListRow icon={<LogOut size={20} />} label={disconnecting ? 'Syncing before disconnecting…' : 'Disconnect'} tone="destructive"
-        isPending={disconnecting} onPress={onDisconnect} />
+        isPending={disconnecting} isDisabled={connecting} onPress={onDisconnect} />
     </ListGroup>
     <div role="status" aria-live="polite" className={styles.syncResult}>
       {state.status === 'merge-offer' && <>

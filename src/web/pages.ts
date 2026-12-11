@@ -1,7 +1,5 @@
-// Web view pages: each is a sidebar destination except Edit Handbook, opened from Handbooks, a module's page, opened from
-// Modules, the Manual timetable editor, opened from Timetable and the setup prompts, Account, opened from the sidebar's
-// account button, and Handbook setup, which opens full screen outside the shell. Form pages keep a centred column, wider for
-// the Manual timetable editor. A page with its own heading has no shell header.
+// Web view pages: sidebar destinations, pages opened from them (inSidebar: false) and full-screen Handbook setup. Form pages
+// keep a centred column.
 import type { ComponentType } from 'react';
 import { Book, Calendar, CalendarClock, GridSquares, Home, LibraryBig, Notebook, User, type IconProps } from '@keyline-icons/react';
 import { Book as BookFill, Calendar as CalendarFill, CalendarClock as CalendarClockFill, GridSquares as GridSquaresFill, Home as HomeFill, LibraryBig as LibraryBigFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';

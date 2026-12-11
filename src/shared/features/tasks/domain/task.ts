@@ -41,10 +41,10 @@ export type NewTask = v.InferInput<typeof newTaskSchema>;
 // Master list; each education level offers a subset, and the list can grow.
 export const taskCategories = [
   { id: 'assignment', label: 'Assignment' },
+  { id: 'homework', label: 'Homework' },
   { id: 'quiz', label: 'Quiz' },
   { id: 'exam', label: 'Exam' },
   { id: 'tutorial', label: 'Tutorial' },
-  { id: 'homework', label: 'Homework' },
   { id: 'admin', label: 'Admin' },
   { id: 'event', label: 'Event' },
 ] as const;
@@ -54,7 +54,7 @@ export type TaskCategory = (typeof taskCategories)[number]['id'];
 const categoriesByLevel: Record<string, TaskCategory[]> = {
   university: ['assignment', 'quiz', 'exam', 'tutorial', 'admin', 'event'],
   polytechnic: ['assignment', 'quiz', 'exam', 'tutorial', 'admin', 'event'],
-  jc: ['homework', 'tutorial', 'quiz', 'exam', 'admin', 'event'],
+  jc: ['homework', 'quiz', 'exam', 'tutorial', 'admin', 'event'],
   secondary: ['homework', 'quiz', 'exam', 'admin', 'event'],
 };
 

@@ -4,7 +4,7 @@ import { Plus, ChevronDown, ChevronUp, Check, X } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import { moduleColours, moduleLabel, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { moduleColourValue, moduleLabel, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { countLabel } from '../../../text/countLabel';
 import { ManualClassFields } from './ManualClassFields';
 import { ClassSummary, ModuleColourField } from './ModuleParts';
@@ -42,7 +42,7 @@ export function ModuleSection({
 
   return <section className={styles.moduleSection} aria-label={label}>
     <div className={styles.moduleHeader}>
-      <span className={styles.dot} style={{ background: `var(--module-${module.colour ?? moduleColours[0].id})` }} />
+      <span className={styles.dot} style={{ background: moduleColourValue(module.colour) }} />
       <h3><Button ref={toggleRef} variant="text" width="100%" textAlign="left"
         aria-expanded={expanded} aria-controls={`module-${module.id}`} onPress={onToggle}
         icon={expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />} iconPosition="right">

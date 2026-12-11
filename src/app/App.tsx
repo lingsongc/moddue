@@ -5,7 +5,7 @@ import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { NavigationRail } from './layout/NavigationRail/NavigationRail';
 import { useAppLayout } from './layout/useAppLayout';
 import { pages, type PageId } from './pages';
-import { go, pathFor, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
+import { go, leaveHandbookEdit, pathFor, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
@@ -44,9 +44,7 @@ export default function App() {
   const layout = useAppLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => document.querySelector<HTMLElement>('nav[aria-label="Main navigation"] button'));
   useAutoSync();
-  const [firstSetup, finishFirstSetup] = useFirstSetup();
-  // First setup opens on the welcome page; Get started moves on to Handbook setup.
-  const [welcomed, setWelcomed] = useState(false);
+  const firstSetup = useFirstSetup();
 
   const showTask = (opening: boolean) => {
     setAddingTask(opening);
@@ -101,11 +99,6 @@ export default function App() {
     const fullScreen = pages.find(({ id }) => id === page)!.fullScreen;
     go(pathFor(page), location.pathname === addTaskPath, fullScreen ? { openedInApp: true } : state ?? null);
   };
-  // Edit Handbook was opened from Handbooks, so leaving steps back there; one opened without a Handbook goes to Handbooks.
-  const leaveEdit = () => {
-    if (requestedHandbookId()) history.back();
-    else go(pathFor('handbooks'), true);
-  };
   const leaveFullScreen = () => {
     if (history.state?.openedInApp) history.back();
     else go('/', true);
@@ -115,16 +108,12 @@ export default function App() {
   const title = addingTask ? 'Add task' : ownHeading ? null : pageTitle;
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
-  if (firstSetup === 'checking') return null;
-  if (firstSetup === 'needed' && !welcomed) return <Suspense fallback={null}>
-    <WelcomePage onGetStarted={() => setWelcomed(true)} onRestored={() => { finishFirstSetup(); go('/', true); }} />
-  </Suspense>;
-  if ((fullScreen && !addingTask) || firstSetup === 'needed') return (
+  if (firstSetup.stage === 'checking') return null;
+  if (firstSetup.stage === 'welcome') return <Suspense fallback={null}><WelcomePage {...firstSetup.welcome} /></Suspense>;
+  if ((fullScreen && !addingTask) || firstSetup.stage === 'setup') return (
     <main ref={shell} className={styles.fullScreen} data-layout={layout}>
       <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
-        <HandbookSetupPage layout={layout} onCancel={firstSetup === 'needed' ? undefined : leaveFullScreen}
-          onEnterTimetableManually={() => { finishFirstSetup(); go(pathFor('manual-timetable'), true); }}
-          onSkipTimetable={() => { finishFirstSetup(); go('/', true); }} />
+        <HandbookSetupPage layout={layout} onCancel={firstSetup.stage === 'setup' ? undefined : leaveFullScreen} {...firstSetup.setupExits} />
       </Suspense>
     </main>
   );
@@ -153,7 +142,7 @@ export default function App() {
           <ManualTimetableEditor onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />
         </Suspense>}
         {!addingTask && currentPage === 'handbook-edit' && <Suspense fallback={<p role="status">Loading Handbook…</p>}>
-          <HandbookEditForm handbookId={requestedHandbookId()} onDone={leaveEdit} />
+          <HandbookEditForm handbookId={requestedHandbookId()} onDone={leaveHandbookEdit} />
         </Suspense>}
         {!addingTask && currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
           <HandbooksView detailsAs="sheet" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />

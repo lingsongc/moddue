@@ -1,6 +1,5 @@
-// App view pages: the navigation destinations, pages opened from More, a module's page opened from Modules, and Handbook
-// setup opened full screen. Form pages keep a readable column in wide windows. A page with its own heading has none in the
-// header.
+// App view pages: navigation destinations, pages opened from them and full-screen Handbook setup. Form pages keep a readable
+// column in wide windows.
 import type { ComponentType } from 'react';
 import { Book, Calendar, CalendarClock, GridSquares, Home, LibraryBig, Notebook, type IconProps } from '@keyline-icons/react';
 import { Book as BookFill, Calendar as CalendarFill, CalendarClock as CalendarClockFill, GridSquares as GridSquaresFill, Home as HomeFill, LibraryBig as LibraryBigFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';

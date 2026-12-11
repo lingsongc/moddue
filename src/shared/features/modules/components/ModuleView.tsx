@@ -3,23 +3,22 @@
 // colour; classes are changed in the Manual timetable editor.
 import { useEffect, useId, useRef, useState } from 'react';
 import { Plus, SquarePen } from '@keyline-icons/react';
-import { BottomSheet } from '../../../components/BottomSheet/BottomSheet';
 import { Button } from '../../../components/Button/Button';
-import { Dialog } from '../../../components/Dialog/Dialog';
+import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import type { Editable } from '../../academic/data-access/academicRepository';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
-import { useSavedTimetable } from '../../academic/useSavedTimetable';
+import { useSavedTimetable } from '../../academic/useAcademicQuery';
 import { ClassSummary, ModuleColourField } from '../../timetable/components/ModuleParts';
-import { moduleColours, moduleError, usesModuleCodes, type ModuleDraft } from '../../timetable/timetableDraft';
+import { moduleColourValue, moduleError, usesModuleCodes, type ModuleDraft } from '../../timetable/timetableDraft';
 import { recordToModule, slotToSession, withModuleDetails } from '../../timetable/timetableRecords';
 import styles from './ModuleView.module.css';
 
 type ModuleViewProps = {
   moduleId: string | undefined;
-  editAs: 'dialog' | 'sheet';
+  editAs: Presentation;
   onEditClasses: (moduleId: string) => void;
   onOpenModules: () => void;
 };
@@ -48,7 +47,7 @@ export function ModuleView({ moduleId, editAs, onEditClasses, onOpenModules }: M
   const { code, name, colour } = module.record;
   const classes = saved.slots.filter(slot => slot.record.moduleId === module.record.id).map(slot => slotToSession(slot.record));
   return <div className={styles.page}>
-    <header className={styles.band} style={{ background: `var(--module-${colour ?? moduleColours[0].id})` }}>
+    <header className={styles.band} style={{ background: moduleColourValue(colour) }}>
       <div className={styles.names}>
         <h1 ref={heading} tabIndex={-1}>{code ?? name}</h1>
         {code && name && <p>{name}</p>}
@@ -72,7 +71,7 @@ export function ModuleView({ moduleId, editAs, onEditClasses, onOpenModules }: M
 
 function ModuleEditor({ isOpen, presentation, module, modules, usesCodes, onClose }: {
   isOpen: boolean;
-  presentation: 'dialog' | 'sheet';
+  presentation: Presentation;
   module: Editable<ModuleRecord>;
   modules: ModuleDraft[];
   usesCodes: boolean;
@@ -111,7 +110,5 @@ function ModuleEditor({ isOpen, presentation, module, modules, usesCodes, onClos
   </>;
   const openChange = (open: boolean) => { if (!open) onClose(); };
 
-  return presentation === 'dialog'
-    ? <Dialog isOpen={isOpen} onOpenChange={openChange} title="Edit module" footer={footer}>{content}</Dialog>
-    : <BottomSheet isOpen={isOpen} onOpenChange={openChange} title="Edit module" footer={footer}>{content}</BottomSheet>;
+  return <DialogOrSheet presentation={presentation} isOpen={isOpen} onOpenChange={openChange} title="Edit module" footer={footer}>{content}</DialogOrSheet>;
 }

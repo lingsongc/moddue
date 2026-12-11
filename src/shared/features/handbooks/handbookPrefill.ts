@@ -3,7 +3,7 @@
 // year starts.
 import type { HandbookRecord } from '../academic/domain/academicRecords';
 import { studyYearsFor, type EducationLevel } from './educationLevels';
-import { isInstitutionLevel, schoolFor, type AcademicPeriod, type SchoolId } from './schools';
+import { isInstitutionLevel, schoolFor, schoolOf, type AcademicPeriod, type SchoolId } from './schools';
 
 export type SetupDetails = { level: EducationLevel; schoolId: SchoolId; period: AcademicPeriod; studyYear: number; startingYear: number };
 type PrefillSource = Pick<HandbookRecord, 'educationLevel' | 'institution' | 'academicPeriod' | 'academicYear' | 'studyYear'>;
@@ -17,8 +17,7 @@ export function nextHandbookDetails(current: PrefillSource): SetupDetails {
   if (!isInstitutionLevel(level)) {
     return { ...defaultSetupDetails, level, studyYear: nextStudyYear, startingYear: startingYear + 1 };
   }
-  const known = current.institution ? schoolFor(level, current.institution as SchoolId) : undefined;
-  const school = known ?? schoolFor(level, 'others')!;
+  const school = schoolOf(level, current.institution) ?? schoolFor(level, 'others')!;
   const cycle = school.cycles.find(rules => rules.some(rule => rule.id === current.academicPeriod));
   if (!cycle) return { level, schoolId: school.id, period: school.cycles[0][0].id, studyYear: current.studyYear, startingYear };
   const index = cycle.findIndex(rule => rule.id === current.academicPeriod);

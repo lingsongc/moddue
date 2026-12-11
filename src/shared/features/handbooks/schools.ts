@@ -142,6 +142,12 @@ export function academicPeriodsFor(school: School | undefined): { id: AcademicPe
   });
 }
 
+// The school a saved Handbook names in `institution`, where null means Others; undefined for an unknown school or at
+// secondary school and JC.
+export function schoolOf(level: EducationLevel, institution: string | null): School | undefined {
+  return isInstitutionLevel(level) ? schools[level].find(item => item.id === (institution ?? 'others')) : undefined;
+}
+
 // A special week's name at a school, such as NTU's revision week; secondary school and JC pass undefined.
 export function specialWeekName(kind: SpecialWeekKind, school: School | undefined): string {
   return school?.weekNames?.[kind] ?? specialWeekNames[kind];

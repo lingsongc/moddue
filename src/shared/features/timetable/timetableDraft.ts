@@ -45,6 +45,17 @@ export function classTypesFor(educationLevel: string): string[] {
   return classTypesByLevel[educationLevel] ?? [];
 }
 
+// A class's type choices: none, the level's types, then a saved type the level doesn't offer, such as one from an import,
+// so it isn't lost.
+export function classTypeOptions(classTypes: string[], current: string): string[] {
+  return ['', ...classTypes, ...(current && !classTypes.includes(current) ? [current] : [])];
+}
+
+// A module's colour as a CSS value; a module without one uses the first colour.
+export function moduleColourValue(colour: string | null): string {
+  return `var(--module-${colour ?? moduleColours[0].id})`;
+}
+
 // Universities and polytechnics identify modules by code; other education levels by title.
 export function usesModuleCodes(educationLevel: string): boolean {
   return educationLevel === 'university' || educationLevel === 'polytechnic';

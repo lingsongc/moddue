@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
-  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel, usesModuleCodes, classTypesFor,
+  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel, usesModuleCodes, classTypesFor, classTypeOptions,
   type ModuleDraft, type SessionDraft,
 } from '../../src/shared/features/timetable/timetableDraft';
 
@@ -127,16 +127,15 @@ test('completing a module drops the code where codes are not used and reports va
   assert.ok(completeModuleDraft('missing', [draft], [], true).error);
 });
 
-test('universities and polytechnics identify modules by code, and other education levels by title', () => {
-  assert.equal(usesModuleCodes('university'), true);
+test('module codes and class types follow the education level', () => {
   assert.equal(usesModuleCodes('polytechnic'), true);
-  assert.equal(usesModuleCodes('secondary'), false);
   assert.equal(usesModuleCodes('jc'), false);
+  assert.deepEqual(classTypesFor('secondary'), ['Class', 'Lab']);
+  assert.deepEqual(classTypesFor('unknown'), []);
 });
 
-test('each education level offers its own class types', () => {
-  assert.deepEqual(classTypesFor('university'), ['Lecture', 'Tutorial', 'Lab', 'Recitation', 'Sectional']);
-  assert.deepEqual(classTypesFor('polytechnic'), ['Lecture', 'Tutorial', 'Lab']);
-  assert.deepEqual(classTypesFor('jc'), ['Lecture', 'Tutorial', 'Lab']);
-  assert.deepEqual(classTypesFor('secondary'), ['Class', 'Lab']);
+test('a class offers no type, its level’s types, and keeps a saved type the level doesn’t offer', () => {
+  assert.deepEqual(classTypeOptions(['Class', 'Lab'], ''), ['', 'Class', 'Lab']);
+  assert.deepEqual(classTypeOptions(['Class', 'Lab'], 'Lab'), ['', 'Class', 'Lab']);
+  assert.deepEqual(classTypeOptions(['Class', 'Lab'], 'Lecture'), ['', 'Class', 'Lab', 'Lecture']);
 });

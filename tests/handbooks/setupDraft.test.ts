@@ -22,3 +22,11 @@ test('a stored draft that does not match is ignored', () => {
   assert.equal(parseSetupDraft({ ...draft, level: 'polytechnic' }), null);
   assert.equal(parseSetupDraft({ ...draft, dates: { ...draft.dates, specialWeeks: [{ kind: 'holiday', label: 'x', start: '', end: '' }] } }), null);
 });
+
+test('a stored draft with a date the date fields cannot read is ignored, but unpicked dates are kept', () => {
+  assert.equal(parseSetupDraft({ ...draft, dates: { ...draft.dates, handbook: ['x', ''] } }), null);
+  assert.equal(parseSetupDraft({ ...draft, dates: { ...draft.dates, teaching: ['2027-02-30', '2027-05-08'] } }), null);
+  assert.equal(parseSetupDraft({ ...draft, dates: { ...draft.dates, specialWeeks: [{ kind: 'recess', label: 'Recess', start: 'soon', end: '' }] } }), null);
+  const unpicked = { ...draft, dates: { ...draft.dates, handbook: ['', ''] as [string, string] } };
+  assert.deepEqual(parseSetupDraft(unpicked), unpicked);
+});

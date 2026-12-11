@@ -3,16 +3,17 @@
 // it shows nothing, below the shell's setup warning. Pressing a class opens its details.
 import { useState } from 'react';
 import { Button } from '../../../components/Button/Button';
+import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { academicRepository } from '../../academic/data-access/academicStore';
-import { useSavedTimetable } from '../../academic/useSavedTimetable';
+import { useSavedTimetable } from '../../academic/useAcademicQuery';
 import { timetableContent } from '../timetableRecords';
 import { ClassDetails } from './ClassDetails';
 import { TimetableGrid } from './TimetableGrid/TimetableGrid';
 import styles from './TimetableView.module.css';
 
 type TimetableViewProps = {
-  detailsAs: 'dialog' | 'sheet';
+  detailsAs: Presentation;
   onCreateHandbook: () => void;
   onEnterTimetable: (moduleId?: string) => void;
 };

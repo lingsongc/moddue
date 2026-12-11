@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { Button, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { User } from '@keyline-icons/react';
-import { syncPresentation, useSyncAnnouncement } from '../../../shared/features/account/components/SyncStatusIndicator';
+import { syncPresentation, useSyncAnnouncement } from '../../../shared/features/account/components/syncStatusDisplay';
 import { syncStatus } from '../../../shared/features/account/syncStatusStore';
 import { useAccountConnection } from '../../../shared/features/account/useAccountConnection';
 import styles from './SidebarAccountButton.module.css';

@@ -2,8 +2,8 @@
 // Edit opens the class's module in the Manual timetable editor; Delete asks first, then removes the class.
 import { useState } from 'react';
 import { Button } from '../../../components/Button/Button';
-import { BottomSheet } from '../../../components/BottomSheet/BottomSheet';
-import { ConfirmationDialog, Dialog } from '../../../components/Dialog/Dialog';
+import { ConfirmationDialog } from '../../../components/Dialog/Dialog';
+import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import type { Editable } from '../../academic/data-access/academicRepository';
 import type { SlotRecord } from '../../academic/domain/academicRecords';
@@ -13,7 +13,7 @@ import styles from './ClassDetails.module.css';
 export type SelectedClass = { slot: Editable<SlotRecord>; session: SessionDraft; module: ModuleDraft; timezone: string };
 type ClassDetailsProps = {
   selected: SelectedClass | null;
-  presentation: 'dialog' | 'sheet';
+  presentation: Presentation;
   onClose(): void;
   onEdit(moduleId: string): void;
   onDelete(slot: Editable<SlotRecord>): Promise<void>;
@@ -70,9 +70,7 @@ export function ClassDetails({ selected, presentation, onClose, onEdit, onDelete
   const openChange = (next: boolean) => { if (!next) onClose(); };
 
   return <>
-    {presentation === 'dialog'
-      ? <Dialog isOpen={open} onOpenChange={openChange} title={label} footer={footer}>{content}</Dialog>
-      : <BottomSheet isOpen={open} onOpenChange={openChange} title={label} footer={footer}>{content}</BottomSheet>}
+    <DialogOrSheet presentation={presentation} isOpen={open} onOpenChange={openChange} title={label} footer={footer}>{content}</DialogOrSheet>
     <ConfirmationDialog isOpen={confirming} onOpenChange={setConfirming} title="Delete this class?" confirmLabel="Delete" isDestructive
       onConfirm={() => void remove()}>
       {description} on {when} is removed from your timetable.

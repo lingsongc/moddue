@@ -1,16 +1,13 @@
-// Handbook setup step forms shared by both views, with details and dates held in component state, starting from the given
-// details. It reports whether the user has changed a draft that is not yet saved, and warns about another Handbook for the
-// same period and how the dates meet the current Handbook. Leaving Handbook details prefills the dates from the calendar
-// estimate when the details changed; leaving Special weeks checks the dates and confirms the Handbook: it is saved on this
-// device and opened. Each view's page places the title bar and step markers around it.
+// Handbook setup step forms shared by both views: details, dates and special weeks, then saving the Handbook. Each view's
+// page places the title bar and step markers around it.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import { educationLevels, studyYearsFor, type EducationLevel } from '../educationLevels';
-import type { SetupStart } from '../useSetupStart';
+import { educationLevels, studyYearLabel, studyYearsFor, type EducationLevel } from '../educationLevels';
+import type { SetupStart } from '../useSetupPage';
 import type { SetupDraft } from '../setupDraft';
 import { duplicateHandbook, handoverFrom, type Handover } from '../setupWarnings';
 import { handbookNameError } from '../handbookName';
@@ -57,7 +54,7 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
   const ids = useRef({ handbook: crypto.randomUUID(), timetable: crypto.randomUUID() });
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  const schoolLabel = level === 'secondary' ? `Secondary ${study}` : `JC ${study}`;
+  const schoolLabel = studyYearLabel(level, study);
   const periodOptions = academicPeriodsFor(school);
   const periodLabel = periodOptions.find(item => item.id === semester)?.label ?? '';
   const validYear = /^[1-9][0-9]{3}$/.test(year);
@@ -65,7 +62,7 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
   const name = customName ?? (institutional ? `AY${yearLabel} · ${periodLabel}` : `${year} · ${schoolLabel}`);
   const studyOptions = Array.from({ length: studyYearsFor(level) }, (_, i) => ({
     id: String(i + 1),
-    label: level === 'secondary' ? `Secondary ${i + 1}` : level === 'jc' ? `JC ${i + 1}` : `Year ${i + 1}`,
+    label: studyYearLabel(level, i + 1),
   }));
   const period = {
     id: ids.current.handbook, educationLevel: level, institution: institutional ? institutionFor(schoolId) : null,

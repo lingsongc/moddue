@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
-  "include": ["../src", "storage", "tasks", "sync", "timetable", "components", "architecture", "helpers"]
+  "include": ["../src", "storage", "tasks", "sync", "timetable", "handbooks", "components", "architecture", "helpers"]
 }

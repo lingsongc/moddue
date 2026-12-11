@@ -73,7 +73,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - A task has a title, a module (or **General**, the inbox for unassigned tasks), a type, an optional deadline and a status. Capturing a task never requires setting up a module first.
 - Tasks can be created, edited, completed, reopened and deleted (recoverably). Opening a task shows its details with edit options.
 - Tasks sort by deadline or by module. There is no manual ordering.
-- **Types:** the master list is Assignment, Quiz, Exam, Tutorial, Homework, Admin and Event, and may grow. The open Handbook's education level decides which are offered: university and polytechnic offer all but Homework; junior college all but Assignment; secondary school Homework, Quiz, Exam, Admin and Event.
+- **Types:** the master list is Assignment, Homework, Quiz, Exam, Tutorial, Admin and Event, and may grow. The open Handbook's education level decides which are offered: university and polytechnic offer all but Homework; junior college all but Assignment; secondary school Homework, Quiz, Exam, Admin and Event.
 - **Statuses:** Pending, Ongoing and Done (`pending`, `ongoing`, `done`). Ongoing can be turned off. While it is off, ongoing tasks appear under Pending and keep their stored status; turning it back on shows them under Ongoing again.
 - **Deadlines:** a task may have no deadline. If a time isn't given it defaults to 23:59. Deadlines are shown in the viewer's current timezone.
 
@@ -143,7 +143,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **New Handbook entry:** New Handbook on the Handbooks page opens the full-screen [Handbook creation flow](#creating-a-handbook) at `/handbook-setup`; the no-Handbook empty states open it as Create Handbook.
 - **Manual timetable entry:** Manual timetable opens the combined module and weekly class editor at `/manual-timetable`, from Edit timetable and Enter timetable on the Timetable page and from the setup warning's Set up; it has no sidebar or More entry of its own. It edits the open Handbook's modules and classes, which are saved on the device when a module is finished (Done, or moving to another module); removing a saved module asks first and removes its classes too. Without a Handbook it offers Create Handbook instead. It is independent of the Handbook timetable upload step.
 - **Component preview:** a temporary Components destination at `/components` in the web view's sidebar. It is separate from Home and not part of the app view.
-- **Addresses:** the web view is at `app.moddue.com`, with Home at the root and pages at `/calendar`, `/notes` and `/account`. The app view uses the same path style inside the Android app, with `/more` and the Add task page at `/add-task`; in the web view Add task is a dialog and the address doesn't change. An address that isn't a page of the current view opens Home ([ADL-001](ADL.md#adl-001)).
+- **Addresses:** the web view is at `app.moddue.com`, with Home at the root and pages at `/calendar`, `/notes`, `/handbooks`, `/timetable`, `/modules` and `/account`. The app view uses the same path style inside the Android app, with `/more` and the Add task page at `/add-task`; in the web view Add task is a dialog and the address doesn't change. An address that isn't a page of the current view opens Home ([ADL-001](ADL.md#adl-001)).
 - The app opens on Home, or on the welcome page when the device has no Handbook.
 
 ## Home

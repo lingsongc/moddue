@@ -24,3 +24,9 @@ export function requestedHandbookId(): string | null {
   const handbookId: unknown = history.state?.handbookId;
   return typeof handbookId === 'string' ? handbookId : null;
 }
+
+// Edit Handbook was opened from Handbooks, so leaving steps back there; one opened without a Handbook goes to Handbooks.
+export function leaveHandbookEdit() {
+  if (requestedHandbookId()) history.back();
+  else go(pathFor('handbooks'), true);
+}

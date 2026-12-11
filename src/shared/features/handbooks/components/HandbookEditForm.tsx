@@ -11,7 +11,7 @@ import type { Editable } from '../../academic/data-access/academicRepository';
 import type { HandbookRecord } from '../../academic/domain/academicRecords';
 import { handbookNameError } from '../handbookName';
 import { handbookSummary } from '../handbookDisplay';
-import { schoolFor, specialWeekName, type SchoolId } from '../schools';
+import { isInstitutionLevel, schoolOf, specialWeekName } from '../schools';
 import { periodProblems, sortedWeeks, weekProblems, type PeriodProblems, type SetupDates, type WeekProblems } from '../setupDates';
 import { PeriodFields, SpecialWeekFields } from './HandbookDateFields';
 import styles from './HandbookEditForm.module.css';
@@ -44,7 +44,7 @@ export function HandbookEditForm({ handbookId, onDone }: { handbookId: string | 
 
 function EditFields({ handbook, onDone }: { handbook: Editable<HandbookRecord>; onDone: () => void }) {
   const { record } = handbook;
-  const institutional = record.educationLevel === 'university' || record.educationLevel === 'polytechnic';
+  const institutional = isInstitutionLevel(record.educationLevel);
   const [name, setName] = useState(record.name);
   const [dates, setDates] = useState<SetupDates>(() => datesOf(record));
   const [periodErrors, setPeriodErrors] = useState<PeriodProblems>({});
@@ -121,7 +121,7 @@ function EditFields({ handbook, onDone }: { handbook: Editable<HandbookRecord>; 
 }
 
 function datesOf(record: HandbookRecord): SetupDates {
-  const school = schoolFor(record.educationLevel, (record.institution ?? 'others') as SchoolId);
+  const school = schoolOf(record.educationLevel, record.institution);
   return {
     handbook: [record.startDate ?? '', record.endDate ?? ''],
     teaching: [record.teachingPeriod?.start ?? '', record.teachingPeriod?.end ?? ''],
