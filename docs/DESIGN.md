@@ -273,6 +273,7 @@ import { Button } from './components/Button/Button';
 ### Tabs
 
 - **Shape:** all tabs share one split-button style. Segments have 4px gaps and 8px corners, and only the group's outer corners use height × 3/8 (15px).
+- **Outer spacing:** text tabs have no outer rail padding or segment margins; the containing page owns spacing around the component. Icon tabs keep their rail geometry below.
 - **Inactive segments:** `--surface` with `--text-secondary` labels. Hover uses `--primary-container`.
 - **Selected segment:** `--primary` with `--on-primary` text by default. The optional `error`, `info` and `success` tones use that colour's foreground token as the fill, with `--on-primary` text in light mode and `--background` text in dark mode.
 - **Indicator:** one active background slides and resizes between segments over 180ms, including its corner radius and colour. Labels never move or change width.
@@ -292,7 +293,7 @@ import { Button } from './components/Button/Button';
 ### Dialog
 
 - **Size:** centred, up to 400px wide (small) or 720px (large). 24px padding and radius. Content scrolls within the viewport.
-- **Header:** the title is vertically centred with a Close button. Close is shown by default; only the Add task dialog hides it.
+- **Header:** the title is vertically centred with a Close button. Close is shown by default; the Add task, Edit task and Task details dialogs hide it.
 - **Edge alignment:** the header and footer rows are offset 8px outward, so Close and the outer footer actions sit 18px from the dialog edges while content keeps 24px padding.
 - **Footer:** actions have 8px gaps. On coarse pointers, footer buttons and Close get 48px hit areas.
 - **Dismissal:** Escape and clicks on the backdrop dismiss the dialog, and focus returns to its trigger. The owner can reject dismissal when there are unsaved changes.
@@ -348,12 +349,19 @@ Holds one task in lists, the calendar and the board.
 ### Task row
 
 - All tasks and Due soon use `TaskRow`: an unboxed two-line row with no background, outline or rounded corners, following the settings list rows. Rows have a minimum height of 56px, 8px vertical and 4px horizontal padding, and 2px `--border` dividers between rows. Settings list rows also use 2px dividers.
-- An 8px-wide, 40px-high module-colour marker sits on the left, with 3px rounding on all four corners; General uses `--border-control`. The title uses `--type-button` above the module and type. The deadline badge and plain action menu sit together on the right, vertically centred. Keep the task card's deadline wording, urgency and accessible actions; truncate the title and metadata when space is limited.
+- An 8px-wide, 40px-high module-colour marker sits on the left, with 3px rounding on all four corners; General uses `--border-control`. The title uses `--type-button` above the module and type. The deadline badge and plain action menu sit together on the right, vertically centred. The badge always uses `dd MMM, HH:mm` (for example, `07 Dec, 09:00`), without a weekday, year, Today or Tomorrow. Keep the task card's urgency and accessible actions; truncate the title and metadata when space is limited.
+- Share the settings list row's interaction surface: a 6% current-colour hover wash and 12% pressed wash, inset 2px vertically and extended 8px horizontally with 12px corners.
 
 ### Tasks page
 
 - Use the full page width. Above the status tabs, show labelled module and sort [FilterChips](#filter-chips) groups, with 32px between groups and 20px when wrapping to another row. The sort group has one tonal icon button beside it, 32×32px with 12px corners and a 16px up or down arrow, matching the chip height. There is a 12px gap before the button, and it wraps below when space runs out. Status tabs use the standard [Tabs](#tabs) layout.
-- Task rows form one continuous list below the tabs, with no outer card. The web edit form opens in a dialog; the app edit form replaces the list and toolbar in a centred column up to 688px wide, keeping navigation available. Short delete confirmations use a web dialog or app bottom sheet.
+- Module and sort labels have an 8px gap before the chips. Where chip groups include 8px touch padding, labels have no bottom margin; elsewhere labels supply the gap with an 8px bottom margin. The module label reads Modules without helper text.
+- Task rows form one continuous list below the tabs, with no outer card. Add and Edit share their form presentation: a large web dialog with 8px above the fields, no header Close button and a footer with plain Cancel and primary submit; an app page in a centred column up to 688px wide with its page heading inside the column and a right-aligned submit action padded 4px. The app edit form replaces the list and toolbar, keeping navigation available. Short delete confirmations use a web dialog or app bottom sheet.
+
+### Task details
+
+- Use the shared large dialog (up to 720px) in the web view and bottom sheet in the app view, titled Task details, without a header Close button. The body shows labelled Title, Module, Type, Deadline and Status fields, with the full task title wrapping in normal body typography, aligned to the container's content padding without an extra inset. Module shows its code and name when available, separated by ·, or General for an unassigned task. Status uses single-selection FilterChips for Pending, Ongoing and Done with the saved status selected.
+- The footer has a plain red Delete action with a bin icon at the start, with plain Cancel and primary Edit grouped at the end. Edit, Add task and Save task use the same 164×40px primary button size. Editing and deletion use the presentations described under [Tasks page](#tasks-page); behaviour is in [Task details](PRODUCT.md#task-details).
 
 ## Handbooks
 

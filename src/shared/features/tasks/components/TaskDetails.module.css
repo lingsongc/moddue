@@ -1,0 +1,7 @@
+.details { display: grid; gap: 16px; outline: none; }
+.footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; inline-size: 100%; }
+.footerEnd { display: flex; gap: 8px; margin-inline-start: auto; }
+.fields { display: grid; gap: 20px; margin: 0; }
+.fields > div { display: grid; gap: 4px; }
+.fields dt { color: var(--text-secondary); font: var(--type-label); }
+.fields dd { margin: 0; overflow-wrap: anywhere; }

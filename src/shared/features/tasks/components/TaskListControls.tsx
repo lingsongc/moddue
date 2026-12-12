@@ -19,7 +19,7 @@ type TaskListControlsProps = {
 export function TaskListControls({ modules, moduleIds, onModulesChange, sort, onSortChange, reversed, onDirectionChange }: TaskListControlsProps) {
   return <div className={styles.controls}>
     <section className={styles.controlGroup} aria-label="Module filtering">
-      <p className={styles.controlLabel}>Modules <span>· All when none selected</span></p>
+      <p className={styles.controlLabel}>Modules</p>
       <FilterChips label="Module filters" selectionMode="multiple" options={[
         ...[...modules].sort((a, b) => moduleLabel(a).localeCompare(moduleLabel(b))).map(module => ({ id: module.id, label: moduleLabel(module) })),
         { id: 'general', label: 'General' }]} selectedKeys={moduleIds} onSelectionChange={keys => onModulesChange([...keys].map(String))} />

@@ -35,6 +35,7 @@ export const newTaskSchema = v.object({
 
 export type Deadline = v.InferOutput<typeof deadlineSchema>;
 export type TaskStatus = v.InferOutput<typeof taskStatusSchema>;
+export const taskStatusLabels: Record<TaskStatus, string> = { pending: 'Pending', ongoing: 'Ongoing', done: 'Done' };
 export type TaskRecord = v.InferOutput<typeof taskRecordSchema>;
 export type NewTask = v.InferInput<typeof newTaskSchema>;
 

@@ -55,3 +55,12 @@ test('Today and Tomorrow follow the viewer calendar day, not the entry timezone'
 test('the calendar can show only the time', () => {
   assert.equal(deadlineDisplay(deadline('2026-12-18', '14:00'), 'done', { now, timeZone, timeOnly: true })?.text, '14:00');
 });
+
+test('compact row dates always show a two-digit day, month and time', () => {
+  const options = { now, timeZone, dateFormat: 'compact' as const };
+  assert.equal(deadlineDisplay(deadline('2026-12-07', '09:00'), 'pending', options)?.text, '07 Dec, 09:00');
+  assert.equal(deadlineDisplay(deadline('2026-12-08'), 'pending', options)?.text, '08 Dec, 23:59');
+  assert.equal(deadlineDisplay(deadline('2027-01-04'), 'done', options)?.text, '04 Jan, 23:59');
+  const enteredInLondon = createDeadline('2026-12-07', '20:00', 'Europe/London');
+  assert.equal(deadlineDisplay(enteredInLondon, 'pending', options)?.text, '08 Dec, 04:00');
+});

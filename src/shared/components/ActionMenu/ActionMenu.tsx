@@ -24,13 +24,14 @@ type ActionMenuProps = {
   triggerLabel: string;
   triggerStyle?: 'tonal' | 'plain';
   triggerSize?: 'default' | 'compact';
+  isDisabled?: boolean;
 };
-export function ActionMenu({ items, onAction, triggerLabel, triggerStyle = 'tonal', triggerSize = 'default' }: ActionMenuProps) {
+export function ActionMenu({ items, onAction, triggerLabel, triggerStyle = 'tonal', triggerSize = 'default', isDisabled = false }: ActionMenuProps) {
   return (
     <MenuTrigger>
       <Button variant={triggerStyle} color={triggerStyle === 'plain' ? 'var(--text-secondary)' : undefined}
         height={triggerSize === 'compact' ? 28 : undefined} iconOnly icon={<MoreHorizontal />} expandTouchTarget
-        aria-label={triggerLabel} className={triggerSize === 'compact' ? undefined : styles.trigger} />
+        aria-label={triggerLabel} isDisabled={isDisabled} className={triggerSize === 'compact' ? undefined : styles.trigger} />
       <Popover className={styles.popover}>
         <Menu aria-label={triggerLabel} className={styles.menu} onAction={(key) => onAction(String(key))}>
           {items.map((item) => (

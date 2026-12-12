@@ -3,6 +3,7 @@
 .title:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .rows { display: grid; }
 .row {
+  composes: surface from './RowInteraction.module.css';
   position: relative;
   display: flex;
   align-items: center;
@@ -20,9 +21,6 @@
 }
 .row:first-child { border-top: 0; }
 .row[data-tone='destructive'] { color: var(--error); }
-.row[data-hovered]::after, .row[data-pressed]::after { content: ""; position: absolute; inset: 2px -8px; border-radius: 12px; background: currentColor; pointer-events: none; }
-.row[data-hovered]::after { opacity: .06; }
-.row[data-pressed]::after { opacity: .12; }
 .row[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 12px; }
 .row[data-disabled] { cursor: default; }
 .icon { display: inline-flex; flex: none; inline-size: 20px; block-size: 20px; color: var(--text-secondary); }

@@ -12,8 +12,10 @@ type DialogOrSheetProps = {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  showCloseButton?: boolean;
+  size?: 'small' | 'large';
 };
 
-export function DialogOrSheet({ presentation, ...props }: DialogOrSheetProps) {
-  return presentation === 'dialog' ? <Dialog {...props} /> : <BottomSheet {...props} />;
+export function DialogOrSheet({ presentation, showCloseButton, size, ...props }: DialogOrSheetProps) {
+  return presentation === 'dialog' ? <Dialog {...props} showCloseButton={showCloseButton} size={size} /> : <BottomSheet {...props} />;
 }

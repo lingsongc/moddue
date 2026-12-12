@@ -12,6 +12,7 @@ import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
 import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
 import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
 import type { TaskRecord } from '../shared/features/tasks/domain/task';
+import type { TaskEditorState } from '../shared/features/tasks/components/TaskListResults';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
 import styles from './App.module.css';
@@ -34,6 +35,8 @@ export default function App() {
   // While Add task is open, this stays on the page that opened it.
   const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
   const [addingTask, setAddingTask] = useState(() => location.pathname === addTaskPath);
+  const [taskEditor, setTaskEditor] = useState<TaskEditorState | null>(null);
+  const editingTask = !addingTask && currentPage === 'tasks' && taskEditor !== null;
   const [taskSession, setTaskSession] = useState(0);
   const latestSession = useRef(0);
   const closingTask = useRef(false);
@@ -41,6 +44,7 @@ export default function App() {
   const page = useRef<HTMLElement>(null);
   const wasAddingTask = useRef(addingTask);
   const shownPage = useRef(currentPage);
+  const wasEditingTask = useRef(editingTask);
   const notices = useTaskSaveNotices(addingTask);
   const layout = useAppLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => document.querySelector<HTMLElement>('nav[aria-label="Main navigation"] button'));
@@ -72,11 +76,13 @@ export default function App() {
 
   // Opening or closing Add task, or a new page, moves focus to the page heading, so screen readers announce it.
   useEffect(() => {
-    if (wasAddingTask.current === addingTask && shownPage.current === currentPage) return;
+    if (wasAddingTask.current === addingTask && shownPage.current === currentPage && wasEditingTask.current === editingTask) return;
+    const returningFromEdit = wasEditingTask.current && !editingTask && shownPage.current === currentPage && !addingTask;
     wasAddingTask.current = addingTask;
     shownPage.current = currentPage;
-    (heading.current ?? page.current)?.focus();
-  }, [addingTask, currentPage]);
+    wasEditingTask.current = editingTask;
+    if (!returningFromEdit) (heading.current ?? page.current)?.focus();
+  }, [addingTask, currentPage, editingTask]);
 
   // Closing the Add task page steps back over its own entry, so Back neither repeats the page nor reopens
   // the form; a page opened straight from its address is replaced instead.
@@ -106,7 +112,8 @@ export default function App() {
   };
 
   const { title: pageTitle, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
-  const title = addingTask ? 'Add task' : ownHeading ? null : pageTitle;
+  const title = addingTask ? 'Add task' : editingTask ? 'Edit task' : ownHeading ? null : pageTitle;
+  const cancelTask = addingTask ? closeTask : editingTask ? taskEditor.cancel : undefined;
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
   if (firstSetup.stage === 'checking') return null;
@@ -121,10 +128,10 @@ export default function App() {
 
   return (
     <div ref={shell} className={styles.shell} data-layout={layout}>
-      {layout === 'wide-app' && <NavigationRail currentPage={addingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
-        onCancelTask={addingTask ? closeTask : undefined} />}
+      {layout === 'wide-app' && <NavigationRail currentPage={addingTask || editingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
+        onCancelTask={cancelTask} />}
       <main ref={page} tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}
-        data-width={addingTask ? 'form' : width}>
+        data-width={addingTask || editingTask ? 'form' : width}>
         <header className={styles.header}>
           {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
           <span className={styles.headerStatus}>
@@ -155,7 +162,7 @@ export default function App() {
           <ModuleView moduleId={requestedModuleId()} editAs="sheet" onOpenModules={() => navigate('modules')}
             onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
         </Suspense>}
-        {!addingTask && currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage /></Suspense>}
+        {!addingTask && currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage onEditingChange={setTaskEditor} /></Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
           <MorePage onOpenTasks={() => navigate('tasks')} onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} onOpenModules={() => navigate('modules')} />
         </Suspense>}
@@ -163,8 +170,8 @@ export default function App() {
           <AddTaskPage key={taskSession} onSaved={taskSaved} />
         </Suspense>}
       </main>
-      {layout === 'app' && <BottomNavigation currentPage={addingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
-        onCancelTask={addingTask ? closeTask : undefined} />}
+      {layout === 'app' && <BottomNavigation currentPage={addingTask || editingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
+        onCancelTask={cancelTask} />}
     </div>
   );
 }

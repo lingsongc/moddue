@@ -1,12 +1,21 @@
-// Loads the task list and its modules, retaining controls outside the query and discarding stale refresh results.
-import { useEffect, useState } from 'react';
+// Reactive task list and detail queries, with retry and stale refresh results discarded.
+import { useCallback, useEffect, useState } from 'react';
 import { taskRepository } from './data-access/taskStore';
 import type { TaskListData } from './data-access/taskRepository';
 
-type TaskQuery = { status: 'loading' } | { status: 'failed' } | { status: 'loaded'; value: TaskListData };
+type TaskQuery<T> = { status: 'loading' } | { status: 'failed' } | { status: 'loaded'; value: T };
 
 export function useTaskList() {
-  const [query, setQuery] = useState<TaskQuery>({ status: 'loading' });
+  return useTaskQuery<TaskListData>(taskRepository.list);
+}
+
+export function useTaskDetails(id: string) {
+  const load = useCallback(() => taskRepository.load(id), [id]);
+  return useTaskQuery(load);
+}
+
+function useTaskQuery<T>(load: () => Promise<T>) {
+  const [query, setQuery] = useState<TaskQuery<T>>({ status: 'loading' });
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     let active = true;
@@ -14,7 +23,7 @@ export function useTaskList() {
     const reload = async () => {
       const request = ++version;
       try {
-        const value = await taskRepository.list();
+        const value = await load();
         if (active && request === version) setQuery({ status: 'loaded', value });
       } catch {
         if (active && request === version) setQuery({ status: 'failed' });
@@ -23,6 +32,6 @@ export function useTaskList() {
     const unsubscribe = taskRepository.subscribe(() => { void reload(); });
     void reload();
     return () => { active = false; unsubscribe(); };
-  }, [refresh]);
+  }, [load, refresh]);
   return { query, retry: () => { setQuery({ status: 'loading' }); setRefresh(value => value + 1); } };
 }

@@ -1,11 +1,11 @@
 .tabs { min-width: 0; color: var(--text-primary); font: var(--type-body); }
-.listViewport { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; }
+.listViewport { max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; scrollbar-width: thin; }
 .frame { position: relative; width: max-content; min-width: 0; isolation: isolate; }
 .activeIndicator {
   position: absolute; top: -2px; left: -2px; z-index: 1; width: calc(100% + 4px); height: calc(100% + 4px);
   border-radius: inherit; background: var(--tab-fill); pointer-events: none;
 }
-.list { box-sizing: border-box; display: flex; width: max-content; min-width: 0; gap: 4px; padding: 4px; border-radius: 12px; background: var(--background); }
+.list { box-sizing: border-box; display: flex; width: max-content; min-width: 0; gap: 4px; padding: 0; border-radius: 12px; background: var(--background); }
 .tab {
   --tab-height: 40px;
   --tab-fill: var(--primary);
@@ -19,7 +19,7 @@
   gap: 8px;
   min-height: var(--tab-height);
   min-width: 48px;
-  margin-block: 4px;
+  margin: 0;
   padding: 4px 16px;
   border: 2px solid transparent;
   border-radius: 8px;
