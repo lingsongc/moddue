@@ -64,7 +64,9 @@ test('page task actions submit their containing form without a second cancel con
   assert.doesNotMatch(html, />Cancel<|form="/);
 });
 
-test('task form submit actions prevent duplicate presses during a save', () => {
+test('task form submit actions keep their label available and prevent duplicate presses during a save', () => {
   const html = renderToStaticMarkup(createElement(TaskFormActions, { label: 'Save task', saving: true }));
   assert.match(html, /aria-disabled="true"/);
+  assert.match(html, /<span(?![^>]*aria-hidden="true")[^>]*>Save task<\/span>/);
+  assert.match(html, /<svg[^>]*aria-hidden="true"/);
 });

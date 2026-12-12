@@ -106,7 +106,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Opening a task row shows live details: full title, labelled Module (code and name when available, or General) and Type, deadline with its full date and time (or No deadline), and status. The deadline follows the device timezone without a separate timezone line. The footer Cancel action dismisses details; there is no header ×.
 - Edit opens the task editor. Save or Cancel returns to details. The Status field offers single-selection chips for Pending, Ongoing and Done; a status must remain selected. Choosing another status saves immediately and keeps details open even if the task leaves the selected list tab. Delete is a separate footer action.
 - In the app editor, Save task submits the form and the navigation's Add task button becomes × (Cancel task), returning to details without saving. No navigation destination is selected while editing. The web editor uses the same form dialog as Add task, with Cancel and Save task in its footer.
-- Delete asks for confirmation, then closes details and offers immediate Restore under [the bin rules](CONFLICT.md#6-basic-recovery-bin). Cancelling deletion returns to details.
+- Delete moves the task to the bin without a confirmation dialog, closes details after a successful save and offers immediate Restore under [the bin rules](CONFLICT.md#6-basic-recovery-bin).
 - Closing details preserves page filters and sorting and returns focus to the opening row, or the selected status tab if that row is no longer shown. Loading and save failures offer Retry; a task deleted elsewhere shows an unavailable notice.
 
 ### Task widgets

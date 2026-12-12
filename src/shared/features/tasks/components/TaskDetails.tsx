@@ -10,7 +10,6 @@ import { taskDetailValues } from '../taskDetails';
 import { useTaskDetails } from '../useTaskList';
 import { TaskStatusChips, type TaskAction } from './TaskActionMenu';
 import styles from './TaskDetails.module.css';
-import formStyles from './TaskFormPresentation.module.css';
 import { useAcademicTerminology } from '../../handbooks/schools';
 
 type TaskDetailsProps = {
@@ -43,7 +42,7 @@ export function TaskDetails({ taskId, modules, presentation, busy, failure, onCl
       {live && <Button variant="plain" color="var(--error)" icon={<Bin />} isDisabled={busy}
         onPress={() => onAction(live, 'delete')}>Delete</Button>}
       <div className={styles.footerEnd}><Button variant="plain" onPress={onClose}>Cancel</Button>
-        {live && <Button className={formStyles.primaryAction} isDisabled={busy} onPress={() => onAction(live, 'edit')}>Edit</Button>}</div>
+        {live && <Button isDisabled={busy} onPress={() => onAction(live, 'edit')}>Edit</Button>}</div>
     </div>}>
     {query.status === 'loading' && <p role="status">Loading task…</p>}
     {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load this task on this device.</InlineNotice>}

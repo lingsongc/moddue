@@ -44,17 +44,14 @@ export function Button({
     width: iconOnly ? dimension(height) : dimension(width),
     ...style,
   } as CSSProperties;
-  // A button that can become pending reserves spinner space up front so its width stays the same. Without an
-  // icon, a matching empty slot on the other side keeps the label centred.
   const hasIcon = Boolean(icon);
-  const reservesSpinner = !hasIcon && isPending !== undefined;
   const spinner = <Spinner size="var(--button-icon-size, 20px)" />;
 
   // A fixed-width centred label balances the icon with a spacer that gives way first when space runs out.
   const balancesIcon = hasIcon && !iconOnly && textAlign === 'center' && width !== undefined;
 
   function renderSlot(side: 'left' | 'right') {
-    if (!hasIcon && !reservesSpinner) return null;
+    if (!hasIcon) return null;
     if (hasIcon && side !== iconPosition) return balancesIcon ? <span className={styles.balance} aria-hidden="true" /> : null;
     return <span className={styles.slot} aria-hidden="true">
       {iconPosition === side && (isPending ? spinner : icon && <span className={styles.icon}>{icon}</span>)}
@@ -72,6 +69,7 @@ export function Button({
         {renderSlot('left')}
         <span className={styles.label}>{children}</span>
         {renderSlot('right')}
+        {!hasIcon && isPending && <span className={styles.pending} aria-hidden="true">{spinner}</span>}
       </>}
     </AriaButton>
   );

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDeadline, type TaskRecord } from '../../src/shared/features/tasks/domain/task';
-import { taskDetailValues } from '../../src/shared/features/tasks/taskDetails';
+import { restoreTaskDetailsFocus, taskDetailValues } from '../../src/shared/features/tasks/taskDetails';
 
 const task: TaskRecord = { schemaVersion: 1, appDataId: 'data', id: 'task', title: 'Prepare the full presentation outline and discussion questions',
   moduleId: 'module', category: 'assignment', status: 'ongoing', deadline: createDeadline('2026-12-13', '00:30', 'Asia/Singapore') };
@@ -40,4 +40,25 @@ test('undated General tasks and imported categories have useful detail labels', 
   assert.equal(values.type, 'project');
   assert.equal(values.status, 'Done');
   assert.equal(taskDetailValues(task, undefined, 'UTC').module, 'Unavailable module');
+});
+
+test('closing details after editing focuses the recreated row for the same task', () => {
+  let focused = '';
+  const row = { dataset: { taskId: 'task' }, querySelector: () => ({ focus: () => { focused = 'new row'; } }) };
+  const container = {
+    querySelectorAll: () => [
+      { dataset: { taskId: 'other' }, querySelector: () => ({ focus: () => { focused = 'other row'; } }) }, row,
+    ],
+    querySelector: () => ({ focus: () => { focused = 'tab'; } }),
+  } as unknown as HTMLElement;
+  restoreTaskDetailsFocus(container, 'task');
+  assert.equal(focused, 'new row');
+});
+
+test('closing details focuses the selected tab when its task is filtered out or deleted', () => {
+  let focused = false;
+  const container = { querySelectorAll: () => [], querySelector: () => ({ focus: () => { focused = true; } }) } as unknown as HTMLElement;
+  restoreTaskDetailsFocus(container, 'missing');
+  assert.equal(focused, true);
+  assert.doesNotThrow(() => restoreTaskDetailsFocus(null, 'missing'));
 });

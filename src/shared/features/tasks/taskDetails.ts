@@ -1,4 +1,4 @@
-// Readable task detail values, using the viewer's timezone without exposing a timezone line.
+// Task detail values in the viewer's timezone and focus return to the current task list.
 import type { ModuleRecord } from '../academic/domain/academicRecords';
 import { taskCategories, taskStatusLabels, type TaskRecord } from './domain/task';
 
@@ -12,4 +12,12 @@ export function taskDetailValues(task: TaskRecord, module: ModuleRecord | undefi
       timeZone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     }).format(new Date(task.deadline.instant)) : 'No deadline',
   };
+}
+
+export function restoreTaskDetailsFocus(container: HTMLElement | null, taskId: string | null) {
+  const row = [...container?.querySelectorAll<HTMLElement>('[data-task-id]') ?? []]
+    .find(element => element.dataset.taskId === taskId);
+  const target = row?.querySelector<HTMLElement>('[data-row-trigger]')
+    ?? container?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+  target?.focus();
 }
