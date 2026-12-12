@@ -16,7 +16,7 @@ export function ClassSummary({ classes, className = '' }: { classes: SessionDraf
 
 export function ModuleColourField({ value, onChange }: { value: string; onChange: (colour: string) => void }) {
   return <fieldset className={styles.colourField}><legend>Module Colour</legend>
-    <div className={styles.colours}>{moduleColours.map(colour => <Button key={colour.id} variant="icon" type="button"
+    <div className={styles.colours}>{moduleColours.map(colour => <Button key={colour.id} iconOnly type="button"
       color={`var(--module-${colour.id})`} onColor="var(--on-module)" aria-label={`${colour.label} module colour`} aria-pressed={value === colour.id}
       onPress={() => onChange(colour.id)}>
       {value === colour.id && <Check size={16} />}

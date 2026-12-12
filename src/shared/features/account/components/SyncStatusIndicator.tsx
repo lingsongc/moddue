@@ -19,7 +19,7 @@ export function SyncStatusIndicator({ compact, onPress, iconSize = 20, className
   const liveRegion = useSyncAnnouncement(status);
   if (status.kind === 'loading') return liveRegion;
   const { icon: StatusIcon, label } = syncPresentation(status);
-  const button = <Button variant={compact ? 'icon' : 'text'} iconSize={iconSize} aria-label={`Sync: ${label}`}
+  const button = <Button variant={compact ? 'primary' : 'plain'} iconOnly={compact} iconSize={iconSize} aria-label={`Sync: ${label}`}
     icon={<StatusIcon size={iconSize} />} expandTouchTarget className={className} onPress={onPress}>
     {!compact && label}
   </Button>;

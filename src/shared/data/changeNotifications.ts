@@ -4,60 +4,61 @@ import * as v from 'valibot';
 type ChangeListener = (topic: string) => void;
 type ChangeMessage = v.InferOutput<typeof changeMessageSchema>;
 
-interface ChangeChannel {
+interface ListenerHub {
   listeners: Set<ChangeListener>;
   channel?: BroadcastChannel;
 }
 
 const changeMessageSchema = v.object({ databaseName: v.string(), topic: v.string() });
-const channels = new Map<string, ChangeChannel>();
+// Keyed by database name. The running app only has the main moddue database; tests use other names.
+const hubs = new Map<string, ListenerHub>();
 
 export function subscribeToChanges(databaseName: string, listener: ChangeListener): () => void {
-  const entry = getChannel(databaseName);
-  entry.listeners.add(listener);
+  const hub = getHub(databaseName);
+  hub.listeners.add(listener);
   // Repeated calls are no-ops so one subscription cannot close a channel twice.
   let subscribed = true;
   return () => {
     if (!subscribed) return;
     subscribed = false;
-    entry.listeners.delete(listener);
-    if (entry.listeners.size > 0) return;
-    // A stale entry was already closed and removed by the call that emptied it,
-    // so only the current map entry is cleaned up; a newer entry stays intact.
-    if (channels.get(databaseName) !== entry) return;
-    entry.channel?.close();
-    channels.delete(databaseName);
+    hub.listeners.delete(listener);
+    if (hub.listeners.size > 0) return;
+    // A stale hub was already closed and removed by the call that emptied it,
+    // so only the hub still in the map is cleaned up; a newer hub stays intact.
+    if (hubs.get(databaseName) !== hub) return;
+    hub.channel?.close();
+    hubs.delete(databaseName);
   };
 }
 
 export function notifyChange(databaseName: string, topic: string): void {
-  const entry = channels.get(databaseName);
+  const hub = hubs.get(databaseName);
   const message: ChangeMessage = { databaseName, topic };
-  for (const listener of entry?.listeners ?? []) {
+  for (const listener of hub?.listeners ?? []) {
     try { listener(topic); } catch { /* A refresh listener cannot undo a committed write. */ }
   }
   // Without a subscriber here, a short-lived channel still reaches other tabs.
-  const channel = entry ? entry.channel : openChannel(databaseName);
+  const channel = hub ? hub.channel : openChannel(databaseName);
   try { channel?.postMessage(message); } catch { /* Notifications are best-effort signals to reread. */ }
-  if (!entry) channel?.close();
+  if (!hub) channel?.close();
 }
 
-function getChannel(databaseName: string): ChangeChannel {
-  const existing = channels.get(databaseName);
+function getHub(databaseName: string): ListenerHub {
+  const existing = hubs.get(databaseName);
   if (existing) return existing;
 
-  const entry: ChangeChannel = { listeners: new Set(), channel: openChannel(databaseName) };
-  if (entry.channel) {
-    entry.channel.onmessage = (event: MessageEvent<unknown>) => {
+  const hub: ListenerHub = { listeners: new Set(), channel: openChannel(databaseName) };
+  if (hub.channel) {
+    hub.channel.onmessage = (event: MessageEvent<unknown>) => {
       const data = event.data;
       if (!v.is(changeMessageSchema, data) || data.databaseName !== databaseName) return;
-      for (const listener of entry.listeners) {
+      for (const listener of hub.listeners) {
         try { listener(data.topic); } catch { /* One tab listener cannot block another. */ }
       }
     };
   }
-  channels.set(databaseName, entry);
-  return entry;
+  hubs.set(databaseName, hub);
+  return hub;
 }
 
 function openChannel(databaseName: string): BroadcastChannel | undefined {

@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode, Ref } from 'react';
 import { Spinner } from '../Loading/Spinner';
 import styles from './Button.module.css';
 
-type ButtonVariant = 'primary' | 'tonal' | 'text' | 'icon' | 'outline';
+type ButtonVariant = 'primary' | 'tonal' | 'plain' | 'outline';
 type Dimension = number | string;
 type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'style'> & {
   children?: ReactNode;
@@ -26,7 +26,7 @@ type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'style'> & {
   ref?: Ref<HTMLButtonElement>;
 };
 export function Button({
-  children, variant = 'primary', icon, iconPosition = 'left', iconOnly = variant === 'icon', textAlign = 'center', color, onColor,
+  children, variant = 'primary', icon, iconPosition = 'left', iconOnly, textAlign = 'center', color, onColor,
   height, width, padding, iconSize, fontSize, expandTouchTarget, className = '', style, ref, isPending, ...props
 }: ButtonProps) {
   if (iconOnly && !props['aria-label'] && !props['aria-labelledby']) {

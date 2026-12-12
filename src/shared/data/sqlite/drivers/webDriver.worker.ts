@@ -18,8 +18,8 @@ interface WorkerScope {
 
 const scope = self as WorkerScope;
 const busyTimeoutMs = 2_000;
-type OpfsDatabase = InstanceType<Sqlite3Static['oo1']['OpfsDb']>;
-let database: OpfsDatabase | undefined;
+type OpfsConnection = InstanceType<Sqlite3Static['oo1']['OpfsDb']>;
+let connection: OpfsConnection | undefined;
 
 async function initialize(): Promise<void> {
   // The package types omit initializer options. locateFile points SQLite at Vite's bundled WASM file.
@@ -31,9 +31,9 @@ async function initialize(): Promise<void> {
     throw new Error('SQLite OPFS is unavailable in this browser context');
   }
 
-  database = new sqlite3.oo1.OpfsDb(databaseFilename(), 'c');
-  database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
-  database.exec('PRAGMA foreign_keys = ON');
+  connection = new sqlite3.oo1.OpfsDb(databaseFilename(), 'c');
+  connection.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
+  connection.exec('PRAGMA foreign_keys = ON');
 }
 
 const initialized = initialize();
@@ -51,21 +51,21 @@ scope.onmessage = (event): void => {
 
 function handleRequest(request: WorkerRequest): void {
   if (request.type === 'close') {
-    database?.close();
-    database = undefined;
+    connection?.close();
+    connection = undefined;
     scope.postMessage({ id: request.id, result: null });
     return;
   }
 
-  if (!database) throw new Error('SQLite worker is closed');
+  if (!connection) throw new Error('SQLite worker is closed');
 
   if (request.type === 'execute') {
-    database.exec({ sql: request.sql, bind: [...request.params], returnValue: 'this' });
+    connection.exec({ sql: request.sql, bind: [...request.params], returnValue: 'this' });
     scope.postMessage({ id: request.id, result: null });
     return;
   }
 
-  const rows = database.exec({ sql: request.sql, bind: [...request.params], rowMode: 'object', returnValue: 'resultRows' });
+  const rows = connection.exec({ sql: request.sql, bind: [...request.params], rowMode: 'object', returnValue: 'resultRows' });
   scope.postMessage({ id: request.id, result: rows.map(normalizeRow) });
 }
 

@@ -3,16 +3,16 @@ import { test } from 'node:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createDatabaseConnection } from '../../src/shared/data/sqlite/databaseConnection';
+import { createManagedDatabase } from '../../src/shared/data/sqlite/managedDatabase';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { createConnectedAccountStore } from '../../src/shared/sync/google/connectedAccountStore';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 
-async function withDatabaseFile(run: (open: () => ReturnType<typeof createDatabaseConnection>) => Promise<void>) {
+async function withDatabaseFile(run: (open: () => ReturnType<typeof createManagedDatabase>) => Promise<void>) {
   const dir = await mkdtemp(join(tmpdir(), 'moddue-account-'));
   const file = join(dir, 'account.sqlite');
-  const open = () => createDatabaseConnection(async () => {
+  const open = () => createManagedDatabase(async () => {
     const db = openTestDatabase(file);
     await migrateDatabase(db);
     return db;
@@ -22,47 +22,47 @@ async function withDatabaseFile(run: (open: () => ReturnType<typeof createDataba
 
 test('read returns null on a fresh database', async () => {
   await withDatabaseFile(async open => {
-    const connection = open();
-    assert.equal(await createConnectedAccountStore(connection).read(), null);
-    await connection.close();
+    const managedDatabase = open();
+    assert.equal(await createConnectedAccountStore(managedDatabase).read(), null);
+    await managedDatabase.close();
   });
 });
 
 test('save then read returns the account after reopening the database', async () => {
   await withDatabaseFile(async open => {
-    let connection = open();
-    await createConnectedAccountStore(connection).save({ sub: 's1', email: 'a@x.com' });
-    await connection.close();
-    connection = open();
-    assert.deepEqual(await createConnectedAccountStore(connection).read(), { sub: 's1', email: 'a@x.com' });
-    await connection.close();
+    let managedDatabase = open();
+    await createConnectedAccountStore(managedDatabase).save({ sub: 's1', email: 'a@x.com' });
+    await managedDatabase.close();
+    managedDatabase = open();
+    assert.deepEqual(await createConnectedAccountStore(managedDatabase).read(), { sub: 's1', email: 'a@x.com' });
+    await managedDatabase.close();
   });
 });
 
 test('save refuses a different account while one is stored', async () => {
   await withDatabaseFile(async open => {
-    const connection = open();
-    const store = createConnectedAccountStore(connection);
+    const managedDatabase = open();
+    const store = createConnectedAccountStore(managedDatabase);
     assert.equal(await store.save({ sub: 's1', email: 'a@x.com' }), true);
     assert.equal(await store.save({ sub: 's2', email: 'b@x.com' }), false);
     assert.equal(await store.save({ sub: 's1', email: 'new@x.com' }), true);
     assert.deepEqual(await store.read(), { sub: 's1', email: 'new@x.com' });
-    const rows = await connection.run(db => db.query('SELECT COUNT(*) AS n FROM connected_google_account'));
+    const rows = await managedDatabase.run(db => db.query('SELECT COUNT(*) AS n FROM connected_google_account'));
     assert.equal(rows[0].n, 1);
-    await connection.close();
+    await managedDatabase.close();
   });
 });
 
 test('clear removes the account and leaves task tables untouched', async () => {
   await withDatabaseFile(async open => {
-    const connection = open();
-    const store = createConnectedAccountStore(connection);
-    const tasks = createTaskRepository('account-tasks', { connection });
+    const managedDatabase = open();
+    const store = createConnectedAccountStore(managedDatabase);
+    const tasks = createTaskRepository('account-tasks', { managedDatabase });
     await tasks.save({ id: 'task-1', title: 'Essay', moduleId: null, category: 'assignment', status: 'pending', deadline: null });
     await store.save({ sub: 's1', email: 'a@x.com' });
     await store.clear();
     assert.equal(await store.read(), null);
     assert.equal(await tasks.count(), 1);
-    await connection.close();
+    await managedDatabase.close();
   });
 });

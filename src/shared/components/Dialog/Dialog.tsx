@@ -35,7 +35,7 @@ export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer
               <Heading slot="title" className={styles.title}>{title}</Heading>
               {showCloseButton && <Button
                 type="button"
-                variant="icon"
+                iconOnly
                 aria-label="Close dialog"
                 expandTouchTarget
                 className={styles.close}

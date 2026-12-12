@@ -7,7 +7,7 @@ export function parseRealDate(value: string): CalendarDate | null {
   if (!datePattern.test(value)) return null;
   try {
     const date = parseDate(value);
-    // parseDate constrains out-of-range days into the month instead of rejecting them.
+    // parseDate throws on impossible days, but accepts year 0000 and reads it as a different year.
     return date.toString() === value ? date : null;
   } catch {
     return null;

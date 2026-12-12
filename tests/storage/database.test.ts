@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDatabase } from '../../src/shared/data/sqlite/sqlWrapper';
+import { createDatabase } from '../../src/shared/data/sqlite/database';
 import type { SqlDriver, SqlRow, SqlValue } from '../../src/shared/data/sqlite/sqlTypes';
 import { createTestDriver } from '../helpers/sqliteDriver';
 
@@ -166,7 +166,7 @@ test('transaction surfaces a commit failure after rolling back', async () => {
   await db.close();
 });
 
-test('rollback failure poisons the connection until it is closed', async () => {
+test('rollback failure poisons the database until it is closed', async () => {
   const db = createDatabase(createFaultDriver({ failRollback: true }));
   await db.execute('CREATE TABLE records (id TEXT PRIMARY KEY)');
 
@@ -181,7 +181,7 @@ test('rollback failure poisons the connection until it is closed', async () => {
   await db.close();
 });
 
-test('a transaction SQLite already rolled back reports its own error and leaves the connection usable', async () => {
+test('a transaction SQLite already rolled back reports its own error and leaves the database usable', async () => {
   const db = createDatabase(createTestDriver());
   await db.execute('CREATE TABLE records (id TEXT PRIMARY KEY)');
 

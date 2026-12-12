@@ -13,7 +13,7 @@ export function SetupCancelButton({ started, onCancel }: { started: boolean; onC
     onCancel();
   };
   return <>
-    <Button variant="text" icon={<X size={16} />} onPress={() => started ? setConfirming(true) : leave()}>Cancel</Button>
+    <Button variant="plain" icon={<X size={16} />} onPress={() => started ? setConfirming(true) : leave()}>Cancel</Button>
     <ConfirmationDialog isOpen={confirming} onOpenChange={setConfirming} title="Discard this Handbook?" confirmLabel="Discard"
       cancelLabel="Keep editing" isDestructive onConfirm={leave}>
       Your changes to this Handbook won’t be saved.

@@ -131,8 +131,8 @@ Sans-serif only. **Urbanist 700** is used for headings and the app name beside t
 - **Dialogs:** grow from the centre over 160ms, from scale 0.97 with a fade, using the popover curve. The scrim fades with them.
 - **Tooltips:** grow from the edge nearest their control (the left edge for sidebar tooltips) over 160ms, from scale 0.97 with a fade, using the popover curve.
 - **Exits:** popovers, dialogs and tooltips leave by playing their enter animation in reverse. Popovers and dialogs ignore pointer input while leaving.
-- **Press feedback:** buttons, field icon buttons and time-wheel values scale to 0.97 while pressed, with a 100ms ease-out on press and release. A control that opens a popup returns to full size on release rather than staying pressed while the popup is open.
-- **Selection:** tab and icon-tab indicators slide and resize over 180ms. Checkbox fills take 160ms, the calendar focus frame 140ms, and time-wheel steps 160ms.
+- **Press feedback:** buttons and field icon buttons scale to 0.97 while pressed, with a 100ms ease-out on press and release. A control that opens a popup returns to full size on release rather than staying pressed while the popup is open.
+- **Selection:** tab and icon-tab indicators slide and resize over 180ms. Checkbox fills take 160ms, the calendar focus frame 140ms, and time-wheel mouse-wheel and key steps 160ms.
 
 ## Icons
 
@@ -163,14 +163,14 @@ import { Button } from './components/Button/Button';
 | Disconnect | `LogOut` |
 | Welcome steps | `ArrowLeft`, `ArrowRight`, `Check`, `RefreshCw` |
 
-- **Sizes:** 20px in buttons unless a button sets another size, and in fields, the sidebar and icon tabs; 16px elsewhere by default, such as status badges and the menu trigger; 24px in the app view's bottom navigation and navigation rail.
+- **Sizes:** 20px in buttons unless a button sets another size, and in fields, the sidebar and icon tabs; 16px elsewhere by default, such as status badges; 24px in the app view's bottom navigation and navigation rail.
 - **Filled variants:** the active sidebar, bottom navigation and navigation rail destinations and selected icon tabs use the icon's Keyline fill variant.
 
 ## Components
 
 ### Button
 
-`src/shared/components/Button/Button.tsx` has five variants that share interaction and layout: `primary` (filled), `tonal`, `text`, `outline` and `icon` (icon-only, filled).
+`src/shared/components/Button/Button.tsx` has four variants that share interaction and layout: `primary` (filled), `tonal`, `plain` and `outline`.
 
 | Property | Default |
 |---|---|
@@ -191,7 +191,7 @@ import { Button } from './components/Button/Button';
 - **Colour:** fills use `--primary`, and text/tonal/outline foregrounds use `--primary-foreground`. A custom `color` sets both for that button, and `onColor` sets the label colour on filled buttons. Light custom fills may need a dark `onColor` for contrast.
 - **Layout:** icons stay at the left or right content edge inside the button padding. At the default 40px height, a 20px icon has 8px padding plus the 2px border on each outer side, matching the navigation buttons; custom heights or icon sizes keep equal vertical and horizontal icon insets. The opposite, text-only edge has twice the icon-edge padding, mirrored for a right-side icon. Text fills the space between the icon slots and supports left, centre (default) or right alignment independently of the icon position. Buttons fit their content by default and reserve space only for the icon that is present, with no balancing slot on the opposite side. An explicit width lets the text fill the remaining space. With an explicit width, centred text is centred on the whole button as if the icon were not there; when the width is too short for that, the label first moves away from the icon and only then truncates. When space is tight, the label truncates with an ellipsis. The full label stays the accessible name.
 - **API:** `variant`, `color`, `onColor`, `height`, `width`, `padding` (horizontal), `fontSize`, `iconSize`, `iconPosition`, `iconOnly`, `textAlign` (`left`, `center` or `right`) and `expandTouchTarget`. Numbers are pixels; strings are CSS lengths. Icon-only buttons need `aria-label` or `aria-labelledby`.
-- **Icon-only appearance:** `iconOnly` uses the shared square icon-button layout with any variant, such as a transparent `text` button. It is enabled by default for the `icon` variant; an accessible name is required.
+- **Icon-only appearance:** `iconOnly` uses the shared square icon-button layout with any variant, such as a transparent `plain` button. An accessible name is required.
 - **Pending state:** a spinner replaces the icon slot, and the label and width are preserved.
 - **Touch target:** `expandTouchTarget` enlarges the hit area, measured from the button's outer edge, to 48px on coarse pointers and in the app view. Use it only where nonoverlapping space surrounds the button out to 48px: 4px at the default 40px, 10px at 28px.
 
@@ -245,10 +245,10 @@ import { Button } from './components/Button/Button';
 #### Time picker
 
 - **Input:** 24-hour segments with minute precision. The popup anchors to the whole field. `minuteStep` configures the minute wheel and the minute field’s Up/Down arrow keys, and defaults to 1; positive whole-minute intervals that divide 60 are supported, with invalid intervals falling back to 1. Typing remains precise to the minute. In the minute field, Up/Down add or subtract the interval, wrapping within the same hour without snapping typed minutes (for example, 09:07 becomes 09:22 with Up at a 15-minute interval). Page Up/Down in the minute field keep React Aria's 15-minute jump, and hour arrows retain their usual one-hour step.
-- **Wheels:** two looping wheels (hour and minute), each 88px wide, with a 12px colon column and 8px gaps. Five 48px rows are visible, and the centre row is selected.
+- **Wheels:** two looping wheels (hour and minute), each 88px wide, with a 12px colon column and 8px gaps. Each wheel is a 3D cylinder with 48px rows, about 244px tall: five rows read clearly, their neighbours fade at the edges, and the centre row is selected.
 - **Colours:** the selected band is `--primary-container`, and selected digits and the colon are `--primary-foreground`. Other digits are `--text-placeholder`. Headings (30px rows, grade 100) are `--text-secondary`.
-- **Input methods:** each mouse wheel event moves one step. Touch scrolling snaps and updates the value as it moves. Click, the arrow keys, Page Up/Down, Home and End all work, and Enter closes the popup. Hours wrap 23 ↔ 00; minutes wrap from the last available choice to 00 (59 by default, 45 for a 15-minute interval). Keyboard, mouse-wheel and touch selection use the configured choices.
-- **Selection:** the value commits before the scroll animation runs, and visual recentring never changes it. Opening the picker never sets or rounds a value. If a typed time falls between wheel choices, the wheel starts at the preceding choice; the typed value stays unchanged until a selection is made.
+- **Input methods:** each mouse wheel event moves one step. Touch and mouse dragging glide with momentum and snap to a value. Click, the arrow keys and Page Up/Down (five steps) work, typing digits jumps to a value, Left and Right move between the wheels, and Enter closes the popup. Hours wrap 23 ↔ 00; minutes wrap from the last available choice to 00 (59 by default, 45 for a 15-minute interval). Keyboard, mouse-wheel and touch selection use the configured choices.
+- **Selection:** mouse-wheel and key steps commit before they animate, a click commits when its animation ends, and a drag commits on release and again where the glide settles. Opening the picker never sets or rounds a value. If a typed time falls between wheel choices, the wheel starts at the preceding choice; the typed value stays unchanged until a selection is made. Screen readers read the time from the field; the wheels' numbers are hidden from them, and each wheel is a group named Hour or Minute.
 
 #### Multiline text
 
@@ -279,9 +279,9 @@ import { Button } from './components/Button/Button';
 - **Selection fallback:** a missing or disabled selection falls back to the first enabled tab. Controlled owners reconcile their own key.
 - **Touch targets:** 48px on coarse pointers, without overlapping neighbours.
 
-### Icon tab switch
+### Icon tabs
 
-`IconTabSwitch` is an icon-only presentation of Tabs. It is a single-selection tablist, not an on/off switch.
+`<Tabs iconOnly>` shows each tab as its icon: a single-selection tablist.
 
 - **Geometry:** 40×40px segments with 15px corners and 20px icons, in a `--surface` rail with 4px padding, 4px gaps and 19px corners.
 - **Colours:** the selected segment is `--primary` with an `--on-primary` icon. Inactive segments are transparent with `--text-secondary` icons, and hover uses `--primary-container`.
@@ -307,7 +307,7 @@ Used in the app layouts for quick input of one to three fields, such as renaming
 
 ### Action menu
 
-- **Trigger:** an icon-only button showing a 16px Keyline `MoreHorizontal` icon, 40px by default or 28px compact (the [status badge](#status-badge-and-inline-notice) height) with the same 48px touch target. It is tonal by default; the plain style is a transparent `text` button in `--text-secondary` that shows only the hover and press overlays, for places where the trigger sits beside other content. Task cards use the plain, compact trigger.
+- **Trigger:** an icon-only button showing a 20px Keyline `MoreHorizontal` icon, 40px by default or 28px compact (the [status badge](#status-badge-and-inline-notice) height) with the same 48px touch target. It is tonal by default; the plain style is a transparent `plain` button in `--text-secondary` that shows only the hover and press overlays, for places where the trigger sits beside other content. Task cards use the plain, compact trigger.
 - **Popup:** 8px padding, 16px outer and 8px inner radius, rows at least 48px tall, and a `--shadow-color` shadow. Destructive items use `--error`.
 
 ### Status badge and inline notice
@@ -361,7 +361,7 @@ Holds one task in lists, the calendar and the board.
 
 ### Module page
 
-- A form-width page with no shell header; the web sidebar keeps Modules current. It starts with a band in the module's colour with 24px corners and 24px padding, holding the code as the page heading in page type and the title below it, and an Edit text button at the end. Focus moves to the heading when the page opens.
+- A form-width page with no shell header; the web sidebar keeps Modules current. It starts with a band in the module's colour with 24px corners and 24px padding, holding the code as the page heading in page type and the title below it, and an Edit plain button at the end. Focus moves to the heading when the page opens.
 - **Classes:** a Classes heading, then each class's summary line as in the Manual timetable editor, or "No classes yet.", then a tonal Add class (`Plus`) or Edit classes (`SquarePen`) button.
 - **Edit module:** a dialog in the web view and a bottom sheet in the app view, with Module Code (where codes are used), Module Title and the colour swatches. Its footer has Cancel and Save; a duplicate code or title shows as an error at the top.
 
@@ -378,7 +378,7 @@ Holds one task in lists, the calendar and the board.
 ## Welcome page
 
 - **Layout:** full screen, with an illustrated stage and a `--surface` panel. Wide windows put the stage beside the panel (1.1 : 1, the panel at least 360px), running under the panel's 32px rounded left corners. Narrow windows put the stage above the panel, running under its 32px rounded top corners, with the panel's content in a centred column up to 480px wide. Wide app and wide web look the same, as do narrow app and narrow web.
-- **Panel:** the logo (40px) and "Moddue" at the top left, hidden on the first step and in narrow windows, and a Skip text button at the top right, hidden on the last step. Then the step's title in `--type-page` and its text in `--text-secondary`, step dots (8px, the current one 28px wide in `--primary`), and the buttons. "Moddue" in the first title is the only text with a gradient, from `--primary` to `--secondary`.
+- **Panel:** the logo (40px) and "Moddue" at the top left, hidden on the first step and in narrow windows, and a Skip plain button at the top right, hidden on the last step. Then the step's title in `--type-page` and its text in `--text-secondary`, step dots (8px, the current one 28px wide in `--primary`), and the buttons. "Moddue" in the first title is the only text with a gradient, from `--primary` to `--secondary`.
 - **Buttons stay put:** the text area keeps the height of the longest step, and space for the last step's legal line and two buttons is kept on every step. Buttons are 52px: a tonal Back icon button and a filled Get started or Next with an arrow; on the last step, Continue with Google (white, with Google's "G" and border) and Continue on this device (outlined in `--border`). Any error sits above the legal line.
 - **Stage:** each step has an illustration over its own background, an uncoloured echo of the step with a few faint splashes of module colour, under a slight darker tint:
   | Step | Illustration | Background |
@@ -416,8 +416,8 @@ Holds one task in lists, the calendar and the board.
 - **Header action:** a tonal button with a pen icon labelled "Edit" (named "Edit timetable" for screen readers) at the right of the page header, before the app view's sync status.
 - **Class details:** each class block is a button. It opens a small dialog in the web view and a bottom sheet in the app view, titled with the module label, listing the class's details as label and value rows, with an outline `--error` Delete and a primary Edit in the footer. Delete opens a destructive confirmation dialog.
 - **Empty states:** with no Handbook or no saved classes, the page shows an info notice and one button below it (Create Handbook or Enter timetable) instead of the grid. While timetable setup is incomplete it shows only the setup warning.
-- **Update notice:** in the web view, once a new version has downloaded, an info notice reading "A new version is ready." sits above the setup warning, in the same centred slot, with a Reload text button (named "Reload to update" for screen readers) at the end of its line. It is announced politely and has no dismiss. Full-screen pages leave it out.
-- **Setup warning:** while the open Handbook's timetable setup is incomplete, every page shows a warning notice below its title, centred and up to about 688px wide like the form column, reading "Timetable not set up." with a Set up text button (named "Set up timetable" for screen readers) at the end of its line that opens the Manual timetable editor. The short wording keeps both on one line at phone width. It has no dismiss. The Manual timetable editor leaves it out, since it is where setup happens, and full-screen Handbook setup has none.
+- **Update notice:** in the web view, once a new version has downloaded, an info notice reading "A new version is ready." sits above the setup warning, in the same centred slot, with a Reload plain button (named "Reload to update" for screen readers) at the end of its line. It is announced politely and has no dismiss. Full-screen pages leave it out.
+- **Setup warning:** while the open Handbook's timetable setup is incomplete, every page shows a warning notice below its title, centred and up to about 688px wide like the form column, reading "Timetable not set up." with a Set up plain button (named "Set up timetable" for screen readers) at the end of its line that opens the Manual timetable editor. The short wording keeps both on one line at phone width. It has no dismiss. The Manual timetable editor leaves it out, since it is where setup happens, and full-screen Handbook setup has none.
 - **Accessibility:** the scrolling area is a focusable region named "Weekly timetable". Each day is a region named by its full weekday, holding a list of its classes in start order, each with its times in words.
 
 ## Navigation

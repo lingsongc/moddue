@@ -16,7 +16,7 @@ for (const event of ['error', 'unhandledrejection']) window.addEventListener(eve
 });
 </script>
 <script type="module">
-import { createDatabase } from '../src/shared/data/sqlite/sqlWrapper.ts';
+import { createDatabase } from '../src/shared/data/sqlite/database.ts';
 import { openDatabase } from '../src/shared/data/sqlite/openDatabase.ts';
 import { openWebDriver } from '../src/shared/data/sqlite/drivers/webDriver.ts';
 import { migrateDatabase } from '../src/shared/data/sqlite/migrations.ts';

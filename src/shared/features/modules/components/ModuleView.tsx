@@ -52,7 +52,7 @@ export function ModuleView({ moduleId, editAs, onEditClasses, onOpenModules }: M
         <h1 ref={heading} tabIndex={-1}>{code ?? name}</h1>
         {code && name && <p>{name}</p>}
       </div>
-      <Button variant="text" color="var(--on-module)" icon={<SquarePen />} onPress={() => { setEditSession(session => session + 1); setEditing(true); }}>Edit</Button>
+      <Button variant="plain" color="var(--on-module)" icon={<SquarePen />} onPress={() => { setEditSession(session => session + 1); setEditing(true); }}>Edit</Button>
     </header>
     <section className={styles.section} aria-labelledby="module-classes">
       <h2 id="module-classes">Classes</h2>

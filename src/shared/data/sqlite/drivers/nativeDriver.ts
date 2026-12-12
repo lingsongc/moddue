@@ -1,37 +1,37 @@
 // SQLite driver for Android, through the Capacitor SQLite plugin.
-import { BEGIN_TRANSACTION, COMMIT_TRANSACTION, ROLLBACK_TRANSACTION } from '../sqlWrapper';
+import { BEGIN_TRANSACTION, COMMIT_TRANSACTION, ROLLBACK_TRANSACTION } from '../database';
 import { normalizeRow } from './normalizeRow';
 import type { SqlDriver, SqlRow, SqlValue } from '../sqlTypes';
 
 // Schema and PRAGMA statements use the plugin's execute(); data changes use run(), which binds parameters.
 const ddlOrPragma = /^\s*(?:--[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*(?:CREATE|ALTER|DROP|PRAGMA|VACUUM|REINDEX|ANALYZE)\b/i;
 
-type SQLiteConnectionInstance = import('@capacitor-community/sqlite').SQLiteConnection;
+type ConnectionManager = import('@capacitor-community/sqlite').SQLiteConnection;
 
-// One plugin wrapper per page, so its JS connection registry persists between driver opens.
-let sharedConnection: Promise<SQLiteConnectionInstance> | undefined;
+// One connection manager per page, so its JS connection registry persists between driver opens.
+let connectionManager: Promise<ConnectionManager> | undefined;
 
-function getSharedConnection(): Promise<SQLiteConnectionInstance> {
-  sharedConnection ??= import('@capacitor-community/sqlite').then(
+function getConnectionManager(): Promise<ConnectionManager> {
+  connectionManager ??= import('@capacitor-community/sqlite').then(
     ({ CapacitorSQLite, SQLiteConnection }) => new SQLiteConnection(CapacitorSQLite),
     (error: unknown) => {
       // Let a later open retry a failed module load.
-      sharedConnection = undefined;
+      connectionManager = undefined;
       throw error;
     },
   );
-  return sharedConnection;
+  return connectionManager;
 }
 
 export async function openNativeDriver(name: string): Promise<SqlDriver> {
-  const sqlite = await getSharedConnection();
+  const manager = await getConnectionManager();
   // After a WebView reload the native registry can still hold this name while the JS registry is empty.
   // Reconciling closes such native leftovers (result: false is expected then), so createConnection cannot collide.
-  await sqlite.checkConnectionsConsistency();
-  const exists = (await sqlite.isConnection(name, false)).result === true;
+  await manager.checkConnectionsConsistency();
+  const exists = (await manager.isConnection(name, false)).result === true;
   const connection = exists
-    ? await sqlite.retrieveConnection(name, false)
-    : await sqlite.createConnection(name, false, 'no-encryption', 1, false);
+    ? await manager.retrieveConnection(name, false)
+    : await manager.createConnection(name, false, 'no-encryption', 1, false);
   try {
     if ((await connection.isDBOpen()).result !== true) await connection.open();
     // Clear any transaction a previous page left open before migrations run.
@@ -39,7 +39,7 @@ export async function openNativeDriver(name: string): Promise<SqlDriver> {
     await connection.rollbackTransaction();
   } catch (error) {
     try {
-      await sqlite.closeConnection(name, false);
+      await manager.closeConnection(name, false);
     } catch (closeError) {
       throw new AggregateError([error, closeError], 'Native SQLite failed to open and close its connection');
     }
@@ -66,6 +66,6 @@ export async function openNativeDriver(name: string): Promise<SqlDriver> {
       if (!Array.isArray(result.values)) throw new Error('Native SQLite returned an invalid query result');
       return result.values.map(normalizeRow);
     },
-    close: () => sqlite.closeConnection(name, false),
+    close: () => manager.closeConnection(name, false),
   };
 }

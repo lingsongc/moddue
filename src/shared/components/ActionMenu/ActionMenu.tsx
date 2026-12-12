@@ -28,8 +28,8 @@ type ActionMenuProps = {
 export function ActionMenu({ items, onAction, triggerLabel, triggerStyle = 'tonal', triggerSize = 'default' }: ActionMenuProps) {
   return (
     <MenuTrigger>
-      <Button variant={triggerStyle === 'plain' ? 'text' : 'tonal'} color={triggerStyle === 'plain' ? 'var(--text-secondary)' : undefined}
-        height={triggerSize === 'compact' ? 28 : undefined} iconOnly iconSize={16} icon={<MoreHorizontal size={16} />} expandTouchTarget
+      <Button variant={triggerStyle} color={triggerStyle === 'plain' ? 'var(--text-secondary)' : undefined}
+        height={triggerSize === 'compact' ? 28 : undefined} iconOnly icon={<MoreHorizontal />} expandTouchTarget
         aria-label={triggerLabel} className={triggerSize === 'compact' ? undefined : styles.trigger} />
       <Popover className={styles.popover}>
         <Menu aria-label={triggerLabel} className={styles.menu} onAction={(key) => onAction(String(key))}>

@@ -77,7 +77,7 @@ export function WelcomePage({ onGetStarted, onRestored }: WelcomePageProps) {
     <section className={styles.panel} aria-label="Welcome">
       <div className={styles.top}>
         <span className={`${styles.brand} ${step === 0 ? styles.hidden : ''}`}><img src="/moddue-logo.svg" alt="" />Moddue</span>
-        <Button variant="text" color="var(--text-secondary)" className={`${styles.skip} ${step === last ? styles.hidden : ''}`}
+        <Button variant="plain" color="var(--text-secondary)" className={`${styles.skip} ${step === last ? styles.hidden : ''}`}
           onPress={() => goTo(last)}>Skip</Button>
       </div>
       {/* Every step's text is laid out in one cell, so the text area keeps the height of the longest step and nothing below it moves. */}

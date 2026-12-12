@@ -46,6 +46,8 @@ iOS and Windows are design considerations only. Supporting them needs a separate
 
 Date and time values use React Aria types with `@internationalized/date`.
 
+**Time wheels:** the time picker's popup uses `@ncdai/react-wheel-picker` (MIT), which React Aria has no equivalent for, pinned to an exact version. Moddue handles its mouse-wheel and arrow-key steps, because the library drops steps that arrive close together, and animates them through the library's `data-rwp` elements, so check both when upgrading. The library gives the wheels no ARIA semantics; the time field carries them.
+
 **Gestures:** task card swipes use React Aria's `useMove` hook from `react-aria`, listed as a direct dependency at the version React Aria Components already installs. Moddue owns the commit, snap-back and animation rules on top of it. `useMove` reports pointer, touch and arrow-key movement the same way, so the gesture needs no separate library. react-swipeable (small and maintained, with release speed built in), @use-gesture/react (no release since 2024) and motion (the largest download) were considered.
 
 <a id="adl-003"></a>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDatabase } from '../../src/shared/data/sqlite/sqlWrapper';
+import { createDatabase } from '../../src/shared/data/sqlite/database';
 import { migrateDatabase, schemaMigrations, type Migration } from '../../src/shared/data/sqlite/migrations';
 import { createTestDriver } from '../helpers/sqliteDriver';
 

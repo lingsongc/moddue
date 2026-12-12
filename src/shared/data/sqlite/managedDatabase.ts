@@ -1,13 +1,13 @@
-// One lazily opened database whose operations run one at a time; databaseThrough gives long jobs a view that releases the connection between calls.
+// One lazily opened database whose operations run one at a time; databaseThrough gives long jobs a view that releases the database between calls.
 import type { Database } from './sqlTypes';
 
-export interface DatabaseConnection {
+export interface ManagedDatabase {
   run<T>(operation: (database: Database) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
-/** Opens the database on first use and runs operations one at a time, reopening after an unusable connection. */
-export function createDatabaseConnection(open: () => Promise<Database>): DatabaseConnection {
+/** Opens the database on first use and runs operations one at a time, reopening after it becomes unusable. */
+export function createManagedDatabase(open: () => Promise<Database>): ManagedDatabase {
   let database: Database | undefined;
   // Set while a close is unfinished, so a failed close is retried before anything else runs.
   let needsClose = false;
@@ -58,13 +58,13 @@ export function createDatabaseConnection(open: () => Promise<Database>): Databas
   };
 }
 
-/** A Database view that runs each call as its own connection operation, so long work never holds the connection between steps. */
-export function databaseThrough(connection: DatabaseConnection): Database {
+/** A Database view that runs each call as its own managed operation, so long work never holds the database between steps. */
+export function databaseThrough(managedDatabase: ManagedDatabase): Database {
   return {
-    execute: (sql, params) => connection.run(database => database.execute(sql, params)),
-    query: (sql, params) => connection.run(database => database.query(sql, params)),
-    transaction: operation => connection.run(database => database.transaction(operation)),
-    // The connection belongs to the page, so this view never closes it.
+    execute: (sql, params) => managedDatabase.run(database => database.execute(sql, params)),
+    query: (sql, params) => managedDatabase.run(database => database.query(sql, params)),
+    transaction: operation => managedDatabase.run(database => database.transaction(operation)),
+    // The managed database belongs to the page, so this view never closes it.
     close: () => Promise.resolve(),
   };
 }

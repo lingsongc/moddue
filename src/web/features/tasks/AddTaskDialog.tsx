@@ -14,7 +14,7 @@ export function AddTaskDialog({ isOpen, onClose, onExited, onSaved }: AddTaskDia
   const [saving, setSaving] = useState(false);
   return <Dialog isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }} onExited={onExited} title="Add task" size="large" showCloseButton={false}
     footer={<>
-      <Button variant="text" onPress={onClose}>Cancel</Button>
+      <Button variant="plain" onPress={onClose}>Cancel</Button>
       <Button type="submit" form={formId} isPending={saving}>Add task</Button>
     </>}>
     <div className={styles.formSurface}><TaskForm id={formId} onSaved={onSaved} onSavingChange={setSaving} /></div>

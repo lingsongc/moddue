@@ -43,12 +43,12 @@ export function ModuleSection({
   return <section className={styles.moduleSection} aria-label={label}>
     <div className={styles.moduleHeader}>
       <span className={styles.dot} style={{ background: moduleColourValue(module.colour) }} />
-      <h3><Button ref={toggleRef} variant="text" width="100%" textAlign="left"
+      <h3><Button ref={toggleRef} variant="plain" width="100%" textAlign="left"
         aria-expanded={expanded} aria-controls={`module-${module.id}`} onPress={onToggle}
         icon={expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />} iconPosition="right">
         {label} · {countLabel(classes.length, 'class', 'classes')}
       </Button></h3>
-      <Button variant="text" iconOnly icon={<X size={16} />} aria-label={`Remove ${label}`} onPress={onRemove} />
+      <Button variant="plain" iconOnly icon={<X size={16} />} aria-label={`Remove ${label}`} onPress={onRemove} />
     </div>
     {!expanded && classes.length > 0 && <ClassSummary className={styles.summary} classes={classes} />}
     {expanded && <form id={`module-${module.id}`} className={styles.moduleBody} onSubmit={submit}>

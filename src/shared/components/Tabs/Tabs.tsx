@@ -1,4 +1,4 @@
-// Shared tabs with an indicator that follows the selected tab.
+// Shared tabs, with text labels or icons only, and an indicator that follows the selected tab.
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {
@@ -10,7 +10,7 @@ import {
 } from 'react-aria-components';
 import styles from './Tabs.module.css';
 
-export type TabItem = {
+type TabItem = {
   id: string;
   label: string;
   icon?: ReactNode;
@@ -23,17 +23,19 @@ export type TabItem = {
 
 type Key = string | number;
 
-export type TabsProps = {
+type TabsProps = {
   'aria-label': string;
-  items: TabItem[];
   selectedKey?: Key;
   defaultSelectedKey?: Key;
   onSelectionChange?: (key: Key) => void;
-  appearance?: 'text' | 'icons';
-};
+} & (
+  | { iconOnly?: false; items: TabItem[] }
+  // Icon-only tabs show nothing else, so each one needs an icon.
+  | { iconOnly: true; items: (TabItem & { icon: ReactNode })[] }
+);
 export function Tabs({
   'aria-label': ariaLabel, items, selectedKey, defaultSelectedKey,
-  onSelectionChange, appearance = 'text',
+  onSelectionChange, iconOnly,
 }: TabsProps) {
   const firstEnabled = items.find((item) => !item.isDisabled)?.id;
   const normalizeSelection = (key: Key | null | undefined) =>
@@ -58,14 +60,14 @@ export function Tabs({
     >
       <div className={styles.listViewport}>
         <div className={styles.frame}>
-          <TabList aria-label={ariaLabel} className={styles.list} data-appearance={appearance}>
+          <TabList aria-label={ariaLabel} className={styles.list} data-icon-only={iconOnly || undefined}>
             {items.map((item) => (
               <Tab key={item.id} id={item.id} isDisabled={item.isDisabled} className={styles.tab}
-                aria-label={appearance === 'icons' ? item.label : undefined}
+                aria-label={iconOnly ? item.label : undefined}
                 data-tone={item.tone}
-                data-icon-only={appearance === 'icons' || undefined}>
+                data-icon-only={iconOnly || undefined}>
                 <SelectionIndicator className={styles.activeIndicator} />
-                {appearance === 'icons'
+                {iconOnly
                   ? <span className={styles.icon} aria-hidden="true" title={item.label}>
                     {effectiveSelection === item.id ? item.selectedIcon ?? item.icon : item.icon}
                   </span>

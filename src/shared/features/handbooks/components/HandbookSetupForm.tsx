@@ -218,7 +218,7 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
         <Button type="button" variant="tonal" icon={<ChevronLeft size={16} />}
           onPress={() => changeStep(step - 1)}>Back</Button>
         {step < 4 ? <Button type="submit" icon={<ChevronRight size={16} />} iconPosition="right" isPending={step === 3 ? saving : undefined}>Next</Button>
-          : <Button type="button" variant="text" onPress={onSkipTimetable}>Skip for now</Button>}
+          : <Button type="button" variant="plain" onPress={onSkipTimetable}>Skip for now</Button>}
       </footer>
     </form>
   );

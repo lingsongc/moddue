@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDatabaseConnection } from '../../src/shared/data/sqlite/databaseConnection';
+import { createManagedDatabase } from '../../src/shared/data/sqlite/managedDatabase';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { createAcademicRepository } from '../../src/shared/features/academic/data-access/academicRepository';
 import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
@@ -20,9 +20,9 @@ const draft = (id: string) => ({ id, title: id, moduleId: null, category: 'assig
 async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null; renews?: boolean } = {}) {
   const database = openTestDatabase(':memory:');
   await migrateDatabase(database);
-  const connection = createDatabaseConnection(async () => database);
-  const repository = createTaskRepository('sync-now', { connection });
-  const academic = createAcademicRepository('sync-now', { connection });
+  const managedDatabase = createManagedDatabase(async () => database);
+  const repository = createTaskRepository('sync-now', { managedDatabase });
+  const academic = createAcademicRepository('sync-now', { managedDatabase });
   const calls = { opened: 0, rejected: [] as string[], commits: 0 };
   const account = {
     // Like the real connection, a rejected grant is gone until the user reconnects, unless silent renewal replaces it.
@@ -32,7 +32,7 @@ async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null; r
     reportRejected: async (token: string) => { calls.rejected.push(token); },
   };
   const sync = createSyncNow({
-    account, connection, countRecords: async () => ({ tasks: await repository.count(), handbooks: await academic.countHandbooks() }),
+    account, managedDatabase, countRecords: async () => ({ tasks: await repository.count(), handbooks: await academic.countHandbooks() }),
     openTransport: async () => { calls.opened++; return cloud; },
     onRemoteCommit: () => { calls.commits++; },
   });
@@ -110,7 +110,7 @@ test('two tabs syncing at once both finish, one after the other, without duplica
   const repository = createTaskRepository('two-tabs', { openDatabase: async () => database });
   await repository.save(draft('one')); await repository.save(draft('two'));
   const tab = () => createSyncNow({
-    account: { grant: () => grant, reportRejected: async () => {} }, connection: createDatabaseConnection(async () => database),
+    account: { grant: () => grant, reportRejected: async () => {} }, managedDatabase: createManagedDatabase(async () => database),
     countRecords: async () => ({ tasks: await repository.count(), handbooks: 0 }), openTransport: async () => cloud,
   });
   const first = tab(), second = tab();
@@ -290,12 +290,12 @@ test('a 401 fixed by silent renewal retries once and finishes', async () => {
   };
   const database = openTestDatabase(':memory:');
   await migrateDatabase(database);
-  const connection = createDatabaseConnection(async () => database);
-  const repository = createTaskRepository('sync-now-renewed', { connection });
+  const managedDatabase = createManagedDatabase(async () => database);
+  const repository = createTaskRepository('sync-now-renewed', { managedDatabase });
   let current: GoogleGrant | null = grant;
   const sync = createSyncNow({
     account: { grant: () => current, reportRejected: async () => { current = { ...grant, accessToken: 'renewed' }; } },
-    connection, countRecords: async () => ({ tasks: await repository.count(), handbooks: 0 }), openTransport: async () => cloud,
+    managedDatabase, countRecords: async () => ({ tasks: await repository.count(), handbooks: 0 }), openTransport: async () => cloud,
   });
   await repository.save(draft('one'));
   await sync.sync();

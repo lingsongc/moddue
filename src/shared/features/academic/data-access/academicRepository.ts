@@ -3,7 +3,7 @@
 // Handbook is a device-local preference. Edits apply to the version the editor loaded, so changes made meanwhile elsewhere
 // are kept as conflicts rather than silently overwritten.
 import { notifyChange, subscribeToChanges } from '../../../data/changeNotifications';
-import { createDatabaseConnection, type DatabaseConnection } from '../../../data/sqlite/databaseConnection';
+import { createManagedDatabase, type ManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { loadRecordDocument, projectRecordDocument } from '../../../sync/recordDocument';
 import { createRecordDocumentStore, type RecordDocumentStore, type RecordSaveRequest } from '../../../sync/recordDocumentStore';
@@ -22,8 +22,8 @@ export type SavedTimetable = CurrentHandbook & { modules: Editable<ModuleRecord>
 export type ModuleSave = { module: Editable<ModuleRecord> | ModuleRecord; slots: (Editable<SlotRecord> | SlotRecord)[]; removedSlots: Editable<SlotRecord>[] };
 interface AcademicRepositoryOptions {
   openDatabase?: (name: string) => Promise<Database>;
-  // An existing connection to share, so one page never holds two connections to the same database.
-  connection?: DatabaseConnection;
+  // An existing managed database to share, so one page never opens the same database twice.
+  managedDatabase?: ManagedDatabase;
 }
 interface AcademicRepository {
   saveHandbook(draft: HandbookDraft, timetableId: string): Promise<CurrentHandbook>;
@@ -51,8 +51,8 @@ interface AcademicRepository {
 const changeTopic = 'academic';
 
 export function createAcademicRepository(databaseName: string, options: AcademicRepositoryOptions = {}): AcademicRepository {
-  const connection = options.connection
-    ?? createDatabaseConnection(() => (options.openDatabase ?? openDefaultDatabase)(databaseName));
+  const managedDatabase = options.managedDatabase
+    ?? createManagedDatabase(() => (options.openDatabase ?? openDefaultDatabase)(databaseName));
   const saveListeners = new Set<() => void>();
 
   // Tells this page, other tabs and save listeners (automatic sync) about a committed save.
@@ -66,7 +66,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
   return {
     // Creates the Handbook and its timetable and opens it; saving the same Handbook again updates its details.
     saveHandbook(draft, timetableId) {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         const store = await createRecordDocumentStore(database, scope);
         const record: HandbookRecord = { schemaVersion: 1, appDataId: scope.appDataId, ...draft };
@@ -97,12 +97,12 @@ export function createAcademicRepository(databaseName: string, options: Academic
     },
 
     currentHandbook() {
-      return connection.run(async database => readCurrent(database, await readLocalScope(database)));
+      return managedDatabase.run(async database => readCurrent(database, await readLocalScope(database)));
     },
 
     // The open Handbook's live modules and the live classes in its timetable.
     loadTimetable() {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         const current = await readCurrent(database, scope);
         if (!current) return null;
@@ -118,7 +118,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     // Saves a module with its classes in one transaction: new records are created, loaded ones get only their changed
     // fields, and removed classes are deleted.
     saveModule({ module, slots, removedSlots }) {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
         const requests = [
           await writeRequest(store, 'module', module),
@@ -138,7 +138,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     },
 
     deleteModule(module, slots) {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
         await store.saveAll([deleteRequest('module', module), ...slots.map(slot => deleteRequest('slot', slot))]);
         saved();
@@ -146,7 +146,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     },
 
     deleteClass(slot) {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
         await store.save(deleteRequest('slot', slot));
         saved();
@@ -154,7 +154,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     },
 
     countHandbooks() {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         const rows = await database.query(`SELECT COUNT(*) AS count FROM sync_record_views
           WHERE app_data_id=? AND generation=? AND entity_type='handbook' AND deleted=0`, [scope.appDataId, scope.generation]);
@@ -163,14 +163,14 @@ export function createAcademicRepository(databaseName: string, options: Academic
     },
 
     listHandbooks() {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
         return (await store.list('handbook')).filter(view => !view.deleted).map(view => view.record);
       });
     },
 
     handbookOverviews() {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         const store = await createRecordDocumentStore(database, scope);
         const handbooks = latestFirst((await store.list('handbook')).filter(view => !view.deleted).map(view => view.record));
@@ -184,7 +184,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
 
     // Nothing is sent to Drive: which Handbook is open is a device preference.
     switchHandbook(id) {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         const store = await createRecordDocumentStore(database, scope);
         const target = await store.read('handbook', id);
@@ -195,7 +195,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     },
 
     loadHandbook(id) {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
         const read = await store.read('handbook', id);
         return read && !read.view.deleted ? { record: read.view.record, context: read.bytes } : null;
@@ -204,7 +204,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
 
     // Saves the fields that differ from the version the edit started from, so edits from other devices meanwhile are kept.
     updateHandbook(handbook) {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
         const request = await writeRequest(store, 'handbook', handbook);
         if (!request) return;
@@ -216,7 +216,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     // A device with Handbooks but none open, such as one that joined a synced dataset, opens the one with the latest start
     // date. Reports whether a Handbook is open afterwards.
     openLatestHandbook() {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         if (await readCurrent(database, scope)) return true;
         const store = await createRecordDocumentStore(database, scope);
@@ -229,7 +229,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     },
 
     timetableSetup() {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         const current = await readCurrent(database, scope);
         if (!current) return 'no-handbook';
@@ -241,7 +241,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     },
 
     loadSetupDraft() {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         const [row] = await database.query('SELECT draft_json FROM handbook_setup_draft WHERE app_data_id=? AND generation=?',
           [scope.appDataId, scope.generation]);
@@ -251,7 +251,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     },
 
     saveSetupDraft(draft) {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         await database.execute(`INSERT INTO handbook_setup_draft VALUES (?, ?, ?)
           ON CONFLICT(app_data_id, generation) DO UPDATE SET draft_json=excluded.draft_json`, [scope.appDataId, scope.generation, JSON.stringify(draft)]);
@@ -259,7 +259,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     },
 
     clearSetupDraft() {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         await database.execute('DELETE FROM handbook_setup_draft WHERE app_data_id=? AND generation=?', [scope.appDataId, scope.generation]);
       });
@@ -275,7 +275,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     },
 
     close() {
-      return connection.close();
+      return managedDatabase.close();
     },
   };
 }

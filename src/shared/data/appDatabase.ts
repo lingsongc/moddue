@@ -1,9 +1,9 @@
-// The page's single connection to the app database, shared by every repository so native SQLite never sees two users of one connection.
-import { createDatabaseConnection } from './sqlite/databaseConnection';
+// The page's one managed app database, shared by every repository so native SQLite never sees two users of one connection.
+import { createManagedDatabase } from './sqlite/managedDatabase';
 
 export const appDatabaseName = 'moddue';
 
-export const appDatabase = createDatabaseConnection(async () => {
+export const appDatabase = createManagedDatabase(async () => {
   const { openDatabase } = await import('./sqlite/openDatabase');
   return openDatabase(appDatabaseName);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDatabaseConnection } from '../../src/shared/data/sqlite/databaseConnection';
+import { createManagedDatabase } from '../../src/shared/data/sqlite/managedDatabase';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import type { Database } from '../../src/shared/data/sqlite/sqlTypes';
 import { createAcademicRepository } from '../../src/shared/features/academic/data-access/academicRepository';
@@ -23,11 +23,11 @@ const draft = (id: string) => ({ id, title: `Title ${id}`, moduleId: null, categ
 async function device(cloud: FakeDrive) {
   const database = openTestDatabase(':memory:');
   await migrateDatabase(database);
-  const connection = createDatabaseConnection(async () => database);
-  const repository = createTaskRepository('merge-dataset', { connection });
+  const managedDatabase = createManagedDatabase(async () => database);
+  const repository = createTaskRepository('merge-dataset', { managedDatabase });
   const sync = createSyncNow({
     account: { grant: () => grant, reportRejected: async () => {} },
-    connection, countRecords: async () => ({ tasks: await repository.count(), handbooks: 0 }), openTransport: async () => cloud,
+    managedDatabase, countRecords: async () => ({ tasks: await repository.count(), handbooks: 0 }), openTransport: async () => cloud,
   });
   return { database, repository, sync };
 }

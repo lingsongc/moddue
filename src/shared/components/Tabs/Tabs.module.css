@@ -38,7 +38,7 @@
 .tab[data-tone='info'] { --tab-fill: var(--info); }
 .tab[data-tone='success'] { --tab-fill: var(--success); }
 .tab[data-tone='error'], .tab[data-tone='info'], .tab[data-tone='success'] { --tab-on-color: light-dark(var(--on-primary), var(--background)); }
-.list[data-appearance='icons'] { padding: 4px; border-radius: 19px; background: var(--surface); }
+.list[data-icon-only] { padding: 4px; border-radius: 19px; background: var(--surface); }
 .tab[data-icon-only] { width: 40px; min-width: 40px; height: 40px; margin: 0; padding: 0; border-radius: 15px; }
 .tab[data-icon-only]:not([data-selected]) { background: transparent; color: var(--text-secondary); }
 .icon { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; }

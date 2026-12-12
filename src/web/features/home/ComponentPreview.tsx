@@ -14,7 +14,6 @@ import { Checkbox } from '../../../shared/components/Checkbox/Checkbox';
 import { Switch } from '../../../shared/components/Switch/Switch';
 import { RadioGroup } from '../../../shared/components/RadioGroup/RadioGroup';
 import { Tabs } from '../../../shared/components/Tabs/Tabs';
-import { IconTabSwitch } from '../../../shared/components/IconTabSwitch/IconTabSwitch';
 import { ActionMenu } from '../../../shared/components/ActionMenu/ActionMenu';
 import { FeatureTiles } from '../../../shared/components/FeatureTile/FeatureTile';
 import { ListGroup, ListRow } from '../../../shared/components/ListRow/ListRow';
@@ -53,12 +52,13 @@ export function ComponentPreview() {
   const [time, setTime] = useState<TimeValue | null>(null);
 
   return <div className={styles.preview}>
-    {(['primary', 'tonal', 'text', 'outline', 'icon'] as const).map(variant =>
+    {(['primary', 'tonal', 'plain', 'outline'] as const).map(variant =>
       <PreviewRow key={variant} label={`Button · ${variant}`}>
-        <Button variant={variant} expandTouchTarget aria-label={variant === 'icon' ? 'Add' : undefined} icon={<Plus size={16} />}>
-          {variant === 'icon' ? undefined : 'Button'}
+        <Button variant={variant} expandTouchTarget icon={<Plus size={16} />}>
+          Button
         </Button>
       </PreviewRow>)}
+    <PreviewRow label="Button · icon only"><Button iconOnly expandTouchTarget aria-label="Add" icon={<Plus size={16} />} /></PreviewRow>
     {(['left', 'center', 'right'] as const).map(textAlign =>
       <PreviewRow key={textAlign} label={`Button · fixed width, label ${textAlign}`}>
         <Button width={240} textAlign={textAlign} iconPosition={textAlign === 'right' ? 'right' : 'left'}
@@ -80,7 +80,7 @@ export function ComponentPreview() {
       { id: 'one', label: 'First', tone: 'error', children: null }, { id: 'two', label: 'Second', tone: 'info', children: null },
       { id: 'three', label: 'Third', tone: 'success', children: null },
     ]} /></PreviewRow>
-    <PreviewRow label="Icon tab switch" target="[role='tablist']"><IconTabSwitch aria-label="Icon tab switch" items={[
+    <PreviewRow label="Icon tabs" target="[role='tablist']"><Tabs iconOnly aria-label="Icon tabs" items={[
       { id: 'home', label: 'Home view', icon: <Home size={20} />, selectedIcon: <HomeFill size={20} />, children: null },
       { id: 'calendar', label: 'Calendar view', icon: <Calendar size={20} />, selectedIcon: <CalendarFill size={20} />, children: null },
       { id: 'notes', label: 'Notes view', icon: <Notebook size={20} />, selectedIcon: <NotebookFill size={20} />, children: null },
@@ -123,7 +123,7 @@ export function ComponentPreview() {
     {tones.map(tone => <PreviewRow key={`badge-${tone}`} label={`Status badge · ${tone}`}><StatusBadge tone={tone}>Status</StatusBadge></PreviewRow>)}
     {tones.map(tone => <PreviewRow key={`notice-${tone}`} label={`Inline notice · ${tone}`}><InlineNotice tone={tone}>Notice</InlineNotice></PreviewRow>)}
     <PreviewRow label="Inline notice · action below"><InlineNotice tone="warning" action={<Button variant="tonal">Action</Button>}>Notice</InlineNotice></PreviewRow>
-    <PreviewRow label="Inline notice · action at end"><InlineNotice tone="warning" actionPlacement="end" action={<Button variant="text">Action</Button>}>Notice</InlineNotice></PreviewRow>
+    <PreviewRow label="Inline notice · action at end"><InlineNotice tone="warning" actionPlacement="end" action={<Button variant="plain">Action</Button>}>Notice</InlineNotice></PreviewRow>
     <PreviewRow label="Spinner"><Spinner size={20} label="Loading" /></PreviewRow>
     <PreviewRow label="Progress bar" target="[role='progressbar'] > div"><ProgressBar label="Progress" value={60} /></PreviewRow>
     <PreviewRow label="Progress bar · indeterminate" target="[role='progressbar'] > div"><ProgressBar label="Loading" isIndeterminate /></PreviewRow>

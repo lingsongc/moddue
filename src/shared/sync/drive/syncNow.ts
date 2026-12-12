@@ -1,6 +1,6 @@
 // Sync now: one run that picks the cloud dataset, syncs records with Drive and reports the result; also offers and runs a
 // merge when this device and the account both have data.
-import { databaseThrough, type DatabaseConnection } from '../../data/sqlite/databaseConnection';
+import { databaseThrough, type ManagedDatabase } from '../../data/sqlite/managedDatabase';
 import { isStorageFullError } from '../../data/sqlite/storageErrors';
 import type { AccountConnection } from '../google/accountConnection';
 import type { GoogleGrant } from '../google/credentials';
@@ -33,7 +33,7 @@ export interface SyncNow {
 
 interface SyncNowOptions {
   account: Pick<AccountConnection, 'grant' | 'reportRejected'>;
-  connection: DatabaseConnection;
+  managedDatabase: ManagedDatabase;
   openTransport?: (grant: GoogleGrant, signal: AbortSignal) => Promise<DriveTransport & DatasetClaimTransport>;
   countRecords: () => Promise<RecordCounts>;
   onRemoteCommit?: () => void;
@@ -50,7 +50,7 @@ const messages = {
 };
 
 export function createSyncNow(options: SyncNowOptions): SyncNow {
-  const { account, connection, countRecords } = options;
+  const { account, managedDatabase, countRecords } = options;
   const openTransport = options.openTransport ?? ((grant, signal) => createDriveTransport(grant, grant.account.sub, { signal }));
   const listeners = new Set<() => void>();
   let state: SyncState = { status: 'idle' };
@@ -69,7 +69,7 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
   async function run(grant: GoogleGrant, mergeClaimId?: string): Promise<SyncState> {
     const current = active!;
     const transport = await openTransport(grant, current.controller.signal);
-    const database = databaseThrough(connection);
+    const database = databaseThrough(managedDatabase);
     if (mergeClaimId) await mergeIntoCloudDataset(database, transport, mergeClaimId);
     const dataset = await resolveCloudDataset(database, transport);
     if (dataset.status === 'blocked') {

@@ -9,7 +9,7 @@ export function TimetableSetupWarning({ className, onCompleteSetup }: { classNam
   const setup = useAcademicQuery(academicRepository.timetableSetup);
   if (setup.status !== 'loaded' || setup.value !== 'incomplete') return null;
   return <div className={className}>
-    <InlineNotice tone="warning" actionPlacement="end" action={<Button variant="text" aria-label="Set up timetable" onPress={onCompleteSetup}>Set up</Button>}>
+    <InlineNotice tone="warning" actionPlacement="end" action={<Button variant="plain" aria-label="Set up timetable" onPress={onCompleteSetup}>Set up</Button>}>
       Timetable not set up.
     </InlineNotice>
   </div>;

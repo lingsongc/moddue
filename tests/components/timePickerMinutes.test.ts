@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { minuteOptions, stepMinute } from '../../src/shared/components/Fields/timePickerMinutes';
+import { minuteOptions, stepMinute, wheelChoice } from '../../src/shared/components/Fields/timePickerMinutes';
 
 test('the default minute choices include every minute', () => {
   assert.deepEqual(minuteOptions(), Array.from({ length: 60 }, (_, minute) => minute));
@@ -30,4 +30,21 @@ test('minute arrows wrap within the hour and retain one-minute defaults', () => 
   assert.equal(stepMinute(59, 1), 0);
   assert.equal(stepMinute(0, -1), 59);
   assert.equal(stepMinute(7, 1, 7), 8);
+});
+
+test('a wheel steps through its choices and wraps at both ends', () => {
+  const quarters = minuteOptions(15);
+  assert.equal(wheelChoice(quarters, 15, 1), 30);
+  assert.equal(wheelChoice(quarters, 45, 1), 0);
+  assert.equal(wheelChoice(quarters, 0, -1), 45);
+  assert.equal(wheelChoice(quarters, 30, 5), 45);
+  assert.equal(wheelChoice(quarters, 30, -5), 15);
+});
+
+test('a typed time between wheel choices rests on, and steps from, the preceding choice', () => {
+  const quarters = minuteOptions(15);
+  assert.equal(wheelChoice(quarters, 7), 0);
+  assert.equal(wheelChoice(quarters, 52), 45);
+  assert.equal(wheelChoice(quarters, 7, 1), 15);
+  assert.equal(wheelChoice(quarters, 7, -1), 45);
 });

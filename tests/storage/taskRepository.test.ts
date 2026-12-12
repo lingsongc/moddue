@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { notifyChange } from '../../src/shared/data/changeNotifications';
-import { createDatabase } from '../../src/shared/data/sqlite/sqlWrapper';
+import { createDatabase } from '../../src/shared/data/sqlite/database';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { createTaskRepository, type NewTask } from '../../src/shared/features/tasks/data-access/taskRepository';
 import type { SqlDriver, SqlValue } from '../../src/shared/data/sqlite/sqlTypes';
@@ -183,7 +183,7 @@ test('explicit repository close retains the handle and retries a failed close', 
   assert.equal(lifecycle.closeAttempts, 2, 'second close must retry the retained database handle');
 });
 
-test('poisoned connection close is retried before reopening and serving a read', async () => {
+test('poisoned database close is retried before reopening and serving a read', async () => {
   const first = createLifecycleDatabase({ closeFailures: 1, rollbackFailures: 1 });
   await migrateDatabase(first.database);
   await first.database.execute("CREATE TRIGGER reject_pending BEFORE INSERT ON sync_record_uploads BEGIN SELECT RAISE(ABORT, 'storage full'); END");

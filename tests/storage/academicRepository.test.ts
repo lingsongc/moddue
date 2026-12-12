@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDatabase } from '../../src/shared/data/sqlite/sqlWrapper';
+import { createDatabase } from '../../src/shared/data/sqlite/database';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { createAcademicRepository, type HandbookDraft } from '../../src/shared/features/academic/data-access/academicRepository';
 import { createRecordDocumentStore } from '../../src/shared/sync/recordDocumentStore';

@@ -1,7 +1,7 @@
 // Remembers the one connected Google account (sub and email) on this device; access tokens are never stored.
 import * as v from 'valibot';
 import { appDatabase } from '../../data/appDatabase';
-import type { DatabaseConnection } from '../../data/sqlite/databaseConnection';
+import type { ManagedDatabase } from '../../data/sqlite/managedDatabase';
 import type { GoogleAccount } from './credentials';
 
 export interface ConnectedAccountStore {
@@ -13,15 +13,15 @@ export interface ConnectedAccountStore {
 
 const rowSchema = v.object({ account_sub: v.pipe(v.string(), v.nonEmpty()), email: v.string() });
 
-export function createConnectedAccountStore(connection: DatabaseConnection): ConnectedAccountStore {
+export function createConnectedAccountStore(managedDatabase: ManagedDatabase): ConnectedAccountStore {
   return {
-    read: () => connection.run(async database => {
+    read: () => managedDatabase.run(async database => {
       const [row] = await database.query('SELECT account_sub, email FROM connected_google_account WHERE id = 1');
       if (!row) return null;
       const { account_sub, email } = v.parse(rowSchema, row);
       return { sub: account_sub, email };
     }),
-    save: account => connection.run(database => database.transaction(async tx => {
+    save: account => managedDatabase.run(database => database.transaction(async tx => {
       await tx.execute(
         `INSERT INTO connected_google_account (id, account_sub, email) VALUES (1, ?, ?)
          ON CONFLICT(id) DO UPDATE SET email = excluded.email WHERE account_sub = excluded.account_sub`,
@@ -30,7 +30,7 @@ export function createConnectedAccountStore(connection: DatabaseConnection): Con
       const [row] = await tx.query('SELECT account_sub FROM connected_google_account WHERE id = 1');
       return row?.account_sub === account.sub;
     })),
-    clear: () => connection.run(database => database.execute('DELETE FROM connected_google_account')),
+    clear: () => managedDatabase.run(database => database.execute('DELETE FROM connected_google_account')),
   };
 }
 

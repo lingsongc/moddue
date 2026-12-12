@@ -1,6 +1,6 @@
 // Task repository over the local database: saves new tasks, counts live tasks and tracks which saves the user has seen confirmed.
 import { notifyChange, subscribeToChanges } from '../../../data/changeNotifications';
-import { createDatabaseConnection, type DatabaseConnection } from '../../../data/sqlite/databaseConnection';
+import { createManagedDatabase, type ManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { readLocalScope } from '../../../sync/localRecords';
 import type { RecordView } from '../../../sync/recordDocument';
@@ -11,8 +11,8 @@ import { newTaskSchema, type NewTask, type TaskRecord } from '../domain/task';
 export type { NewTask } from '../domain/task';
 interface TaskRepositoryOptions {
   openDatabase?: (name: string) => Promise<Database>;
-  // An existing connection to share, so one page never holds two connections to the same database.
-  connection?: DatabaseConnection;
+  // An existing managed database to share, so one page never opens the same database twice.
+  managedDatabase?: ManagedDatabase;
 }
 interface TaskRepository {
   save(task: NewTask): Promise<TaskRecord>;
@@ -27,8 +27,8 @@ interface TaskRepository {
 const defaultDatabaseName = 'moddue';
 
 export function createTaskRepository(databaseName = defaultDatabaseName, options: TaskRepositoryOptions = {}): TaskRepository {
-  const connection = options.connection
-    ?? createDatabaseConnection(() => (options.openDatabase ?? openDefaultDatabase)(databaseName));
+  const managedDatabase = options.managedDatabase
+    ?? createManagedDatabase(() => (options.openDatabase ?? openDefaultDatabase)(databaseName));
   const saveListeners = new Set<() => void>();
 
   return {
@@ -39,7 +39,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
       } catch (error) {
         return Promise.reject(error);
       }
-      return connection.run(async (database) => {
+      return managedDatabase.run(async (database) => {
         const scope = await readLocalScope(database);
         const store = await createRecordDocumentStore(database, scope);
         const saved = await store.save({
@@ -57,11 +57,11 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
     },
 
     count(): Promise<number> {
-      return connection.run(readCount);
+      return managedDatabase.run(readCount);
     },
 
     unconfirmedSaves() {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         const rows = await database.query(`SELECT r.request_id, r.result FROM sync_record_receipts r
           LEFT JOIN task_save_confirmations c ON c.app_data_id=r.app_data_id
@@ -73,7 +73,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
     },
 
     confirmSave(requestId) {
-      return connection.run(async database => {
+      return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         await database.execute(`INSERT OR IGNORE INTO task_save_confirmations
           SELECT app_data_id, generation, request_id FROM sync_record_receipts
@@ -92,7 +92,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
     },
 
     close(): Promise<void> {
-      return connection.close();
+      return managedDatabase.close();
     },
   };
 }

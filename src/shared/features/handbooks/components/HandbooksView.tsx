@@ -97,7 +97,7 @@ function HandbookDetails({ selected, current, presentation, onClose, onEdit }: {
     </section>
     {error && <InlineNotice tone="error" announcement="assertive">{switchError}</InlineNotice>}
   </div>;
-  const edit = <span className={styles.editAction}><Button variant="text" onPress={() => onEdit(handbook.id)}>Edit</Button></span>;
+  const edit = <span className={styles.editAction}><Button variant="plain" onPress={() => onEdit(handbook.id)}>Edit</Button></span>;
   const footer = current
     ? <>{edit}<Button onPress={onClose}>Close</Button></>
     : <>

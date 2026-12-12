@@ -8,7 +8,7 @@ import { accountConnection } from './accountConnectionStore';
 
 export const syncNow = createSyncNow({
   account: accountConnection,
-  connection: appDatabase,
+  managedDatabase: appDatabase,
   countRecords: async () => ({ tasks: await taskRepository.count(), handbooks: await academicRepository.countHandbooks() }),
   onRemoteCommit: () => notifyChange(appDatabaseName, 'sync'),
 });
