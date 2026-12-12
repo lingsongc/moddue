@@ -17,6 +17,7 @@ import { UpdateNotice } from './features/update/UpdateNotice';
 import styles from './App.module.css';
 
 const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(module => ({ default: module.AddTaskDialog })));
+const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
 const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
 const SidebarAccountButton = lazy(() => import('./features/account/SidebarAccountButton').then(module => ({ default: module.SidebarAccountButton })));
 const WelcomePage = lazy(() => import('../shared/features/handbooks/components/welcome/WelcomePage').then(module => ({ default: module.WelcomePage })));
@@ -121,6 +122,7 @@ export default function App() {
           <UpdateNotice className={styles.setupWarning} />
           {currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
           <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
+          {currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage /></Suspense>}
           {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
             <TimetableView detailsAs="dialog" onCreateHandbook={() => navigate('handbook-setup')}
               onEnterTimetable={moduleId => navigate('manual-timetable', moduleId ? { moduleId } : undefined)} />

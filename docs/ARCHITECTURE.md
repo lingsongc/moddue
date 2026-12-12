@@ -103,6 +103,8 @@ flowchart TB
 
 ## Responsibilities
 
+Screens read typed lists and details through repositories and shared reactive hooks, following [ADL-015](ADL.md#adl-015).
+
 | Layer | Owns | Keeps outside this layer |
 |---|---|---|
 | UI | Rendering, input, accessibility, local interaction state and review decisions | SQL, Drive calls and reconciliation rules |

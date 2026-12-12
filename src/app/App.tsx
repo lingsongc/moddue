@@ -18,6 +18,7 @@ import styles from './App.module.css';
 
 const addTaskPath = '/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
+const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
 const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const WelcomePage = lazy(() => import('../shared/features/handbooks/components/welcome/WelcomePage').then(module => ({ default: module.WelcomePage })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
@@ -154,8 +155,9 @@ export default function App() {
           <ModuleView moduleId={requestedModuleId()} editAs="sheet" onOpenModules={() => navigate('modules')}
             onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
         </Suspense>}
+        {!addingTask && currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage /></Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
-          <MorePage onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} onOpenModules={() => navigate('modules')} />
+          <MorePage onOpenTasks={() => navigate('tasks')} onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} onOpenModules={() => navigate('modules')} />
         </Suspense>}
         {addingTask && <Suspense fallback={<p role="status">Loading task form…</p>}>
           <AddTaskPage key={taskSession} onSaved={taskSaved} />

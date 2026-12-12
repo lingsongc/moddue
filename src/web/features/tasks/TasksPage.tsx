@@ -1,0 +1,13 @@
+// Web Tasks page: shared page-wide controls above status-tab results.
+import { useTaskControls } from '../../../shared/features/tasks/useTaskControls';
+import { TaskListControls } from '../../../shared/features/tasks/components/TaskListControls';
+import { TaskListResults } from '../../../shared/features/tasks/components/TaskListResults';
+
+export function TasksPage() {
+  const controls = useTaskControls();
+  return <>
+    <TaskListControls modules={controls.data.modules} moduleIds={controls.moduleIds} onModulesChange={controls.setModuleIds}
+      sort={controls.sort} onSortChange={controls.setSort} reversed={controls.reversed} onDirectionChange={controls.setReversed} />
+    <TaskListResults controls={controls} presentation="dialog" />
+  </>;
+}

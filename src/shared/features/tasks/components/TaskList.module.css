@@ -1,0 +1,11 @@
+.controls { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: start; margin-block-end: 24px; }
+.controlGroup { min-inline-size: 0; }
+.controlLabel { margin: 0 0 8px; color: var(--text-secondary); font: var(--type-label); }
+.controlLabel span { font: var(--type-support); }
+.sortControls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.rows > li + li { border-top: 2px solid var(--border); }
+.message { margin-block: 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.editor { max-inline-size: 688px; margin-inline: auto; }
+.editor h2 { margin: 0 0 24px; font: var(--type-heading); }

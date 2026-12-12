@@ -20,6 +20,7 @@ A chosen technology may not be installed yet; check `package.json`. How the piec
 - [ADL-012: Valibot for runtime validation](#adl-012)
 - [ADL-013: Separate web and app views](#adl-013)
 - [ADL-014: Service worker for the web view](#adl-014)
+- [ADL-015: Repository queries and reactive task lists](#adl-015)
 - [Open decisions](#open-decisions)
 
 <a id="adl-001"></a>
@@ -242,6 +243,14 @@ Pages, navigation shells and page-level layouts belong to one view and are never
 
 **Why:** the web view must reopen offline after the first load ([ADL-007](#adl-007)). Workbox handles file lists, cache clean-up and update waiting, which a hand-written worker would have to repeat.
 
+<a id="adl-015"></a>
+
+## ADL-015: Repository queries and reactive task lists
+
+**Decision:** Extend the existing local repositories with typed list and detail queries, including linked records. Shared React hooks expose loading, loaded and error states with retry, and refresh after repository change notifications from local saves, sync and other tabs. Task filtering and sorting run in memory over the loaded list; page-wide controls keep their values across status-tab changes. No additional query dependency is needed.
+
+**Why:** Reusing the repositories preserves the database and validation boundaries. Local filtering makes tab and control changes immediate; database-side filtering and pagination can be added behind the same boundary if list sizes require them.
+
 ## Open decisions
 
 - **Web hosting:** which provider. It must serve COOP/COEP headers for SQLite OPFS and work with the Google sign-in flow.
@@ -251,5 +260,4 @@ Pages, navigation shells and page-level layouts belong to one view and are never
 - **Recovery storage:** how bin expiry and Empty bin are coordinated across devices, when sync history can be trimmed safely, and how bin copies are stored. The user-facing rules are decided in [CONFLICT.md](CONFLICT.md).
 - **Note storage:** how Yjs note data is stored and sent over Drive, how Markdown source mode merges with Yjs, and how note history is kept.
 - **Backup format:** the file format, version label and checks for portable backups, and how attached files are included. What a backup contains is decided in [CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards).
-- **Query API:** how screens ask for lists and details, including linked records and loading/error/refresh states. Change notifications are already built.
 - **End-of-day encoding:** how the first slot of a split overnight class encodes its end time. `localTime` currently stops at 23:59.

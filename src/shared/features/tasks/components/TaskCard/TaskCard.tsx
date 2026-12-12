@@ -1,4 +1,4 @@
-// Two-row task card: module strip, a one-line title with its action menu, then "module · type" with the deadline badge.
+// Two-row task card with a module strip, deadline and status actions for the kanban.
 import { useId, type ComponentType, type CSSProperties } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { Calendar, CircleAlert, CircleCheck, Clock, type IconProps } from '@keyline-icons/react';
@@ -34,24 +34,26 @@ export function TaskCard({ title, moduleLabel, moduleColour, typeLabel, status, 
   });
   const StateIcon = shown ? stateIcons[shown.state] : null;
   const moves = (Object.keys(statusLabels) as TaskStatus[]).filter(other => other !== status);
+  const menu = <ActionMenu triggerLabel={`Actions for ${title}`} triggerStyle="plain" triggerSize="compact" items={[
+    { id: 'edit', label: 'Edit' },
+    ...moves.map(other => ({ id: other, label: `Move to ${statusLabels[other]}` })),
+    { id: 'delete', label: 'Delete', isDestructive: true },
+  ]} onAction={id => onAction(id === 'edit' || id === 'delete' ? id : { moveTo: id as TaskStatus })} />;
+  const badge = shown && <span className={styles.deadline}>
+    <StatusBadge tone={stateTones[shown.state]} icon={StateIcon && <StateIcon size={16} />}>
+      <VisuallyHidden elementType="span">{shown.stateLabel}: </VisuallyHidden>{shown.text}
+    </StatusBadge>
+  </span>;
 
   return <article className={styles.card} aria-labelledby={titleId}
     style={{ '--module-colour': moduleColour ? `var(--module-${moduleColour})` : undefined } as CSSProperties}>
     <div className={styles.row}>
       <p id={titleId} className={styles.title}>{title}</p>
-      <ActionMenu triggerLabel={`Actions for ${title}`} triggerStyle="plain" triggerSize="compact" items={[
-        { id: 'edit', label: 'Edit' },
-        ...moves.map(other => ({ id: other, label: `Move to ${statusLabels[other]}` })),
-        { id: 'delete', label: 'Delete', isDestructive: true },
-      ]} onAction={id => onAction(id === 'edit' || id === 'delete' ? id : { moveTo: id as TaskStatus })} />
+      {menu}
     </div>
     <div className={styles.row}>
       <span className={styles.meta}>{moduleLabel} · {typeLabel}</span>
-      {shown && <span className={styles.deadline}>
-        <StatusBadge tone={stateTones[shown.state]} icon={StateIcon && <StateIcon size={16} />}>
-          <VisuallyHidden elementType="span">{shown.stateLabel}: </VisuallyHidden>{shown.text}
-        </StatusBadge>
-      </span>}
+      {badge}
     </div>
   </article>;
 }

@@ -1,6 +1,6 @@
 // Temporary preview of the shared components with their measured sizes.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Book, Calendar, CalendarClock, Home, LogOut, Notebook, Plus, RefreshCw, SunMoon } from '@keyline-icons/react';
+import { ArrowDown, ArrowUp, Book, Calendar, CalendarClock, Home, LogOut, Notebook, Plus, RefreshCw, SunMoon } from '@keyline-icons/react';
 import { Calendar as CalendarFill, Home as HomeFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';
 import type { TimeValue } from 'react-aria-components';
 import { getLocalTimeZone, today } from '@internationalized/date';
@@ -19,10 +19,12 @@ import { FeatureTiles } from '../../../shared/components/FeatureTile/FeatureTile
 import { ListGroup, ListRow } from '../../../shared/components/ListRow/ListRow';
 import { Dialog, ConfirmationDialog } from '../../../shared/components/Dialog/Dialog';
 import { StatusBadge, type StatusTone } from '../../../shared/components/StatusBadge/StatusBadge';
+import { FilterChips } from '../../../shared/components/FilterChips/FilterChips';
 import { InlineNotice } from '../../../shared/components/InlineNotice/InlineNotice';
 import { Spinner } from '../../../shared/components/Loading/Spinner';
 import { ProgressBar } from '../../../shared/components/Loading/ProgressBar';
 import { TaskCard } from '../../../shared/features/tasks/components/TaskCard/TaskCard';
+import { TaskRow } from '../../../shared/features/tasks/components/TaskRow/TaskRow';
 import { createDeadline } from '../../../shared/features/tasks/domain/task';
 import { moduleColours, type ModuleDraft, type SessionDraft } from '../../../shared/features/timetable/timetableDraft';
 import { TimetableGrid } from '../../../shared/features/timetable/components/TimetableGrid/TimetableGrid';
@@ -50,6 +52,7 @@ const sampleSessions: SessionDraft[] = [
 export function ComponentPreview() {
   const [dialog, setDialog] = useState<'small' | 'large' | 'confirmation' | null>(null);
   const [time, setTime] = useState<TimeValue | null>(null);
+  const [sortReversed, setSortReversed] = useState(false);
 
   return <div className={styles.preview}>
     {(['primary', 'tonal', 'plain', 'outline'] as const).map(variant =>
@@ -85,6 +88,9 @@ export function ComponentPreview() {
       { id: 'calendar', label: 'Calendar view', icon: <Calendar size={20} />, selectedIcon: <CalendarFill size={20} />, children: null },
       { id: 'notes', label: 'Notes view', icon: <Notebook size={20} />, selectedIcon: <NotebookFill size={20} />, children: null },
     ]} /></PreviewRow>
+    <PreviewRow label="Icon button · sort direction" target="button"><Button iconOnly variant="tonal" height={32} iconSize={16} expandTouchTarget
+      aria-label={sortReversed ? 'Sort ascending' : 'Sort descending'} icon={sortReversed ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
+      onPress={() => setSortReversed(value => !value)} /></PreviewRow>
     <PreviewRow label="Action menu" target="button"><ActionMenu triggerLabel="Open action menu" onAction={() => {}}
       items={[{ id: 'edit', label: 'Edit' }, { id: 'delete', label: 'Delete', isDestructive: true }]} /></PreviewRow>
     {(['small', 'large', 'confirmation'] as const).map(size => <PreviewRow key={size} label={`Dialog · ${size}`}
@@ -110,6 +116,16 @@ export function ComponentPreview() {
       <TaskCard title="Problem set 3" moduleLabel="CS2040S" moduleColour="sky" typeLabel="Assignment" status="pending"
         onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).toString(), '23:59', getLocalTimeZone())} />
     </PreviewRow>
+    <PreviewRow label="Task rows · draft" target="article">
+      <div className={styles.taskList}>
+        <TaskRow title="Problem set 3" moduleLabel="CS2040S" moduleColour="sky" typeLabel="Assignment" status="pending"
+          onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).toString(), '23:59', getLocalTimeZone())} />
+        <TaskRow title="Revision quiz" moduleLabel="MA1521" moduleColour="rose" typeLabel="Quiz" status="ongoing"
+          onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).subtract({ days: 1 }).toString(), '12:00', getLocalTimeZone())} />
+        <TaskRow title="Email tutor" moduleLabel="General" moduleColour={null} typeLabel="Admin" status="pending"
+          onAction={() => {}} deadline={null} />
+      </div>
+    </PreviewRow>
     <PreviewRow label="Module colours" values="Fill: --module-* · Text: --on-module">
       <div className={styles.swatches}>
         {moduleColours.map(({ id, label }) => <span key={id} className={styles.swatch}
@@ -120,6 +136,14 @@ export function ComponentPreview() {
       <p className={styles.label}>Timetable</p>
       <TimetableGrid modules={sampleModules} sessions={sampleSessions} />
     </section>
+    <PreviewRow label="Filter chips · single selection" target="button">
+      <FilterChips label="Task status filters" selectionMode="single" defaultSelectedKeys={['all']}
+        options={[{ id: 'all', label: 'All' }, { id: 'pending', label: 'Pending' }, { id: 'completed', label: 'Completed' }]} />
+    </PreviewRow>
+    <PreviewRow label="Filter chips · multiple selection" target="button">
+      <FilterChips label="Module filters" selectionMode="multiple" defaultSelectedKeys={['cs', 'ma']}
+        options={[{ id: 'cs', label: 'CS2040S' }, { id: 'ma', label: 'MA1521' }, { id: 'general', label: 'General' }]} />
+    </PreviewRow>
     {tones.map(tone => <PreviewRow key={`badge-${tone}`} label={`Status badge · ${tone}`}><StatusBadge tone={tone}>Status</StatusBadge></PreviewRow>)}
     {tones.map(tone => <PreviewRow key={`notice-${tone}`} label={`Inline notice · ${tone}`}><InlineNotice tone={tone}>Notice</InlineNotice></PreviewRow>)}
     <PreviewRow label="Inline notice · action below"><InlineNotice tone="warning" action={<Button variant="tonal">Action</Button>}>Notice</InlineNotice></PreviewRow>

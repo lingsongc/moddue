@@ -17,6 +17,8 @@ Let Automerge create a fresh actor for each writable copy of a document, includi
 
 ## 2. Documents and changes
 
+Task list creation order is read from the timestamp on the Automerge document's root change, with record ID as a stable tie-breaker. It is display metadata, not a field in the task record or a clock used for conflict resolution.
+
 Each record (a task, Handbook, module, timetable or slot) is one Automerge document holding its fields and a `trashed` flag ([CONFLICT.md section 4](../CONFLICT.md#4-task-lifecycle-protocol)). Records stay at schema version 1 until the first release. Automerge's file format and the Drive file format have their own versions.
 
 - Use Automerge's own `change`, `merge`, `save`, `load` and conflict functions directly.

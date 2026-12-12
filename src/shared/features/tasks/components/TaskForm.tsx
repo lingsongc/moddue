@@ -1,7 +1,6 @@
-// Add task form shared by both views: checks the title and deadline, then saves on this device with retries that never
-// duplicate a task. Each view adds its own submit control, inside the form or linked to it by id.
+// Task capture and edit fields shared by both views, with local saves and stable retries. Each view supplies its submit control.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { getLocalTimeZone, parseTime } from '@internationalized/date';
+import { fromDate, getLocalTimeZone, parseTime, toCalendarDate, toTime } from '@internationalized/date';
 import { VisuallyHidden, type DateValue, type TimeValue } from 'react-aria-components';
 import { timeToClock } from '../../../time/clockTime';
 import { TextField } from '../../../components/Fields/TextField';
@@ -13,13 +12,14 @@ import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import { taskRepository } from '../data-access/taskStore';
 import type { NewTask } from '../data-access/taskRepository';
+import type { EditableTask } from '../data-access/taskRepository';
 import { createDeadline, defaultDeadlineTime, DeadlineTimeError, taskCategoriesFor, type TaskRecord } from '../domain/task';
 import styles from './TaskForm.module.css';
 
-type TaskFormProps = { id?: string; onSaved(task: TaskRecord): void; onSavingChange?(saving: boolean): void; children?: ReactNode };
+type TaskFormProps = { id?: string; editing?: EditableTask; onSaved(task: TaskRecord): void; onSavingChange?(saving: boolean): void; children?: ReactNode };
 
 const generalModule = 'general';
-const moduleOptions = [{ id: generalModule, label: 'General' }];
+const generalOption = { id: generalModule, label: 'General' };
 const defaultTime = parseTime(defaultDeadlineTime);
 const saveError = 'Couldn’t save on this device. Your task is still here. Check available storage and try again.';
 const earliestYear = 2000;
@@ -33,14 +33,16 @@ const timeErrors = {
   ambiguous: 'This time happens twice because of a clock change. Choose another time.',
 };
 
-export function TaskForm({ id: formId, onSaved, onSavingChange, children }: TaskFormProps) {
-  const [title, setTitle] = useState('');
-  const [module, setModule] = useState<string | number | null>(generalModule);
-  const [taskType, setTaskType] = useState<string | number | null>('assignment');
-  const [typeOptions, setTypeOptions] = useState(() => taskCategoriesFor(null));
-  const [hasDeadline, setHasDeadline] = useState(true);
-  const [date, setDate] = useState<DateValue | null>(null);
-  const [time, setTime] = useState<TimeValue | null>(defaultTime);
+export function TaskForm({ id: formId, editing, onSaved, onSavingChange, children }: TaskFormProps) {
+  const initialDeadline = editing?.record.deadline ? fromDate(new Date(editing.record.deadline.instant), getLocalTimeZone()) : null;
+  const [title, setTitle] = useState(editing?.record.title ?? '');
+  const [module, setModule] = useState<string | number | null>(editing?.record.moduleId ?? generalModule);
+  const [moduleOptions, setModuleOptions] = useState([generalOption]);
+  const [taskType, setTaskType] = useState<string | number | null>(editing?.record.category ?? 'assignment');
+  const [typeOptions, setTypeOptions] = useState<{ id: string; label: string }[]>(() => taskCategoriesFor(null));
+  const [hasDeadline, setHasDeadline] = useState(editing ? initialDeadline !== null : true);
+  const [date, setDate] = useState<DateValue | null>(initialDeadline ? toCalendarDate(initialDeadline) : null);
+  const [time, setTime] = useState<TimeValue | null>(initialDeadline ? toTime(initialDeadline) : defaultTime);
   const [submitted, setSubmitted] = useState(false);
   const [dateInvalid, setDateInvalid] = useState(false);
   const [timeProblem, setTimeProblem] = useState<keyof typeof timeErrors | null>(null);
@@ -55,14 +57,18 @@ export function TaskForm({ id: formId, onSaved, onSavingChange, children }: Task
   // The open Handbook's education level decides which types are offered; a type it doesn't offer falls back to the first.
   useEffect(() => {
     let active = true;
-    academicRepository.currentHandbook().then(current => {
+    academicRepository.loadTimetable().then(current => {
       if (!active) return;
-      const offered = taskCategoriesFor(current?.handbook.educationLevel ?? null);
+      const offered: { id: string; label: string }[] = taskCategoriesFor(current?.handbook.educationLevel ?? null);
+      if (editing && !offered.some(category => category.id === editing.record.category)) {
+        offered.push({ id: editing.record.category, label: editing.record.category });
+      }
+      setModuleOptions([generalOption, ...(current?.modules.map(({ record }) => ({ id: record.id, label: record.code ?? record.name ?? 'Module' })) ?? [])]);
       setTypeOptions(offered);
       setTaskType(type => offered.some(category => category.id === type) ? type : offered[0].id);
     }, () => {});
     return () => { active = false; };
-  }, []);
+  }, [editing]);
   const dateError = submitted && hasDeadline && !date ? 'required' : dateInvalid ? 'invalid' : null;
   const timeError = submitted && hasDeadline && !time ? 'required' : timeProblem;
 
@@ -82,7 +88,9 @@ export function TaskForm({ id: formId, onSaved, onSavingChange, children }: Task
       try {
         // A two-digit year is read as a year in the first century.
         if (date.year < earliestYear) throw new RangeError('Deadline year is too early');
-        deadline = createDeadline(date.toString(), timeToClock(time), getLocalTimeZone());
+        const unchanged = initialDeadline && date.toString() === toCalendarDate(initialDeadline).toString()
+          && time.toString() === toTime(initialDeadline).toString();
+        deadline = unchanged ? editing!.record.deadline : createDeadline(date.toString(), timeToClock(time), getLocalTimeZone());
       } catch (error) {
         if (!(error instanceof DeadlineTimeError)) {
           setDateInvalid(true);
@@ -93,7 +101,7 @@ export function TaskForm({ id: formId, onSaved, onSavingChange, children }: Task
       }
     }
     const draft = { title: title.trim(), moduleId: module === generalModule ? null : String(module),
-      category: String(taskType), status: 'pending' as const, deadline };
+      category: String(taskType), status: editing?.record.status ?? 'pending', deadline };
     const draftKey = JSON.stringify(draft);
     let id = attemptIds.current.get(draftKey);
     if (!id) {
@@ -104,7 +112,12 @@ export function TaskForm({ id: formId, onSaved, onSavingChange, children }: Task
     savingRef.current = true;
     onSavingChange?.(true);
     try {
-      const saved = await taskRepository.save({ id, ...draft });
+      const fields = editing ? Object.fromEntries(Object.entries(draft)
+        .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(editing.record[key as keyof TaskRecord]))) : null;
+      if (editing && fields && Object.keys(fields).length === 0) { onSaved(editing.record); return; }
+      const saved = editing
+        ? await taskRepository.change(editing, { kind: 'patch', fields: fields! }, id)
+        : await taskRepository.save({ id, ...draft });
       onSaved(saved);
     } catch {
       setFailed(true);
@@ -124,8 +137,8 @@ export function TaskForm({ id: formId, onSaved, onSavingChange, children }: Task
   }
 
   return (
-    <form ref={form} id={formId} className={styles.form} aria-label="Create task" onSubmit={saveTask} noValidate>
-      <TextField label="Title" name="title" placeholder="Task title" value={title} onChange={edited(setTitle)}
+    <form ref={form} id={formId} className={styles.form} aria-label={editing ? 'Edit task' : 'Create task'} onSubmit={saveTask} noValidate>
+      <TextField label="Title" name="title" placeholder="Task title" value={title} onChange={edited(setTitle)} autoFocus={Boolean(editing)}
         validationBehavior="aria" isInvalid={invalidTitle} errorMessage="Enter a task title." />
 
       <div className={styles.pairedFields}>

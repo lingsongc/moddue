@@ -72,9 +72,9 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 - A task has a title, a module (or **General**, the inbox for unassigned tasks), a type, an optional deadline and a status. Capturing a task never requires setting up a module first.
 - Tasks can be created, edited, completed, reopened and deleted (recoverably). Opening a task shows its details with edit options.
-- Tasks sort by deadline or by module. There is no manual ordering.
+- Tasks can be sorted by name, module or deadline date. There is no manual ordering.
 - **Types:** the master list is Assignment, Homework, Quiz, Exam, Tutorial, Admin and Event, and may grow. The open Handbook's education level decides which are offered: university and polytechnic offer all but Homework; junior college all but Assignment; secondary school Homework, Quiz, Exam, Admin and Event.
-- **Statuses:** Pending, Ongoing and Done (`pending`, `ongoing`, `done`). Ongoing can be turned off. While it is off, ongoing tasks appear under Pending and keep their stored status; turning it back on shows them under Ongoing again.
+- **Statuses:** Pending, Ongoing and Done (`pending`, `ongoing`, `done`). Ongoing is on by default and can be turned off with a switch in Account (the More page in the app view). The setting is saved per device and does not sync. While it is off, ongoing tasks appear under Pending and keep their stored status; turning it back on shows them under Ongoing again.
 - **Deadlines:** a task may have no deadline. If a time isn't given it defaults to 23:59. Deadlines are shown in the viewer's current timezone.
 
 ### Add task
@@ -92,9 +92,22 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **Clock changes:** if the deadline time is skipped or repeated by a daylight-saving change in the device timezone, the Time field explains why and asks for another time.
 - **Defaults:** new tasks are Pending. General stores the task with no module.
 
-### Task board
+### All tasks page
 
-- In the app view, the full board has tap-only status tabs: Pending, Ongoing and Done, or two tabs while Ongoing is off.
+- A dedicated list at `/tasks`, titled Tasks, opened from Tasks in the web sidebar or the app view's More page, with All, Pending, Ongoing and Completed tabs.
+- Module filter chips allow selecting several modules, including General; tasks matching any selected module are shown. Selecting none shows all modules. One set of sorting chips chooses exactly one of name, module or deadline date. A single icon button toggles direction on each press: up for ascending, down for descending, with its accessible name describing the next action. These controls apply to the whole page across all four tabs, and switching tabs keeps the selected modules, sort field and direction. Completed tasks remain available here without the Current tasks widget's time cutoff.
+- Name and module sorting start A–Z; deadline sorting starts earliest first, with undated tasks last. A reverse-order control switches the selected sort direction.
+- Undated tasks stay last even when deadline order is reversed. General follows named modules. Within each module, tasks use earliest-deadline order, with undated tasks last. Equal deadlines are ordered by task name A–Z; equal names use oldest-created first.
+- The list includes General tasks and tasks assigned to the open Handbook's modules. Row actions edit the task or move it to another status; editing preserves filter and sort choices. An unchanged deadline keeps its original timezone and instant. Deletion follows [the bin rules](CONFLICT.md#6-basic-recovery-bin), with a Restore action after deletion. Cancel or Save returns from editing to the same list.
+
+### Task widgets
+
+- **Current tasks:** a Home kanban widget with Pending, Ongoing and Done status tabs, or Pending and Done while Ongoing is off. It includes every unfinished task. A completed task remains until 48 hours after whichever is later: its deadline or its completion time. A task without a deadline remains for 48 hours after completion. Leaving the widget does not delete the task.
+- **Due soon:** a Home widget showing a simple list of unfinished tasks that are overdue or due within the next 24 hours. Completing a task removes it from this widget immediately; there is no completed-task grace period. Tasks without a deadline do not appear.
+
+### Task status interactions
+
+- In the app view, the Current tasks widget's status tabs are tap-only.
 - Swiping a task card right moves it forward one status, and swiping left moves it back one. Swipes stop at the ends and do not wrap. A fast swipe or enough travel commits; a short, slow swipe snaps back.
 - Every status change is also available without gestures.
 
@@ -143,12 +156,13 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **New Handbook entry:** New Handbook on the Handbooks page opens the full-screen [Handbook creation flow](#creating-a-handbook) at `/handbook-setup`; the no-Handbook empty states open it as Create Handbook.
 - **Manual timetable entry:** Manual timetable opens the combined module and weekly class editor at `/manual-timetable`, from Edit timetable and Enter timetable on the Timetable page and from the setup warning's Set up; it has no sidebar or More entry of its own. It edits the open Handbook's modules and classes, which are saved on the device when a module is finished (Done, or moving to another module); removing a saved module asks first and removes its classes too. Without a Handbook it offers Create Handbook instead. It is independent of the Handbook timetable upload step.
 - **Component preview:** a temporary Components destination at `/components` in the web view's sidebar. It is separate from Home and not part of the app view.
-- **Addresses:** the web view is at `app.moddue.com`, with Home at the root and pages at `/calendar`, `/notes`, `/handbooks`, `/timetable`, `/modules` and `/account`. The app view uses the same path style inside the Android app, with `/more` and the Add task page at `/add-task`; in the web view Add task is a dialog and the address doesn't change. An address that isn't a page of the current view opens Home ([ADL-001](ADL.md#adl-001)).
+- **Addresses:** the web view is at `app.moddue.com`, with Home at the root and pages at `/tasks`, `/calendar`, `/notes`, `/handbooks`, `/timetable`, `/modules` and `/account`. The app view uses the same path style inside the Android app, with `/more` and the Add task page at `/add-task`; in the web view Add task is a dialog and the address doesn't change. An address that isn't a page of the current view opens Home ([ADL-001](ADL.md#adl-001)).
 - The app opens on Home, or on the welcome page when the device has no Handbook.
 
 ## Home
 
 - Home is the landing page, navigation label and page title. It shows widgets, each with a tool title, a button that opens that feature, and content.
+- The two task widgets are [Current tasks and Due soon](#task-widgets), both opening the dedicated [All tasks page](#all-tasks-page).
 - **Default widget order:** Study statistics, Timetable, Quick links, Tasks, Modules. Study statistics content is not yet specified and does not add a study-tracking feature.
 - **Layout:** Home is one ordered list of widgets, each with a size from a set of snapped grid sizes (for example 1×1, 2×1 or 2×2) rather than any size. Every window lays out the same list in as many columns as fit, filling rows left to right in order; a widget wider than the space left on a row starts the next row. Widgets have no free position, so one layout makes sense on a phone, a tablet and the web.
 - **Customising:** widgets and the items inside them can be reordered at every width, and widgets can be resized wherever more than one column fits. Both views also offer a way to reorder without dragging.
@@ -177,10 +191,8 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ## Open questions
 
-- Whether Ongoing is a user setting, whether it is on by default, and whether it syncs or is per device.
 - Calendar day view presentation: a bottom drawer in the app view and a dialog in the web view is preferred, pending review of the implementation.
 - Home header actions, spacing, which widget sizes each widget offers, editing controls, whether the one layout syncs between devices or is kept per device, and whether the widget order is final.
 - Swipe thresholds and feedback, taken from the chosen gesture implementation and tuned on device.
-- Task sort direction, tie-breaking and where undated tasks appear.
 - Supported file formats, maximum size, and in-app preview versus opening externally.
 - Internship stages (fixed or custom), syllabus input formats, and recurrence patterns.

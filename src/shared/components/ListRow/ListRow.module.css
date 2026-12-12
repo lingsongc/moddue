@@ -10,7 +10,7 @@
   min-block-size: 56px;
   padding: 8px 4px;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 2px solid var(--border);
   background: transparent;
   color: var(--text-primary);
   font: var(--type-body);

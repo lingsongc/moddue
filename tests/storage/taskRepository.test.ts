@@ -7,6 +7,7 @@ import { createTaskRepository, type NewTask } from '../../src/shared/features/ta
 import type { SqlDriver, SqlValue } from '../../src/shared/data/sqlite/sqlTypes';
 
 import { createDeadline } from '../../src/shared/features/tasks/domain/task';
+import { createAcademicRepository } from '../../src/shared/features/academic/data-access/academicRepository';
 import { createTestDriver } from '../helpers/sqliteDriver';
 
 async function setup(name = 'tasks-test') {
@@ -18,6 +19,64 @@ async function setup(name = 'tasks-test') {
 
 const task = (id: string, title = 'Write tutorial answers'): NewTask => ({
   id, title, moduleId: null, category: 'assignment', status: 'pending', deadline: null,
+});
+
+test('task list and detail load saved tasks and exclude recoverably deleted tasks', async () => {
+  const { repo } = await setup('task-list');
+  try {
+    await repo.save(task('first'));
+    await repo.save(task('second'));
+    const first = await repo.load('first');
+    assert.ok(first);
+    assert.ok(first.createdAt > 0);
+    assert.equal(await repo.load('missing'), null);
+    await repo.change(first, { kind: 'delete' }, 'delete:first');
+    assert.deepEqual((await repo.list()).tasks.map(item => item.record.id), ['second']);
+    const deleted = await repo.load('first');
+    assert.equal(deleted?.deleted, true);
+    await repo.change(deleted!, { kind: 'restore' }, 'restore:first');
+    assert.equal((await repo.list()).tasks.length, 2);
+  } finally { await repo.close(); }
+});
+
+test('task changes preserve exact retries and notify automatic sync after a status change', async () => {
+  const { repo } = await setup('task-status');
+  try {
+    await repo.save(task('first'));
+    const loaded = await repo.load('first');
+    assert.ok(loaded);
+    let notifications = 0;
+    const unsubscribe = repo.subscribeSaves(() => { notifications += 1; });
+    const edit = { kind: 'patch' as const, fields: { status: 'done' } };
+    await repo.change(loaded, edit, 'complete:first');
+    await repo.change(loaded, edit, 'complete:first');
+    assert.equal((await repo.load('first'))?.record.status, 'done');
+    assert.equal((await repo.load('first'))?.createdAt, loaded.createdAt);
+    assert.equal(notifications, 2);
+    unsubscribe();
+  } finally { await repo.close(); }
+});
+
+test('lists include General and the open Handbook modules, and refresh their labels after an edit', async () => {
+  const { db, repo } = await setup('task-handbook');
+  const academic = createAcademicRepository('task-handbook', { openDatabase: async () => db });
+  try {
+    const draft = { name: 'Sample', educationLevel: 'university' as const, studyYear: 2, academicPeriod: 'semester-1' as const,
+      academicYear: '2026/27', institution: null, programmeOrLevel: null, startDate: null, endDate: null, teachingPeriod: null, specialWeeks: [] };
+    const first = await academic.saveHandbook({ ...draft, id: 'first' }, 'timetable-first');
+    const saved = await academic.saveModule({ module: { schemaVersion: 1, appDataId: first.handbook.appDataId,
+      id: 'module-first', handbookId: 'first', code: 'CS2040S', name: null, colour: 'sky' }, slots: [], removedSlots: [] });
+    await repo.save(task('general'));
+    await repo.save({ ...task('linked'), moduleId: 'module-first' });
+    assert.equal((await repo.list()).tasks.length, 2);
+    assert.equal((await repo.list()).modules[0].code, 'CS2040S');
+    await academic.saveModule({ module: { ...saved.module, record: { ...saved.module.record, code: 'CS2100' } }, slots: [], removedSlots: [] });
+    assert.equal((await repo.list()).modules[0].code, 'CS2100');
+    await academic.saveHandbook({ ...draft, id: 'second' }, 'timetable-second');
+    assert.deepEqual((await repo.list()).tasks.map(task => task.record.id), ['general']);
+    await academic.switchHandbook('first');
+    assert.equal((await repo.list()).tasks.length, 2);
+  } finally { await repo.close(); }
 });
 
 function createLifecycleDatabase(options: { closeFailures?: number; rollbackFailures?: number } = {}) {

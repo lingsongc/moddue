@@ -315,6 +315,12 @@ Used in the app layouts for quick input of one to three fields, such as renaming
 - **Status badge:** compact and tonal, with an icon and a label. 28px nominal height, 10.5px radius (height × 3/8), a 16px icon 4px from its label, and 4px padding on the top, bottom and left with 8px on the right inside a 2px transparent border, which places the icon 6px from the edges. Semantic tones use their `*-container` background with the tone colour. Neutral uses `--border` as its fill with `--text-primary` text.
 - **Inline notice:** unboxed, with a 20px tone-coloured icon, a `--text-primary` body, an optional title and an optional action. The action sits below the text by default; a short, untitled message may place it at the end of its line, wrapping below the text when the line runs out of room. The owner chooses the announcement behaviour (off, polite or assertive).
 
+### Filter chips
+
+- `FilterChips` is a labelled group of toggles, supporting single selection (at most one active) or multiple selection (independent toggles). Groups allow clearing selection unless the caller requires a selection with `disallowEmptySelection`; controlled and uncontrolled selections are supported.
+- Chips use a 32px minimum height, 12px corners, 16px icons, a 6px icon-to-label gap, and 6px top, bottom and left padding with 10px on the right, inside a 2px transparent border. Labels use `--type-badge`. An inactive chip shows `Circle`, `--border` fill and `--text-primary` text; an active chip shows a plain `Check`, `--primary-container` fill and `--primary-foreground` text.
+- Groups wrap with 8px gaps. Touch layouts add vertical space for 48px targets. Keyboard focus uses a 2px focus ring; single selection exposes radio checked states, while multiple selection exposes toggle-button pressed states. Groups have accessible labels. Disabled chips cannot be changed.
+
 ### Spinner and progress bar
 
 - **Spinner shape:** an open rounded-square stroke, 16px by default with a 2px stroke. It rotates once per second while the stroke grows from 18% to 75% of the perimeter and back over 1.6s.
@@ -338,6 +344,16 @@ Holds one task in lists, the calendar and the board.
   - overdue: error, `CircleAlert` icon
   - done, whatever the deadline: success, `CircleCheck` icon. This is how completion shows in the calendar; the card has no status badge.
 - **Accessibility:** the card is labelled by its title, and the deadline badge's accessible text names its state ("Due soon", "Overdue", "Done").
+
+### Task row
+
+- All tasks and Due soon use `TaskRow`: an unboxed two-line row with no background, outline or rounded corners, following the settings list rows. Rows have a minimum height of 56px, 8px vertical and 4px horizontal padding, and 2px `--border` dividers between rows. Settings list rows also use 2px dividers.
+- An 8px-wide, 40px-high module-colour marker sits on the left, with 3px rounding on all four corners; General uses `--border-control`. The title uses `--type-button` above the module and type. The deadline badge and plain action menu sit together on the right, vertically centred. Keep the task card's deadline wording, urgency and accessible actions; truncate the title and metadata when space is limited.
+
+### Tasks page
+
+- Use the full page width. Above the status tabs, show labelled module and sort [FilterChips](#filter-chips) groups, with 32px between groups and 20px when wrapping to another row. The sort group has one tonal icon button beside it, 32×32px with 12px corners and a 16px up or down arrow, matching the chip height. There is a 12px gap before the button, and it wraps below when space runs out. Status tabs use the standard [Tabs](#tabs) layout.
+- Task rows form one continuous list below the tabs, with no outer card. The web edit form opens in a dialog; the app edit form replaces the list and toolbar in a centred column up to 688px wide, keeping navigation available. Short delete confirmations use a web dialog or app bottom sheet.
 
 ## Handbooks
 
