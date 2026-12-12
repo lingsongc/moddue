@@ -15,6 +15,7 @@ import { EditTimetableButton } from '../shared/features/timetable/components/Edi
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
 import { UpdateNotice } from './features/update/UpdateNotice';
 import styles from './App.module.css';
+import { useAcademicTerminology } from '../shared/features/handbooks/schools';
 
 const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(module => ({ default: module.AddTaskDialog })));
 const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
@@ -31,6 +32,7 @@ const ModuleView = lazy(() => import('../shared/features/modules/components/Modu
 const AccountPage = lazy(() => import('../shared/features/account/components/AccountPage').then(module => ({ default: module.AccountPage })));
 
 export default function App() {
+  const academicText = useAcademicTerminology();
   const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
   const [addingTask, setAddingTask] = useState(false);
   // The dialog stays mounted while it exits. A new session key gives each opening a fresh form.
@@ -95,7 +97,8 @@ export default function App() {
     else go('/', true);
   };
 
-  const { title, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
+  const { title: pageTitle, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
+  const title = academicText(pageTitle);
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
   if (firstSetup.stage === 'checking') return null;
@@ -136,10 +139,10 @@ export default function App() {
           {currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
             <HandbooksView detailsAs="dialog" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />
           </Suspense>}
-          {currentPage === 'modules' && <Suspense fallback={<p role="status">Loading modules…</p>}>
+          {currentPage === 'modules' && <Suspense fallback={<p role="status">{academicText('Loading modules…')}</p>}>
             <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} />
           </Suspense>}
-          {currentPage === 'module' && <Suspense fallback={<p role="status">Loading module…</p>}>
+          {currentPage === 'module' && <Suspense fallback={<p role="status">{academicText('Loading module…')}</p>}>
             <ModuleView moduleId={requestedModuleId()} editAs="dialog" onOpenModules={() => navigate('modules')}
               onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
           </Suspense>}

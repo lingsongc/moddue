@@ -18,6 +18,7 @@ test('task details retain the full title and label the module, type and current 
 test('detail module labels omit missing code or name without leaving a separator', () => {
   assert.equal(taskDetailValues(task, { ...module, name: null }, 'UTC').module, 'CS2040S');
   assert.equal(taskDetailValues(task, { ...module, code: null }, 'UTC').module, 'Algorithms');
+  assert.equal(taskDetailValues(task, undefined, 'UTC', 'Class').module, 'Unavailable class');
 });
 
 test('detail deadlines follow the viewer timezone and preserve the stored instant and origin', () => {

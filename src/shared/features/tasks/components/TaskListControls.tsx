@@ -5,6 +5,7 @@ import { Button } from '../../../components/Button/Button';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
 import { moduleLabel, type TaskSort } from '../taskList';
 import styles from './TaskList.module.css';
+import { useAcademicTerminology } from '../../handbooks/schools';
 
 type TaskListControlsProps = {
   modules: ModuleRecord[];
@@ -17,10 +18,11 @@ type TaskListControlsProps = {
 };
 
 export function TaskListControls({ modules, moduleIds, onModulesChange, sort, onSortChange, reversed, onDirectionChange }: TaskListControlsProps) {
+  const academicText = useAcademicTerminology();
   return <div className={styles.controls}>
-    <section className={styles.controlGroup} aria-label="Module filtering">
-      <p className={styles.controlLabel}>Modules</p>
-      <FilterChips label="Module filters" selectionMode="multiple" options={[
+    <section className={styles.controlGroup} aria-label={academicText('Module filtering')}>
+      <p className={styles.controlLabel}>{academicText('Modules')}</p>
+      <FilterChips label={academicText('Module filters')} selectionMode="multiple" options={[
         ...[...modules].sort((a, b) => moduleLabel(a).localeCompare(moduleLabel(b))).map(module => ({ id: module.id, label: moduleLabel(module) })),
         { id: 'general', label: 'General' }]} selectedKeys={moduleIds} onSelectionChange={keys => onModulesChange([...keys].map(String))} />
     </section>
@@ -28,7 +30,7 @@ export function TaskListControls({ modules, moduleIds, onModulesChange, sort, on
       <p className={styles.controlLabel}>Sort by</p>
       <div className={styles.sortControls}>
         <FilterChips label="Sort by" selectionMode="single" disallowEmptySelection
-          options={[{ id: 'name', label: 'Name' }, { id: 'module', label: 'Module' }, { id: 'date', label: 'Deadline' }]}
+          options={[{ id: 'name', label: 'Name' }, { id: 'module', label: academicText('Module') }, { id: 'date', label: 'Deadline' }]}
           selectedKeys={[sort]} onSelectionChange={keys => {
             const key = [...keys][0];
             if (key === 'name' || key === 'module' || key === 'date') onSortChange(key);

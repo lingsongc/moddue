@@ -9,6 +9,7 @@ import { countLabel } from '../../../text/countLabel';
 import { ManualClassFields } from './ManualClassFields';
 import { ClassSummary, ModuleColourField } from './ModuleParts';
 import styles from './ManualTimetableEditor.module.css';
+import { useAcademicTerminology } from '../../handbooks/schools';
 
 type ModuleSectionProps = {
   module: ModuleDraft;
@@ -34,7 +35,8 @@ export function ModuleSection({
   module, index, classes, expanded, usesCodes, classTypes, error, newClassId, saving, toggleRef,
   onToggle, onRemove, onChange, onDone, onAddClass, onChangeClass, onRemoveClass,
 }: ModuleSectionProps) {
-  const label = moduleLabel(module) || `Module ${index + 1}`;
+  const academicText = useAcademicTerminology();
+  const label = moduleLabel(module) || `${academicText('Module')} ${index + 1}`;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onDone();
@@ -52,11 +54,11 @@ export function ModuleSection({
     </div>
     {!expanded && classes.length > 0 && <ClassSummary className={styles.summary} classes={classes} />}
     {expanded && <form id={`module-${module.id}`} className={styles.moduleBody} onSubmit={submit}>
-      {error && <InlineNotice tone="error" announcement="assertive">{error}</InlineNotice>}
+      {error && <InlineNotice tone="error" announcement="assertive">{academicText(error)}</InlineNotice>}
       <div className={styles.columns}>
         <div className={styles.details}>
-          {usesCodes && <TextField label="Module Code" value={module.code} onChange={code => onChange({ code })} />}
-          <TextField label="Module Title" isRequired={!usesCodes} value={module.title} onChange={title => onChange({ title })} />
+          {usesCodes && <TextField label={academicText('Module Code')} value={module.code} onChange={code => onChange({ code })} />}
+          <TextField label={academicText('Module Title')} isRequired={!usesCodes} value={module.title} onChange={title => onChange({ title })} />
           {module.colour !== null && <ModuleColourField value={module.colour} onChange={colour => onChange({ colour })} />}
         </div>
         <div className={styles.classList}>

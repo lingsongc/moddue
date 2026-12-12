@@ -15,6 +15,7 @@ import type { NewTask } from '../data-access/taskRepository';
 import type { EditableTask } from '../data-access/taskRepository';
 import { createDeadline, defaultDeadlineTime, DeadlineTimeError, taskCategoriesFor, type TaskRecord } from '../domain/task';
 import styles from './TaskForm.module.css';
+import { useAcademicTerminology } from '../../handbooks/schools';
 
 type TaskFormProps = { id?: string; editing?: EditableTask; onSaved(task: TaskRecord): void; onSavingChange?(saving: boolean): void; children?: ReactNode };
 
@@ -34,6 +35,7 @@ const timeErrors = {
 };
 
 export function TaskForm({ id: formId, editing, onSaved, onSavingChange, children }: TaskFormProps) {
+  const academicText = useAcademicTerminology();
   const initialDeadline = editing?.record.deadline ? fromDate(new Date(editing.record.deadline.instant), getLocalTimeZone()) : null;
   const [title, setTitle] = useState(editing?.record.title ?? '');
   const [module, setModule] = useState<string | number | null>(editing?.record.moduleId ?? generalModule);
@@ -63,7 +65,7 @@ export function TaskForm({ id: formId, editing, onSaved, onSavingChange, childre
       if (editing && !offered.some(category => category.id === editing.record.category)) {
         offered.push({ id: editing.record.category, label: editing.record.category });
       }
-      setModuleOptions([generalOption, ...(current?.modules.map(({ record }) => ({ id: record.id, label: record.code ?? record.name ?? 'Module' })) ?? [])]);
+      setModuleOptions([generalOption, ...(current?.modules.map(({ record }) => ({ id: record.id, label: record.code ?? record.name ?? academicText('Module') })) ?? [])]);
       setTypeOptions(offered);
       setTaskType(type => offered.some(category => category.id === type) ? type : offered[0].id);
     }, () => {});
@@ -142,7 +144,7 @@ export function TaskForm({ id: formId, editing, onSaved, onSavingChange, childre
         validationBehavior="aria" isInvalid={invalidTitle} errorMessage="Enter a task title." />
 
       <div className={styles.pairedFields}>
-        <Selector label="Module" name="module" options={moduleOptions} selectedKey={module} onSelectionChange={edited(setModule)} />
+        <Selector label={academicText('Module')} name="module" options={moduleOptions} selectedKey={module} onSelectionChange={edited(setModule)} />
         <Selector label="Type" name="type" options={typeOptions} selectedKey={taskType} onSelectionChange={edited(setTaskType)} />
       </div>
 

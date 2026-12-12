@@ -2,10 +2,10 @@
 import type { ModuleRecord } from '../academic/domain/academicRecords';
 import { taskCategories, taskStatusLabels, type TaskRecord } from './domain/task';
 
-export function taskDetailValues(task: TaskRecord, module: ModuleRecord | undefined, timeZone: string) {
+export function taskDetailValues(task: TaskRecord, module: ModuleRecord | undefined, timeZone: string, moduleTerm = 'Module') {
   return {
     title: task.title,
-    module: task.moduleId === null ? 'General' : module ? [module.code, module.name].filter(Boolean).join(' · ') || 'Module' : 'Unavailable module',
+    module: task.moduleId === null ? 'General' : module ? [module.code, module.name].filter(Boolean).join(' · ') || moduleTerm : `Unavailable ${moduleTerm.toLowerCase()}`,
     type: taskCategories.find(category => category.id === task.category)?.label ?? task.category,
     status: taskStatusLabels[task.status],
     deadline: task.deadline ? new Intl.DateTimeFormat('en-GB', {

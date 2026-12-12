@@ -29,6 +29,7 @@ import { createDeadline } from '../../../shared/features/tasks/domain/task';
 import { moduleColours, type ModuleDraft, type SessionDraft } from '../../../shared/features/timetable/timetableDraft';
 import { TimetableGrid } from '../../../shared/features/timetable/components/TimetableGrid/TimetableGrid';
 import styles from './ComponentPreview.module.css';
+import { useAcademicTerminology } from '../../../shared/features/handbooks/schools';
 
 const tones: StatusTone[] = ['neutral', 'info', 'success', 'warning', 'error'];
 const sampleModules: ModuleDraft[] = [
@@ -50,6 +51,7 @@ const sampleSessions: SessionDraft[] = [
 ];
 
 export function ComponentPreview() {
+  const academicText = useAcademicTerminology();
   const [dialog, setDialog] = useState<'small' | 'large' | 'confirmation' | null>(null);
   const [time, setTime] = useState<TimeValue | null>(null);
   const [sortReversed, setSortReversed] = useState(false);
@@ -126,7 +128,7 @@ export function ComponentPreview() {
           onAction={() => {}} deadline={null} />
       </div>
     </PreviewRow>
-    <PreviewRow label="Module colours" values="Fill: --module-* · Text: --on-module">
+    <PreviewRow label={academicText('Module colours')} values="Fill: --module-* · Text: --on-module">
       <div className={styles.swatches}>
         {moduleColours.map(({ id, label }) => <span key={id} className={styles.swatch}
           style={{ background: `var(--module-${id})` }}>{label}</span>)}
@@ -141,7 +143,7 @@ export function ComponentPreview() {
         options={[{ id: 'all', label: 'All' }, { id: 'pending', label: 'Pending' }, { id: 'completed', label: 'Completed' }]} />
     </PreviewRow>
     <PreviewRow label="Filter chips · multiple selection" target="button">
-      <FilterChips label="Module filters" selectionMode="multiple" defaultSelectedKeys={['cs', 'ma']}
+      <FilterChips label={academicText('Module filters')} selectionMode="multiple" defaultSelectedKeys={['cs', 'ma']}
         options={[{ id: 'cs', label: 'CS2040S' }, { id: 'ma', label: 'MA1521' }, { id: 'general', label: 'General' }]} />
     </PreviewRow>
     {tones.map(tone => <PreviewRow key={`badge-${tone}`} label={`Status badge · ${tone}`}><StatusBadge tone={tone}>Status</StatusBadge></PreviewRow>)}

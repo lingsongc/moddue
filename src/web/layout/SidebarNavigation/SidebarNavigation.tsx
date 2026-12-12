@@ -5,6 +5,7 @@ import { Dialog, Modal, ModalOverlay, Tooltip, TooltipTrigger, VisuallyHidden } 
 import { PanelLeftClose, PanelLeftOpen, Plus } from '@keyline-icons/react';
 import { Button } from '../../../shared/components/Button/Button';
 import { pages, type PageId } from '../../pages';
+import { useAcademicTerminology } from '../../../shared/features/handbooks/schools';
 import styles from './SidebarNavigation.module.css';
 
 type SidebarNavigationProps = {
@@ -65,6 +66,7 @@ type SidebarContentProps = Omit<SidebarNavigationProps, 'alwaysCompressed'> & {
 
 // The sidebar's header, Add task, destinations and status, shared by the sidebar and its overlay menu.
 function SidebarContent({ compressed, navigationId, headerAction, headerActionLabel = '', currentPage, onNavigate, onAddTask, addTaskRef, renderStatus }: SidebarContentProps) {
+  const academicText = useAcademicTerminology();
   function withTooltip(label: string, button: ReactNode) {
     return <TooltipTrigger delay={350} isDisabled={!compressed}>
       {button}
@@ -88,11 +90,11 @@ function SidebarContent({ compressed, navigationId, headerAction, headerActionLa
     </div>
     <nav id={navigationId} className={styles.navigation} aria-label="Main navigation">
       {pages.filter(page => page.inSidebar !== false).map(({ id, title, icon: Outline, filledIcon: Filled = Outline }) => <div key={id}>
-        {withTooltip(title, <Button
-          variant="plain" iconOnly={compressed} iconSize={20} aria-label={title} aria-current={id === currentPage ? 'page' : undefined}
+        {withTooltip(academicText(title), <Button
+          variant="plain" iconOnly={compressed} iconSize={20} aria-label={academicText(title)} aria-current={id === currentPage ? 'page' : undefined}
           icon={id === currentPage ? <Filled size={16} /> : <Outline size={16} />}
           onPress={() => onNavigate(id)} expandTouchTarget className={styles.destination}>
-          {!compressed && title}
+          {!compressed && academicText(title)}
         </Button>)}
       </div>)}
     </nav>

@@ -13,6 +13,7 @@ import { moduleLabel } from '../../timetable/timetableDraft';
 import { recordToModule } from '../../timetable/timetableRecords';
 import { formatRange, handbookContext, handbookDates, handbookSummary } from '../handbookDisplay';
 import styles from './HandbooksView.module.css';
+import { academicTerminology } from '../schools';
 
 type HandbooksViewProps = { detailsAs: Presentation; onNewHandbook: () => void; onEdit: (handbookId: string) => void };
 type Overview = HandbookOverviews['handbooks'][number];
@@ -33,6 +34,7 @@ export function HandbooksView({ detailsAs, onNewHandbook, onEdit }: HandbooksVie
     <ul className={styles.cards} aria-label="Handbooks">
       {loaded.handbooks.map(item => {
         const { handbook, modules } = item;
+        const academicText = academicTerminology(handbook.educationLevel);
         const current = handbook.id === loaded.currentId;
         const dates = formatRange(handbook.startDate, handbook.endDate);
         return <li key={handbook.id}>
@@ -43,7 +45,7 @@ export function HandbooksView({ detailsAs, onNewHandbook, onEdit }: HandbooksVie
             </span>
             <span className={styles.meta}>{handbookContext(handbook)}</span>
             {dates && <span className={styles.meta}>{dates}</span>}
-            <span className={styles.meta}>{countLabel(modules.length, 'module', 'modules')}</span>
+            <span className={styles.meta}>{countLabel(modules.length, academicText('module'), academicText('modules'))}</span>
           </button>
         </li>;
       })}
@@ -71,6 +73,7 @@ function HandbookDetails({ selected, current, presentation, onClose, onEdit }: {
   if (!shown) return null;
 
   const { handbook, modules } = shown;
+  const academicText = academicTerminology(handbook.educationLevel);
   const switchTo = async () => {
     setSwitching(true);
     setError(false);
@@ -92,8 +95,8 @@ function HandbookDetails({ selected, current, presentation, onClose, onEdit }: {
       </dl>
     </section>
     <section className={styles.section} aria-labelledby={`${handbook.id}-modules`}>
-      <h3 id={`${handbook.id}-modules`} className={styles.heading}>Modules</h3>
-      <p className={styles.modules}>{modules.length ? modules.map(module => moduleLabel(recordToModule(module))).join(', ') : 'No modules yet'}</p>
+      <h3 id={`${handbook.id}-modules`} className={styles.heading}>{academicText('Modules')}</h3>
+      <p className={styles.modules}>{modules.length ? modules.map(module => moduleLabel(recordToModule(module))).join(', ') : academicText('No modules yet')}</p>
     </section>
     {error && <InlineNotice tone="error" announcement="assertive">{switchError}</InlineNotice>}
   </div>;

@@ -20,8 +20,8 @@ type WelcomePageProps = { onGetStarted: () => void; onRestored: () => void };
 
 const steps: { title: ReactNode; lede: string }[] = [
   { title: <>Welcome to <span className={styles.brandName}>Moddue</span></>,
-    lede: 'Your whole semester in one place: deadlines, classes and notes for every module, organised by semester and school year.' },
-  { title: 'Never miss a deadline.', lede: 'Add assignments, quizzes and exams to the right module. See what’s due today at a glance.' },
+    lede: 'Your whole semester in one place: deadlines, classes and notes, organised by semester and school year.' },
+  { title: 'Never miss a deadline.', lede: 'Keep assignments, quizzes and exams organised. See what’s due today at a glance.' },
   { title: 'Your week, already sorted.', lede: 'Enter your classes once. Odd weeks, even weeks and recess are handled for you.' },
   { title: 'Sync between devices', lede: 'Connect your Google account and your phone, tablet and laptop stay in step, even after time offline.' },
   { title: 'How do you want to start?', lede: 'Bring over what’s already in your Google account, or start fresh on this device. You can connect Google any time later.' },

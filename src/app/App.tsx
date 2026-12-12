@@ -16,6 +16,7 @@ import type { TaskEditorState } from '../shared/features/tasks/components/TaskLi
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
 import styles from './App.module.css';
+import { useAcademicTerminology } from '../shared/features/handbooks/schools';
 
 const addTaskPath = '/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
@@ -32,6 +33,7 @@ const ModuleView = lazy(() => import('../shared/features/modules/components/Modu
 const MorePage = lazy(() => import('./features/account/MorePage').then(module => ({ default: module.MorePage })));
 
 export default function App() {
+  const academicText = useAcademicTerminology();
   // While Add task is open, this stays on the page that opened it.
   const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
   const [addingTask, setAddingTask] = useState(() => location.pathname === addTaskPath);
@@ -112,7 +114,7 @@ export default function App() {
   };
 
   const { title: pageTitle, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
-  const title = addingTask ? 'Add task' : editingTask ? 'Edit task' : ownHeading ? null : pageTitle;
+  const title = addingTask ? 'Add task' : editingTask ? 'Edit task' : ownHeading ? null : academicText(pageTitle);
   const cancelTask = addingTask ? closeTask : editingTask ? taskEditor.cancel : undefined;
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
@@ -130,7 +132,7 @@ export default function App() {
     <div ref={shell} className={styles.shell} data-layout={layout}>
       {layout === 'wide-app' && <NavigationRail currentPage={addingTask || editingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
         onCancelTask={cancelTask} />}
-      <main ref={page} tabIndex={-1} aria-label={title ? undefined : pageTitle} className={styles.page}
+      <main ref={page} tabIndex={-1} aria-label={title ? undefined : academicText(pageTitle)} className={styles.page}
         data-width={addingTask || editingTask ? 'form' : width}>
         <header className={styles.header}>
           {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
@@ -155,10 +157,10 @@ export default function App() {
         {!addingTask && currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
           <HandbooksView detailsAs="sheet" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />
         </Suspense>}
-        {!addingTask && currentPage === 'modules' && <Suspense fallback={<p role="status">Loading modules…</p>}>
+        {!addingTask && currentPage === 'modules' && <Suspense fallback={<p role="status">{academicText('Loading modules…')}</p>}>
           <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} />
         </Suspense>}
-        {!addingTask && currentPage === 'module' && <Suspense fallback={<p role="status">Loading module…</p>}>
+        {!addingTask && currentPage === 'module' && <Suspense fallback={<p role="status">{academicText('Loading module…')}</p>}>
           <ModuleView moduleId={requestedModuleId()} editAs="sheet" onOpenModules={() => navigate('modules')}
             onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
         </Suspense>}

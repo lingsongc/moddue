@@ -46,7 +46,7 @@ test('task controls expose multiple module selections, one sort choice and the n
     modules: [{ schemaVersion: 1, appDataId: 'data', id: 'cs', handbookId: 'handbook', code: 'CS2040S', name: null, colour: 'sky' }],
     moduleIds: ['cs', 'general'], onModulesChange() {}, sort: 'date', onSortChange() {}, reversed: false, onDirectionChange() {},
   }));
-  assert.match(html, /aria-label="Module filters"/);
+  assert.match(html, /aria-label="Class filters"/);
   assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 2);
   assert.match(html, /aria-label="Sort by"/);
   assert.equal((html.match(/aria-checked="true"/g) ?? []).length, 1);

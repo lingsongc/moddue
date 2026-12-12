@@ -11,6 +11,7 @@ import { useTaskDetails } from '../useTaskList';
 import { TaskStatusChips, type TaskAction } from './TaskActionMenu';
 import styles from './TaskDetails.module.css';
 import formStyles from './TaskFormPresentation.module.css';
+import { useAcademicTerminology } from '../../handbooks/schools';
 
 type TaskDetailsProps = {
   taskId: string;
@@ -23,6 +24,7 @@ type TaskDetailsProps = {
 };
 
 export function TaskDetails({ taskId, modules, presentation, busy, failure, onClose, onAction }: TaskDetailsProps) {
+  const academicText = useAcademicTerminology();
   const { query, retry } = useTaskDetails(taskId);
   const content = useRef<HTMLDivElement>(null);
   const wasBusy = useRef(false);
@@ -34,7 +36,7 @@ export function TaskDetails({ taskId, modules, presentation, busy, failure, onCl
   const task = query.status === 'loaded' ? query.value : null;
   const live = task && !task.deleted ? task : null;
   const values = live ? taskDetailValues(live.record, modules.find(module => module.id === live.record.moduleId),
-    Intl.DateTimeFormat().resolvedOptions().timeZone) : null;
+    Intl.DateTimeFormat().resolvedOptions().timeZone, academicText('Module')) : null;
 
   return <DialogOrSheet presentation={presentation} title="Task details" size="large" showCloseButton={false} isOpen onOpenChange={open => { if (!open) onClose(); }}
     footer={<div className={styles.footer}>
@@ -49,7 +51,7 @@ export function TaskDetails({ taskId, modules, presentation, busy, failure, onCl
     {live && values && <div ref={content} className={styles.details} tabIndex={-1} aria-busy={busy}>
       <dl className={styles.fields}>
         <div><dt>Title</dt><dd>{values.title}</dd></div>
-        <div><dt>Module</dt><dd>{values.module}</dd></div>
+        <div><dt>{academicText('Module')}</dt><dd>{values.module}</dd></div>
         <div><dt>Type</dt><dd>{values.type}</dd></div>
         <div><dt>Deadline</dt><dd>{values.deadline}</dd></div>
         <div><dt>Status</dt><dd>

@@ -15,6 +15,7 @@ import { ClassSummary, ModuleColourField } from '../../timetable/components/Modu
 import { moduleColourValue, moduleError, usesModuleCodes, type ModuleDraft } from '../../timetable/timetableDraft';
 import { recordToModule, slotToSession, withModuleDetails } from '../../timetable/timetableRecords';
 import styles from './ModuleView.module.css';
+import { useAcademicTerminology } from '../../handbooks/schools';
 
 type ModuleViewProps = {
   moduleId: string | undefined;
@@ -24,6 +25,7 @@ type ModuleViewProps = {
 };
 
 export function ModuleView({ moduleId, editAs, onEditClasses, onOpenModules }: ModuleViewProps) {
+  const academicText = useAcademicTerminology();
   const timetable = useSavedTimetable();
   const [editing, setEditing] = useState(false);
   // Each opening of Edit starts from the saved module; the editor stays mounted while it animates closed.
@@ -37,11 +39,11 @@ export function ModuleView({ moduleId, editAs, onEditClasses, onOpenModules }: M
     if (module) heading.current?.focus();
   }, [module?.record.id]);
 
-  if (timetable.status === 'loading') return <p role="status">Loading module…</p>;
-  if (timetable.status === 'failed') return <InlineNotice tone="error">Couldn’t open this module on this device. Reload to try again.</InlineNotice>;
+  if (timetable.status === 'loading') return <p role="status">{academicText('Loading module…')}</p>;
+  if (timetable.status === 'failed') return <InlineNotice tone="error">{academicText('Couldn’t open this module on this device. Reload to try again.')}</InlineNotice>;
   if (!saved || !module) return <div className={styles.missing}>
-    <InlineNotice tone="info">This module isn’t in the open Handbook.</InlineNotice>
-    <div><Button onPress={onOpenModules}>Show modules</Button></div>
+    <InlineNotice tone="info">{academicText('This module isn’t in the open Handbook.')}</InlineNotice>
+    <div><Button onPress={onOpenModules}>{academicText('Show modules')}</Button></div>
   </div>;
 
   const { code, name, colour } = module.record;
@@ -77,6 +79,7 @@ function ModuleEditor({ isOpen, presentation, module, modules, usesCodes, onClos
   usesCodes: boolean;
   onClose(): void;
 }) {
+  const academicText = useAcademicTerminology();
   const [draft, setDraft] = useState(() => recordToModule(module.record));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -99,9 +102,9 @@ function ModuleEditor({ isOpen, presentation, module, modules, usesCodes, onClos
   };
 
   const content = <form id={formId} className={styles.editor} onSubmit={event => { event.preventDefault(); void save(); }}>
-    {error && <InlineNotice tone="error" announcement="assertive">{error}</InlineNotice>}
-    {usesCodes && <TextField label="Module Code" value={draft.code} onChange={code => change({ code })} />}
-    <TextField label="Module Title" isRequired={!usesCodes} value={draft.title} onChange={title => change({ title })} />
+    {error && <InlineNotice tone="error" announcement="assertive">{academicText(error)}</InlineNotice>}
+    {usesCodes && <TextField label={academicText('Module Code')} value={draft.code} onChange={code => change({ code })} />}
+    <TextField label={academicText('Module Title')} isRequired={!usesCodes} value={draft.title} onChange={title => change({ title })} />
     {draft.colour !== null && <ModuleColourField value={draft.colour} onChange={colour => change({ colour })} />}
   </form>;
   const footer = <>
@@ -110,5 +113,5 @@ function ModuleEditor({ isOpen, presentation, module, modules, usesCodes, onClos
   </>;
   const openChange = (open: boolean) => { if (!open) onClose(); };
 
-  return <DialogOrSheet presentation={presentation} isOpen={isOpen} onOpenChange={openChange} title="Edit module" footer={footer}>{content}</DialogOrSheet>;
+  return <DialogOrSheet presentation={presentation} isOpen={isOpen} onOpenChange={openChange} title={academicText('Edit module')} footer={footer}>{content}</DialogOrSheet>;
 }

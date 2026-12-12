@@ -11,6 +11,7 @@ import { timetableContent } from '../timetableRecords';
 import { ClassDetails } from './ClassDetails';
 import { TimetableGrid } from './TimetableGrid/TimetableGrid';
 import styles from './TimetableView.module.css';
+import { useAcademicTerminology } from '../../handbooks/schools';
 
 type TimetableViewProps = {
   detailsAs: Presentation;
@@ -19,6 +20,7 @@ type TimetableViewProps = {
 };
 
 export function TimetableView({ detailsAs, onCreateHandbook, onEnterTimetable }: TimetableViewProps) {
+  const academicText = useAcademicTerminology();
   const timetable = useSavedTimetable();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -32,7 +34,7 @@ export function TimetableView({ detailsAs, onCreateHandbook, onEnterTimetable }:
   </div>;
   if (loaded.status === 'setup-incomplete') return null;
   if (loaded.status === 'empty') return <div className={styles.prompt}>
-    <InlineNotice tone="info">No classes yet. Enter your modules and their weekly classes to see them here.</InlineNotice>
+    <InlineNotice tone="info">{academicText('Enter your modules and weekly timetable to see scheduled classes here.')}</InlineNotice>
     <div><Button onPress={() => onEnterTimetable()}>Enter timetable</Button></div>
   </div>;
 

@@ -7,6 +7,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Targets are the browser and an Android APK, sharing one codebase ([ADL-001](ADL.md#adl-001)). They have separate views: the **web view** in every browser at every width, phone browsers included, and the **app view** in the Android app. The views share form fields and other components, but not screens ([ADL-013](ADL.md#adl-013)).
 - The first users are the developer and friends; public users may follow later. There is no sharing of content between users.
 - University students come first, starting with NUS. Other institutions and education levels must remain possible without NUS-specific rules being imposed globally.
+- **Academic terminology:** user-facing text uses Module/Modules for polytechnic and university, and Class/Classes for secondary school and junior college. This applies throughout navigation, page titles, forms, filters, sorting, details, counts, notices and validation. Global UI follows the open Handbook; each Handbook card and its details follow that Handbook's own level. Before a Handbook is available, use Class/Classes or level-neutral wording. The storage term remains module.
 
 ## Priorities
 

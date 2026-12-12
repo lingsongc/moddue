@@ -15,6 +15,7 @@ import { completeModuleDraft, hasOverlaps, moduleLabel, usesModuleCodes, classTy
 import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
 import { ModuleSection } from './ModuleSection';
 import styles from './ManualTimetableEditor.module.css';
+import { useAcademicTerminology } from '../../handbooks/schools';
 
 type EditorProps = { onCreateHandbook?: () => void; openModuleId?: string };
 type Loaded = { status: 'loading' } | { status: 'failed' } | { status: 'no-handbook' } | { status: 'ready'; current: CurrentHandbook };
@@ -24,6 +25,7 @@ const loadError = 'Couldn’t open your timetable on this device. Reload to try 
 const saveError = 'Couldn’t save on this device. Your changes are still here. Check available storage and try again.';
 
 export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: EditorProps) {
+  const academicText = useAcademicTerminology();
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [modules, setModules] = useState<ModuleDraft[]>([]);
   const [sessions, setSessions] = useState<SessionDraft[]>([]);
@@ -172,8 +174,8 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
         onChange={value => { setTimezone(value); setTimezoneError(undefined); }}
         onBlur={() => setTimezoneError(canonicalTimeZone(timezone) ? undefined : 'Enter a valid timezone, such as Asia/Singapore.')} />
     </div>
-    <div className={styles.heading}><h2>Modules and classes</h2>
-      <span>{current!.handbook.name} · {countLabel(modules.length, 'module', 'modules')} · {countLabel(sessions.length, 'class', 'classes')} · Weekly</span>
+    <div className={styles.heading}><h2>{academicText('Modules')} and weekly timetable</h2>
+      <span>{current!.handbook.name} · {countLabel(modules.length, academicText('module'), academicText('modules'))} · {countLabel(sessions.length, 'weekly class', 'weekly classes')} · Weekly</span>
     </div>
     {hasOverlaps(sessions) && <InlineNotice tone="warning">Some classes overlap.</InlineNotice>}
     <div className={styles.moduleList}>
@@ -191,9 +193,9 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
         onChangeClass={(id, change) => { setSessions(items => items.map(item => item.id === id ? { ...item, ...change } : item)); setError(null); }}
         onRemoveClass={id => { setSessions(items => items.filter(item => item.id !== id)); setError(null); }} />)}
     </div>
-    <div><Button ref={addModuleButton} variant="tonal" icon={<Plus size={16} />} onPress={addModule}>Add another module</Button></div>
+    <div><Button ref={addModuleButton} variant="tonal" icon={<Plus size={16} />} onPress={addModule}>{academicText('Add another module')}</Button></div>
     <ConfirmationDialog isOpen={removing !== null} onOpenChange={open => { if (!open) setRemoving(null); }} isDestructive
-      title={`Remove ${removing ? moduleLabel(removing) || 'this module' : 'module'}?`} confirmLabel="Remove"
+      title={`Remove ${removing ? moduleLabel(removing) || academicText('this module') : academicText('module')}?`} confirmLabel="Remove"
       onConfirm={() => { if (removing) void deleteSavedModule(removing); }}>
       Its classes are removed from your timetable too.
     </ConfirmationDialog>
