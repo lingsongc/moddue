@@ -1,6 +1,7 @@
 // Stores every synced record kind in the shared record tables, saving each document with its query row, pending upload
 // and receipt in one transaction. Several saves can commit together, such as a module and its classes. Documents received
 // from another device are merged in the caller's transaction, alongside its sync progress.
+import * as A from '@automerge/automerge';
 import * as v from 'valibot';
 import { recordKinds, recordTypes, type RecordType, type SyncedRecords } from './recordKinds';
 import type { Database, SqlExecutor } from '../data/sqlite/sqlTypes';
@@ -31,6 +32,7 @@ const saveRequestSchema = v.object({
 
 export interface RecordDocumentStore {
   read<T extends RecordType>(type: T, id: string): Promise<{ bytes: Uint8Array; view: RecordView<T> } | null>;
+  creationTime(type: RecordType, id: string): Promise<number>;
   list<T extends RecordType>(type: T, parentId?: string): Promise<RecordView<T>[]>;
   save<T extends RecordType>(request: RecordSaveRequest<T>): Promise<RecordView<T>>;
   saveAll(requests: readonly RecordSaveRequest[]): Promise<RecordView[]>;
@@ -152,6 +154,13 @@ export async function createRecordDocumentStore(db: Database, scope: RecordScope
     async read(type, id) {
       const doc = await load(db, type, id);
       return doc ? { bytes: saveRecordDocument(type, doc), view: projectRecordDocument(type, doc) } : null;
+    },
+
+    // When the record's first change was made, in seconds; 0 when the record is missing.
+    async creationTime(type, id) {
+      const doc = await load(db, type, id);
+      const root = doc && A.getAllChanges(doc).map(change => A.decodeChange(change)).find(change => change.deps.length === 0);
+      return root ? root.time : 0;
     },
 
     async list(type, parentId) {

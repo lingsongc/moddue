@@ -20,7 +20,8 @@ A chosen technology may not be installed yet; check `package.json`. How the piec
 - [ADL-012: Valibot for runtime validation](#adl-012)
 - [ADL-013: Separate web and app views](#adl-013)
 - [ADL-014: Service worker for the web view](#adl-014)
-- [ADL-015: Repository queries and reactive task lists](#adl-015)
+- [ADL-015: Repository queries through TanStack Query](#adl-015)
+- [ADL-016: Study city rendering direction](#adl-016)
 - [Open decisions](#open-decisions)
 
 <a id="adl-001"></a>
@@ -49,7 +50,7 @@ Date and time values use React Aria types with `@internationalized/date`.
 
 **Time wheels:** the time picker's popup uses `@ncdai/react-wheel-picker` (MIT), which React Aria has no equivalent for, pinned to an exact version. Moddue handles its mouse-wheel and arrow-key steps, because the library drops steps that arrive close together, and animates them through the library's `data-rwp` elements, so check both when upgrading. The library gives the wheels no ARIA semantics; the time field carries them.
 
-**Gestures:** task card swipes use React Aria's `useMove` hook from `react-aria`, listed as a direct dependency at the version React Aria Components already installs. Moddue owns the commit, snap-back and animation rules on top of it. `useMove` reports pointer, touch and arrow-key movement the same way, so the gesture needs no separate library. react-swipeable (small and maintained, with release speed built in), @use-gesture/react (no release since 2024) and motion (the largest download) were considered.
+**Gestures:** swipes use `@use-gesture/react` (MIT), pinned to an exact version, behind Moddue's own hooks. Vertical swipes use `useVerticalSwipe`; task card swipes follow the same approach. The library sees touches before React Aria's buttons do, so a swipe can start on a date or a task card; React Aria's buttons stop those events, so a parent's `useMove` never receives them. Once a swipe starts, the hook takes over the touch, and React Aria cancels the press it had begun. Moddue owns the rules for how far or fast a swipe must go, and the animation. The library's last release was March 2024, so check it against each React and Android WebView upgrade; the hooks keep it replaceable. React Aria's `useMove`, react-swipeable (small and maintained) and motion (the largest download) were considered.
 
 <a id="adl-003"></a>
 
@@ -245,11 +246,18 @@ Pages, navigation shells and page-level layouts belong to one view and are never
 
 <a id="adl-015"></a>
 
-## ADL-015: Repository queries and reactive task lists
+## ADL-015: Repository queries through TanStack Query
 
-**Decision:** Extend the existing local repositories with typed list and detail queries, including linked records. Shared React hooks expose loading, loaded and error states with retry, and refresh after repository change notifications from local saves, sync and other tabs. Task filtering and sorting run in memory over the loaded list; page-wide controls keep their values across status-tab changes. No additional query dependency is needed.
+**Decision:** Repositories provide typed list and detail queries, including linked records, and stay the only way to the database. Screens read them through `@tanstack/react-query` (MIT), pinned to an exact version and wrapped in the shared `useLocalQuery` hook, which exposes loading, loaded and failed states with retry. Writes call the repositories directly. Task filtering and sorting run in memory over the loaded list.
 
-**Why:** Reusing the repositories preserves the database and validation boundaries. Local filtering makes tab and control changes immediate; database-side filtering and pagination can be added behind the same boundary if list sizes require them.
+The data is on the device, so the client differs from TanStack Query's defaults:
+
+- `networkMode` is `'always'`; by default queries wait for a connection, which would leave the app empty offline.
+- Loaded data never expires by itself. Repository change notifications, from local saves, sync and other tabs, are the only thing that refreshes it, and each one refreshes every query on screen, because lists depend on other kinds of record.
+- A load still running when a change arrives starts again, so the change is never missed.
+- Failed loads aren't retried automatically; the screen offers Retry.
+
+**Why:** Screens showing the same data share one load, and returning to a page shows its data at once while keeping the repositories' database and validation boundaries. Local filtering makes tab and control changes immediate; database-side filtering and pagination can be added behind the same boundary if list sizes require them. TanStack DB would replace the repositories' own storage and sync, which Moddue doesn't need.
 
 <a id="adl-016"></a>
 

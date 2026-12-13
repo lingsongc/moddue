@@ -1,11 +1,8 @@
 // Schools and calendars offered by Handbook setup: Singapore's six autonomous universities and five polytechnics, each
 // level with Others, and the four-term school year for secondary school and JC. For each school, the academic periods
-// it uses under its own names, calendar estimates and education-level wording shared by both app views.
+// it uses under its own names and the calendar estimates shared by both app views.
 import { CalendarDate } from '@internationalized/date';
-import { createContext, createElement, useContext, type ReactNode } from 'react';
 import type { HandbookRecord } from '../academic/domain/academicRecords';
-import { academicRepository } from '../academic/data-access/academicStore';
-import { useAcademicQuery } from '../academic/useAcademicQuery';
 import type { EducationLevel } from './educationLevels';
 
 export type AcademicPeriod = NonNullable<HandbookRecord['academicPeriod']>;
@@ -21,8 +18,6 @@ export type PeriodRule = { id: AcademicPeriod; label: string; week1: (startingYe
 // by the first period of the next academic year.
 export type PeriodCycle = PeriodRule[];
 export type School = { id: SchoolId; label: string; cycles: PeriodCycle[]; weekNames?: Partial<Record<SpecialWeekKind, string>> };
-
-const EducationContext = createContext<EducationLevel | null>(null);
 
 export const academicPeriods: { id: AcademicPeriod; label: string }[] = [
   { id: 'semester-1', label: 'Semester 1' },
@@ -175,23 +170,4 @@ export function mondayOfWeek(date: CalendarDate): CalendarDate {
 // Day of the week with Sunday as 0, independent of locale.
 function weekday(date: CalendarDate): number {
   return new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay();
-}
-
-// User-facing wording leaves stored record names and identifiers unchanged.
-export function academicTerminology(level: EducationLevel | null | undefined) {
-  const usesModules = level === 'polytechnic' || level === 'university';
-  return (text: string): string => usesModules ? text : text.replace(/\bmodules?\b/gi, word => {
-    const plural = word.toLowerCase() === 'modules';
-    return word[0] === 'M' ? plural ? 'Classes' : 'Class' : plural ? 'classes' : 'class';
-  });
-}
-
-// Global UI follows the open Handbook; individual Handbook cards use the formatter with their own level.
-export function AcademicTerminologyProvider({ children }: { children: ReactNode }) {
-  const query = useAcademicQuery(academicRepository.currentHandbook);
-  return createElement(EducationContext, { value: query.status === 'loaded' ? query.value?.handbook.educationLevel ?? null : null }, children);
-}
-
-export function useAcademicTerminology() {
-  return academicTerminology(useContext(EducationContext));
 }

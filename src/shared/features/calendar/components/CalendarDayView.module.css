@@ -8,5 +8,9 @@
 .inlineHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; margin-block-end: 8px; }
 .inlineHeader h3 { margin: 0; font: var(--type-heading); }
 .inlineBody { flex: 1; min-block-size: 0; overflow: auto; }
+.inlineBody[data-swipe='page'] { touch-action: pan-x pinch-zoom; }
+/* At the top, only moving up scrolls, so pulling down reaches the page's swipe. */
+.inlineBody[data-swipe='scroll'] { touch-action: pan-down pinch-zoom; }
+.inlineBody[data-swipe='scroll'][data-scrolled] { touch-action: pan-y pinch-zoom; }
 .inlineBody .tasks { max-block-size: none; overflow: visible; }
 .inlineFooter { flex: none; padding-block-start: 12px; }

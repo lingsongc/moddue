@@ -4,10 +4,10 @@
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { countLabel } from '../../../text/countLabel';
-import { useSavedTimetable } from '../../academic/useAcademicQuery';
+import { useSavedTimetable } from '../../academic/useSavedTimetable';
 import { moduleColourValue } from '../../timetable/timetableDraft';
 import styles from './ModulesView.module.css';
-import { useAcademicTerminology } from '../../handbooks/schools';
+import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 type ModulesViewProps = { onCreateHandbook: () => void; onOpenModule: (moduleId: string) => void };
 

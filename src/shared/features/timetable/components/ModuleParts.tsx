@@ -4,7 +4,7 @@ import { Check } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { formatMinutes, moduleColours, weekdayLabel, weeksLabel, type SessionDraft } from '../timetableDraft';
 import styles from './ModuleParts.module.css';
-import { useAcademicTerminology } from '../../handbooks/schools';
+import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 export function ClassSummary({ classes, className = '' }: { classes: SessionDraft[]; className?: string }) {
   return <ul className={`${styles.summary} ${className}`}>

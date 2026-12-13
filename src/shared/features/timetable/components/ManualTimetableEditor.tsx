@@ -1,6 +1,6 @@
 // Manual timetable editor shared by both views, grouping each module with its weekly classes in one expandable section.
 // It edits the open Handbook's timetable: Done, or moving to another module, saves the module and its classes on this
-// device, and removing a saved module deletes it with its classes after confirmation.
+// device, and deleting a saved module moves it to the bin with its contents after confirmation, and offers Restore.
 import { useEffect, useRef, useState } from 'react';
 import { Plus } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
@@ -8,20 +8,22 @@ import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { ConfirmationDialog } from '../../../components/Dialog/Dialog';
 import { countLabel } from '../../../text/countLabel';
+import { ModuleDeletedError } from '../../../sync/liveRecords';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { CurrentHandbook, Editable } from '../../academic/data-access/academicRepository';
 import type { ModuleRecord, SlotRecord } from '../../academic/domain/academicRecords';
-import { completeModuleDraft, hasOverlaps, moduleLabel, usesModuleCodes, classTypesFor, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { completeModuleDraft, hasOverlaps, moduleDeletionMessage, moduleLabel, usesModuleCodes, classTypesFor, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
 import { ModuleSection } from './ModuleSection';
 import styles from './ManualTimetableEditor.module.css';
-import { useAcademicTerminology } from '../../handbooks/schools';
+import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 type EditorProps = { onCreateHandbook?: () => void; openModuleId?: string };
 type Loaded = { status: 'loading' } | { status: 'failed' } | { status: 'no-handbook' } | { status: 'ready'; current: CurrentHandbook };
 
 const blankModule = (): ModuleDraft => ({ id: crypto.randomUUID(), code: '', title: '', colour: null });
 const loadError = 'Couldn’t open your timetable on this device. Reload to try again.';
+const deletedError = 'This module was deleted. Restore it to save your changes.';
 const saveError = 'Couldn’t save on this device. Your changes are still here. Check available storage and try again.';
 
 export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: EditorProps) {
@@ -34,11 +36,13 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const [savedSlots, setSavedSlots] = useState<Record<string, Editable<SlotRecord>>>({});
   const [openId, setOpenId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<ModuleDraft | null>(null);
+  const [deleting, setDeleting] = useState<{ module: ModuleDraft; message: string } | null>(null);
+  const [deleted, setDeleted] = useState<{ id: string; label: string; failed: boolean } | null>(null);
+  const [restoring, setRestoring] = useState(false);
   // Used until the timetable has classes; PRODUCT sets Asia/Singapore when no institution timezone is known.
   const [timezone, setTimezone] = useState('Asia/Singapore');
   const [timezoneError, setTimezoneError] = useState<string | undefined>();
-  const [error, setError] = useState<{ moduleId: string; message: string } | null>(null);
+  const [error, setError] = useState<{ moduleId: string; message: string; restorable?: boolean } | null>(null);
   const [newClassId, setNewClassId] = useState<string | null>(null);
   // A module id to focus after the next render, or 'add' for the Add another module button.
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
@@ -114,8 +118,9 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
         ...Object.fromEntries(saved.slots.map(slot => [slot.record.id, slot])),
       }));
       return true;
-    } catch {
-      setError({ moduleId: id, message: saveError });
+    } catch (failure) {
+      const restorable = failure instanceof ModuleDeletedError;
+      setError({ moduleId: id, message: restorable ? deletedError : saveError, restorable });
       return false;
     } finally {
       setSavingId(null);
@@ -145,15 +150,62 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     setError(null);
     setFocusTarget(neighbour?.id ?? 'add');
   };
-  const deleteSavedModule = async (module: ModuleDraft) => {
+  const labelOf = (module: ModuleDraft) => moduleLabel(module) || academicText('this module');
+  const confirmDeletion = async (module: ModuleDraft) => {
     try {
-      await academicRepository.deleteModule(savedModules[module.id], Object.values(savedSlots).filter(slot => slot.record.moduleId === module.id));
-      setSavedModules(({ [module.id]: _, ...rest }) => rest);
-      setSavedSlots(items => Object.fromEntries(Object.entries(items).filter(([, slot]) => slot.record.moduleId !== module.id)));
-      dropModule(module.id);
+      setDeleting({ module, message: moduleDeletionMessage(await academicRepository.moduleContents(module.id)) });
     } catch {
       setError({ moduleId: module.id, message: saveError });
     }
+  };
+  const deleteSavedModule = async (module: ModuleDraft) => {
+    try {
+      await academicRepository.deleteModule(savedModules[module.id]);
+      setSavedModules(({ [module.id]: _, ...rest }) => rest);
+      setSavedSlots(items => Object.fromEntries(Object.entries(items).filter(([, slot]) => slot.record.moduleId !== module.id)));
+      dropModule(module.id);
+      setDeleted({ id: module.id, label: moduleLabel(module) || academicText('Module'), failed: false });
+    } catch {
+      setError({ moduleId: module.id, message: saveError });
+    }
+  };
+  // Adds back only the restored module and its classes, so other unfinished modules keep their changes.
+  const restoreModule = async (id: string) => {
+    if (restoring) return;
+    setRestoring(true);
+    try {
+      await academicRepository.restoreModule(id);
+      const timetable = await academicRepository.loadTimetable();
+      const module = timetable?.modules.find(item => item.record.id === id);
+      if (!timetable || !module) throw new Error('Restored module is missing');
+      const slots = timetable.slots.filter(slot => slot.record.moduleId === id);
+      setSavedModules(items => ({ ...items, [id]: module }));
+      setSavedSlots(items => ({ ...items, ...Object.fromEntries(slots.map(slot => [slot.record.id, slot])) }));
+      setModules(items => [...items, recordToModule(module.record)]);
+      setSessions(items => [...items, ...slots.map(({ record }) => slotToSession(record))]);
+      setDeleted(null);
+      setFocusTarget(id);
+    } catch {
+      setDeleted(current => current && { ...current, failed: true });
+    } finally {
+      setRestoring(false);
+    }
+  };
+  // The module was deleted elsewhere while it was open here: restores it, then saves what was entered.
+  const restoreAndSave = async (id: string) => {
+    if (savingId) return;
+    try {
+      setSavingId(id);
+      await academicRepository.restoreModule(id);
+    } catch {
+      setError({ moduleId: id, message: saveError });
+      return;
+    } finally {
+      setSavingId(null);
+    }
+    if (!await saveModule(id)) return;
+    setError(null);
+    setFocusTarget(id);
   };
   const addClass = (moduleId: string) => {
     const id = crypto.randomUUID();
@@ -177,27 +229,32 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     <div className={styles.heading}><h2>{academicText('Modules')} and weekly timetable</h2>
       <span>{current!.handbook.name} · {countLabel(modules.length, academicText('module'), academicText('modules'))} · {countLabel(sessions.length, 'weekly class', 'weekly classes')} · Weekly</span>
     </div>
+    {deleted && <InlineNotice tone={deleted.failed ? 'error' : 'info'} announcement={deleted.failed ? 'assertive' : 'polite'}
+      action={<Button variant="plain" isDisabled={restoring} onPress={() => { void restoreModule(deleted.id); }}>Restore</Button>}>
+      {deleted.failed ? `Couldn’t restore ${deleted.label}. Try again.` : `${deleted.label} moved to bin.`}
+    </InlineNotice>}
     {hasOverlaps(sessions) && <InlineNotice tone="warning">Some classes overlap.</InlineNotice>}
     <div className={styles.moduleList}>
       {modules.map((module, index) => <ModuleSection key={module.id} module={module} index={index}
         classes={sessions.filter(item => item.moduleId === module.id)} expanded={openId === module.id} usesCodes={usesCodes} classTypes={classTypes}
-        error={error?.moduleId === module.id ? error.message : null} newClassId={newClassId} saving={savingId === module.id}
+        error={error?.moduleId === module.id ? error.message : null}
+        onRestore={error?.moduleId === module.id && error.restorable ? () => { void restoreAndSave(module.id); } : undefined} newClassId={newClassId} saving={savingId === module.id}
         toggleRef={element => {
           if (element) toggles.current.set(module.id, element);
           else toggles.current.delete(module.id);
         }}
         onToggle={() => toggleModule(module.id)}
-        onRemove={() => savedModules[module.id] ? setRemoving(module) : dropModule(module.id)}
+        onRemove={() => savedModules[module.id] ? void confirmDeletion(module) : dropModule(module.id)}
         onChange={change => updateModule(module.id, change)} onDone={() => finishModule(module.id)}
         onAddClass={() => addClass(module.id)}
         onChangeClass={(id, change) => { setSessions(items => items.map(item => item.id === id ? { ...item, ...change } : item)); setError(null); }}
         onRemoveClass={id => { setSessions(items => items.filter(item => item.id !== id)); setError(null); }} />)}
     </div>
     <div><Button ref={addModuleButton} variant="tonal" icon={<Plus size={16} />} onPress={addModule}>{academicText('Add another module')}</Button></div>
-    <ConfirmationDialog isOpen={removing !== null} onOpenChange={open => { if (!open) setRemoving(null); }} isDestructive
-      title={`Remove ${removing ? moduleLabel(removing) || academicText('this module') : academicText('module')}?`} confirmLabel="Remove"
-      onConfirm={() => { if (removing) void deleteSavedModule(removing); }}>
-      Its classes are removed from your timetable too.
+    <ConfirmationDialog isOpen={deleting !== null} onOpenChange={open => { if (!open) setDeleting(null); }} isDestructive
+      title={`Delete ${deleting ? labelOf(deleting.module) : academicText('module')}?`} confirmLabel="Delete"
+      onConfirm={() => { if (deleting) void deleteSavedModule(deleting.module); }}>
+      {deleting?.message}
     </ConfirmationDialog>
   </div>;
 }

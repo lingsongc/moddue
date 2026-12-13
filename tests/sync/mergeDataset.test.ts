@@ -81,6 +81,21 @@ test('deleted local tasks are not copied', async () => {
   assert.deepEqual(await titles(b.database), ['b1:Title b1', 'b3:Title b3']);
 });
 
+test('merging into a cloud dataset leaves out a deleted module’s classes and tasks', async () => {
+  const { cloud, b, claimId } = await twoDevices();
+  const academic = createAcademicRepository('merge-deleted-module', { openDatabase: async () => b.database });
+  const { handbook } = await academic.saveHandbook(handbookDraft, 'timetable');
+  const { module } = await academic.saveModule({ module: { schemaVersion: 1, id: 'm', appDataId: handbook.appDataId, handbookId: 'handbook',
+    code: 'CS2040S', name: null, colour: 'sky' }, slots: [{ schemaVersion: 1, id: 's', appDataId: handbook.appDataId, timetableId: 'timetable',
+    moduleId: 'm', weekday: 'MON', startTime: '10:00', endTime: '12:00', timezone: 'Asia/Singapore', location: null, sessionType: 'Lecture',
+    classNumber: null, weekPattern: { kind: 'all' } }], removedSlots: [] });
+  await b.repository.save({ ...draft('in-module'), moduleId: 'm' });
+  await academic.deleteModule(module);
+  const result = await mergeIntoCloudDataset(b.database, cloud, claimId);
+  assert.equal(result.status === 'merged' && result.copied, 5);
+  assert.deepEqual(await titles(b.database), ['b1:Title b1', 'b2:Title b2', 'b3:Title b3']);
+});
+
 test('a claim that changed since the preview merges nothing', async () => {
   const { cloud, b } = await twoDevices();
   const before = await appData(b.database);

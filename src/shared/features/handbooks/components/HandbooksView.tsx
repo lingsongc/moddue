@@ -8,12 +8,12 @@ import { StatusBadge } from '../../../components/StatusBadge/StatusBadge';
 import { countLabel } from '../../../text/countLabel';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { HandbookOverviews } from '../../academic/data-access/academicRepository';
-import { useAcademicQuery } from '../../academic/useAcademicQuery';
+import { useLocalQuery } from '../../../data/localQueries';
 import { moduleLabel } from '../../timetable/timetableDraft';
 import { recordToModule } from '../../timetable/timetableRecords';
 import { formatRange, handbookContext, handbookDates, handbookSummary } from '../handbookDisplay';
 import styles from './HandbooksView.module.css';
-import { academicTerminology } from '../schools';
+import { academicTerminology } from '../academicTerminology';
 
 type HandbooksViewProps = { detailsAs: Presentation; onNewHandbook: () => void; onEdit: (handbookId: string) => void };
 type Overview = HandbookOverviews['handbooks'][number];
@@ -21,7 +21,7 @@ type Overview = HandbookOverviews['handbooks'][number];
 const switchError = 'Couldn’t switch Handbooks on this device. Reload and try again.';
 
 export function HandbooksView({ detailsAs, onNewHandbook, onEdit }: HandbooksViewProps) {
-  const query = useAcademicQuery(academicRepository.handbookOverviews);
+  const { query } = useLocalQuery(['handbooks'], academicRepository.handbookOverviews);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   if (query.status === 'loading') return <p role="status">Loading your Handbooks…</p>;

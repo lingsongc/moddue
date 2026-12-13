@@ -29,7 +29,7 @@ import { createDeadline } from '../../../shared/features/tasks/domain/task';
 import { moduleColours, type ModuleDraft, type SessionDraft } from '../../../shared/features/timetable/timetableDraft';
 import { TimetableGrid } from '../../../shared/features/timetable/components/TimetableGrid/TimetableGrid';
 import styles from './ComponentPreview.module.css';
-import { useAcademicTerminology } from '../../../shared/features/handbooks/schools';
+import { useAcademicTerminology } from '../../../shared/features/handbooks/academicTerminology';
 
 const tones: StatusTone[] = ['neutral', 'info', 'success', 'warning', 'error'];
 const sampleModules: ModuleDraft[] = [
@@ -116,16 +116,16 @@ export function ComponentPreview() {
     </PreviewRow>
     <PreviewRow label="Task card">
       <TaskCard title="Problem set 3" moduleLabel="CS2040S" moduleColour="sky" typeLabel="Assignment" status="pending"
-        onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).toString(), '23:59', getLocalTimeZone())} />
+        now={new Date()} onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).toString(), '23:59', getLocalTimeZone())} />
     </PreviewRow>
     <PreviewRow label="Task rows · draft" target="article">
       <div className={styles.taskList}>
         <TaskRow title="Problem set 3" moduleLabel="CS2040S" moduleColour="sky" typeLabel="Assignment" status="pending"
-          onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).toString(), '23:59', getLocalTimeZone())} />
+          now={new Date()} onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).toString(), '23:59', getLocalTimeZone())} />
         <TaskRow title="Revision quiz" moduleLabel="MA1521" moduleColour="rose" typeLabel="Quiz" status="ongoing"
-          onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).subtract({ days: 1 }).toString(), '12:00', getLocalTimeZone())} />
+          now={new Date()} onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).subtract({ days: 1 }).toString(), '12:00', getLocalTimeZone())} />
         <TaskRow title="Email tutor" moduleLabel="General" moduleColour={null} typeLabel="Admin" status="pending"
-          onAction={() => {}} deadline={null} />
+          now={new Date()} onAction={() => {}} deadline={null} />
       </div>
     </PreviewRow>
     <PreviewRow label={academicText('Module colours')} values="Fill: --module-* · Text: --on-module">

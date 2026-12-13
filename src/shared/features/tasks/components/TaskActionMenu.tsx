@@ -1,4 +1,4 @@
-// Shared task actions for rows, cards and details, using the task's displayed status.
+// Task action menu for rows and cards, and the status chips shown in task details.
 import { ActionMenu } from '../../../components/ActionMenu/ActionMenu';
 import { FilterChips } from '../../../components/FilterChips/FilterChips';
 import { taskStatusLabels, type TaskStatus } from '../domain/task';
@@ -8,13 +8,12 @@ type TaskActionMenuProps = {
   title: string;
   status: TaskStatus;
   onAction(action: TaskAction): void;
-  includeEdit?: boolean;
   isDisabled?: boolean;
 };
 
-export function TaskActionMenu({ title, status, onAction, includeEdit = true, isDisabled = false }: TaskActionMenuProps) {
+export function TaskActionMenu({ title, status, onAction, isDisabled = false }: TaskActionMenuProps) {
   return <ActionMenu triggerLabel={`Actions for ${title}`} triggerStyle="plain" triggerSize="compact" isDisabled={isDisabled}
-    items={taskActions(status, includeEdit)} onAction={id => onAction(taskAction(id))} />;
+    items={taskActions(status)} onAction={id => onAction(taskAction(id))} />;
 }
 
 export function TaskStatusChips({ status, onAction, isDisabled = false }: Pick<TaskActionMenuProps, 'status' | 'onAction' | 'isDisabled'>) {
@@ -26,9 +25,9 @@ export function TaskStatusChips({ status, onAction, isDisabled = false }: Pick<T
     }} />;
 }
 
-function taskActions(status: TaskStatus, includeEdit: boolean) {
+function taskActions(status: TaskStatus) {
   return [
-      ...(includeEdit ? [{ id: 'edit', label: 'Edit' }] : []),
+      { id: 'edit', label: 'Edit' },
       ...(Object.keys(taskStatusLabels) as TaskStatus[]).filter(value => value !== status)
         .map(value => ({ id: value, label: `Move to ${taskStatusLabels[value]}` })),
       { id: 'delete', label: 'Delete', isDestructive: true },

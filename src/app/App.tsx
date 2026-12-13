@@ -12,11 +12,11 @@ import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
 import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
 import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
 import type { TaskRecord } from '../shared/features/tasks/domain/task';
-import type { TaskEditorState } from '../shared/features/tasks/components/TaskListResults';
+import type { TaskEditorState } from '../shared/features/tasks/components/TaskEditor';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
 import styles from './App.module.css';
-import { useAcademicTerminology } from '../shared/features/handbooks/schools';
+import { useAcademicTerminology } from '../shared/features/handbooks/academicTerminology';
 
 const addTaskPath = '/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
@@ -167,7 +167,7 @@ export default function App() {
             onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
         </Suspense>}
         {!addingTask && currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage onEditingChange={setTaskEditor} /></Suspense>}
-        {!addingTask && currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage onTaskSaved={notices.taskSaved} onEditingChange={setTaskEditor} /></Suspense>}
+        {!addingTask && currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage swipeArea={page} onTaskSaved={notices.taskSaved} onEditingChange={setTaskEditor} /></Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
           <MorePage onOpenTasks={() => navigate('tasks')} onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} onOpenModules={() => navigate('modules')} />
         </Suspense>}

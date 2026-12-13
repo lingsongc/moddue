@@ -3,10 +3,10 @@
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { academicRepository } from '../../academic/data-access/academicStore';
-import { useAcademicQuery } from '../../academic/useAcademicQuery';
+import { useLocalQuery } from '../../../data/localQueries';
 
 export function TimetableSetupWarning({ className, onCompleteSetup }: { className?: string; onCompleteSetup: () => void }) {
-  const setup = useAcademicQuery(academicRepository.timetableSetup);
+  const { query: setup } = useLocalQuery(['timetable-setup'], academicRepository.timetableSetup);
   if (setup.status !== 'loaded' || setup.value !== 'incomplete') return null;
   return <div className={className}>
     <InlineNotice tone="warning" actionPlacement="end" action={<Button variant="plain" aria-label="Set up timetable" onPress={onCompleteSetup}>Set up</Button>}>

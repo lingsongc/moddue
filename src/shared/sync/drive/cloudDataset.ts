@@ -1,6 +1,7 @@
 // Decides which cloud dataset this device syncs with (claim an empty account, join one when this device is empty, or stop),
 // and owns the account-binding helpers the merge reuses.
 import type { Database, SqlExecutor } from '../../data/sqlite/sqlTypes';
+import { readLiveRecords } from '../liveRecords';
 import { readLocalScope, type RecordScope } from '../localRecords';
 import { mayHaveCommitted, type ClaimFile, type DatasetClaimTransport, type DriveScope } from './driveTransport';
 
@@ -84,10 +85,7 @@ export async function bindDataset(tx: SqlExecutor, accountSub: string, claim: Cl
 
 // Live records of every kind in the current local dataset; rows left in an earlier dataset after a merge don't count.
 async function countLiveLocalRecords(executor: SqlExecutor): Promise<number> {
-  const local = await readLocalScope(executor);
-  const [{ n }] = await executor.query('SELECT COUNT(*) AS n FROM sync_record_views WHERE app_data_id = ? AND generation = ? AND deleted = 0',
-    [local.appDataId, local.generation]);
-  return Number(n);
+  return (await readLiveRecords(executor, await readLocalScope(executor))).length;
 }
 
 async function readBinding(executor: SqlExecutor, accountSub: string): Promise<Binding | null> {

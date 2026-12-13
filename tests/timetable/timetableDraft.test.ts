@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
-  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel, usesModuleCodes, classTypesFor, classTypeOptions,
+  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel, usesModuleCodes, classTypesFor, classTypeOptions, moduleDeletionMessage,
   type ModuleDraft, type SessionDraft,
 } from '../../src/shared/features/timetable/timetableDraft';
 
@@ -138,4 +138,10 @@ test('a class offers no type, its level’s types, and keeps a saved type the le
   assert.deepEqual(classTypeOptions(['Class', 'Lab'], ''), ['', 'Class', 'Lab']);
   assert.deepEqual(classTypeOptions(['Class', 'Lab'], 'Lab'), ['', 'Class', 'Lab']);
   assert.deepEqual(classTypeOptions(['Class', 'Lab'], 'Lecture'), ['', 'Class', 'Lab', 'Lecture']);
+});
+
+test('deleting a module says which contents go to the bin with it', () => {
+  assert.equal(moduleDeletionMessage({ classes: 3, tasks: 5 }), '3 weekly classes and 5 tasks will move to the bin with it.');
+  assert.equal(moduleDeletionMessage({ classes: 0, tasks: 1 }), '1 task will move to the bin with it.');
+  assert.equal(moduleDeletionMessage({ classes: 0, tasks: 0 }), 'It will move to the bin.');
 });

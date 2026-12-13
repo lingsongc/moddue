@@ -1,41 +1,45 @@
 // Saved deadlines with responsive month/week states, selected-day content and shared task actions.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { fromDate, toCalendarDate, type CalendarDate } from '@internationalized/date';
 import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
+import { useVerticalSwipe } from '../../../gestures/useVerticalSwipe';
+import { useNow } from '../../../time/useNow';
 import { useTaskList } from '../../tasks/useTaskList';
 import { TaskFormDialog } from '../../tasks/components/TaskFormDialog';
 import { TaskDetails } from '../../tasks/components/TaskDetails';
-import { TaskForm } from '../../tasks/components/TaskForm';
-import { TaskFormActions } from '../../tasks/components/TaskFormActions';
+import { TaskActionNotices } from '../../tasks/components/TaskActionNotices';
+import { TaskEditor, type TaskEditorState } from '../../tasks/components/TaskEditor';
 import type { TaskAction } from '../../tasks/components/TaskActionMenu';
-import type { TaskEditorState } from '../../tasks/components/TaskListResults';
 import type { EditableTask } from '../../tasks/data-access/taskRepository';
-import { taskRepository } from '../../tasks/data-access/taskStore';
+import { useTaskActions } from '../../tasks/useTaskActions';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import type { TaskRecord } from '../../tasks/domain/task';
 import { calendarMonthDays } from '../calendarMonth';
 import { CalendarMonthGrid } from './CalendarMonthGrid';
 import { CalendarDayView } from './CalendarDayView';
 import { CalendarViewSelect } from './CalendarViewSelect';
-import { navigateCalendar, snapCalendarLayout, type CalendarLayout } from '../calendarLayout';
+import { calendarLayouts, canSwipeCalendar, navigateCalendar, stepCalendarLayout, type CalendarLayout } from '../calendarLayout';
 import styles from './CalendarMonth.module.css';
-import formStyles from '../../tasks/components/TaskList.module.css';
 
 const monthFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
+// How far a finger moves between two states, as a share of the calendar's height.
+const dragPerStage = 0.4;
+
 type CalendarMonthViewProps = {
   narrow: boolean;
-  swipeNavigation?: boolean;
+  /** The page area whose vertical swipes change the narrow calendar's view; without it, only buttons do. */
+  swipeArea?: RefObject<HTMLElement | null>;
   onTaskSaved(task: TaskRecord): void;
   presentation: Presentation;
   onEditingChange?(editor: TaskEditorState | null): void;
 };
 
-export function CalendarMonthView({ narrow, swipeNavigation = false, onTaskSaved, presentation, onEditingChange }: CalendarMonthViewProps) {
+export function CalendarMonthView({ narrow, swipeArea, onTaskSaved, presentation, onEditingChange }: CalendarMonthViewProps) {
   const wide = !narrow;
-  const [now, setNow] = useState(() => new Date());
+  const now = useNow();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = toCalendarDate(fromDate(now, timeZone));
   const [month, setMonth] = useState(() => today.set({ day: 1 }));
@@ -46,18 +50,9 @@ export function CalendarMonthView({ narrow, swipeNavigation = false, onTaskSaved
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [day, setDay] = useState<CalendarDate | null>(null);
   const visibleDay = inlineDay ? selected : day;
-  const [editing, setEditing] = useState<EditableTask | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<{ retry(): void } | null>(null);
-  const [deleted, setDeleted] = useState<EditableTask | null>(null);
   const calendar = useRef<HTMLElement>(null);
   const triggerId = useRef<string | null>(null);
   const dayTrigger = useRef<string | null>(null);
-  const pending = useRef(false);
-  const mounted = useRef(true);
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
-  const suppressClick = useRef(false);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const restoreFocus = () => requestAnimationFrame(() => {
     const row = [...calendar.current?.querySelectorAll<HTMLElement>('[data-task-id]') ?? []]
       .find(element => element.dataset.taskId === triggerId.current);
@@ -67,118 +62,79 @@ export function CalendarMonthView({ narrow, swipeNavigation = false, onTaskSaved
     if (target?.getClientRects().length) target.focus();
     else calendar.current?.querySelector<HTMLElement>('[aria-label="Today"]')?.focus();
   });
-  const finishEditing = () => setEditing(null);
-  useEffect(() => {
-    onEditingChange?.(editing ? { cancel: finishEditing } : null);
-    return () => onEditingChange?.(null);
-  }, [editing, onEditingChange]);
-  const changeTask = async (task: EditableTask, edit: { kind: 'delete' | 'restore' } | { kind: 'patch'; fields: { status: string } }, requestId: string) => {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setFailure(null);
-    try {
-      await taskRepository.change(task, edit, requestId);
-      if (!mounted.current) return;
-      if (edit.kind === 'delete') { setDeleted(task); setDetailsId(null); if (!visibleDay) restoreFocus(); }
-      if (edit.kind === 'restore') { setDeleted(null); if (!visibleDay) restoreFocus(); }
-    } catch {
-      if (mounted.current) setFailure({ retry: () => { void changeTask(task, edit, requestId); } });
-    } finally {
-      pending.current = false;
-      if (mounted.current) setBusy(false);
-    }
-  };
-  const act = (task: EditableTask, action: TaskAction) => {
-    if (pending.current) return;
-    if (action === 'edit') { setFailure(null); setEditing(task); return; }
-    void changeTask(task, action === 'delete' ? { kind: 'delete' } : { kind: 'patch', fields: { status: action.moveTo } }, crypto.randomUUID());
-  };
-  const actById = async (id: string, action: TaskAction) => {
-    if (pending.current) return;
-    setFailure(null);
-    try {
-      const task = await taskRepository.load(id);
-      if (!mounted.current) return;
-      if (!task || task.deleted) throw new Error('Task unavailable');
-      if (action === 'edit') { triggerId.current = id; setDetailsId(id); }
-      act(task, action);
-    } catch {
-      if (mounted.current) setFailure({ retry: () => { void actById(id, action); } });
-    }
-  };
+  const actions = useTaskActions(({ kind, id }) => {
+    if (kind === 'deleted') setDetailsId(null);
+    if ((kind === 'deleted' || kind === 'restored') && !visibleDay) restoreFocus();
+    // Closing the editor returns to the task's details, also when it was opened from a card.
+    if (kind === 'edit-opened') { triggerId.current = id; setDetailsId(id); }
+  });
+  const { busy, editing, failure } = actions;
   const { query, retry } = useTaskList();
   // A deletion or deadline edit can remove the card while details are closing.
   useEffect(() => {
     if (!detailsId && !editing && !visibleDay && (triggerId.current || dayTrigger.current) && document.activeElement === document.body) restoreFocus();
   }, [query, detailsId, editing, visibleDay]);
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    const timer = setInterval(refresh, 30_000);
-    document.addEventListener('visibilitychange', refresh);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, []);
   const monthLabel = monthFormat.format(month.toDate('UTC'));
   const headingMeasure = monthFormat.format(month.set({ month: 9 }).toDate('UTC'));
   const data = query.status === 'loaded' ? query.value : { tasks: [], modules: [] };
   const weeks = calendarMonthDays(month, data.tasks, timeZone);
-  const visibleWeeks = !wide && layout === 'week'
-    ? calendarMonthDays(selected, data.tasks, timeZone).filter(week => week.some(item => item.date.compare(selected) === 0)) : weeks;
-  const dayTasks = visibleDay ? calendarMonthDays(visibleDay, data.tasks, timeZone).flat().find(item => item.date.compare(visibleDay) === 0)!.tasks : [];
+  const tasksOn = (date: CalendarDate) => calendarMonthDays(date, data.tasks, timeZone).flat().find(item => item.date.compare(date) === 0)!.tasks;
+  const act = (task: EditableTask, action: TaskAction) => { void actions.act(task.record.id, action, task); };
+  const addTaskOn = (date: CalendarDate) => setCapture({ id: crypto.randomUUID(), date });
   const closeDay = () => { setDay(null); setDetailsId(null); restoreFocus(); };
   const chooseDate = (date: CalendarDate) => {
     dayTrigger.current = date.toString();
     setSelected(date);
-    setFailure(null);
+    actions.clearFailure();
     if (layout === 'expanded') setDay(date);
     else { setDetailsId(null); setMonth(date.set({ day: 1 })); }
   };
   const move = (direction: -1 | 1) => {
-    const next = navigateCalendar(wide ? month : selected, wide ? 'expanded' : layout, direction);
-    setMonth(next.set({ day: 1 }));
-    setSelected(next);
+    const next = navigateCalendar({ month, selected }, wide ? 'expanded' : layout, direction);
+    setMonth(next.month);
+    setSelected(next.selected);
     setDetailsId(null);
   };
   const changeLayout = (value: CalendarLayout) => {
     setLayout(value);
     setMonth(selected.set({ day: 1 }));
     setDay(null);
-    setDetailsId(null);
+    if (value === 'expanded' || layout === 'expanded') setDetailsId(null);
   };
-  const taskNotices = <>
-    {failure && !detailsId && <div className={styles.notice}><InlineNotice tone="error" announcement="assertive"
-      action={<Button variant="plain" isDisabled={busy} onPress={failure.retry}>Retry</Button>}>Couldn’t save or open this task. Your saved data is kept.</InlineNotice></div>}
-    {deleted && <div className={styles.notice}><InlineNotice tone="info" announcement="polite"
-      action={<Button variant="plain" isDisabled={busy} onPress={() => { void changeTask(deleted, { kind: 'restore' }, crypto.randomUUID()); }}>Restore</Button>}>Task moved to bin.</InlineNotice></div>}
-  </>;
+  useVerticalSwipe(swipeArea ?? calendar, {
+    enabled: narrow && swipeArea !== undefined && !editing,
+    canSwipe: (direction, target) => {
+      const scroller = target.closest<HTMLElement>('[data-swipe="scroll"]');
+      return canSwipeCalendar(layout, direction, scroller && { scrolled: scroller.scrollTop > 0 });
+    },
+    onMove: distance => {
+      const element = calendar.current;
+      if (!element || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      // The stage follows the finger without rendering, up to one state either way.
+      const stage = calendarLayouts.indexOf(layout);
+      const moved = Math.max(-1, Math.min(1, -distance / (element.clientHeight * dragPerStage)));
+      element.dataset.dragging = '';
+      element.style.setProperty('--calendar-stage', String(Math.max(0, Math.min(calendarLayouts.length - 1, stage + moved))));
+    },
+    onEnd: direction => {
+      delete calendar.current?.dataset.dragging;
+      calendar.current?.style.removeProperty('--calendar-stage');
+      if (direction) changeLayout(stepCalendarLayout(layout, direction));
+    },
+  });
+  const taskNotices = <TaskActionNotices actions={actions} className={styles.notice} showFailure={!detailsId} />;
+  const dayNotice = <>{query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load calendar deadlines on this device.</InlineNotice>}{taskNotices}</>;
+  const dayProps = { modules: data.modules, now, presentation, busy, status: query.status, failure,
+    onDateChange: (date: CalendarDate) => { setDay(date); setSelected(date); },
+    onBack: () => setDetailsId(null), onDetailAction: act,
+    onOpenTask: (id: string) => { triggerId.current = id; actions.clearFailure(); setDetailsId(id); },
+    onAction: (id: string, action: TaskAction) => { void actions.act(id, action); },
+  };
+  const editor = editing && <TaskEditor actions={actions} presentation={presentation} onEditingChange={onEditingChange} />;
 
-  if (presentation === 'sheet' && editing) return <section className={formStyles.editor} aria-label="Edit task">
-    <TaskForm key={editing.record.id} editing={editing} onSavingChange={setBusy} onSaved={finishEditing}>
-      <TaskFormActions label="Save task" saving={busy} />
-    </TaskForm>
-  </section>;
+  if (presentation === 'sheet' && editing) return editor;
 
-  return <section ref={calendar} className={styles.calendar} aria-label="Deadline calendar" data-mode={wide ? undefined : layout}
-    data-calendar-inline={inlineDay || undefined}
-    onPointerDownCapture={event => {
-      suppressClick.current = false;
-      swipeStart.current = narrow && swipeNavigation && event.button === 0 && event.isPrimary
-        && (event.target as Element).closest('[data-calendar-swipe]') ? { x: event.clientX, y: event.clientY } : null;
-    }}
-    onPointerUpCapture={event => {
-      const start = swipeStart.current;
-      swipeStart.current = null;
-      if (!start) return;
-      const distance = start.y - event.clientY;
-      const next = snapCalendarLayout(layout, distance);
-      if (next === layout || Math.abs(distance) < Math.abs(start.x - event.clientX) * 1.2) return;
-      event.preventDefault();
-      event.stopPropagation();
-      suppressClick.current = true;
-      changeLayout(next);
-    }}
-    onPointerCancel={() => { swipeStart.current = null; }}
-    onClickCapture={event => { if (suppressClick.current) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}>
+  return <section ref={calendar} className={styles.calendar} aria-label="Deadline calendar" data-mode={wide ? undefined : layout}>
     <div className={styles.toolbar}>
       <div className={styles.monthControls}>
         <h2 className={styles.heading} aria-live="polite" aria-atomic="true">
@@ -191,31 +147,29 @@ export function CalendarMonthView({ narrow, swipeNavigation = false, onTaskSaved
             isDisabled={month.year === 9999 && month.month === 12} onPress={() => move(1)} />
         </div>
       </div>
-      {narrow && swipeNavigation && <div className={styles.assistiveView}>
+      {narrow && swipeArea && <div className={styles.assistiveView}>
         <CalendarViewSelect layout={layout} onChange={changeLayout} />
       </div>}
       <Button variant="outline" width={40} padding={0} aria-label="Today" expandTouchTarget
         onPress={() => { setMonth(today.set({ day: 1 })); setSelected(today); setDetailsId(null); }}>{today.day}</Button>
     </div>
-    {query.status === 'loading' && <p role="status">Loading calendar deadlines…</p>}
-    {query.status === 'failed' && <div className={styles.notice}><InlineNotice tone="error"
+    {!visibleDay && query.status === 'loading' && <p role="status">Loading calendar deadlines…</p>}
+    {!visibleDay && query.status === 'failed' && <div className={styles.notice}><InlineNotice tone="error"
       action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load calendar deadlines on this device.</InlineNotice></div>}
     {!visibleDay && taskNotices}
-    <CalendarMonthGrid weeks={visibleWeeks} modules={data.modules} monthLabel={monthLabel} today={today} now={now} timeZone={timeZone}
-      layout={wide ? undefined : layout} selected={wide ? undefined : selected} swipeEnabled={narrow && swipeNavigation} monthWeekCount={weeks.length}
-      onAddTask={date => setCapture({ id: crypto.randomUUID(), date })}
-      onOpenTask={id => { dayTrigger.current = null; triggerId.current = id; setFailure(null); setDetailsId(id); }}
+    <CalendarMonthGrid weeks={weeks} modules={data.modules} monthLabel={monthLabel} today={today} now={now} timeZone={timeZone}
+      layout={wide ? undefined : layout} selected={wide ? undefined : selected}
+      onAddTask={addTaskOn}
+      onOpenTask={id => { dayTrigger.current = null; triggerId.current = id; actions.clearFailure(); setDetailsId(id); }}
       onOpenDay={chooseDate} />
-    {visibleDay && !editing && <CalendarDayView date={visibleDay} tasks={dayTasks} modules={data.modules} inline={inlineDay}
-      presentation={presentation} busy={busy} status={query.status} onDateChange={date => { setDay(date); setSelected(date); }}
-      onClose={inlineDay ? () => setDetailsId(null) : closeDay}
-      detailsId={detailsId} failure={failure} onBack={() => setDetailsId(null)} onDetailAction={act}
-      onOpenTask={id => { triggerId.current = id; setFailure(null); setDetailsId(id); }}
-      onAction={(id, action) => { void actById(id, action); }} onAddTask={() => setCapture({ id: crypto.randomUUID(), date: visibleDay })}
-      notice={<>{query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load calendar deadlines on this device.</InlineNotice>}{taskNotices}</>} />}
+    {narrow && !editing && <CalendarDayView {...dayProps} date={selected} tasks={tasksOn(selected)} inline isInert={!inlineDay}
+      swipe={!swipeArea ? undefined : layout === 'week' || detailsId ? 'scroll' : 'page'} detailsId={inlineDay ? detailsId : null}
+      onAddTask={() => addTaskOn(selected)} onClose={() => setDetailsId(null)} notice={inlineDay && dayNotice} />}
+    {!inlineDay && day && !editing && <CalendarDayView {...dayProps} date={day} tasks={tasksOn(day)} detailsId={detailsId}
+      onAddTask={() => addTaskOn(day)} onClose={closeDay} notice={dayNotice} />}
     {detailsId && !visibleDay && !editing && <TaskDetails key={detailsId} taskId={detailsId} modules={data.modules} presentation={presentation}
-      busy={busy} failure={failure} onClose={closeDay} onBack={day ? () => setDetailsId(null) : undefined} onAction={act} />}
-    {editing && <TaskFormDialog key={editing.record.id} isOpen editing={editing} onClose={finishEditing} onSaved={finishEditing} />}
+      busy={busy} failure={failure} onClose={closeDay} onAction={act} />}
+    {editor}
     {capture && <TaskFormDialog key={capture.id} isOpen initialDate={capture.date} onClose={() => setCapture(null)}
       onSaved={task => {
         onTaskSaved(task);

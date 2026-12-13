@@ -1,17 +1,18 @@
 // Task persistence and scoped list/detail queries, with atomic record edits and save notifications.
-import * as A from '@automerge/automerge';
 import { notifyChange, subscribeToChanges } from '../../../data/changeNotifications';
 import { createManagedDatabase, type ManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
-import { readLocalScope } from '../../../sync/localRecords';
-import { loadRecordDocument, type RecordEdit, type RecordView } from '../../../sync/recordDocument';
-import { createRecordDocumentStore } from '../../../sync/recordDocumentStore';
+import { isModuleDeleted, ModuleDeletedError, readLiveRecords } from '../../../sync/liveRecords';
+import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
+import type { RecordEdit, RecordView } from '../../../sync/recordDocument';
+import { createRecordDocumentStore, type RecordDocumentStore } from '../../../sync/recordDocumentStore';
 import * as v from 'valibot';
 import { newTaskSchema, type NewTask, type TaskRecord } from '../domain/task';
 import { moduleRecordSchema, type ModuleRecord } from '../../academic/domain/academicRecords';
 
 export type { NewTask } from '../domain/task';
 export type ListedTask = { record: TaskRecord; createdAt: number };
+// A task counts as deleted while it, or the module it belongs to, is deleted.
 export type EditableTask = ListedTask & { context: Uint8Array; deleted: boolean };
 export type TaskListData = { tasks: ListedTask[]; modules: ModuleRecord[] };
 interface TaskRepositoryOptions {
@@ -19,11 +20,12 @@ interface TaskRepositoryOptions {
   // An existing managed database to share, so one page never opens the same database twice.
   managedDatabase?: ManagedDatabase;
 }
-interface TaskRepository {
+export interface TaskRepository {
   save(task: NewTask): Promise<TaskRecord>;
   list(): Promise<TaskListData>;
   load(id: string): Promise<EditableTask | null>;
   change(task: EditableTask, edit: RecordEdit, requestId: string): Promise<TaskRecord>;
+  restore(id: string): Promise<TaskRecord>;
   count(): Promise<number>;
   unconfirmedSaves(): Promise<readonly { requestId: string; record: TaskRecord }[]>;
   confirmSave(requestId: string): Promise<void>;
@@ -38,6 +40,16 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
   const managedDatabase = options.managedDatabase
     ?? createManagedDatabase(() => (options.openDatabase ?? openDefaultDatabase)(databaseName));
   const saveListeners = new Set<() => void>();
+  // A task's creation time never changes, so each document is opened for it only once.
+  const creationTimes = new Map<string, number>();
+  async function creationTime(store: RecordDocumentStore, scope: RecordScope, id: string): Promise<number> {
+    const key = JSON.stringify([scope.appDataId, scope.generation, id]);
+    const known = creationTimes.get(key);
+    if (known !== undefined) return known;
+    const time = await store.creationTime('task', id);
+    creationTimes.set(key, time);
+    return time;
+  }
   const notifySaved = () => {
     notifyChange(databaseName, 'tasks');
     for (const listener of saveListeners) {
@@ -56,10 +68,13 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
       return managedDatabase.run(async (database) => {
         const scope = await readLocalScope(database);
         const store = await createRecordDocumentStore(database, scope);
-        const saved = await store.save({
-          requestId: `create:${record.id}`, type: 'task', id: record.id,
-          command: { kind: 'create', record: { schemaVersion: 1, appDataId: scope.appDataId, ...record } },
-        });
+        const [saved] = await database.transaction(async tx => {
+          if (await isModuleDeleted(tx, scope, record.moduleId)) throw new ModuleDeletedError();
+          return store.saveAllInTransaction(tx, [{
+            requestId: `create:${record.id}`, type: 'task', id: record.id,
+            command: { kind: 'create', record: { schemaVersion: 1, appDataId: scope.appDataId, ...record } },
+          }]);
+        }) as RecordView<'task'>[];
         // Notify on every successful save, including exact retries: an earlier commit may
         // have landed without its notification reaching the caller or other tabs.
         notifySaved();
@@ -80,8 +95,7 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
           && (view.record.moduleId === null || moduleIds.has(view.record.moduleId)));
         const tasks: ListedTask[] = [];
         for (const view of views) {
-          const stored = await store.read('task', view.record.id);
-          if (stored && !stored.view.deleted) tasks.push({ record: stored.view.record, createdAt: creationTime(stored.bytes) });
+          tasks.push({ record: view.record, createdAt: await creationTime(store, scope, view.record.id) });
         }
         return { tasks, modules };
       });
@@ -89,24 +103,57 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
 
     load(id) {
       return managedDatabase.run(async database => {
-        const store = await createRecordDocumentStore(database, await readLocalScope(database));
+        const scope = await readLocalScope(database);
+        const store = await createRecordDocumentStore(database, scope);
         const task = await store.read('task', id);
-        return task ? { record: task.view.record, context: task.bytes, deleted: task.view.deleted, createdAt: creationTime(task.bytes) } : null;
+        if (!task) return null;
+        const { record, deleted } = task.view;
+        return { record, context: task.bytes, createdAt: await creationTime(store, scope, id),
+          deleted: deleted || await isModuleDeleted(database, scope, record.moduleId) };
       });
     },
 
     change(task, edit, requestId) {
       return managedDatabase.run(async database => {
-        const store = await createRecordDocumentStore(database, await readLocalScope(database));
-        const result = await store.save({ requestId, type: 'task', id: task.record.id,
-          command: { kind: 'change', context: task.context, edit } });
+        const scope = await readLocalScope(database);
+        const store = await createRecordDocumentStore(database, scope);
+        const [result] = await database.transaction(async tx => {
+          if (edit.kind === 'patch') {
+            const moduleId = 'moduleId' in edit.fields ? edit.fields.moduleId as string | null : await storedModuleId(tx, scope, task.record.id);
+            if (await isModuleDeleted(tx, scope, moduleId)) throw new ModuleDeletedError();
+          }
+          return store.saveAllInTransaction(tx, [{ requestId, type: 'task', id: task.record.id,
+            command: { kind: 'change', context: task.context, edit } }]);
+        }) as RecordView<'task'>[];
         notifySaved();
         return result.record;
       });
     },
 
+    // Restores the latest stored version, and moves it to General when its module is still deleted. A task that is already
+    // live is left as it is, so a restore that failed between the two saves can simply be retried.
+    restore(id) {
+      return managedDatabase.run(async database => {
+        const scope = await readLocalScope(database);
+        const store = await createRecordDocumentStore(database, scope);
+        const change = async (edit: RecordEdit) => {
+          await store.save({ requestId: crypto.randomUUID(), type: 'task', id, command: { kind: 'change', context: stored!.bytes, edit } });
+          stored = await store.read('task', id);
+        };
+        let stored = await store.read('task', id);
+        if (!stored) throw new Error('Task is missing');
+        const orphaned = await isModuleDeleted(database, scope, stored.view.record.moduleId);
+        if (!stored.view.deleted && !orphaned) return stored.view.record;
+        if (stored.view.deleted) await change({ kind: 'restore' });
+        if (orphaned) await change({ kind: 'patch', fields: { moduleId: null } });
+        notifySaved();
+        return stored.view.record;
+      });
+    },
+
     count(): Promise<number> {
-      return managedDatabase.run(readCount);
+      return managedDatabase.run(async database =>
+        (await readLiveRecords(database, await readLocalScope(database))).filter(({ type }) => type === 'task').length);
     },
 
     unconfirmedSaves() {
@@ -146,24 +193,13 @@ export function createTaskRepository(databaseName = defaultDatabaseName, options
   };
 }
 
-function creationTime(bytes: Uint8Array): number {
-  const document = loadRecordDocument('task', bytes);
-  const root = A.getAllChanges(document).map(change => A.decodeChange(change)).find(change => change.deps.length === 0);
-  return root?.time ?? 0;
+async function storedModuleId(executor: SqlExecutor, scope: RecordScope, taskId: string): Promise<string | null> {
+  const [row] = await executor.query(`SELECT record_json FROM sync_record_views
+    WHERE app_data_id=? AND generation=? AND entity_type='task' AND entity_id=?`, [scope.appDataId, scope.generation, taskId]);
+  return row ? (JSON.parse(String(row.record_json)) as TaskRecord).moduleId : null;
 }
 
 async function openDefaultDatabase(name: string): Promise<Database> {
   const module = await import('../../../data/sqlite/openDatabase');
   return module.openDatabase(name);
-}
-
-async function readCount(executor: SqlExecutor): Promise<number> {
-  const scope = await readLocalScope(executor);
-  const rows = await executor.query("SELECT COUNT(*) AS count FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type='task' AND deleted=0",
-    [scope.appDataId, scope.generation]);
-  const count = rows[0]?.count;
-  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
-    throw new Error('SQLite returned an invalid task count');
-  }
-  return count;
 }

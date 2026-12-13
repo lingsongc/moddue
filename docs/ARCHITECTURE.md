@@ -103,9 +103,9 @@ flowchart TB
 
 ## Responsibilities
 
-Screens read typed lists and details through repositories and shared reactive hooks, following [ADL-015](ADL.md#adl-015).
+Screens read typed lists and details through repositories and the shared query hook, following [ADL-015](ADL.md#adl-015).
 
-Both view roots mount `AcademicTerminologyProvider` from `schools.ts`, which reads the open Handbook through the academic query hook and supplies UI wording through `useAcademicTerminology`. Handbook cards and details use the same pure formatter with their own Handbook's level. This presentation layer follows [the product terminology rule](PRODUCT.md#platforms-and-audience) without changing stored record kinds or route identifiers.
+Both view roots mount `AcademicTerminologyProvider` from `academicTerminology.tsx`, which reads the open Handbook through the shared query hook and supplies UI wording through `useAcademicTerminology`. Handbook cards and details use the same pure formatter with their own Handbook's level. This presentation layer follows [the product terminology rule](PRODUCT.md#platforms-and-audience) without changing stored record kinds or route identifiers.
 
 | Layer | Owns | Keeps outside this layer |
 |---|---|---|

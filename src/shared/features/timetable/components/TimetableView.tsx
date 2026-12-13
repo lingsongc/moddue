@@ -6,12 +6,12 @@ import { Button } from '../../../components/Button/Button';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { academicRepository } from '../../academic/data-access/academicStore';
-import { useSavedTimetable } from '../../academic/useAcademicQuery';
+import { useSavedTimetable } from '../../academic/useSavedTimetable';
 import { timetableContent } from '../timetableRecords';
 import { ClassDetails } from './ClassDetails';
 import { TimetableGrid } from './TimetableGrid/TimetableGrid';
 import styles from './TimetableView.module.css';
-import { useAcademicTerminology } from '../../handbooks/schools';
+import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 type TimetableViewProps = {
   detailsAs: Presentation;

@@ -56,8 +56,11 @@ Field merging uses Automerge's own history and conflict tracking. Moddue does no
 ### Containers and shared files
 
 - Deleting a container (such as a folder) moves it and everything it owns, at every level, into the bin. Restoring it brings back what that deletion moved, with the same IDs and merged data.
-- Ownership follows the data model (a folder owns its subfolders and notes; a note owns its document). Content links and other references don't count.
+- Ownership follows the data model (a module owns its classes, tasks and notes; a folder owns its subfolders and notes; a note owns its document). Content links and other references don't count.
 - Restoring a container only reverses its own deletion. Items deleted separately before it stay deleted, and so does anything another active deletion still covers.
+- Deleting a module is one deletion, of the module itself. Its classes, tasks and notes count as deleted for as long as the module is, without being changed themselves. Anything added to the module on another device that hadn't seen the deletion is therefore in the bin too, and comes back with the module.
+- One task or note can be restored on its own from a deleted module. It moves to General and stays there if the module is restored later. An item that was also deleted separately is restored the same way.
+- Nothing can be saved into a module this device knows is deleted: say so, keep what was entered, and let the user choose another module for a task or restore the module in the timetable editor.
 - A file shared with an item outside the deleted container stays available through that item. Deleting the container never removes the file or its versions from the other item. The container keeps its link to the file for restoring, without copying the file.
 - Deleting a container is as quiet as deleting one item: no separate copies and no notice for each child. Moving to the bin doesn't erase note text, file contents or sync history.
 - Exact ownership for unclear links, simultaneous moves and records that arrive in pieces needs testing for each record type before it is built. The rule above is agreed; tasks come first.

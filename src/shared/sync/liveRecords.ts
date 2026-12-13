@@ -1,0 +1,32 @@
+// Which stored records are live. A deleted module stays one deletion: its classes and tasks keep their own documents
+// unchanged and count as deleted for as long as the module is.
+import type { SqlExecutor } from '../data/sqlite/sqlTypes';
+import type { RecordScope } from './localRecords';
+import type { RecordType, SyncedRecords } from './recordKinds';
+
+export type LiveRecord = { type: RecordType; record: SyncedRecords[RecordType] };
+
+/** The module is in the bin, so saving into it would put the change there unseen. */
+export class ModuleDeletedError extends Error {
+  constructor() {
+    super('The module is deleted.');
+    this.name = 'ModuleDeletedError';
+  }
+}
+
+// Every live record in the dataset, ordered by kind and ID. A record whose module hasn't arrived yet counts as live.
+export async function readLiveRecords(executor: SqlExecutor, scope: RecordScope): Promise<LiveRecord[]> {
+  const rows = await executor.query(`SELECT entity_type, entity_id, record_json, deleted FROM sync_record_views
+    WHERE app_data_id=? AND generation=? ORDER BY entity_type, entity_id`, [scope.appDataId, scope.generation]);
+  const deletedModules = new Set(rows.filter(row => row.entity_type === 'module' && Number(row.deleted) === 1).map(row => String(row.entity_id)));
+  return rows.filter(row => Number(row.deleted) === 0)
+    .map(row => ({ type: String(row.entity_type), record: JSON.parse(String(row.record_json)) }) as LiveRecord)
+    .filter(({ record }) => !('moduleId' in record && record.moduleId !== null && deletedModules.has(record.moduleId)));
+}
+
+export async function isModuleDeleted(executor: SqlExecutor, scope: RecordScope, moduleId: string | null): Promise<boolean> {
+  if (moduleId === null) return false;
+  const [row] = await executor.query(`SELECT deleted FROM sync_record_views
+    WHERE app_data_id=? AND generation=? AND entity_type='module' AND entity_id=?`, [scope.appDataId, scope.generation, moduleId]);
+  return Number(row?.deleted ?? 0) === 1;
+}

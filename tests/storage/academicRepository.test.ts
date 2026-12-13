@@ -170,7 +170,7 @@ test('timetable setup is complete while the open Handbook has a saved module', a
   assert.equal(await repo.timetableSetup(), 'incomplete');
   const saved = await repo.saveModule({ module: module(appDataId), slots: [], removedSlots: [] });
   assert.equal(await repo.timetableSetup(), 'complete');
-  await repo.deleteModule(saved.module, []);
+  await repo.deleteModule(saved.module);
   assert.equal(await repo.timetableSetup(), 'incomplete');
 });
 
@@ -235,7 +235,7 @@ test('deleting a module removes it and its classes from the timetable', async ()
   const { repo, appDataId } = await withHandbook();
   await repo.saveModule({ module: module(appDataId), slots: [slot(appDataId, 'a')], removedSlots: [] });
   const loaded = (await repo.loadTimetable())!;
-  await repo.deleteModule(loaded.modules[0], loaded.slots);
+  await repo.deleteModule(loaded.modules[0]);
   const after = (await repo.loadTimetable())!;
   assert.deepEqual([after.modules.length, after.slots.length], [0, 0]);
 });

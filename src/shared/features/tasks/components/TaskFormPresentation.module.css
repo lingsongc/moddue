@@ -1,2 +1,3 @@
 .dialogSurface { padding-top: 8px; }
+.page { max-inline-size: 688px; margin-inline: auto; }
 .pageActions { display: flex; justify-content: flex-end; padding: 4px; }

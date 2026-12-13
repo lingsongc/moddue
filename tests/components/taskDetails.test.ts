@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { registerHooks } from 'node:module';
 import { CalendarDate } from '@internationalized/date';
 import { I18nProvider } from 'react-aria-components';
+import { createDeadline } from '../../src/shared/features/tasks/domain/task';
 
 const cssHook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('.css')) return { format: 'module', source: 'export default {}', shortCircuit: true };
@@ -18,6 +19,7 @@ const cssHook = registerHooks({ load(url, context, nextLoad) {
   return nextLoad(url, context);
 } });
 const { TaskRow } = await import('../../src/shared/features/tasks/components/TaskRow/TaskRow');
+const { DeadlineBadge } = await import('../../src/shared/features/tasks/components/DeadlineBadge');
 const { TaskActionMenu, TaskStatusChips } = await import('../../src/shared/features/tasks/components/TaskActionMenu');
 const { TaskFormActions } = await import('../../src/shared/features/tasks/components/TaskFormActions');
 const { TaskForm } = await import('../../src/shared/features/tasks/components/TaskForm');
@@ -35,12 +37,19 @@ test('task details offers Close to dismiss alongside Edit and Delete', () => {
 
 test('a task row exposes separate keyboard controls to open details and its action menu', () => {
   const html = renderToStaticMarkup(createElement(TaskRow, { title: 'Read <script> safely', moduleLabel: 'General', moduleColour: null,
-    typeLabel: 'Admin', status: 'pending', deadline: null, onOpen() {}, onAction() {} }));
+    typeLabel: 'Admin', status: 'pending', deadline: null, now: new Date(), onOpen() {}, onAction() {} }));
   assert.match(html, /aria-label="Open Read &lt;script&gt; safely"/);
   assert.match(html, /aria-haspopup="dialog"/);
   assert.match(html, /aria-label="Actions for Read &lt;script&gt; safely"/);
   assert.equal((html.match(/<button\b/g) ?? []).length, 2);
   assert.doesNotMatch(html, /<script>/);
+});
+
+test('a deadline badge says its urgency in words and shows nothing without a deadline', () => {
+  const now = new Date('2026-12-07T04:00:00Z');
+  const overdue = createDeadline('2026-12-01', '23:59', 'UTC');
+  assert.match(renderToStaticMarkup(createElement(DeadlineBadge, { deadline: overdue, status: 'pending', now })), /Overdue: /);
+  assert.equal(renderToStaticMarkup(createElement(DeadlineBadge, { deadline: null, status: 'pending', now })), '');
 });
 
 test('task action menus can prevent further actions while a save is pending', () => {

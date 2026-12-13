@@ -10,12 +10,12 @@ import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import type { Editable } from '../../academic/data-access/academicRepository';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
-import { useSavedTimetable } from '../../academic/useAcademicQuery';
+import { useSavedTimetable } from '../../academic/useSavedTimetable';
 import { ClassSummary, ModuleColourField } from '../../timetable/components/ModuleParts';
 import { moduleColourValue, moduleError, usesModuleCodes, type ModuleDraft } from '../../timetable/timetableDraft';
 import { recordToModule, slotToSession, withModuleDetails } from '../../timetable/timetableRecords';
 import styles from './ModuleView.module.css';
-import { useAcademicTerminology } from '../../handbooks/schools';
+import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 type ModuleViewProps = {
   moduleId: string | undefined;

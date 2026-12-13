@@ -50,6 +50,11 @@ export const taskCategories = [
   { id: 'event', label: 'Event' },
 ] as const;
 
+/** The name shown for a task type; a type this version doesn't know shows its stored ID. */
+export function taskCategoryLabel(id: string): string {
+  return taskCategories.find(category => category.id === id)?.label ?? id;
+}
+
 export type TaskCategory = (typeof taskCategories)[number]['id'];
 
 const categoriesByLevel: Record<string, TaskCategory[]> = {

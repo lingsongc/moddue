@@ -4,7 +4,8 @@ import type { Deadline, TaskStatus } from './domain/task';
 
 export type DeadlineState = 'upcoming' | 'soon' | 'overdue' | 'done';
 export type DeadlineDisplay = { state: DeadlineState; stateLabel: string; text: string };
-type DisplayOptions = { now: Date; timeZone: string; timeOnly?: boolean; dateFormat?: 'relative' | 'compact' };
+export type DeadlineFormat = 'time' | 'compact';
+type DisplayOptions = { now: Date; timeZone: string; format?: DeadlineFormat };
 
 const soonWindow = 3 * 24 * 60 * 60 * 1000;
 const stateLabels: Record<DeadlineState, string> = { upcoming: 'Due', soon: 'Due soon', overdue: 'Overdue', done: 'Done' };
@@ -23,11 +24,11 @@ function deadlineState(due: Date, status: TaskStatus, now: Date): DeadlineState 
   return remaining <= soonWindow ? 'soon' : 'upcoming';
 }
 
-function formatDeadline(due: Date, { now, timeZone, timeOnly, dateFormat }: DisplayOptions): string {
+function formatDeadline(due: Date, { now, timeZone, format }: DisplayOptions): string {
   const part = partsIn(due, timeZone);
   const time = `${part.hour}:${part.minute}`;
-  if (timeOnly) return time;
-  if (dateFormat === 'compact') return `${part.day.padStart(2, '0')} ${part.month}, ${time}`;
+  if (format === 'time') return time;
+  if (format === 'compact') return `${part.day.padStart(2, '0')} ${part.month}, ${time}`;
   const dueDay = toCalendarDate(fromDate(due, timeZone));
   const today = toCalendarDate(fromDate(now, timeZone));
   if (dueDay.compare(today) === 0) return `Today, ${time}`;

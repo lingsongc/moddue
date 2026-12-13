@@ -23,29 +23,29 @@ type CalendarMonthGridProps = {
   onOpenDay?(date: CalendarDate): void;
   layout?: CalendarLayout;
   selected?: CalendarDate;
-  swipeEnabled?: boolean;
-  monthWeekCount?: number;
 };
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const fullDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
 const shortMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'short' });
 
-export function CalendarMonthGrid({ weeks, modules, monthLabel, today, now, timeZone, onAddTask, onOpenTask, onOpenDay, layout, selected, swipeEnabled, monthWeekCount = weeks.length }: CalendarMonthGridProps) {
-  return <div className={styles.gridContainer} data-layout={layout} data-calendar-swipe={swipeEnabled || undefined}
-    style={{ '--month-week-count': monthWeekCount } as CSSProperties}>
+export function CalendarMonthGrid({ weeks, modules, monthLabel, today, now, timeZone, onAddTask, onOpenTask, onOpenDay, layout, selected }: CalendarMonthGridProps) {
+  return <div className={styles.gridContainer} data-layout={layout}
+    style={{ '--month-week-count': weeks.length } as CSSProperties}>
     <div className={styles.monthGrid} role="table" aria-label={`${monthLabel} deadlines`}>
       <div role="row" className={styles.weekdays}>
         {weekdays.map(day => <div key={day} role="columnheader" aria-label={day}>{day.slice(0, 3)}</div>)}
       </div>
       <div role="rowgroup" className={styles.outline}>
-        {weeks.map(week => <div role="row" key={week[0].date.toString()} className={styles.week}>
+        {weeks.map(week => <div role="row" key={week[0].date.toString()} className={styles.week}
+          data-selected-week={week.some(({ date }) => selected?.compare(date) === 0) || undefined}
+          inert={layout === 'week' && !week.some(({ date }) => selected?.compare(date) === 0)}>
           {week.map(({ date, outsideMonth, tasks }, index) => {
             const label = fullDate.format(date.toDate('UTC'));
             const isToday = date.compare(today) === 0;
             return <div key={date.toString()} role="cell" aria-label={label} aria-current={isToday ? 'date' : undefined}
               className={styles.day} data-outside={outsideMonth || undefined} data-selected={selected?.compare(date) === 0 || undefined}>
-              {onOpenDay && <AriaButton className={styles.dayOpen} aria-label={`Open ${label}`} aria-haspopup="dialog"
+              {onOpenDay && <AriaButton className={styles.dayOpen} aria-label={`Open ${label}`} aria-haspopup={layout === 'expanded' ? 'dialog' : undefined}
                 data-day-trigger={date.toString()} aria-pressed={selected?.compare(date) === 0} onPress={() => onOpenDay(date)} />}
               <div className={styles.dateLine}>
                 <time dateTime={date.toString()} className={styles.date}>{date.day}</time>
@@ -56,7 +56,7 @@ export function CalendarMonthGrid({ weeks, modules, monthLabel, today, now, time
               {tasks.length > 0 && <ul className={styles.tasks} aria-label={`Deadlines for ${label}`}>
                 {tasks.map(({ record }) => {
                   const module = modules.find(item => item.id === record.moduleId);
-                  const deadline = deadlineDisplay(record.deadline, record.status, { now, timeZone, timeOnly: true })!;
+                  const deadline = deadlineDisplay(record.deadline, record.status, { now, timeZone, format: 'time' })!;
                   const description = `${record.title}, ${moduleLabel(module)}, ${deadline.stateLabel}, ${deadline.text}`;
                   const content = <>
                     <span className={styles.taskTitle} aria-hidden="true">{record.title}</span>

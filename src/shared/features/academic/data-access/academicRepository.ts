@@ -7,6 +7,7 @@ import { createManagedDatabase, type ManagedDatabase } from '../../../data/sqlit
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { loadRecordDocument, projectRecordDocument } from '../../../sync/recordDocument';
 import { createRecordDocumentStore, type RecordDocumentStore, type RecordSaveRequest } from '../../../sync/recordDocumentStore';
+import { isModuleDeleted, ModuleDeletedError } from '../../../sync/liveRecords';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import type { AcademicRecordType as RecordType, HandbookRecord, ModuleRecord, SlotRecord, TimetableRecord } from '../domain/academicRecords';
 
@@ -30,7 +31,9 @@ interface AcademicRepository {
   currentHandbook(): Promise<CurrentHandbook | null>;
   loadTimetable(): Promise<SavedTimetable | null>;
   saveModule(save: ModuleSave): Promise<{ module: Editable<ModuleRecord>; slots: Editable<SlotRecord>[] }>;
-  deleteModule(module: Editable<ModuleRecord>, slots: Editable<SlotRecord>[]): Promise<void>;
+  moduleContents(id: string): Promise<{ classes: number; tasks: number }>;
+  deleteModule(module: Editable<ModuleRecord>): Promise<void>;
+  restoreModule(id: string): Promise<void>;
   deleteClass(slot: Editable<SlotRecord>): Promise<void>;
   countHandbooks(): Promise<number>;
   listHandbooks(): Promise<HandbookRecord[]>;
@@ -100,18 +103,17 @@ export function createAcademicRepository(databaseName: string, options: Academic
       return managedDatabase.run(async database => readCurrent(database, await readLocalScope(database)));
     },
 
-    // The open Handbook's live modules and the live classes in its timetable.
+    // The open Handbook's live modules and their live classes.
     loadTimetable() {
       return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         const current = await readCurrent(database, scope);
         if (!current) return null;
         const store = await createRecordDocumentStore(database, scope);
-        return {
-          ...current,
-          modules: await readLive(store, 'module', current.handbook.id),
-          slots: await readLive(store, 'slot', current.timetable.id),
-        };
+        const modules = await readLive(store, 'module', current.handbook.id);
+        const moduleIds = new Set(modules.map(module => module.record.id));
+        const slots = await readLive(store, 'slot', current.timetable.id);
+        return { ...current, modules, slots: slots.filter(slot => moduleIds.has(slot.record.moduleId)) };
       });
     },
 
@@ -119,17 +121,21 @@ export function createAcademicRepository(databaseName: string, options: Academic
     // fields, and removed classes are deleted.
     saveModule({ module, slots, removedSlots }) {
       return managedDatabase.run(async database => {
-        const store = await createRecordDocumentStore(database, await readLocalScope(database));
+        const scope = await readLocalScope(database);
+        const store = await createRecordDocumentStore(database, scope);
+        const moduleId = recordOf(module).id;
         const requests = [
           await writeRequest(store, 'module', module),
           ...await Promise.all(slots.map(slot => writeRequest(store, 'slot', slot))),
           ...removedSlots.map(slot => deleteRequest('slot', slot)),
         ].filter(request => request !== null);
         if (requests.length) {
-          await store.saveAll(requests);
+          await database.transaction(async tx => {
+            if (await isModuleDeleted(tx, scope, moduleId)) throw new ModuleDeletedError();
+            return store.saveAllInTransaction(tx, requests);
+          });
           saved();
         }
-        const moduleId = recordOf(module).id;
         return {
           module: await readEditable(store, 'module', moduleId),
           slots: await Promise.all(slots.map(slot => readEditable(store, 'slot', recordOf(slot).id))),
@@ -137,10 +143,33 @@ export function createAcademicRepository(databaseName: string, options: Academic
       });
     },
 
-    deleteModule(module, slots) {
+    // What deleting the module moves to the bin with it.
+    moduleContents(id) {
       return managedDatabase.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
-        await store.saveAll([deleteRequest('module', module), ...slots.map(slot => deleteRequest('slot', slot))]);
+        const live = async (type: 'slot' | 'task') =>
+          (await store.list(type)).filter(view => !view.deleted && view.record.moduleId === id).length;
+        return { classes: await live('slot'), tasks: await live('task') };
+      });
+    },
+
+    // Only the module is written: its classes and tasks count as deleted until it is restored.
+    deleteModule(module) {
+      return managedDatabase.run(async database => {
+        const store = await createRecordDocumentStore(database, await readLocalScope(database));
+        await store.save(deleteRequest('module', module));
+        saved();
+      });
+    },
+
+    restoreModule(id) {
+      return managedDatabase.run(async database => {
+        const store = await createRecordDocumentStore(database, await readLocalScope(database));
+        const stored = await store.read('module', id);
+        if (!stored) throw new Error('Module is missing');
+        if (!stored.view.deleted) return;
+        await store.save({ requestId: crypto.randomUUID(), type: 'module', id,
+          command: { kind: 'change', context: stored.bytes, edit: { kind: 'restore' } } });
         saved();
       });
     },

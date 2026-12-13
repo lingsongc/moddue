@@ -3,7 +3,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nProvider } from 'react-aria-components';
 import App from './App';
-import { AcademicTerminologyProvider } from '../shared/features/handbooks/schools';
+import { LocalQueryProvider } from '../shared/data/localQueries';
+import { AcademicTerminologyProvider } from '../shared/features/handbooks/academicTerminology';
 import { applyStoredTheme } from '../shared/shell/themePreference';
 import { dateLocale } from '../shared/shell/dateLocale';
 import '@fontsource-variable/google-sans/full.css';
@@ -15,7 +16,7 @@ applyStoredTheme();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <I18nProvider locale={dateLocale}>
-      <AcademicTerminologyProvider><App /></AcademicTerminologyProvider>
+      <LocalQueryProvider><AcademicTerminologyProvider><App /></AcademicTerminologyProvider></LocalQueryProvider>
     </I18nProvider>
   </StrictMode>,
 );

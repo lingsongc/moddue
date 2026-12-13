@@ -11,11 +11,11 @@ import { Switch } from '../../../components/Switch/Switch';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import { taskRepository } from '../data-access/taskStore';
-import type { NewTask } from '../data-access/taskRepository';
-import type { EditableTask } from '../data-access/taskRepository';
-import { createDeadline, defaultDeadlineTime, DeadlineTimeError, taskCategoriesFor, type TaskRecord } from '../domain/task';
+import { ModuleDeletedError } from '../../../sync/liveRecords';
+import type { EditableTask, NewTask } from '../data-access/taskRepository';
+import { createDeadline, defaultDeadlineTime, DeadlineTimeError, taskCategoriesFor, taskCategoryLabel, type TaskRecord } from '../domain/task';
 import styles from './TaskForm.module.css';
-import { useAcademicTerminology } from '../../handbooks/schools';
+import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 type TaskFormProps = { id?: string; editing?: EditableTask; initialDate?: CalendarDate; onSaved(task: TaskRecord): void; onSavingChange?(saving: boolean): void; children?: ReactNode };
 
@@ -48,7 +48,7 @@ export function TaskForm({ id: formId, editing, initialDate, onSaved, onSavingCh
   const [submitted, setSubmitted] = useState(false);
   const [dateInvalid, setDateInvalid] = useState(false);
   const [timeProblem, setTimeProblem] = useState<keyof typeof timeErrors | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const savingRef = useRef(false);
   // Each distinct draft keeps one task ID for this form, so retrying after an unclear failure
@@ -63,7 +63,7 @@ export function TaskForm({ id: formId, editing, initialDate, onSaved, onSavingCh
       if (!active) return;
       const offered: { id: string; label: string }[] = taskCategoriesFor(current?.handbook.educationLevel ?? null);
       if (editing && !offered.some(category => category.id === editing.record.category)) {
-        offered.push({ id: editing.record.category, label: editing.record.category });
+        offered.push({ id: editing.record.category, label: taskCategoryLabel(editing.record.category) });
       }
       setModuleOptions([generalOption, ...(current?.modules.map(({ record }) => ({ id: record.id, label: record.code ?? record.name ?? academicText('Module') })) ?? [])]);
       setTypeOptions(offered);
@@ -78,7 +78,7 @@ export function TaskForm({ id: formId, editing, initialDate, onSaved, onSavingCh
     event.preventDefault();
     if (savingRef.current) return;
     setSubmitted(true);
-    setFailed(false);
+    setFailure(null);
     setDateInvalid(false);
     setTimeProblem(null);
     if (!title.trim()) return focus('input[name="title"]');
@@ -121,8 +121,8 @@ export function TaskForm({ id: formId, editing, initialDate, onSaved, onSavingCh
         ? await taskRepository.change(editing, { kind: 'patch', fields: fields! }, id)
         : await taskRepository.save({ id, ...draft });
       onSaved(saved);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure(error instanceof ModuleDeletedError ? academicText('This module was deleted. Choose another module.') : saveError);
     } finally {
       savingRef.current = false;
       onSavingChange?.(false);
@@ -131,7 +131,7 @@ export function TaskForm({ id: formId, editing, initialDate, onSaved, onSavingCh
 
   // Any edit dismisses the save error. Pickers do not fire native change events, so each field uses this.
   function edited<T>(update: (value: T) => void) {
-    return (value: T) => { update(value); setFailed(false); };
+    return (value: T) => { update(value); setFailure(null); };
   }
 
   function focus(selector: string) {
@@ -165,7 +165,7 @@ export function TaskForm({ id: formId, editing, initialDate, onSaved, onSavingCh
         </div>}
       </section>
 
-      {failed && <InlineNotice tone="error" announcement="assertive">{saveError}</InlineNotice>}
+      {failure && <InlineNotice tone="error" announcement="assertive">{failure}</InlineNotice>}
       {children}
     </form>
   );

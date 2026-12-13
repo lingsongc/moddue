@@ -13,7 +13,7 @@ const cssHook = registerHooks({ load(url, context, nextLoad) {
     source: `import { createElement } from 'react'; export function DialogOrSheet({title, children, footer}) {
       return createElement('section', null, createElement('h2', null, title), children, footer); }` };
   if (url.endsWith('/useTaskList.ts')) return { format: 'module',
-    source: 'export function useTaskList() { return { query: { status: "loaded", value: { tasks: [], modules: [] } }, retry() {} }; } export function useTaskDetails() { return { query: { status: "loading" }, retry() {} }; }', shortCircuit: true };
+    source: 'export function useTaskList() { return { query: { status: "loaded", value: { tasks: [], modules: [] } }, retry() {} }; } export function useTaskDetails(id) { if (!id) throw new Error("Read details without a task"); return { query: { status: "loaded", value: { deleted: false, record: { id, title: "Read chapter", category: "assignment", moduleId: null, status: "pending", deadline: null } } }, retry() {} }; }', shortCircuit: true };
   return nextLoad(url, context);
 } });
 const { CalendarMonthGrid } = await import('../../src/shared/features/calendar/components/CalendarMonthGrid');
@@ -47,8 +47,8 @@ test('an empty calendar retains the month and Today control without an additiona
   assert.match(html, /aria-label="Selected day"/);
 });
 
-test('only the narrow calendar with swipe navigation offers a choice of views', () => {
-  const render = (swipeNavigation: boolean) => renderToStaticMarkup(createElement(CalendarMonthView, { narrow: true, swipeNavigation, onTaskSaved() {}, presentation: 'dialog' }));
+test('only the narrow calendar that can be swiped offers a choice of views', () => {
+  const render = (swipes: boolean) => renderToStaticMarkup(createElement(CalendarMonthView, { narrow: true, swipeArea: swipes ? { current: null } : undefined, onTaskSaved() {}, presentation: 'dialog' }));
   assert.match(render(true), /aria-label="Calendar view: Month and day"/);
   assert.doesNotMatch(render(false), /aria-label="Calendar view/);
 });
@@ -80,7 +80,7 @@ test('calendar tasks offer a named details button with a dialog announcement', (
 test('calendar days offer complete date names for opening the day, including adjacent dates', () => {
   const date = new CalendarDate(2026, 12, 1);
   const html = renderToStaticMarkup(createElement(CalendarMonthGrid, { weeks: calendarMonthDays(date, [], 'UTC'), modules: [],
-    monthLabel: 'December 2026', today: date, now: new Date('2026-12-01T00:00:00Z'), timeZone: 'UTC', onOpenDay() {} }));
+    monthLabel: 'December 2026', today: date, now: new Date('2026-12-01T00:00:00Z'), timeZone: 'UTC', layout: 'expanded', onOpenDay() {} }));
   const buttons = html.match(/<button\b[^>]*>/g) ?? [];
   assert.equal(buttons.length, 35);
   assert.match(html, /aria-label="Open 30 November 2026"/);
@@ -88,8 +88,27 @@ test('calendar days offer complete date names for opening the day, including adj
   assert.ok(buttons.every(button => button.includes('aria-haspopup="dialog"')));
 });
 
-const dayProps = { date: new CalendarDate(2026, 12, 12), modules: [], presentation: 'dialog' as const,
-  busy: false, status: 'loaded' as const, onDateChange() {}, onOpenTask() {}, onAction() {}, onAddTask() {}, onClose() {} };
+test('dates that select a day in place do not announce a dialog', () => {
+  const date = new CalendarDate(2026, 12, 1);
+  const html = renderToStaticMarkup(createElement(CalendarMonthGrid, { weeks: calendarMonthDays(date, [], 'UTC'), modules: [],
+    monthLabel: 'December 2026', today: date, now: new Date('2026-12-01T00:00:00Z'), timeZone: 'UTC', layout: 'compact', onOpenDay() {} }));
+  assert.match(html, /aria-label="Open 1 December 2026"/);
+  assert.doesNotMatch(html, /aria-haspopup="dialog"/);
+});
+
+test('in the week view only the selected week can be reached', () => {
+  const date = new CalendarDate(2026, 12, 1), selected = new CalendarDate(2026, 12, 16);
+  const render = (layout: 'compact' | 'week') => renderToStaticMarkup(createElement(CalendarMonthGrid, { weeks: calendarMonthDays(date, [], 'UTC'), modules: [],
+    monthLabel: 'December 2026', today: date, now: new Date('2026-12-01T00:00:00Z'), timeZone: 'UTC', layout, selected, onOpenDay() {} }));
+  const weeks = render('week').match(/<div role="row"(?![^>]*columnheader)[^>]*>.*?(?=<div role="row"|$)/g)!.filter(row => row.includes('role="cell"'));
+  const reachable = weeks.filter(row => !/^<div[^>]* inert/.test(row));
+  assert.equal(reachable.length, 1);
+  assert.match(reachable[0], /aria-label="Open 16 December 2026"/);
+  assert.doesNotMatch(render('compact'), / inert/);
+});
+
+const dayProps = { date: new CalendarDate(2026, 12, 12), modules: [], now: new Date('2026-12-12T00:00:00Z'), presentation: 'dialog' as const,
+  busy: false, status: 'loaded' as const, onDateChange() {}, onOpenTask() {}, onAction() {}, onAddTask() {}, onClose() {}, onBack() {}, onDetailAction() {} };
 
 test('the day view names its date and exposes task details, actions, day navigation and capture', () => {
   const html = renderToStaticMarkup(createElement(CalendarDayView, { ...dayProps, tasks: [{ createdAt: 1, record: {
@@ -116,11 +135,28 @@ test('the day view distinguishes an empty day from loading and unavailable deadl
   assert.match(render('failed'), />Close<\/span>/);
 });
 
+test('the day view shows an opened task in its place, with a way back to the day', () => {
+  for (const inline of [false, true]) {
+    const html = renderToStaticMarkup(createElement(CalendarDayView, { ...dayProps, tasks: [], inline, detailsId: 'task' }));
+    assert.match(html, />Task details<\/h/);
+    assert.match(html, /<dd>Read chapter<\/dd>/);
+    assert.match(html, />Back to day<\/span>/);
+    assert.match(html, />Close<\/span>/);
+    assert.doesNotMatch(html, /No deadlines for this day|>Add task</);
+  }
+});
+
 test('inline day content offers capture without a modal Close action', () => {
   const html = renderToStaticMarkup(createElement(CalendarDayView, { ...dayProps, tasks: [], inline: true }));
   assert.match(html, /aria-label="Selected day"/);
   assert.match(html, />Add task<\/span>/);
   assert.doesNotMatch(html, />Close<\/span>|aria-label="Previous day"/);
+});
+
+test('the day behind the expanded month cannot be reached', () => {
+  const render = (isInert: boolean) => renderToStaticMarkup(createElement(CalendarDayView, { ...dayProps, tasks: [], inline: true, isInert }));
+  assert.match(render(true), /<section[^>]* inert[^>]*aria-label="Selected day"|<section[^>]*aria-label="Selected day"[^>]* inert/);
+  assert.doesNotMatch(render(false), / inert/);
 });
 
 test('the calendar view selector announces its current state and offers a listbox', () => {

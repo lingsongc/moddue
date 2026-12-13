@@ -11,7 +11,7 @@
   padding: 0 var(--page-gutter) calc(120px + env(safe-area-inset-bottom, 0px));
 }
 .header { display: flex; align-items: center; gap: 16px; margin-bottom: 32px; }
-.page[data-calendar] { display: flex; flex-direction: column; min-block-size: 0; overflow: hidden; }
+.page[data-calendar] { margin-block-start: 0; padding-block-start: 24px; touch-action: pan-x pinch-zoom; display: flex; flex-direction: column; min-block-size: 0; overflow: hidden; }
 .shell:has(.page[data-calendar]) { block-size: 100dvh; min-block-size: 0; overflow: hidden; }
 :global(html):has(.page[data-calendar]) { overflow: hidden; }
 .page[data-calendar] > .header { flex: none; }
@@ -28,3 +28,4 @@
 .page[data-width='form'] { max-width: calc(688px + 2 * var(--page-gutter)); }
 .page[data-width='wide-form'] { max-width: calc(1080px + 2 * var(--page-gutter)); }
 .shell[data-layout='wide-app'] .page { margin-top: 40px; padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+.shell[data-layout='wide-app'] .page[data-calendar] { margin-top: 0; padding-top: 40px; }

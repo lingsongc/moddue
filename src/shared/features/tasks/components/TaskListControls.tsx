@@ -5,7 +5,7 @@ import { Button } from '../../../components/Button/Button';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
 import { moduleLabel, type TaskSort } from '../taskList';
 import styles from './TaskList.module.css';
-import { useAcademicTerminology } from '../../handbooks/schools';
+import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 type TaskListControlsProps = {
   modules: ModuleRecord[];

@@ -7,12 +7,11 @@ const task: TaskRecord = { schemaVersion: 1, appDataId: 'data', id: 'task', titl
   moduleId: 'module', category: 'assignment', status: 'ongoing', deadline: createDeadline('2026-12-13', '00:30', 'Asia/Singapore') };
 const module = { schemaVersion: 1 as const, appDataId: 'data', id: 'module', handbookId: 'handbook', code: 'CS2040S', name: 'Algorithms', colour: 'sky' };
 
-test('task details retain the full title and label the module, type and current status', () => {
+test('task details retain the full title and label the module and type', () => {
   const values = taskDetailValues(task, module, 'Asia/Singapore');
   assert.equal(values.title, task.title);
   assert.equal(values.module, 'CS2040S · Algorithms');
   assert.equal(values.type, 'Assignment');
-  assert.equal(values.status, 'Ongoing');
 });
 
 test('detail module labels omit missing code or name without leaving a separator', () => {
@@ -38,7 +37,6 @@ test('undated General tasks and imported categories have useful detail labels', 
   assert.equal(values.module, 'General');
   assert.equal(values.deadline, 'No deadline');
   assert.equal(values.type, 'project');
-  assert.equal(values.status, 'Done');
   assert.equal(taskDetailValues(task, undefined, 'UTC').module, 'Unavailable module');
 });
 

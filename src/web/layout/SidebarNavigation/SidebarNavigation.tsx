@@ -5,7 +5,7 @@ import { Dialog, Modal, ModalOverlay, Tooltip, TooltipTrigger, VisuallyHidden } 
 import { PanelLeftClose, PanelLeftOpen, Plus } from '@keyline-icons/react';
 import { Button } from '../../../shared/components/Button/Button';
 import { pages, type PageId } from '../../pages';
-import { useAcademicTerminology } from '../../../shared/features/handbooks/schools';
+import { useAcademicTerminology } from '../../../shared/features/handbooks/academicTerminology';
 import styles from './SidebarNavigation.module.css';
 
 type SidebarNavigationProps = {

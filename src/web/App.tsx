@@ -15,9 +15,9 @@ import { EditTimetableButton } from '../shared/features/timetable/components/Edi
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
 import { UpdateNotice } from './features/update/UpdateNotice';
 import styles from './App.module.css';
-import { useAcademicTerminology } from '../shared/features/handbooks/schools';
+import { useAcademicTerminology } from '../shared/features/handbooks/academicTerminology';
 
-const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(module => ({ default: module.AddTaskDialog })));
+const TaskFormDialog = lazy(() => import('../shared/features/tasks/components/TaskFormDialog').then(module => ({ default: module.TaskFormDialog })));
 const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
 const CalendarPage = lazy(() => import('./features/calendar/CalendarPage').then(module => ({ default: module.CalendarPage })));
 const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
@@ -156,7 +156,7 @@ export default function App() {
           </Suspense>}
         </div>
         {taskMounted && <Suspense fallback={null}>
-          <AddTaskDialog key={taskSession} isOpen={addingTask}
+          <TaskFormDialog key={taskSession} isOpen={addingTask}
             onClose={closeTask} onExited={() => setTaskMounted(false)} onSaved={taskSaved} />
         </Suspense>}
       </main>

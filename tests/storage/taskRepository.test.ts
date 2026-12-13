@@ -39,6 +39,18 @@ test('task list and detail load saved tasks and exclude recoverably deleted task
   } finally { await repo.close(); }
 });
 
+test('a deleted task is restored from its ID, and restoring it again changes nothing', async () => {
+  const { repo } = await setup('restore');
+  try {
+    await repo.save(task('a'));
+    await repo.change((await repo.load('a'))!, { kind: 'delete' }, 'delete:a');
+    assert.equal((await repo.restore('a')).id, 'a');
+    await repo.restore('a');
+    assert.equal((await repo.load('a'))!.deleted, false);
+    await assert.rejects(repo.restore('missing'));
+  } finally { await repo.close(); }
+});
+
 test('task changes preserve exact retries and notify automatic sync after a status change', async () => {
   const { repo } = await setup('task-status');
   try {

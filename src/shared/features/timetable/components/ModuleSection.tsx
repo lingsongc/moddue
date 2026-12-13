@@ -9,7 +9,7 @@ import { countLabel } from '../../../text/countLabel';
 import { ManualClassFields } from './ManualClassFields';
 import { ClassSummary, ModuleColourField } from './ModuleParts';
 import styles from './ManualTimetableEditor.module.css';
-import { useAcademicTerminology } from '../../handbooks/schools';
+import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 type ModuleSectionProps = {
   module: ModuleDraft;
@@ -19,6 +19,8 @@ type ModuleSectionProps = {
   usesCodes: boolean;
   classTypes: string[];
   error: string | null;
+  /** Offered with the error when the module was deleted elsewhere. */
+  onRestore?(): void;
   newClassId: string | null;
   saving: boolean;
   toggleRef: Ref<HTMLButtonElement>;
@@ -32,7 +34,7 @@ type ModuleSectionProps = {
 };
 
 export function ModuleSection({
-  module, index, classes, expanded, usesCodes, classTypes, error, newClassId, saving, toggleRef,
+  module, index, classes, expanded, usesCodes, classTypes, error, onRestore, newClassId, saving, toggleRef,
   onToggle, onRemove, onChange, onDone, onAddClass, onChangeClass, onRemoveClass,
 }: ModuleSectionProps) {
   const academicText = useAcademicTerminology();
@@ -54,7 +56,8 @@ export function ModuleSection({
     </div>
     {!expanded && classes.length > 0 && <ClassSummary className={styles.summary} classes={classes} />}
     {expanded && <form id={`module-${module.id}`} className={styles.moduleBody} onSubmit={submit}>
-      {error && <InlineNotice tone="error" announcement="assertive">{academicText(error)}</InlineNotice>}
+      {error && <InlineNotice tone="error" announcement="assertive"
+        action={onRestore && <Button variant="plain" isDisabled={saving} onPress={onRestore}>Restore</Button>}>{academicText(error)}</InlineNotice>}
       <div className={styles.columns}>
         <div className={styles.details}>
           {usesCodes && <TextField label={academicText('Module Code')} value={module.code} onChange={code => onChange({ code })} />}
