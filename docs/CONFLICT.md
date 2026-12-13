@@ -31,14 +31,14 @@ Deal with ordinary collisions automatically, keep anything that might be wanted 
 
 ## 2. Structured field conflicts
 
-Field merging uses Automerge's own history and conflict tracking. Moddue does not keep its own version counters, clocks or winner rules. Task fields are `title`, `moduleId`, `category`, `status` and `deadline`.
+Field merging uses Automerge's own history and conflict tracking. Moddue does not keep its own version counters, clocks or winner rules. Task fields are `title`, `moduleId`, `category`, `status`, `deadline` and `description`. Event fields are `title`, `moduleId`, `when` and `description`.
 
 - When a form opens, remember the exact version of the record it shows. Apply the user's change to that version, then merge it with the latest stored version. Changes that arrived in the background must not count as seen just because the user saved.
 - A change made after seeing a value replaces it. Changes to different fields are combined. Receiving changes twice or out of order never brings back a replaced value.
 - When two values conflict, show the one Automerge picks. Its choice is consistent on every device but is not based on clock time.
 - If both devices chose the same value, there is no conflict to show. Different values stay available to inspect and recover. Every normal view, including calendar deadlines, uses the displayed value.
 - A live item with unresolved conflicts shows one small indicator, however many fields conflict. Opening it shows the other values. No popups, repeated alerts, per-field notifications, conflict inbox or forced choice.
-- A deadline is one value: its instant, timezone and entered date/time are always written and chosen together, never separately.
+- A deadline is one value: its instant, timezone and entered date/time are always written and chosen together, never separately. An event's dates and times (`when`) are one value in the same way.
 - Resolving a conflict writes a fresh value based on what the user reviewed, even if they keep the displayed one. It resolves only the values they saw. Editing a different field doesn't resolve it, and a change the user hasn't seen yet can create a new conflict later.
 - Keep the history needed to stop old values coming back. A value no longer being shown is not permission to delete history (see section 9).
 
@@ -56,10 +56,10 @@ Field merging uses Automerge's own history and conflict tracking. Moddue does no
 ### Containers and shared files
 
 - Deleting a container (such as a folder) moves it and everything it owns, at every level, into the bin. Restoring it brings back what that deletion moved, with the same IDs and merged data.
-- Ownership follows the data model (a module owns its classes, tasks and notes; a folder owns its subfolders and notes; a note owns its document). Content links and other references don't count.
+- Ownership follows the data model (a module owns its classes, tasks, events and notes; a folder owns its subfolders and notes; a note owns its document). Content links and other references don't count.
 - Restoring a container only reverses its own deletion. Items deleted separately before it stay deleted, and so does anything another active deletion still covers.
-- Deleting a module is one deletion, of the module itself. Its classes, tasks and notes count as deleted for as long as the module is, without being changed themselves. Anything added to the module on another device that hadn't seen the deletion is therefore in the bin too, and comes back with the module.
-- One task or note can be restored on its own from a deleted module. It moves to General and stays there if the module is restored later. An item that was also deleted separately is restored the same way.
+- Deleting a module is one deletion, of the module itself. Its classes, tasks, events and notes count as deleted for as long as the module is, without being changed themselves. Anything added to the module on another device that hadn't seen the deletion is therefore in the bin too, and comes back with the module.
+- One task, event or note can be restored on its own from a deleted module. It moves to General and stays there if the module is restored later. An item that was also deleted separately is restored the same way.
 - Nothing can be saved into a module this device knows is deleted: say so, keep what was entered, and let the user choose another module for a task or restore the module in the timetable editor.
 - A file shared with an item outside the deleted container stays available through that item. Deleting the container never removes the file or its versions from the other item. The container keeps its link to the file for restoring, without copying the file.
 - Deleting a container is as quiet as deleting one item: no separate copies and no notice for each child. Moving to the bin doesn't erase note text, file contents or sync history.

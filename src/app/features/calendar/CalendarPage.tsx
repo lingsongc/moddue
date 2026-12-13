@@ -1,17 +1,17 @@
-// App calendar page showing the shared month of saved task deadlines.
+// App calendar page showing the shared month of saved tasks and events.
 import type { RefObject } from 'react';
 import { CalendarMonthView } from '../../../shared/features/calendar/components/CalendarMonthView';
-import type { TaskRecord } from '../../../shared/features/tasks/domain/task';
+import type { SavedEntry } from '../../../shared/features/tasks/taskActions';
 import type { TaskEditorState } from '../../../shared/features/tasks/components/TaskEditor';
 import { useWideWindow } from '../../../shared/shell/useWideWindow';
 
 type CalendarPageProps = {
   swipeArea: RefObject<HTMLElement | null>;
-  onTaskSaved(task: TaskRecord): void;
+  onEntrySaved(entry: SavedEntry): void;
   onEditingChange(editor: TaskEditorState | null): void;
 };
 
-export function CalendarPage({ swipeArea, onTaskSaved, onEditingChange }: CalendarPageProps) {
+export function CalendarPage({ swipeArea, onEntrySaved, onEditingChange }: CalendarPageProps) {
   const wide = useWideWindow();
-  return <CalendarMonthView narrow={!wide} swipeArea={swipeArea} onTaskSaved={onTaskSaved} presentation="sheet" onEditingChange={onEditingChange} />;
+  return <CalendarMonthView narrow={!wide} swipeArea={swipeArea} onEntrySaved={onEntrySaved} presentation="sheet" onEditingChange={onEditingChange} />;
 }

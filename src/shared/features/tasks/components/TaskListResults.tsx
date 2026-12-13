@@ -1,17 +1,19 @@
-// Status-tab results for a task list, with loading, retry and empty states and task row actions.
+// Status-tab results for the tasks and events list, with loading, retry and empty states and row actions.
 import { useEffect, useRef, useState } from 'react';
 import { Tabs } from '../../../components/Tabs/Tabs';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { Button } from '../../../components/Button/Button';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { TaskRow } from './TaskRow/TaskRow';
+import type { TaskAction } from './TaskActionMenu';
 import { TaskActionNotices } from './TaskActionNotices';
 import { TaskEditor, type TaskEditorState } from './TaskEditor';
-import { TaskDetails } from './TaskDetails';
-import { useNow } from '../../../time/useNow';
+import { EntryDetails } from '../../entries/components/EntryDetails';
+import { EventRow } from '../../events/components/EventRow';
 import { moduleLabel, type TaskTab } from '../taskList';
 import { taskCategoryLabel } from '../domain/task';
 import { restoreTaskDetailsFocus } from '../taskDetails';
+import type { EntryRef } from '../taskActions';
 import { useTaskActions } from '../useTaskActions';
 import type { useTaskControls } from '../useTaskControls';
 import styles from './TaskList.module.css';
@@ -22,9 +24,8 @@ const statuses: { id: TaskTab; label: string }[] = [
 ];
 
 export function TaskListResults({ controls, presentation, onEditingChange }: TaskListResultsProps) {
-  const now = useNow();
-  const { query, data, tasks, tab, setTab, retry } = controls;
-  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const { query, data, entries, now, tab, setTab, retry } = controls;
+  const [details, setDetails] = useState<EntryRef | null>(null);
   const result = useRef<HTMLDivElement>(null);
   const detailsTriggerId = useRef<string | null>(null);
 
@@ -33,25 +34,27 @@ export function TaskListResults({ controls, presentation, onEditingChange }: Tas
     restoreTaskDetailsFocus(result.current, detailsTriggerId.current);
   });
   const actions = useTaskActions(({ kind }) => {
-    if (kind === 'deleted') setDetailsId(null);
-    if (kind === 'deleted' || (kind !== 'edit-opened' && !detailsId)) focusTab();
+    if (kind === 'deleted') setDetails(null);
+    if (kind === 'deleted' || (kind !== 'edit-opened' && !details)) focusTab();
   });
   const { busy, editing, failure } = actions;
   // A refreshed filter can remove the row that had focus while details were closing.
   useEffect(() => {
-    if (!detailsId && !editing && detailsTriggerId.current
+    if (!details && !editing && detailsTriggerId.current
       && document.activeElement === document.body) restoreDetailsFocus();
-  }, [query, detailsId, editing]);
+  }, [query, details, editing]);
   const content = query.status === 'loading' ? <p role="status">Loading your tasks…</p>
     : query.status === 'failed' ? <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load your tasks on this device.</InlineNotice>
-      : tasks.length === 0 ? <p role="status">{data.tasks.length ? 'No tasks match these filters.' : 'No tasks yet. Use Add task to create one.'}</p>
-        : <ul className={styles.rows} aria-label="Tasks">
-          {tasks.map(({ record }) => {
+      : entries.length === 0 ? <p role="status">{data.tasks.length || data.events.length ? 'No tasks or events match these filters.' : 'No tasks or events yet. Use Add to create one.'}</p>
+        : <ul className={styles.rows} aria-label="Tasks and events">
+          {entries.map(entry => {
+            const { record } = entry, ref: EntryRef = { kind: entry.kind, id: record.id };
             const module = data.modules.find(module => module.id === record.moduleId);
-            return <li key={record.id} data-task-id={record.id}><TaskRow title={record.title} moduleLabel={moduleLabel(module)} moduleColour={module?.colour ?? null}
-              typeLabel={taskCategoryLabel(record.category)}
-              status={record.status} deadline={record.deadline} now={now} onAction={action => { void actions.act(record.id, action); }}
-              onOpen={() => { detailsTriggerId.current = record.id; actions.clearFailure(); setDetailsId(record.id); }} /></li>;
+            const row = { moduleLabel: moduleLabel(module), moduleColour: module?.colour ?? null, now,
+              onAction: (action: TaskAction) => { void actions.act(ref, action); },
+              onOpen: () => { detailsTriggerId.current = record.id; actions.clearFailure(); setDetails(ref); } };
+            return <li key={`${entry.kind}:${record.id}`} data-task-id={record.id}>{entry.kind === 'event' ? <EventRow {...row} event={entry.record} />
+              : <TaskRow {...row} title={record.title} typeLabel={taskCategoryLabel(entry.record.category)} status={entry.record.status} deadline={entry.record.deadline} />}</li>;
           })}
         </ul>;
 
@@ -59,12 +62,12 @@ export function TaskListResults({ controls, presentation, onEditingChange }: Tas
   if (presentation === 'sheet' && editing) return editor;
 
   return <div ref={result} aria-busy={busy}>
-    <TaskActionNotices actions={actions} className={styles.message} showFailure={!detailsId} />
+    <TaskActionNotices actions={actions} className={styles.message} showFailure={!details} />
     <Tabs aria-label="Task status" selectedKey={tab} onSelectionChange={key => setTab(String(key) as TaskTab)}
       items={statuses.map(status => ({ ...status, children: content }))} />
-    {detailsId && !editing && <TaskDetails key={detailsId} taskId={detailsId} modules={data.modules} presentation={presentation}
-      busy={busy} failure={failure} onClose={() => { setDetailsId(null); restoreDetailsFocus(); }}
-      onAction={(task, action) => { void actions.act(task.record.id, action, task); }} />}
+    {details && !editing && <EntryDetails key={details.id} entry={details} modules={data.modules} presentation={presentation}
+      busy={busy} failure={failure} onClose={() => { setDetails(null); restoreDetailsFocus(); }}
+      onAction={(entry, action) => { void actions.act(details, action, entry); }} />}
     {editor}
   </div>;
 }

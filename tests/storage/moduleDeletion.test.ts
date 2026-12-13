@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createDatabase } from '../../src/shared/data/sqlite/database';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { createAcademicRepository } from '../../src/shared/features/academic/data-access/academicRepository';
+import { createEventRepository } from '../../src/shared/features/events/data-access/eventRepository';
 import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { ModuleDeletedError } from '../../src/shared/sync/liveRecords';
 import { readLocalScope } from '../../src/shared/sync/localRecords';
@@ -36,7 +37,8 @@ async function moduleWithContents() {
     return [saved.modules.map(item => item.record.id), saved.slots.map(item => item.record.id)];
   };
   const store = async () => createRecordDocumentStore(db, await readLocalScope(db));
-  return { db, academic, tasks, module, listed, timetable, store, appDataId: handbook.appDataId };
+  const events = createEventRepository('module-deletion', { openDatabase: async () => db });
+  return { db, academic, tasks, events, module, listed, timetable, store, appDataId: handbook.appDataId };
 }
 
 test('deleting a module hides its classes and tasks and restoring it brings them back', async () => {
@@ -131,5 +133,19 @@ test('edits made before a module was deleted elsewhere can be saved once it is r
 
 test('module contents count live classes and tasks', async () => {
   const { academic } = await moduleWithContents();
-  assert.deepEqual(await academic.moduleContents('m'), { classes: 2, tasks: 1 });
+  assert.deepEqual(await academic.moduleContents('m'), { classes: 2, tasks: 1, events: 0 });
+});
+
+test('an event goes to the bin with its module, and can be restored with it or on its own', async () => {
+  const { academic, events, module } = await moduleWithContents();
+  const save = (id: string) => events.save({ id, title: id, moduleId: 'm', when: { allDay: true, startDate: '2026-06-12', endDate: '2026-06-12' } });
+  await save('visit');
+  await save('talk');
+  assert.equal((await academic.moduleContents('m')).events, 2);
+  await academic.deleteModule(module);
+  assert.equal(await events.count(), 0);
+  await assert.rejects(save('late'), ModuleDeletedError);
+  assert.equal((await events.restore('talk')).moduleId, null);
+  await academic.restoreModule('m');
+  assert.deepEqual((await events.list()).events.map(item => [item.record.id, item.record.moduleId]).sort(), [['talk', null], ['visit', 'm']]);
 });

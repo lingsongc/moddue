@@ -29,6 +29,10 @@ classDiagram
         title
         status
     }
+    class Event {
+        id
+        title
+    }
     class Notebook {
         id
         name
@@ -53,6 +57,8 @@ classDiagram
     Module "1" -- "0..*" Slot : schedules
     AppData "1" -- "0..*" Task : contains all tasks
     Module "0..1" -- "0..*" Task : groups
+    AppData "1" -- "0..*" Event : contains all events
+    Module "0..1" -- "0..*" Event : groups
     Module "0..1" -- "1" Notebook : has
     AppData "0..1" -- "1" Notebook : general notebook
     Notebook "1" -- "0..*" Note : contains

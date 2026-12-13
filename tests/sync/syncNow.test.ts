@@ -32,7 +32,7 @@ async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null; r
     reportRejected: async (token: string) => { calls.rejected.push(token); },
   };
   const sync = createSyncNow({
-    account, managedDatabase, countRecords: async () => ({ tasks: await repository.count(), handbooks: await academic.countHandbooks() }),
+    account, managedDatabase, countRecords: async () => ({ tasks: await repository.count(), events: 0, handbooks: await academic.countHandbooks() }),
     openTransport: async () => { calls.opened++; return cloud; },
     onRemoteCommit: () => { calls.commits++; },
   });
@@ -46,7 +46,7 @@ test('first sync claims an empty cloud and publishes local tasks', async () => {
   await a.repository.save(draft('one'));
   await a.repository.save(draft('two'));
   await a.sync.sync();
-  assert.deepEqual(a.sync.getState(), { status: 'done', published: 2, received: 0, attention: 0, tooLarge: 0, more: false, local: { tasks: 2, handbooks: 0 } });
+  assert.deepEqual(a.sync.getState(), { status: 'done', published: 2, received: 0, attention: 0, tooLarge: 0, more: false, local: { tasks: 2, events: 0, handbooks: 0 } });
   assert.equal(cloud.claims.length, 1);
 });
 
@@ -58,7 +58,7 @@ test('a second empty device joins and receives the tasks', async () => {
   await a.sync.sync();
   const b = await device(cloud);
   await b.sync.sync();
-  assert.deepEqual(b.sync.getState(), { status: 'done', published: 0, received: 2, attention: 0, tooLarge: 0, more: false, local: { tasks: 2, handbooks: 0 } });
+  assert.deepEqual(b.sync.getState(), { status: 'done', published: 0, received: 2, attention: 0, tooLarge: 0, more: false, local: { tasks: 2, events: 0, handbooks: 0 } });
   assert.equal(b.calls.commits, 2);
 });
 
@@ -111,7 +111,7 @@ test('two tabs syncing at once both finish, one after the other, without duplica
   await repository.save(draft('one')); await repository.save(draft('two'));
   const tab = () => createSyncNow({
     account: { grant: () => grant, reportRejected: async () => {} }, managedDatabase: createManagedDatabase(async () => database),
-    countRecords: async () => ({ tasks: await repository.count(), handbooks: 0 }), openTransport: async () => cloud,
+    countRecords: async () => ({ tasks: await repository.count(), events: 0, handbooks: 0 }), openTransport: async () => cloud,
   });
   const first = tab(), second = tab();
   await Promise.all([first.sync(), second.sync()]);
@@ -145,7 +145,7 @@ async function offerSetup(bOptions: { renews?: boolean } = {}) {
 test('a device with its own tasks gets a merge offer with both counts', async () => {
   const { cloud, b } = await offerSetup();
   await b.sync.sync();
-  assert.deepEqual(b.sync.getState(), { status: 'merge-offer', claimId: cloud.claims[0].id, local: { tasks: 2, handbooks: 0 }, cloud: { tasks: 2, handbooks: 0 } });
+  assert.deepEqual(b.sync.getState(), { status: 'merge-offer', claimId: cloud.claims[0].id, local: { tasks: 2, events: 0, handbooks: 0 }, cloud: { tasks: 2, events: 0, handbooks: 0 } });
   assert.equal(await b.pending(), 2);
 });
 
@@ -158,7 +158,7 @@ test('the merge offer counts Handbooks on this device and in the account', async
   await b.academic.saveHandbook(handbook('b-handbook'), 'b-timetable');
   await b.repository.save(draft('b1'));
   await b.sync.sync();
-  assert.partialDeepStrictEqual(b.sync.getState(), { status: 'merge-offer', local: { tasks: 1, handbooks: 1 }, cloud: { tasks: 0, handbooks: 1 } });
+  assert.partialDeepStrictEqual(b.sync.getState(), { status: 'merge-offer', local: { tasks: 1, events: 0, handbooks: 1 }, cloud: { tasks: 0, events: 0, handbooks: 1 } });
 });
 
 test('the merge offer shows no cloud count when some cloud files are unlabelled', async () => {
@@ -295,7 +295,7 @@ test('a 401 fixed by silent renewal retries once and finishes', async () => {
   let current: GoogleGrant | null = grant;
   const sync = createSyncNow({
     account: { grant: () => current, reportRejected: async () => { current = { ...grant, accessToken: 'renewed' }; } },
-    managedDatabase, countRecords: async () => ({ tasks: await repository.count(), handbooks: 0 }), openTransport: async () => cloud,
+    managedDatabase, countRecords: async () => ({ tasks: await repository.count(), events: 0, handbooks: 0 }), openTransport: async () => cloud,
   });
   await repository.save(draft('one'));
   await sync.sync();

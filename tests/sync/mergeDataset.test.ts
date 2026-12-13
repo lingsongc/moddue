@@ -4,6 +4,7 @@ import { createManagedDatabase } from '../../src/shared/data/sqlite/managedDatab
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import type { Database } from '../../src/shared/data/sqlite/sqlTypes';
 import { createAcademicRepository } from '../../src/shared/features/academic/data-access/academicRepository';
+import { createEventRepository } from '../../src/shared/features/events/data-access/eventRepository';
 import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { DriveTransportError } from '../../src/shared/sync/drive/driveTransport';
 import { mergeIntoCloudDataset } from '../../src/shared/sync/drive/mergeDataset';
@@ -27,7 +28,7 @@ async function device(cloud: FakeDrive) {
   const repository = createTaskRepository('merge-dataset', { managedDatabase });
   const sync = createSyncNow({
     account: { grant: () => grant, reportRejected: async () => {} },
-    managedDatabase, countRecords: async () => ({ tasks: await repository.count(), handbooks: 0 }), openTransport: async () => cloud,
+    managedDatabase, countRecords: async () => ({ tasks: await repository.count(), events: 0, handbooks: 0 }), openTransport: async () => cloud,
   });
   return { database, repository, sync };
 }
@@ -128,4 +129,22 @@ test('after merging, sync uploads the copied tasks and receives the cloud ones',
   assert.equal(await b.repository.count(), 5);
   await a.sync.sync();
   assert.equal(await a.repository.count(), 5);
+});
+
+test('a live event is copied into the cloud dataset and counted in the offer', async () => {
+  const cloud = new FakeDrive();
+  const save = (database: Database, id: string) => createEventRepository('merge-dataset', { openDatabase: async () => database })
+    .save({ id, title: id, moduleId: null, when: { allDay: true, startDate: '2026-06-12', endDate: '2026-06-13' } });
+  const a = await device(cloud);
+  await save(a.database, 'cloud-event');
+  await a.sync.sync();
+  const b = await device(cloud);
+  await save(b.database, 'local-event');
+  await b.sync.sync();
+  const offer = b.sync.getState();
+  assert.ok(offer.status === 'merge-offer');
+  assert.equal(offer.cloud?.events, 1);
+  await b.sync.merge(offer.claimId);
+  const { events } = await createEventRepository('merge-dataset', { openDatabase: async () => b.database }).list();
+  assert.deepEqual(events.map(item => item.record.id).sort(), ['cloud-event', 'local-event']);
 });

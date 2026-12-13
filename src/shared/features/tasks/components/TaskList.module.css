@@ -6,6 +6,6 @@
 }
 :global(:root[data-touch-first]) .controlLabel { margin-block-end: 0; }
 .sortControls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.rows { container: entry-rows / inline-size; display: grid; margin: 0; padding: 0; list-style: none; }
 .rows > li + li { border-top: 2px solid var(--border); }
 .message { margin-block: 16px; }

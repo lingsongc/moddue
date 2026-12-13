@@ -12,8 +12,8 @@ import { mergeIntoCloudDataset } from './mergeDataset';
 import { TransportSessionEndedError } from './recordTransportStore';
 import { interimSnapshotLimits } from './snapshotLimits';
 
-// Live tasks and Handbooks; a Handbook stands for its modules, timetable and classes.
-export type RecordCounts = { tasks: number; handbooks: number };
+// Live tasks, events and Handbooks; a Handbook stands for its modules, timetable and classes.
+export type RecordCounts = { tasks: number; events: number; handbooks: number };
 export type SyncState =
   | { status: 'idle' }
   | { status: 'running' }
@@ -78,6 +78,7 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
         const listing = await transport.listRecords({ accountSub: transport.accountSub, appDataId: winner.appDataId, generation: winner.generation });
         const cloud = {
           tasks: listing.records.filter(record => record.type === 'task').length,
+          events: listing.records.filter(record => record.type === 'event').length,
           handbooks: listing.records.filter(record => record.type === 'handbook').length,
         };
         return { status: 'merge-offer', claimId: winner.id, local: await countRecords(), cloud: listing.unlabelled ? null : cloud };

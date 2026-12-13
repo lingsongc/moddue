@@ -11,7 +11,7 @@ import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
 import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
 import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
-import type { TaskRecord } from '../shared/features/tasks/domain/task';
+import type { EntryKind, SavedEntry } from '../shared/features/tasks/taskActions';
 import type { TaskEditorState } from '../shared/features/tasks/components/TaskEditor';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
@@ -38,6 +38,7 @@ export default function App() {
   // While Add task is open, this stays on the page that opened it.
   const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
   const [addingTask, setAddingTask] = useState(() => location.pathname === addTaskPath);
+  const [addedKind, setAddedKind] = useState<EntryKind>('task');
   const [taskEditor, setTaskEditor] = useState<TaskEditorState | null>(null);
   const editingTask = !addingTask && (currentPage === 'tasks' || currentPage === 'calendar') && taskEditor !== null;
   const [taskSession, setTaskSession] = useState(0);
@@ -59,6 +60,7 @@ export default function App() {
     if (opening) {
       latestSession.current += 1;
       setTaskSession(latestSession.current);
+      setAddedKind('task');
       notices.clearSaved();
     }
   };
@@ -98,8 +100,8 @@ export default function App() {
     } else go(pathFor(currentPage), true);
   };
   const openTask = () => go(addTaskPath, false, { openedInApp: true });
-  const taskSaved = (task: TaskRecord) => {
-    notices.taskSaved(task);
+  const entrySaved = (entry: SavedEntry) => {
+    notices.entrySaved(entry);
     // A save that finishes after its form was cancelled must not close a newer form.
     if (latestSession.current === taskSession) closeTask();
   };
@@ -115,7 +117,7 @@ export default function App() {
   };
 
   const { title: pageTitle, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
-  const title = addingTask ? 'Add task' : editingTask ? 'Edit task' : ownHeading ? null : academicText(pageTitle);
+  const title = addingTask ? `Add ${addedKind}` : editingTask ? `Edit ${taskEditor.kind}` : ownHeading ? null : academicText(pageTitle);
   const cancelTask = addingTask ? closeTask : editingTask ? taskEditor.cancel : undefined;
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
@@ -167,12 +169,12 @@ export default function App() {
             onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
         </Suspense>}
         {!addingTask && currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage onEditingChange={setTaskEditor} /></Suspense>}
-        {!addingTask && currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage swipeArea={page} onTaskSaved={notices.taskSaved} onEditingChange={setTaskEditor} /></Suspense>}
+        {!addingTask && currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage swipeArea={page} onEntrySaved={notices.entrySaved} onEditingChange={setTaskEditor} /></Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
           <MorePage onOpenTasks={() => navigate('tasks')} onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} onOpenModules={() => navigate('modules')} />
         </Suspense>}
         {addingTask && <Suspense fallback={<p role="status">Loading task form…</p>}>
-          <AddTaskPage key={taskSession} onSaved={taskSaved} />
+          <AddTaskPage key={taskSession} kind={addedKind} onKindChange={setAddedKind} onSaved={entrySaved} />
         </Suspense>}
       </main>
       {layout === 'app' && <BottomNavigation currentPage={addingTask || editingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}

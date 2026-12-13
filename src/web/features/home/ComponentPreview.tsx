@@ -24,6 +24,9 @@ import { InlineNotice } from '../../../shared/components/InlineNotice/InlineNoti
 import { Spinner } from '../../../shared/components/Loading/Spinner';
 import { ProgressBar } from '../../../shared/components/Loading/ProgressBar';
 import { TaskCard } from '../../../shared/features/tasks/components/TaskCard/TaskCard';
+import { EventCard } from '../../../shared/features/events/components/EventCard';
+import { EventRow } from '../../../shared/features/events/components/EventRow';
+import type { EventRecord } from '../../../shared/features/events/domain/event';
 import { TaskRow } from '../../../shared/features/tasks/components/TaskRow/TaskRow';
 import { createDeadline } from '../../../shared/features/tasks/domain/task';
 import { moduleColours, type ModuleDraft, type SessionDraft } from '../../../shared/features/timetable/timetableDraft';
@@ -49,6 +52,10 @@ const sampleSessions: SessionDraft[] = [
   sampleClass('8', 'cs2040s', 'thursday', 13, 15, 'Lab', 'COM1-B110', 'B05'),
   sampleClass('9', 'es2660', 'friday', 14, 16, 'Sectional', 'UTSRC-SR3', 'G07'),
 ];
+
+const sampleDay = today(getLocalTimeZone());
+const sampleEvent: EventRecord = { schemaVersion: 1, id: 'sample', appDataId: 'sample', title: 'Hackathon', moduleId: null,
+  when: { allDay: true, startDate: sampleDay.add({ days: 2 }).toString(), endDate: sampleDay.add({ days: 4 }).toString() } };
 
 export function ComponentPreview() {
   const academicText = useAcademicTerminology();
@@ -118,7 +125,10 @@ export function ComponentPreview() {
       <TaskCard title="Problem set 3" moduleLabel="CS2040S" moduleColour="sky" typeLabel="Assignment" status="pending"
         now={new Date()} onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).toString(), '23:59', getLocalTimeZone())} />
     </PreviewRow>
-    <PreviewRow label="Task rows · draft" target="article">
+    <PreviewRow label="Event card">
+      <EventCard event={sampleEvent} moduleLabel="CS2040S" moduleColour="sky" now={new Date()} onAction={() => {}} />
+    </PreviewRow>
+    <PreviewRow label="Task and event rows" target="article">
       <div className={styles.taskList}>
         <TaskRow title="Problem set 3" moduleLabel="CS2040S" moduleColour="sky" typeLabel="Assignment" status="pending"
           now={new Date()} onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).toString(), '23:59', getLocalTimeZone())} />
@@ -126,6 +136,7 @@ export function ComponentPreview() {
           now={new Date()} onAction={() => {}} deadline={createDeadline(today(getLocalTimeZone()).subtract({ days: 1 }).toString(), '12:00', getLocalTimeZone())} />
         <TaskRow title="Email tutor" moduleLabel="General" moduleColour={null} typeLabel="Admin" status="pending"
           now={new Date()} onAction={() => {}} deadline={null} />
+        <EventRow event={sampleEvent} moduleLabel="CS2040S" moduleColour="sky" now={new Date()} onAction={() => {}} />
       </div>
     </PreviewRow>
     <PreviewRow label={academicText('Module colours')} values="Fill: --module-* · Text: --on-module">

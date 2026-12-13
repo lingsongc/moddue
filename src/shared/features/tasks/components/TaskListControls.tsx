@@ -24,7 +24,7 @@ export function TaskListControls({ modules, moduleIds, onModulesChange, sort, on
       <p className={styles.controlLabel}>Sort by</p>
       <div className={styles.sortControls}>
         <FilterChips label="Sort by" selectionMode="single" disallowEmptySelection
-          options={[{ id: 'name', label: 'Name' }, { id: 'module', label: academicText('Module') }, { id: 'date', label: 'Deadline' }]}
+          options={[{ id: 'name', label: 'Name' }, { id: 'module', label: academicText('Module') }, { id: 'date', label: 'Date' }]}
           selectedKeys={[sort]} onSelectionChange={keys => {
             const key = [...keys][0];
             if (key === 'name' || key === 'module' || key === 'date') onSortChange(key);

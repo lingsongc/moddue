@@ -1,12 +1,14 @@
-// App view Add task page: the shared task form with its own Add task button.
+// App view page for adding a task or event: the shared form with its own submit button.
 import { useState } from 'react';
+import { EntryForm } from '../../../shared/features/entries/components/EntryForm';
 import { TaskFormActions } from '../../../shared/features/tasks/components/TaskFormActions';
-import { TaskForm } from '../../../shared/features/tasks/components/TaskForm';
-import type { TaskRecord } from '../../../shared/features/tasks/domain/task';
+import type { EntryKind, SavedEntry } from '../../../shared/features/tasks/taskActions';
 
-export function AddTaskPage({ onSaved }: { onSaved(task: TaskRecord): void }) {
+type AddTaskPageProps = { kind: EntryKind; onKindChange(kind: EntryKind): void; onSaved(entry: SavedEntry): void };
+
+export function AddTaskPage({ kind, onKindChange, onSaved }: AddTaskPageProps) {
   const [saving, setSaving] = useState(false);
-  return <TaskForm onSaved={onSaved} onSavingChange={setSaving}>
-    <TaskFormActions label="Add task" saving={saving} />
-  </TaskForm>;
+  return <EntryForm kind={kind} onKindChange={onKindChange} onSaved={onSaved} onSavingChange={setSaving}>
+    <TaskFormActions label={`Add ${kind}`} saving={saving} />
+  </EntryForm>;
 }

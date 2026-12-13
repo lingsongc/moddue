@@ -1,4 +1,4 @@
-// Which stored records are live. A deleted module stays one deletion: its classes and tasks keep their own documents
+// Which stored records are live. A deleted module stays one deletion: its classes, tasks and events keep their own documents
 // unchanged and count as deleted for as long as the module is.
 import type { SqlExecutor } from '../data/sqlite/sqlTypes';
 import type { RecordScope } from './localRecords';

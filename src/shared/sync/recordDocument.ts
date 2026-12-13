@@ -1,4 +1,4 @@
-// Automerge documents for every synced record kind (tasks, Handbooks, modules, timetables and slots): create, load, merge,
+// Automerge documents for every synced record kind (tasks, events, Handbooks, modules, timetables and slots): create, load, merge,
 // validate into a projected view with conflicts, and build patch, delete and restore changes.
 import * as A from '@automerge/automerge';
 import * as v from 'valibot';
@@ -101,6 +101,8 @@ function computeView(type: RecordType, doc: RecordDocument): RecordView {
   rejectNestedConflicts(doc);
   const conflicts: RecordView['conflicts'] = {};
   for (const key of Object.keys(kind.fields.entries)) {
+    // An optional field nobody has written yet has no values to compare.
+    if (!(key in current)) continue;
     const values = Object.values(A.getConflicts(doc, key) ?? { current: current[key] });
     const distinct = new Map<string, unknown>();
     for (const value of values) {

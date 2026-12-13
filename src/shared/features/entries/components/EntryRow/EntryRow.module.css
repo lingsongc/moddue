@@ -2,7 +2,7 @@
   composes: surface from '../../../../components/ListRow/RowInteraction.module.css';
   position: relative;
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
+  grid-template-columns: 8px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
@@ -17,8 +17,16 @@
 .title, .meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .title { margin: 0; font: var(--type-button); }
 .meta { font: var(--type-support); color: var(--text-secondary); }
-.controls { display: flex; align-items: center; gap: 4px; pointer-events: none; }
-.controls > button { position: relative; z-index: 1; pointer-events: auto; }
+.badge { display: flex; min-inline-size: 0; pointer-events: none; }
+.menu { display: flex; margin-inline-start: -4px; }
+.menu > button { position: relative; z-index: 1; }
+/* A long date range goes under the title, so it never squeezes the title out of a narrow row. */
+@container entry-rows (max-width: 560px) {
+  .wideBadge { grid-template-columns: 8px minmax(0, 1fr) auto; row-gap: 4px; }
+  .wideBadge .marker, .wideBadge .menu { grid-row: 1 / span 2; }
+  .wideBadge .badge { grid-area: 2 / 2; }
+  .wideBadge .menu { grid-column: 3; }
+}
 .openButton { border: 0; padding: 0; background: transparent; color: inherit; text-align: start; cursor: pointer; outline: none; }
 .openButton::after { content: ''; position: absolute; inset: 0; border-radius: 12px; }
 .openButton:focus-visible::after { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

@@ -10,8 +10,10 @@ function task(id: string, date: string | null, time = '23:59', zone = 'Asia/Sing
     deadline: date ? createDeadline(date, time, zone) : null } };
 }
 
+const none = { tasks: [], events: [] };
+
 test('a month includes leading and trailing dates in complete Monday-first weeks', () => {
-  const weeks = calendarMonthDays(new CalendarDate(2026, 12, 12), [], 'UTC');
+  const weeks = calendarMonthDays(new CalendarDate(2026, 12, 12), none, 'UTC');
   assert.equal(weeks.length, 5);
   assert.ok(weeks.every(week => week.length === 7));
   assert.equal(weeks[0][0].date.toString(), '2026-11-30');
@@ -22,22 +24,22 @@ test('a month includes leading and trailing dates in complete Monday-first weeks
 });
 
 test('four- and six-week months and leap days keep only the weeks needed to display the month', () => {
-  const february = calendarMonthDays(new CalendarDate(2021, 2, 1), [], 'UTC');
+  const february = calendarMonthDays(new CalendarDate(2021, 2, 1), none, 'UTC');
   assert.equal(february.length, 4);
   assert.equal(february.flat().at(-1)?.date.toString(), '2021-02-28');
-  const sixWeeks = calendarMonthDays(new CalendarDate(2026, 3, 1), [], 'UTC');
+  const sixWeeks = calendarMonthDays(new CalendarDate(2026, 3, 1), none, 'UTC');
   assert.equal(sixWeeks.length, 6);
   assert.equal(sixWeeks[0][0].date.toString(), '2026-02-23');
   assert.equal(sixWeeks.at(-1)?.at(-1)?.date.toString(), '2026-04-05');
-  const leap = calendarMonthDays(new CalendarDate(2028, 2, 1), [], 'UTC');
+  const leap = calendarMonthDays(new CalendarDate(2028, 2, 1), none, 'UTC');
   assert.equal(leap.flat().filter(day => !day.outsideMonth).length, 29);
 });
 
 test('deadlines follow the viewer timezone, including adjacent-month tasks, without changing the saved deadline', () => {
   const tasks = [task('midnight', '2026-12-01', '00:30')];
   const before = JSON.stringify(tasks);
-  const utc = calendarMonthDays(new CalendarDate(2026, 12, 1), tasks, 'UTC').flat();
-  const singapore = calendarMonthDays(new CalendarDate(2026, 12, 1), tasks, 'Asia/Singapore').flat();
+  const utc = calendarMonthDays(new CalendarDate(2026, 12, 1), { tasks, events: [] }, 'UTC').flat();
+  const singapore = calendarMonthDays(new CalendarDate(2026, 12, 1), { tasks, events: [] }, 'Asia/Singapore').flat();
   assert.equal(utc.find(day => day.tasks.length)?.date.toString(), '2026-11-30');
   assert.equal(singapore.find(day => day.tasks.length)?.date.toString(), '2026-12-01');
   assert.equal(JSON.stringify(tasks), before);
@@ -46,7 +48,7 @@ test('deadlines follow the viewer timezone, including adjacent-month tasks, with
 test('the calendar includes completed and General tasks, omits undated tasks and orders each day by instant then title', () => {
   const tasks = [task('Zulu', '2026-12-12'), task('Undated', null), task('Alpha', '2026-12-12'), task('Early', '2026-12-12', '09:00')];
   tasks[0].record.status = 'done';
-  const days = calendarMonthDays(new CalendarDate(2026, 12, 1), tasks, 'Asia/Singapore').flat();
+  const days = calendarMonthDays(new CalendarDate(2026, 12, 1), { tasks, events: [] }, 'Asia/Singapore').flat();
   const shown = days.flatMap(day => day.tasks);
   assert.deepEqual(shown.map(item => item.record.id), ['Early', 'Alpha', 'Zulu']);
   assert.equal(shown[2].record.status, 'done');
@@ -55,7 +57,14 @@ test('the calendar includes completed and General tasks, omits undated tasks and
 
 test('clock changes group deadlines by local calendar date rather than a fixed timezone offset', () => {
   const tasks = [task('before', '2026-03-08', '04:30', 'UTC'), task('after', '2026-03-09', '04:30', 'UTC')];
-  const days = calendarMonthDays(new CalendarDate(2026, 3, 1), tasks, 'America/New_York').flat();
+  const days = calendarMonthDays(new CalendarDate(2026, 3, 1), { tasks, events: [] }, 'America/New_York').flat();
   assert.equal(days.find(day => day.tasks.some(item => item.record.id === 'before'))?.date.toString(), '2026-03-07');
   assert.equal(days.find(day => day.tasks.some(item => item.record.id === 'after'))?.date.toString(), '2026-03-09');
+});
+
+test('a task due at midnight is on the day before, and one due a minute later is not', () => {
+  const days = calendarMonthDays(new CalendarDate(2026, 6, 1), { tasks: [task('midnight', '2026-06-13', '00:00'), task('later', '2026-06-13', '00:01')], events: [] }, 'Asia/Singapore').flat();
+  const dayOf = (id: string) => days.find(day => day.tasks.some(item => item.record.id === id))?.date.toString();
+  assert.equal(dayOf('midnight'), '2026-06-12');
+  assert.equal(dayOf('later'), '2026-06-13');
 });

@@ -16,4 +16,6 @@
 .open[data-focus-visible] { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 .row { display: flex; align-items: center; gap: 8px; min-inline-size: 0; min-block-size: 28px; }
 .meta { font: var(--type-support); color: var(--text-secondary); }
-.deadline { flex: none; display: flex; }
+.badge { flex: none; display: flex; max-inline-size: 100%; }
+.wideBadge { flex-wrap: wrap; row-gap: 4px; }
+.wideBadge .meta { flex-basis: 120px; }

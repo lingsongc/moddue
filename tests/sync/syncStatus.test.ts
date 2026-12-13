@@ -5,7 +5,7 @@ import type { AccountState } from '../../src/shared/sync/google/accountConnectio
 import type { SyncState } from '../../src/shared/sync/drive/syncNow';
 
 const account = { sub: 'account-a', email: 'a@x.com' };
-const done = (more = false): SyncState => ({ status: 'done', published: 1, received: 0, attention: 0, tooLarge: 0, more, local: { tasks: 1, handbooks: 0 } });
+const done = (more = false): SyncState => ({ status: 'done', published: 1, received: 0, attention: 0, tooLarge: 0, more, local: { tasks: 1, events: 0, handbooks: 0 } });
 
 function observable<T>(initial: T) {
   let value = initial;
@@ -110,7 +110,7 @@ test('listeners hear status changes but not repeats of the same status', async (
 
 test('a merge offer or a pause shows not synced', async () => {
   const s = setup();
-  s.syncState.set({ status: 'merge-offer', claimId: 'c', local: { tasks: 1, handbooks: 0 }, cloud: { tasks: 1, handbooks: 0 } });
+  s.syncState.set({ status: 'merge-offer', claimId: 'c', local: { tasks: 1, events: 0, handbooks: 0 }, cloud: { tasks: 1, events: 0, handbooks: 0 } });
   await settle();
   assert.deepEqual(s.status.getState(), { kind: 'unsynced', reason: 'pending' });
   s.syncState.set({ status: 'paused' });

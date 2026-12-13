@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { SyncState } from '../../src/shared/sync/drive/syncNow';
 import { restoreFromAccount } from '../../src/shared/features/handbooks/restoreFromAccount';
 
-const done = (more: boolean): SyncState => ({ status: 'done', published: 0, received: 3, attention: 0, tooLarge: 0, more, local: { tasks: 0, handbooks: 1 } });
+const done = (more: boolean): SyncState => ({ status: 'done', published: 0, received: 3, attention: 0, tooLarge: 0, more, local: { tasks: 0, events: 0, handbooks: 1 } });
 
 function steps(states: SyncState[], opens: boolean, connected = true) {
   const calls: string[] = [];

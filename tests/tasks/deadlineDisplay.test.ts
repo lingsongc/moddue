@@ -56,6 +56,12 @@ test('the calendar can show only the time', () => {
   assert.equal(deadlineDisplay(deadline('2026-12-18', '14:00'), 'done', { now, timeZone, format: 'time' })?.text, '14:00');
 });
 
+test('only the calendar writes a midnight deadline as 24:00', () => {
+  const midnight = deadline('2026-06-13', '00:00');
+  assert.equal(deadlineDisplay(midnight, 'done', { now, timeZone, format: 'time' })?.text, '24:00');
+  assert.equal(deadlineDisplay(midnight, 'done', { now, timeZone, format: 'compact' })?.text, '13 Jun, 00:00');
+});
+
 test('compact row dates always show a two-digit day, month and time', () => {
   const options = { now, timeZone, format: 'compact' as const };
   assert.equal(deadlineDisplay(deadline('2026-12-07', '09:00'), 'pending', options)?.text, '07 Dec, 09:00');

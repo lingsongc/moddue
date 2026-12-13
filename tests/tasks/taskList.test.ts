@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { selectTasks, type TaskListRules } from '../../src/shared/features/tasks/taskList';
-import type { ListedTask, TaskListData } from '../../src/shared/features/tasks/data-access/taskRepository';
+import { createEventWhen } from '../../src/shared/features/events/domain/event';
+import { selectTasks, type EntryListData, type TaskListRules } from '../../src/shared/features/tasks/taskList';
+import type { ListedTask } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { createDeadline, type TaskStatus } from '../../src/shared/features/tasks/domain/task';
 
 const rules: TaskListRules = { tab: 'all', moduleIds: [], sort: 'date', reversed: false, ongoing: true };
@@ -9,7 +10,8 @@ const item = (id: string, day: string | null, moduleId: string | null = null, st
   createdAt: 1, record: { schemaVersion: 1, appDataId: 'data', id, title: id, moduleId, status, category: 'assignment',
     deadline: day ? createDeadline(day, '23:59', 'Asia/Singapore') : null },
 });
-const data: TaskListData = {
+const data: EntryListData = {
+  events: [],
   modules: [
     { schemaVersion: 1, appDataId: 'data', id: 'cs', handbookId: 'h', code: 'CS2040S', name: null, colour: 'sky' },
     { schemaVersion: 1, appDataId: 'data', id: 'ma', handbookId: 'h', code: 'MA1521', name: null, colour: 'rose' },
@@ -17,7 +19,8 @@ const data: TaskListData = {
   tasks: [item('Undated', null), item('Later', '2026-12-14', 'ma', 'done'), item('Earlier', '2026-12-12', 'cs'),
     item('Ongoing', '2026-12-13', 'cs', 'ongoing')],
 };
-const ids = (options: Partial<TaskListRules> = {}) => selectTasks(data, { ...rules, ...options }).map(task => task.record.id);
+const clock = { now: new Date('2026-12-01T00:00:00Z'), timeZone: 'Asia/Singapore' };
+const ids = (options: Partial<TaskListRules> = {}) => selectTasks(data, { ...rules, ...options }, clock).map(task => task.record.id);
 
 test('deadline sorting reverses dated tasks while keeping undated tasks last', () => {
   assert.deepEqual(ids(), ['Earlier', 'Ongoing', 'Later', 'Undated']);
@@ -49,7 +52,31 @@ test('ties use names, creation order and stable IDs regardless of input order', 
   const tasks = [item('b', '2026-12-12'), item('a', '2026-12-12'), item('c', '2026-12-12')];
   tasks.forEach(task => { task.record.title = 'Same'; });
   tasks[2].createdAt = 0;
-  const selected = selectTasks({ modules: [], tasks }, rules).map(task => task.record.id);
+  const selected = selectTasks({ modules: [], events: [], tasks }, rules, clock).map(task => task.record.id);
   assert.deepEqual(selected, ['c', 'a', 'b']);
-  assert.deepEqual(selectTasks({ modules: [], tasks: [...tasks].reverse() }, rules).map(task => task.record.id), selected);
+  assert.deepEqual(selectTasks({ modules: [], events: [], tasks: [...tasks].reverse() }, rules, clock).map(task => task.record.id), selected);
+});
+
+const event = (id: string, date: string, moduleId: string | null = null, times: [string, string] | null = ['14:00', '16:00']) => ({ createdAt: 1,
+  record: { schemaVersion: 1 as const, appDataId: 'data', id, title: id, moduleId,
+    when: createEventWhen({ startDate: date, endDate: date, startTime: times?.[0] ?? null, endTime: times?.[1] ?? null }, 'Asia/Singapore') } });
+
+test('an event moves from Pending to Ongoing to Completed as time passes', () => {
+  const tabs = (local: string, ongoing = true) => (['pending', 'ongoing', 'done'] as const).filter(tab =>
+    selectTasks({ modules: [], tasks: [], events: [event('Talk', '2026-06-12')] }, { ...rules, tab, ongoing },
+      { now: new Date(`${local}+08:00`), timeZone: 'Asia/Singapore' }).length);
+  assert.deepEqual(tabs('2026-06-12T13:59:00'), ['pending']);
+  assert.deepEqual(tabs('2026-06-12T14:00:00'), ['ongoing']);
+  assert.deepEqual(tabs('2026-06-12T16:00:00'), ['done']);
+  assert.deepEqual(tabs('2026-06-12T14:00:00', false), ['pending']);
+});
+
+test('events sort with tasks by their start, and follow the module filters', () => {
+  const mixed = { ...data, events: [event('Visit', '2026-12-13', 'cs'), event('Fair', '2026-12-13', null, null)] };
+  const select = (options: Partial<TaskListRules>) => selectTasks(mixed, { ...rules, ...options }, clock).map(entry => entry.record.id);
+  assert.deepEqual(select({}), ['Earlier', 'Fair', 'Visit', 'Ongoing', 'Later', 'Undated']);
+  assert.deepEqual(select({ reversed: true }), ['Later', 'Ongoing', 'Visit', 'Fair', 'Earlier', 'Undated']);
+  assert.deepEqual(select({ moduleIds: ['cs'] }), ['Earlier', 'Visit', 'Ongoing']);
+  assert.deepEqual(select({ moduleIds: ['general'] }), ['Fair', 'Undated']);
+  assert.deepEqual(select({ sort: 'name' }), ['Earlier', 'Fair', 'Later', 'Ongoing', 'Undated', 'Visit']);
 });

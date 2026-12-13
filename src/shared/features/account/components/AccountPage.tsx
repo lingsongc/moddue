@@ -10,7 +10,7 @@ import { ListGroup, ListRow } from '../../../components/ListRow/ListRow';
 import { RadioGroup } from '../../../components/RadioGroup/RadioGroup';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '../../../shell/themePreference';
 import type { RecordCounts } from '../../../sync/drive/syncNow';
-import { countLabel } from '../../../text/countLabel';
+import { countLabel, joinLabels } from '../../../text/countLabel';
 import type { SyncStatus } from '../syncStatus';
 import { syncNow } from '../syncNowStore';
 import { syncStatus } from '../syncStatusStore';
@@ -149,5 +149,5 @@ function statusLine(status: SyncStatus, linked: boolean): string {
   }
 }
 
-const records = ({ tasks, handbooks }: RecordCounts) =>
-  `${countLabel(tasks, 'task', 'tasks')} and ${countLabel(handbooks, 'Handbook', 'Handbooks')}`;
+const records = ({ tasks, events, handbooks }: RecordCounts) =>
+  joinLabels([countLabel(tasks, 'task', 'tasks'), countLabel(events, 'event', 'events'), countLabel(handbooks, 'Handbook', 'Handbooks')]);

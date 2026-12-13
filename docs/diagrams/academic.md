@@ -43,6 +43,13 @@ classDiagram
         title
         category
         status
+        description optional
+    }
+    class Event {
+        id
+        title
+        when
+        description optional
     }
     class Deadline {
         instant
@@ -55,5 +62,6 @@ classDiagram
     Timetable "1" *-- "0..*" Slot : contains
     Module "1" -- "0..*" Slot : schedules
     Module "0..1" -- "0..*" Task : contextualises
+    Module "0..1" -- "0..*" Event : contextualises
     Task "1" *-- "0..1" Deadline : has
 ```

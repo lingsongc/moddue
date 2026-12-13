@@ -7,7 +7,7 @@
   "required": ["version", "entity", "encoding", "applicationVersion", "publicationId", "appDataId", "generation", "entityId", "heads", "nativeLength", "digest", "native"],
   "properties": {
     "version": { "const": 1 },
-    "entity": { "enum": ["handbook", "module", "timetable", "slot", "task"] },
+    "entity": { "enum": ["handbook", "module", "timetable", "slot", "task", "event"] },
     "encoding": { "const": "automerge-3.5.0" },
     "applicationVersion": { "const": 1 },
     "publicationId": { "type": "string", "minLength": 1 },

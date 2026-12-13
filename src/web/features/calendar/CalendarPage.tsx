@@ -1,9 +1,9 @@
-// Web calendar page showing the shared month of saved task deadlines.
+// Web calendar page showing the shared month of saved tasks and events.
 import { CalendarMonthView } from '../../../shared/features/calendar/components/CalendarMonthView';
-import type { TaskRecord } from '../../../shared/features/tasks/domain/task';
+import type { SavedEntry } from '../../../shared/features/tasks/taskActions';
 import { useWideWindow } from '../../../shared/shell/useWideWindow';
 
-export function CalendarPage({ onTaskSaved }: { onTaskSaved(task: TaskRecord): void }) {
+export function CalendarPage({ onEntrySaved }: { onEntrySaved(entry: SavedEntry): void }) {
   const wide = useWideWindow();
-  return <CalendarMonthView narrow={!wide} onTaskSaved={onTaskSaved} presentation="dialog" />;
+  return <CalendarMonthView narrow={!wide} onEntrySaved={onEntrySaved} presentation="dialog" />;
 }

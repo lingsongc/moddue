@@ -11,7 +11,7 @@ const cssHook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('.css')) return { format: 'module', source: 'export default {}', shortCircuit: true };
   if (url.endsWith('/useTaskList.ts')) return { format: 'module', shortCircuit: true,
     source: `export function useTaskDetails() { return { query: { status: 'loaded', value: { deleted: false, record: {
-      id: 'task', title: 'Read chapter', category: 'assignment', moduleId: null, status: 'pending', deadline: null
+      id: 'task', title: 'Read chapter', category: 'assignment', moduleId: null, status: 'pending', deadline: null, description: 'Bring <b>notes</b>'
     } } }, retry() {} }; }` };
   if (url.endsWith('/DialogOrSheet.tsx')) return { format: 'module', shortCircuit: true,
     source: `import { createElement } from 'react'; export function DialogOrSheet({children, footer}) {
@@ -22,7 +22,7 @@ const { TaskRow } = await import('../../src/shared/features/tasks/components/Tas
 const { DeadlineBadge } = await import('../../src/shared/features/tasks/components/DeadlineBadge');
 const { TaskActionMenu, TaskStatusChips } = await import('../../src/shared/features/tasks/components/TaskActionMenu');
 const { TaskFormActions } = await import('../../src/shared/features/tasks/components/TaskFormActions');
-const { TaskForm } = await import('../../src/shared/features/tasks/components/TaskForm');
+const { EntryForm } = await import('../../src/shared/features/entries/components/EntryForm');
 const { TaskDetails } = await import('../../src/shared/features/tasks/components/TaskDetails');
 cssHook.deregister();
 
@@ -33,6 +33,13 @@ test('task details offers Close to dismiss alongside Edit and Delete', () => {
   assert.match(html, />Edit<\/span>/);
   assert.match(html, />Delete<\/span>/);
   assert.doesNotMatch(html, />Cancel</);
+});
+
+test('task details show the description as plain text', () => {
+  const html = renderToStaticMarkup(createElement(TaskDetails, { taskId: 'task', modules: [], presentation: 'dialog',
+    busy: false, failure: null, onClose() {}, onAction() {} }));
+  assert.match(html, /<dt>Description<\/dt>/);
+  assert.match(html, /Bring &lt;b&gt;notes&lt;\/b&gt;/);
 });
 
 test('a task row exposes separate keyboard controls to open details and its action menu', () => {
@@ -102,7 +109,7 @@ test('task form submit actions keep their label available and prevent duplicate 
 
 test('a calendar date prefills the task date without changing the default deadline time', () => {
   const html = renderToStaticMarkup(createElement(I18nProvider, { locale: 'en-GB',
-    children: createElement(TaskForm, { initialDate: new CalendarDate(2026, 12, 8), onSaved() {} }) }));
+    children: createElement(EntryForm, { kind: 'task', initialDate: new CalendarDate(2026, 12, 8), onSaved() {} }) }));
   const segments = html.match(/<[^>]+role="spinbutton"[^>]*>/g) ?? [];
   assert.ok(segments.some(segment => /aria-label="day, /.test(segment) && /aria-valuenow="8"/.test(segment)));
   assert.ok(segments.some(segment => /aria-label="month, /.test(segment) && /aria-valuenow="12"/.test(segment)));

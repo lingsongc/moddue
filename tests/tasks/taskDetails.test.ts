@@ -40,6 +40,12 @@ test('undated General tasks and imported categories have useful detail labels', 
   assert.equal(taskDetailValues(task, undefined, 'UTC').module, 'Unavailable module');
 });
 
+test('details have a description only when the task does', () => {
+  assert.equal(taskDetailValues(task, module, 'UTC').description, null);
+  assert.equal(taskDetailValues({ ...task, description: null }, module, 'UTC').description, null);
+  assert.equal(taskDetailValues({ ...task, description: 'Bring slides' }, module, 'UTC').description, 'Bring slides');
+});
+
 test('closing details after editing focuses the recreated row for the same task', () => {
   let focused = '';
   const row = { dataset: { taskId: 'task' }, querySelector: () => ({ focus: () => { focused = 'new row'; } }) };

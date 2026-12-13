@@ -141,7 +141,8 @@ test('a class offers no type, its level’s types, and keeps a saved type the le
 });
 
 test('deleting a module says which contents go to the bin with it', () => {
-  assert.equal(moduleDeletionMessage({ classes: 3, tasks: 5 }), '3 weekly classes and 5 tasks will move to the bin with it.');
-  assert.equal(moduleDeletionMessage({ classes: 0, tasks: 1 }), '1 task will move to the bin with it.');
-  assert.equal(moduleDeletionMessage({ classes: 0, tasks: 0 }), 'It will move to the bin.');
+  assert.equal(moduleDeletionMessage({ classes: 3, tasks: 5, events: 0 }), '3 weekly classes and 5 tasks will move to the bin with it.');
+  assert.equal(moduleDeletionMessage({ classes: 0, tasks: 1, events: 0 }), '1 task will move to the bin with it.');
+  assert.equal(moduleDeletionMessage({ classes: 3, tasks: 5, events: 2 }), '3 weekly classes, 5 tasks and 2 events will move to the bin with it.');
+  assert.equal(moduleDeletionMessage({ classes: 0, tasks: 0, events: 0 }), 'It will move to the bin.');
 });

@@ -13,6 +13,16 @@ classDiagram
         category
         status
         deadline optional
+        description optional
+    }
+    class EventRecord {
+        schemaVersion
+        id
+        appDataId
+        moduleId optional
+        title
+        when
+        description optional
     }
     class ModuleRecord {
         schemaVersion
@@ -31,6 +41,7 @@ classDiagram
         getDetails(taskId) TaskDetails
     }
     TaskRecord ..> ModuleRecord : references by moduleId
+    EventRecord ..> ModuleRecord : references by moduleId
     TaskDetails --> TaskRecord : task
     TaskDetails --> ModuleRecord : resolved module
     TaskQueries ..> TaskDetails : assembles

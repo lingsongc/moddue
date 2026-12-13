@@ -4,10 +4,13 @@ import * as v from 'valibot';
 import { parseRealDate } from '../../../time/realDate';
 
 // A deadline is valid only when its instant is exactly what the entered local date and time mean in its timezone.
-const deadlineSchema = v.pipe(
+export const deadlineSchema = v.pipe(
   v.strictObject({ instant: v.string(), originalTimezone: v.string(), enteredDate: v.string(), enteredTime: v.string() }, 'Invalid task deadline'),
   v.check(matchesEnteredTime, 'Invalid task deadline'),
 );
+/** Absent and null both mean no description; records are validated as stored, without filling in a default. */
+export const descriptionSchema = v.optional(v.nullable(v.string('Invalid description')));
+export const maxDescriptionLength = 5000;
 const taskStatusSchema = v.picklist(['pending', 'ongoing', 'done'], 'Invalid task status');
 
 /** The editable task fields as stored; text values must not be blank. */
@@ -17,6 +20,7 @@ export const taskFieldsSchema = v.strictObject({
   category: nonBlank('Invalid task type'),
   status: taskStatusSchema,
   deadline: v.nullable(deadlineSchema),
+  description: descriptionSchema,
 });
 
 export const taskRecordSchema = v.strictObject({
@@ -47,7 +51,6 @@ export const taskCategories = [
   { id: 'exam', label: 'Exam' },
   { id: 'tutorial', label: 'Tutorial' },
   { id: 'admin', label: 'Admin' },
-  { id: 'event', label: 'Event' },
 ] as const;
 
 /** The name shown for a task type; a type this version doesn't know shows its stored ID. */
@@ -58,10 +61,10 @@ export function taskCategoryLabel(id: string): string {
 export type TaskCategory = (typeof taskCategories)[number]['id'];
 
 const categoriesByLevel: Record<string, TaskCategory[]> = {
-  university: ['assignment', 'quiz', 'exam', 'tutorial', 'admin', 'event'],
-  polytechnic: ['assignment', 'quiz', 'exam', 'tutorial', 'admin', 'event'],
-  jc: ['homework', 'quiz', 'exam', 'tutorial', 'admin', 'event'],
-  secondary: ['homework', 'quiz', 'exam', 'admin', 'event'],
+  university: ['assignment', 'quiz', 'exam', 'tutorial', 'admin'],
+  polytechnic: ['assignment', 'quiz', 'exam', 'tutorial', 'admin'],
+  jc: ['homework', 'quiz', 'exam', 'tutorial', 'admin'],
+  secondary: ['homework', 'quiz', 'exam', 'admin'],
 };
 
 // The task types the open Handbook's education level offers, in the master list's order; every type until the Handbook loads.
@@ -81,6 +84,13 @@ export class DeadlineTimeError extends Error {
     this.name = 'DeadlineTimeError';
   }
 }
+
+/** Years before this are typing slips, such as a two-digit year. */
+export const earliestYear = 2000;
+export const clockChangeErrors: Record<DeadlineTimeError['reason'], string> = {
+  nonexistent: 'This time is skipped by a clock change. Choose another time.',
+  ambiguous: 'This time happens twice because of a clock change. Choose another time.',
+};
 
 const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const instantPattern = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:00Z$/;
@@ -109,7 +119,7 @@ function matchesEnteredTime(deadline: { instant: string; originalTimezone: strin
   }
 }
 
-function nonBlank(message: string) {
+export function nonBlank(message: string) {
   return v.pipe(v.string(message), v.check(value => value.trim() !== '', message));
 }
 

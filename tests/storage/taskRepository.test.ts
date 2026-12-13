@@ -313,3 +313,17 @@ test('save listeners hear saves made on this page but not changes announced from
   assert.equal(saves, 1);
   await repo.close();
 });
+
+test('a task without a description keeps none when another field changes', async () => {
+  const { repo } = await setup('task-description');
+  try {
+    await repo.save(task('a'));
+    const saved = await repo.change((await repo.load('a'))!, { kind: 'patch', fields: { title: 'New' } }, 'edit:a');
+    assert.equal(saved.title, 'New');
+    assert.equal('description' in saved, false);
+    const described = await repo.change((await repo.load('a'))!, { kind: 'patch', fields: { description: 'Line 1\nLine 2' } }, 'describe:a');
+    assert.equal(described.description, 'Line 1\nLine 2');
+    const cleared = await repo.change((await repo.load('a'))!, { kind: 'patch', fields: { description: null } }, 'clear:a');
+    assert.equal(cleared.description, null);
+  } finally { await repo.close(); }
+});

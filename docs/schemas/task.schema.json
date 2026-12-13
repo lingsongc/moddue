@@ -39,8 +39,7 @@
         "exam",
         "tutorial",
         "homework",
-        "admin",
-        "event"
+        "admin"
       ]
     },
     "status": {
@@ -58,6 +57,12 @@
         {
           "type": "null"
         }
+      ]
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
       ]
     }
   },

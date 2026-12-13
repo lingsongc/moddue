@@ -46,6 +46,13 @@
       },
       "uniqueItems": true
     },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "event.schema.json"
+      },
+      "uniqueItems": true
+    },
     "notebooks": {
       "type": "array",
       "items": {
@@ -117,6 +124,7 @@
     "timetables",
     "slots",
     "tasks",
+    "events",
     "notebooks",
     "noteFolders",
     "notes",
@@ -197,6 +205,7 @@
           "deadline": null
         }
       ],
+      "events": [],
       "notebooks": [
         {
           "schemaVersion": 1,

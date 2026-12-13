@@ -10,7 +10,7 @@ import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
 import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
 import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
-import type { TaskRecord } from '../shared/features/tasks/domain/task';
+import type { SavedEntry } from '../shared/features/tasks/taskActions';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
 import { UpdateNotice } from './features/update/UpdateNotice';
@@ -83,8 +83,8 @@ export default function App() {
     notices.clearSaved();
   };
   const closeTask = () => setAddingTask(false);
-  const taskSaved = (task: TaskRecord) => {
-    notices.taskSaved(task);
+  const entrySaved = (entry: SavedEntry) => {
+    notices.entrySaved(entry);
     // A save that finishes after its form was cancelled must not close a newer form.
     if (latestSession.current === taskSession) closeTask();
   };
@@ -127,7 +127,7 @@ export default function App() {
           {currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
           <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
           {currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage /></Suspense>}
-          {currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage onTaskSaved={notices.taskSaved} /></Suspense>}
+          {currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage onEntrySaved={notices.entrySaved} /></Suspense>}
           {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
             <TimetableView detailsAs="dialog" onCreateHandbook={() => navigate('handbook-setup')}
               onEnterTimetable={moduleId => navigate('manual-timetable', moduleId ? { moduleId } : undefined)} />
@@ -157,7 +157,7 @@ export default function App() {
         </div>
         {taskMounted && <Suspense fallback={null}>
           <TaskFormDialog key={taskSession} isOpen={addingTask}
-            onClose={closeTask} onExited={() => setTaskMounted(false)} onSaved={taskSaved} />
+            onClose={closeTask} onExited={() => setTaskMounted(false)} onSaved={entrySaved} />
         </Suspense>}
       </main>
     </div>

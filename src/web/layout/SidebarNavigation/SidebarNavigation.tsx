@@ -83,9 +83,9 @@ function SidebarContent({ compressed, navigationId, headerAction, headerActionLa
       {withTooltip(headerActionLabel, headerAction)}
     </header>
     <div className={styles.actions}>
-      {withTooltip('Add task', <Button iconOnly={compressed} iconSize={20}
-        ref={addTaskRef} aria-label="Add task" icon={<Plus size={16} />} expandTouchTarget className={styles.action} onPress={onAddTask}>
-        {!compressed && 'Add task'}
+      {withTooltip('Add task or event', <Button iconOnly={compressed} iconSize={20}
+        ref={addTaskRef} aria-label="Add task or event" icon={<Plus size={16} />} expandTouchTarget className={styles.action} onPress={onAddTask}>
+        {!compressed && 'Add'}
       </Button>)}
     </div>
     <nav id={navigationId} className={styles.navigation} aria-label="Main navigation">

@@ -5,3 +5,4 @@
 .fields > div { display: grid; gap: 4px; }
 .fields dt { color: var(--text-secondary); font: var(--type-label); }
 .fields dd { margin: 0; overflow-wrap: anywhere; }
+.fields .description { white-space: pre-wrap; }

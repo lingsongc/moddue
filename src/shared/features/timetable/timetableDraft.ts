@@ -1,6 +1,6 @@
 // Unsaved timetable draft types, validation, labels and module colours (each id names a `--module-<id>` theme colour),
 // independent of storage and calendar calculation.
-import { countLabel } from '../../text/countLabel';
+import { countLabel, joinLabels } from '../../text/countLabel';
 import { minutesToClock } from '../../time/clockTime';
 
 export type ModuleDraft = { id: string; code: string; title: string; colour: string | null };
@@ -67,12 +67,13 @@ export function moduleLabel(module: ModuleDraft): string {
 }
 
 // Says what goes to the bin with a module, so the user knows before confirming.
-export function moduleDeletionMessage({ classes, tasks }: { classes: number; tasks: number }): string {
+export function moduleDeletionMessage({ classes, tasks, events }: { classes: number; tasks: number; events: number }): string {
   const contents = [
     ...classes ? [countLabel(classes, 'weekly class', 'weekly classes')] : [],
     ...tasks ? [countLabel(tasks, 'task', 'tasks')] : [],
+    ...events ? [countLabel(events, 'event', 'events')] : [],
   ];
-  return contents.length ? `${contents.join(' and ')} will move to the bin with it.` : 'It will move to the bin.';
+  return contents.length ? `${joinLabels(contents)} will move to the bin with it.` : 'It will move to the bin.';
 }
 
 export function assignModuleColour(identifier: string, modules: ModuleDraft[]): string {

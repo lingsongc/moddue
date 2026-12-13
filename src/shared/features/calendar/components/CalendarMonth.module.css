@@ -42,6 +42,20 @@
 .week:last-child { --round-bottom: 1; }
 .week + .week { border-block-start: 2px solid var(--border); }
 .day { position: relative; display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; padding: 4px; }
+/* A week with events keeps room for them. The wide grid scrolls when the whole month can't; the narrow one shrinks to fit. */
+.gridContainer:not([data-layout]) { overflow-y: auto; }
+.gridContainer:not([data-layout]) .monthGrid { flex-shrink: 0; }
+.gridContainer:not([data-layout]) .weekdays { position: sticky; z-index: 3; inset-block-start: 0; background: var(--background); }
+.gridContainer:not([data-layout]) .outline { min-block-size: calc(2px + var(--month-week-count) * 46px + var(--month-lanes) * 22px); }
+.gridContainer:not([data-layout]) .week { min-block-size: calc(44px + var(--week-lanes) * 22px); }
+.gridContainer[data-layout] .week {
+  /* Room for the date, or an equal share of the outline when the calendar is too short for that. */
+  --date-row: min(34px, (100cqh - 104px) / var(--month-week-count));
+  flex-basis: calc(var(--week-lanes) * 20px * (1 - var(--to-day)));
+  min-block-size: calc(var(--date-row) * (1 - var(--to-day)));
+  overflow: clip;
+  overflow-clip-margin: 2px;
+}
 .dayOpen { display: none; }
 .day + .day { border-inline-start: 2px solid var(--border); }
 .day:nth-child(6), .day:nth-child(7) { background: var(--schedule-band); }
@@ -58,6 +72,20 @@
 .date { box-sizing: border-box; display: inline-flex; justify-content: center; align-items: center; inline-size: 32px; block-size: 32px; border: 2px solid transparent; border-radius: 12px; font: var(--type-button); flex: none; }
 .day[data-outside] .date, .monthName { color: var(--text-secondary); }
 .monthName { font: var(--type-support); }
+.events { --lane-size: 22px; position: relative; flex: none; block-size: calc(var(--lanes) * var(--lane-size)); margin: 0; padding: 0; list-style: none; }
+/* A bar reaches over the cells after its own by their width plus the padding and border between them. */
+.event { --between: 10px; position: absolute; z-index: 1; inset-block-start: calc(var(--lane) * var(--lane-size)); inset-inline-start: 0; inline-size: calc(var(--span) * 100% + (var(--span) - 1) * var(--between)); block-size: calc(var(--lane-size) - 4px); }
+.day:first-child .event { --between: 8px; }
+.event[data-outside] { opacity: .55; }
+.eventBar { --radius: 6px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; inline-size: 100%; block-size: 100%; padding: 0 8px; border-radius: var(--radius); background: var(--module-colour, var(--module-slate)); color: var(--on-module); overflow: hidden; }
+.eventBar.taskCompact { display: none; }
+.event[data-before] .eventBar { border-start-start-radius: 0; border-end-start-radius: 0; }
+.event[data-after] .eventBar { border-start-end-radius: 0; border-end-end-radius: 0; }
+.eventTitle { flex: 1; min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--type-badge); }
+.eventTime { flex: none; font: 400 .625rem/.875rem var(--font-body); }
+.more { position: relative; z-index: 2; flex: none; align-self: start; block-size: 18px; margin-block-end: 4px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font: var(--type-badge); white-space: nowrap; overflow: hidden; cursor: pointer; }
+.more[data-hovered] { background: var(--primary-container); color: var(--primary-foreground); }
+.more[data-focus-visible] { outline: 2px solid var(--primary); outline-offset: -2px; }
 .tasks { display: grid; grid-auto-rows: max-content; gap: 6px; min-block-size: 0; overflow: auto; margin: 0; padding: 0; list-style: none; }
 .tasks > li { min-inline-size: 0; }
 .task { box-sizing: border-box; display: grid; grid-template-rows: 16px 14px; gap: 2px; block-size: 40px; min-inline-size: 0; padding: 4px 8px; border-radius: 10.25px; background: var(--module-colour, var(--module-slate)); color: var(--on-module); }
@@ -73,7 +101,7 @@
 .gridContainer[data-layout] .weekdays > div { text-align: center; padding-inline: 0; font: var(--type-support); }
 .gridContainer[data-layout] .weekdays { block-size: 28px; flex: none; }
 .gridContainer[data-layout] .week + .week { border-block-start-width: calc(2px * (1 - var(--to-week))); }
-.gridContainer[data-layout] .week:not([data-selected-week]) { flex-grow: calc(1 - var(--to-week)); overflow: clip; overflow-clip-margin: 2px; opacity: calc(1 - var(--to-week)); }
+.gridContainer[data-layout] .week:not([data-selected-week]) { flex-grow: calc(1 - var(--to-week)); opacity: calc(1 - var(--to-week)); }
 .gridContainer[data-layout] .day { padding: calc(4px - 2px * var(--to-day)) 2px; }
 .gridContainer[data-layout] .dayOpen { display: block; position: absolute; z-index: 1; inset: 0; inline-size: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
 .gridContainer[data-layout] .dayOpen[data-focus-visible] { outline: 2px solid var(--primary); outline-offset: -2px; }
@@ -81,6 +109,15 @@
 .gridContainer[data-layout] .date { inline-size: 28px; block-size: calc(28px - 8px * var(--to-day)); border-radius: 10.5px; }
 .gridContainer[data-layout] .monthName { display: none; }
 .gridContainer[data-layout] .cellAdd { display: none; }
+.gridContainer[data-layout] .events { --lane-size: calc(20px - 16px * var(--to-day)); }
+.gridContainer[data-layout] .event { --between: 6px; block-size: calc(18px - 15px * var(--to-day)); pointer-events: none; }
+.gridContainer[data-layout] .day:first-child .event { --between: 4px; }
+.gridContainer[data-layout] .eventBar { --radius: calc(4.5px - 2.5px * var(--to-day)); padding: 0 calc(2px - 2px * var(--to-day)); }
+.gridContainer[data-layout] .eventBar.taskCompact { display: flex; }
+.gridContainer[data-layout] .eventTitle { font: 600 .625rem/.875rem var(--font-body); text-overflow: clip; opacity: calc(1 - 2 * var(--to-day)); }
+.gridContainer[data-layout] .eventTime { display: none; }
+.gridContainer[data-layout] .more { align-self: stretch; block-size: calc(18px - 18px * var(--to-day)); margin-block-end: calc(2px - 2px * var(--to-day)); padding: 0; font: 600 .625rem/.875rem var(--font-body); opacity: calc(1 - 2 * var(--to-day)); }
+.gridContainer:is([data-layout='compact'], [data-layout='week']) .more { visibility: hidden; }
 .gridContainer[data-layout] .tasks { gap: calc(4px - 3px * var(--to-day)); max-block-size: calc(7px + 100cqh * (1 - var(--to-day))); }
 .gridContainer:is([data-layout='compact'], [data-layout='week']) .tasks { overflow: hidden; }
 .gridContainer[data-layout] .task { display: block; block-size: calc(18px - 15px * var(--to-day)); border-radius: calc(4.5px - 2.5px * var(--to-day)); padding: calc(2px - 2px * var(--to-day)); overflow: hidden; }

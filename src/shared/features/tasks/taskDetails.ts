@@ -5,12 +5,18 @@ import { taskCategoryLabel, type TaskRecord } from './domain/task';
 export function taskDetailValues(task: TaskRecord, module: ModuleRecord | undefined, timeZone: string, moduleTerm = 'Module') {
   return {
     title: task.title,
-    module: task.moduleId === null ? 'General' : module ? [module.code, module.name].filter(Boolean).join(' · ') || moduleTerm : `Unavailable ${moduleTerm.toLowerCase()}`,
+    module: moduleDetailLabel(task.moduleId, module, moduleTerm),
     type: taskCategoryLabel(task.category),
     deadline: task.deadline ? new Intl.DateTimeFormat('en-GB', {
       timeZone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     }).format(new Date(task.deadline.instant)) : 'No deadline',
+    description: task.description || null,
   };
+}
+
+export function moduleDetailLabel(moduleId: string | null, module: ModuleRecord | undefined, moduleTerm: string): string {
+  if (moduleId === null) return 'General';
+  return module ? [module.code, module.name].filter(Boolean).join(' · ') || moduleTerm : `Unavailable ${moduleTerm.toLowerCase()}`;
 }
 
 export function restoreTaskDetailsFocus(container: HTMLElement | null, taskId: string | null) {

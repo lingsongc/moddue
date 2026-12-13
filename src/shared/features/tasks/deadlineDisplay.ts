@@ -27,7 +27,8 @@ function deadlineState(due: Date, status: TaskStatus, now: Date): DeadlineState 
 function formatDeadline(due: Date, { now, timeZone, format }: DisplayOptions): string {
   const part = partsIn(due, timeZone);
   const time = `${part.hour}:${part.minute}`;
-  if (format === 'time') return time;
+  // The calendar puts a midnight deadline on the day before, where it is that day's 24:00.
+  if (format === 'time') return time === '00:00' ? '24:00' : time;
   if (format === 'compact') return `${part.day.padStart(2, '0')} ${part.month}, ${time}`;
   const dueDay = toCalendarDate(fromDate(due, timeZone));
   const today = toCalendarDate(fromDate(now, timeZone));

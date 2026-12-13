@@ -31,7 +31,7 @@ interface AcademicRepository {
   currentHandbook(): Promise<CurrentHandbook | null>;
   loadTimetable(): Promise<SavedTimetable | null>;
   saveModule(save: ModuleSave): Promise<{ module: Editable<ModuleRecord>; slots: Editable<SlotRecord>[] }>;
-  moduleContents(id: string): Promise<{ classes: number; tasks: number }>;
+  moduleContents(id: string): Promise<{ classes: number; tasks: number; events: number }>;
   deleteModule(module: Editable<ModuleRecord>): Promise<void>;
   restoreModule(id: string): Promise<void>;
   deleteClass(slot: Editable<SlotRecord>): Promise<void>;
@@ -147,13 +147,13 @@ export function createAcademicRepository(databaseName: string, options: Academic
     moduleContents(id) {
       return managedDatabase.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
-        const live = async (type: 'slot' | 'task') =>
+        const live = async (type: 'slot' | 'task' | 'event') =>
           (await store.list(type)).filter(view => !view.deleted && view.record.moduleId === id).length;
-        return { classes: await live('slot'), tasks: await live('task') };
+        return { classes: await live('slot'), tasks: await live('task'), events: await live('event') };
       });
     },
 
-    // Only the module is written: its classes and tasks count as deleted until it is restored.
+    // Only the module is written: its classes, tasks and events count as deleted until it is restored.
     deleteModule(module) {
       return managedDatabase.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
