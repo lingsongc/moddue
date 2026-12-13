@@ -24,7 +24,7 @@
   --on-error: light-dark(#ffffff, #18181a);
   --error-container: light-dark(#fee4e2, #55160c);
   --info: light-dark(#175cd3, #84caff);
-  --info-container: light-dark(#eff8ff, #102a43);
+  --info-container: light-dark(#dbeafe, #102a43);
   --focus-ring: var(--primary-foreground);
   --scrim: light-dark(rgb(24 24 26 / 10%), rgb(0 0 0 / 45%));
   --shadow-color: light-dark(rgb(24 24 26 / 16%), rgb(0 0 0 / 16%));

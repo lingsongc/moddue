@@ -27,7 +27,7 @@ export function calendarMonthDays(month: CalendarDate, data: Pick<EntryListData,
   const tasksByDay = new Map<string, ListedTask[]>();
   const events: ListedEvent[] = [];
   // Every status is included, so the current time doesn't change the result.
-  const ordered = selectTasks({ ...data, modules: [] }, { tab: 'all', moduleIds: [], sort: 'date', reversed: false, ongoing: true },
+  const ordered = selectTasks({ ...data, modules: [] }, { tab: 'all', moduleIds: [], categoryIds: [], sort: 'date', reversed: false, ongoing: true },
     { now: new Date(0), timeZone });
   for (const entry of ordered) {
     if (entry.kind === 'event') { events.push(entry); continue; }

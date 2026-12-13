@@ -1,5 +1,5 @@
 // One module in the manual timetable editor: its header, collapsed class summary or expanded edit form.
-import type { FormEvent, Ref } from 'react';
+import { useEffect, useRef, type FormEvent, type Ref } from 'react';
 import { Plus, ChevronDown, ChevronUp, Check, X } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
@@ -18,10 +18,12 @@ type ModuleSectionProps = {
   expanded: boolean;
   usesCodes: boolean;
   classTypes: string[];
-  error: string | null;
+  error: { message: string; classId?: string } | null;
   /** Offered with the error when the module was deleted elsewhere. */
   onRestore?(): void;
   newClassId: string | null;
+  openClassId: string | null;
+  onToggleClass(id: string): void;
   saving: boolean;
   toggleRef: Ref<HTMLButtonElement>;
   onToggle: () => void;
@@ -34,10 +36,16 @@ type ModuleSectionProps = {
 };
 
 export function ModuleSection({
-  module, index, classes, expanded, usesCodes, classTypes, error, onRestore, newClassId, saving, toggleRef,
+  module, index, classes, expanded, usesCodes, classTypes, error, onRestore, newClassId, openClassId, onToggleClass, saving, toggleRef,
   onToggle, onRemove, onChange, onDone, onAddClass, onChangeClass, onRemoveClass,
 }: ModuleSectionProps) {
   const academicText = useAcademicTerminology();
+  const classToggles = useRef(new Map<string, HTMLButtonElement>());
+  useEffect(() => {
+    if (!error?.classId) return;
+    const id = error.classId;
+    classToggles.current.get(id)?.focus();
+  }, [error]);
   const label = moduleLabel(module) || `${academicText('Module')} ${index + 1}`;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -57,7 +65,7 @@ export function ModuleSection({
     {!expanded && classes.length > 0 && <ClassSummary className={styles.summary} classes={classes} />}
     {expanded && <form id={`module-${module.id}`} className={styles.moduleBody} onSubmit={submit}>
       {error && <InlineNotice tone="error" announcement="assertive"
-        action={onRestore && <Button variant="plain" isDisabled={saving} onPress={onRestore}>Restore</Button>}>{academicText(error)}</InlineNotice>}
+        action={onRestore && <Button variant="plain" isDisabled={saving} onPress={onRestore}>Restore</Button>}>{academicText(error.message)}</InlineNotice>}
       <div className={styles.columns}>
         <div className={styles.details}>
           {usesCodes && <TextField label={academicText('Module Code')} value={module.code} onChange={code => onChange({ code })} />}
@@ -67,7 +75,12 @@ export function ModuleSection({
         <div className={styles.classList}>
           <h4>Classes</h4>
           {classes.map((session, classIndex) => <ManualClassFields key={session.id} value={session} index={classIndex} classTypes={classTypes}
-            autoFocus={session.id === newClassId}
+            autoFocus={session.id === newClassId} expanded={session.id === openClassId}
+            onToggle={() => onToggleClass(session.id)}
+            toggleRef={element => {
+              if (element) classToggles.current.set(session.id, element);
+              else classToggles.current.delete(session.id);
+            }}
             onChange={change => onChangeClass(session.id, change)} onRemove={() => onRemoveClass(session.id)} />)}
           <div><Button type="button" variant="tonal" icon={<Plus size={16} />} onPress={onAddClass}>Add class</Button></div>
         </div>

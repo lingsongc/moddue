@@ -8,12 +8,15 @@
 .moduleBody { container: timetable-module / inline-size; display: flex; flex-direction: column; gap: 28px; padding-top: 28px; padding-inline-start: var(--module-indent); }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 48px; align-items: start; }
 .details, .classList { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.details { gap: 16px; }
 .classList h4 { margin: 0; font: var(--type-heading); }
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 24px 16px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 16px; }
 .formActions { display: flex; justify-content: flex-end; }
-.classFields { position: relative; display: flex; flex-direction: column; gap: 24px; min-width: 0; margin: 0; padding: 0 0 24px; border: 0; border-bottom: 2px solid var(--border); }
-.classFields legend { float: left; font: var(--type-compact); color: var(--text-secondary); padding: 0; min-height: 40px; display: flex; align-items: center; }
-.classActions { position: absolute; top: 0; right: 0; }
+.classFields { position: relative; display: flex; flex-direction: column; gap: 16px; min-width: 0; margin: 0; padding: 0 0 24px; border: 0; border-bottom: 2px solid var(--border); }
+.classHeader { display: flex; align-items: center; gap: 8px; }
+.classHeader h5 { flex: 1; min-inline-size: 0; margin: 0; }
+.classBody { display: flex; flex-direction: column; gap: 16px; }
+.classSummary { margin-inline: 20px; }
 .summary { margin: 12px 0 0; margin-inline-start: var(--module-indent); }
 @container timetable-module (max-width: 640px) { .columns { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
 @container timetable-editor (max-width: 640px) {

@@ -6,6 +6,9 @@
 }
 :global(:root[data-touch-first]) .controlLabel { margin-block-end: 0; }
 .sortControls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.filters { flex: 1 1 480px; }
+.filters > .controlLabel { margin-block-end: 0; }
+.filterControls { display: grid; gap: 4px; min-inline-size: 0; }
 .rows { container: entry-rows / inline-size; display: grid; margin: 0; padding: 0; list-style: none; }
 .rows > li + li { border-top: 2px solid var(--border); }
 .message { margin-block: 16px; }

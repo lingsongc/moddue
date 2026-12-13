@@ -21,11 +21,10 @@
 .content { min-inline-size: 0; padding-inline-start: 12px; overflow-wrap: anywhere; color: var(--text-primary); }
 .title { margin-block-end: 4px; font: var(--type-heading); }
 .body { min-inline-size: 0; }
-.action { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 8px; }
+.action { display: flex; flex-wrap: wrap; gap: 8px; margin-block: -8px; margin-inline: -8px; }
 .action > * { max-inline-size: 100%; }
-.content[data-action-placement='end'] { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; }
-.content[data-action-placement='end'] .body { flex: 0 1 auto; }
-.content[data-action-placement='end'] .action { padding-block-start: 0; margin-block: -8px; margin-inline: -8px; }
+.content[data-has-action] { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; }
+.message { min-inline-size: 0; flex: 0 1 auto; }
 
 @container notice (max-width: 360px) {
   .content { padding-inline-start: 8px; }

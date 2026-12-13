@@ -159,8 +159,7 @@ export function ComponentPreview() {
     </PreviewRow>
     {tones.map(tone => <PreviewRow key={`badge-${tone}`} label={`Status badge · ${tone}`}><StatusBadge tone={tone}>Status</StatusBadge></PreviewRow>)}
     {tones.map(tone => <PreviewRow key={`notice-${tone}`} label={`Inline notice · ${tone}`}><InlineNotice tone={tone}>Notice</InlineNotice></PreviewRow>)}
-    <PreviewRow label="Inline notice · action below"><InlineNotice tone="warning" action={<Button variant="tonal">Action</Button>}>Notice</InlineNotice></PreviewRow>
-    <PreviewRow label="Inline notice · action at end"><InlineNotice tone="warning" actionPlacement="end" action={<Button variant="plain">Action</Button>}>Notice</InlineNotice></PreviewRow>
+    <PreviewRow label="Inline notice · with action"><InlineNotice tone="warning" action={<Button variant="plain">Action</Button>}>Notice</InlineNotice></PreviewRow>
     <PreviewRow label="Spinner"><Spinner size={20} label="Loading" /></PreviewRow>
     <PreviewRow label="Progress bar" target="[role='progressbar'] > div"><ProgressBar label="Progress" value={60} /></PreviewRow>
     <PreviewRow label="Progress bar · indeterminate" target="[role='progressbar'] > div"><ProgressBar label="Loading" isIndeterminate /></PreviewRow>

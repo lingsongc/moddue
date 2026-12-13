@@ -23,5 +23,9 @@ export function AcademicTerminologyProvider({ children }: { children: ReactNode 
 }
 
 export function useAcademicTerminology() {
-  return academicTerminology(useContext(EducationContext));
+  return academicTerminology(useEducationLevel());
+}
+
+export function useEducationLevel() {
+  return useContext(EducationContext);
 }

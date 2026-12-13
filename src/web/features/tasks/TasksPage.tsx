@@ -6,7 +6,8 @@ import { TaskListResults } from '../../../shared/features/tasks/components/TaskL
 export function TasksPage() {
   const controls = useTaskControls();
   return <>
-    <TaskListControls modules={controls.data.modules} moduleIds={controls.moduleIds} onModulesChange={controls.setModuleIds}
+    <TaskListControls educationLevel={controls.educationLevel} modules={controls.data.modules} moduleIds={controls.moduleIds} onModulesChange={controls.setModuleIds}
+      categoryIds={controls.categoryIds} onCategoriesChange={controls.setCategoryIds}
       sort={controls.sort} onSortChange={controls.setSort} reversed={controls.reversed} onDirectionChange={controls.setReversed} />
     <TaskListResults controls={controls} presentation="dialog" />
   </>;

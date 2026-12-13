@@ -1,6 +1,7 @@
 .trigger { margin: 4px; }
 .popover {
   box-sizing: border-box;
+  width: max-content;
   max-width: min(320px, calc(100vw - 32px));
   padding: 8px;
   border: 2px solid var(--border);

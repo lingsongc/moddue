@@ -8,10 +8,11 @@ type FilterChipsProps = Omit<ToggleButtonGroupProps, 'children' | 'className' | 
   label: string;
   options: FilterChipOption[];
   selectionMode: 'single' | 'multiple';
+  scrollable?: boolean;
 };
 
-export function FilterChips({ label, options, selectionMode, ...props }: FilterChipsProps) {
-  return <ToggleButtonGroup {...props} aria-label={label} selectionMode={selectionMode} className={styles.group}>
+export function FilterChips({ label, options, selectionMode, scrollable = false, ...props }: FilterChipsProps) {
+  return <ToggleButtonGroup {...props} aria-label={label} selectionMode={selectionMode} className={`${styles.group} ${scrollable ? styles.scrollable : ''}`}>
     {options.map(option => <ToggleButton key={option.id} id={option.id} isDisabled={option.isDisabled} className={styles.chip}>
       {({ isSelected }) => <>
         <span className={styles.icon} aria-hidden="true">{isSelected ? <Check size={16} /> : <Circle size={16} />}</span>

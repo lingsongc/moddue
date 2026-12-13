@@ -13,7 +13,8 @@ export function TasksPage({ onEditingChange }: { onEditingChange(editor: TaskEdi
     onEditingChange(editor);
   }, [onEditingChange]);
   return <>
-    {!editing && <TaskListControls modules={controls.data.modules} moduleIds={controls.moduleIds} onModulesChange={controls.setModuleIds}
+    {!editing && <TaskListControls educationLevel={controls.educationLevel} modules={controls.data.modules} moduleIds={controls.moduleIds} onModulesChange={controls.setModuleIds}
+      categoryIds={controls.categoryIds} onCategoriesChange={controls.setCategoryIds}
       sort={controls.sort} onSortChange={controls.setSort} reversed={controls.reversed} onDirectionChange={controls.setReversed} />}
     <TaskListResults controls={controls} presentation="sheet" onEditingChange={editingChanged} />
   </>;

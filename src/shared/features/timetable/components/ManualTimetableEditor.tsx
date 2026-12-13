@@ -10,7 +10,7 @@ import { ModuleDeletedError } from '../../../sync/liveRecords';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { CurrentHandbook, Editable } from '../../academic/data-access/academicRepository';
 import type { ModuleRecord, SlotRecord } from '../../academic/domain/academicRecords';
-import { completeModuleDraft, hasOverlaps, moduleDeletionMessage, moduleLabel, usesModuleCodes, classTypesFor, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { completeModuleDraft, sessionError, hasOverlaps, moduleDeletionMessage, moduleLabel, usesModuleCodes, classTypesFor, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
 import { ModuleSection } from './ModuleSection';
 import styles from './ManualTimetableEditor.module.css';
@@ -39,7 +39,8 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const [restoring, setRestoring] = useState(false);
   // Used until the timetable has classes; PRODUCT sets Asia/Singapore when no institution timezone is known.
   const [timezone, setTimezone] = useState('Asia/Singapore');
-  const [error, setError] = useState<{ moduleId: string; message: string; restorable?: boolean } | null>(null);
+  const [error, setError] = useState<{ moduleId: string; message: string; classId?: string; restorable?: boolean } | null>(null);
+  const [openClassId, setOpenClassId] = useState<string | null>(null);
   const [newClassId, setNewClassId] = useState<string | null>(null);
   // A module id to focus after the next render, or 'add' for the Add another module button.
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
@@ -91,7 +92,12 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const saveModule = async (id: string): Promise<boolean> => {
     if (savingId) return false;
     const result = completeModuleDraft(id, modules, sessions, usesCodes);
-    if (result.error !== null) { setError({ moduleId: id, message: result.error }); return false; }
+    if (result.error !== null) {
+      const invalidClass = sessions.find(session => session.moduleId === id && sessionError(session, sessions, modules));
+      if (invalidClass) setOpenClassId(invalidClass.id);
+      setError({ moduleId: id, message: result.error, classId: invalidClass?.id });
+      return false;
+    }
     const zone = canonicalTimeZone(timezone);
     if (!zone) { setError({ moduleId: id, message: 'Enter a valid timezone, such as Asia/Singapore.' }); return false; }
     setTimezone(zone);
@@ -128,6 +134,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     if (openId === id && !await saveModule(id)) return;
     setOpenId(openId === id ? null : id);
     setNewClassId(null);
+    setOpenClassId(null);
     setError(null);
   };
   const addModule = async () => {
@@ -136,6 +143,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     setModules(items => [...items, module]);
     setOpenId(module.id);
     setNewClassId(null);
+    setOpenClassId(null);
     setFocusTarget(module.id);
   };
   const dropModule = (id: string) => {
@@ -208,12 +216,14 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     const id = crypto.randomUUID();
     setSessions(items => [...items, { id, moduleId, day: 'monday', start: 540, end: 600, location: '', type: '', group: '' }]);
     setNewClassId(id);
+    setOpenClassId(id);
     setError(null);
   };
   const finishModule = async (id: string) => {
     if (!await saveModule(id)) return;
     setOpenId(null);
     setNewClassId(null);
+    setOpenClassId(null);
     setFocusTarget(id);
   };
 
@@ -226,8 +236,9 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     <div className={styles.moduleList}>
       {modules.map((module, index) => <ModuleSection key={module.id} module={module} index={index}
         classes={sessions.filter(item => item.moduleId === module.id)} expanded={openId === module.id} usesCodes={usesCodes} classTypes={classTypes}
-        error={error?.moduleId === module.id ? error.message : null}
-        onRestore={error?.moduleId === module.id && error.restorable ? () => { void restoreAndSave(module.id); } : undefined} newClassId={newClassId} saving={savingId === module.id}
+        error={error?.moduleId === module.id ? error : null}
+        onRestore={error?.moduleId === module.id && error.restorable ? () => { void restoreAndSave(module.id); } : undefined} newClassId={newClassId} openClassId={openClassId}
+        onToggleClass={id => setOpenClassId(current => current === id ? null : id)} saving={savingId === module.id}
         toggleRef={element => {
           if (element) toggles.current.set(module.id, element);
           else toggles.current.delete(module.id);

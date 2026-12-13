@@ -1,15 +1,20 @@
-// Page-wide module filter chips, exclusive sorting chips and a toggling sort-direction button.
+// Page-wide task-type and module filter chips, exclusive sorting chips and a toggling sort-direction button.
 import { ArrowUp, ArrowDown } from '@keyline-icons/react';
 import { FilterChips } from '../../../components/FilterChips/FilterChips';
 import { Button } from '../../../components/Button/Button';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
+import { taskCategoriesFor } from '../domain/task';
+import type { EducationLevel } from '../../handbooks/educationLevels';
 import { moduleLabel, type TaskSort } from '../taskList';
 import styles from './TaskList.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 type TaskListControlsProps = {
+  educationLevel: EducationLevel | null;
   modules: ModuleRecord[];
   moduleIds: string[];
+  categoryIds: string[];
+  onCategoriesChange(value: string[]): void;
   onModulesChange(value: string[]): void;
   sort: TaskSort;
   onSortChange(value: TaskSort): void;
@@ -17,7 +22,7 @@ type TaskListControlsProps = {
   onDirectionChange(reversed: boolean): void;
 };
 
-export function TaskListControls({ modules, moduleIds, onModulesChange, sort, onSortChange, reversed, onDirectionChange }: TaskListControlsProps) {
+export function TaskListControls({ educationLevel, modules, moduleIds, onModulesChange, categoryIds, onCategoriesChange, sort, onSortChange, reversed, onDirectionChange }: TaskListControlsProps) {
   const academicText = useAcademicTerminology();
   return <div className={styles.controls}>
     <section className={styles.controlGroup} aria-label="Task sorting">
@@ -34,11 +39,15 @@ export function TaskListControls({ modules, moduleIds, onModulesChange, sort, on
           icon={reversed ? <ArrowDown size={16} /> : <ArrowUp size={16} />} onPress={() => onDirectionChange(!reversed)} />
       </div>
     </section>
-    <section className={styles.controlGroup} aria-label={academicText('Module filtering')}>
-      <p className={styles.controlLabel}>{academicText('Modules')}</p>
-      <FilterChips label={academicText('Module filters')} selectionMode="multiple" options={[
-        ...[...modules].sort((a, b) => moduleLabel(a).localeCompare(moduleLabel(b))).map(module => ({ id: module.id, label: moduleLabel(module) })),
-        { id: 'general', label: 'General' }]} selectedKeys={moduleIds} onSelectionChange={keys => onModulesChange([...keys].map(String))} />
+    <section className={`${styles.controlGroup} ${styles.filters}`} aria-label="Filtering">
+      <p className={styles.controlLabel}>Filter</p>
+      <div className={styles.filterControls}>
+        <FilterChips label="Task type filters" selectionMode="multiple" scrollable options={[...taskCategoriesFor(educationLevel), { id: 'event', label: 'Event' }]}
+          selectedKeys={categoryIds} onSelectionChange={keys => onCategoriesChange([...keys].map(String))} />
+        <FilterChips label={academicText('Module filters')} selectionMode="multiple" scrollable options={[
+          ...[...modules].sort((a, b) => moduleLabel(a).localeCompare(moduleLabel(b))).map(module => ({ id: module.id, label: moduleLabel(module) })),
+          { id: 'general', label: 'General' }]} selectedKeys={moduleIds} onSelectionChange={keys => onModulesChange([...keys].map(String))} />
+      </div>
     </section>
   </div>;
 }

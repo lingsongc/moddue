@@ -43,8 +43,9 @@ test('a disabled filter group disables all options and can start with no selecti
 
 test('task controls expose multiple module selections, one sort choice and the next direction action', () => {
   const html = renderToStaticMarkup(createElement(TaskListControls, {
+    educationLevel: null,
     modules: [{ schemaVersion: 1, appDataId: 'data', id: 'cs', handbookId: 'handbook', code: 'CS2040S', name: null, colour: 'sky' }],
-    moduleIds: ['cs', 'general'], onModulesChange() {}, sort: 'date', onSortChange() {}, reversed: false, onDirectionChange() {},
+    categoryIds: [], onCategoriesChange() {}, moduleIds: ['cs', 'general'], onModulesChange() {}, sort: 'date', onSortChange() {}, reversed: false, onDirectionChange() {},
   }));
   assert.match(html, /aria-label="Class filters"/);
   assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 2);
@@ -56,8 +57,43 @@ test('task controls expose multiple module selections, one sort choice and the n
 
 test('the descending sort button offers an accessible action to return to ascending order', () => {
   const html = renderToStaticMarkup(createElement(TaskListControls, {
-    modules: [], moduleIds: [], onModulesChange() {}, sort: 'name', onSortChange() {}, reversed: true, onDirectionChange() {},
+    educationLevel: null,
+    modules: [], categoryIds: [], onCategoriesChange() {}, moduleIds: [], onModulesChange() {}, sort: 'name', onSortChange() {}, reversed: true, onDirectionChange() {},
   }));
   assert.match(html, /aria-label="Sort ascending"/);
   assert.doesNotMatch(html, /aria-label="Sort descending"/);
 });
+
+
+test('task filters expose task types and module choices together under Filter', () => {
+  const html = renderToStaticMarkup(createElement(TaskListControls, {
+    educationLevel: null,
+    modules: [], categoryIds: ['quiz', 'exam', 'event'], onCategoriesChange() {}, moduleIds: ['general'], onModulesChange() {},
+    sort: 'date', onSortChange() {}, reversed: false, onDirectionChange() {},
+  }));
+  assert.match(html, />Filter<\/p>/);
+  assert.match(html, /aria-label="Task type filters"/);
+  assert.match(html, /aria-label="Class filters"/);
+  assert.match(html, />Assignment<\/span>/);
+  assert.match(html, />Quiz<\/span>/);
+  assert.match(html, />Exam<\/span>/);
+  assert.match(html, />Event<\/span>/);
+  assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 4);
+});
+
+
+for (const [educationLevel, included, excluded] of [
+  ['secondary', ['Homework', 'Quiz', 'Exam', 'Admin', 'Event'], ['Assignment', 'Tutorial']],
+  ['jc', ['Homework', 'Quiz', 'Exam', 'Tutorial', 'Admin', 'Event'], ['Assignment']],
+  ['polytechnic', ['Assignment', 'Quiz', 'Exam', 'Tutorial', 'Admin', 'Event'], ['Homework']],
+  ['university', ['Assignment', 'Quiz', 'Exam', 'Tutorial', 'Admin', 'Event'], ['Homework']],
+] as const) {
+  test(`${educationLevel} filters offer its task types and Event`, () => {
+    const html = renderToStaticMarkup(createElement(TaskListControls, {
+      educationLevel, modules: [], categoryIds: [], onCategoriesChange() {}, moduleIds: [], onModulesChange() {},
+      sort: 'date', onSortChange() {}, reversed: false, onDirectionChange() {},
+    }));
+    for (const label of included) assert.ok(html.includes(`>${label}</span>`), `${label} is offered`);
+    for (const label of excluded) assert.ok(!html.includes(`>${label}</span>`), `${label} is not offered`);
+  });
+}

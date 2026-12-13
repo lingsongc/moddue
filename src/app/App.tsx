@@ -134,7 +134,7 @@ export default function App() {
   return (
     <div ref={shell} className={styles.shell} data-layout={layout}>
       {layout === 'wide-app' && <NavigationRail currentPage={addingTask || editingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
-        onCancelTask={cancelTask} />}
+        onCancelTask={cancelTask} syncStatus={<Suspense fallback={null}><SyncStatusIndicator /></Suspense>} />}
       <main ref={page} tabIndex={-1} aria-label={title ? undefined : academicText(pageTitle)} className={styles.page}
         data-calendar={!addingTask && !editingTask && currentPage === 'calendar' || undefined}
         data-width={addingTask || editingTask ? 'form' : width}>
@@ -142,9 +142,10 @@ export default function App() {
           {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
           <span className={styles.headerStatus}>
             {!addingTask && currentPage === 'timetable' && <EditTimetableButton onPress={() => navigate('manual-timetable')} />}
-            <Suspense fallback={null}>
-            <SyncStatusIndicator compact iconSize={24} className={styles.statusButton} onPress={() => navigate('more')} />
-          </Suspense></span>
+            {layout === 'app' && <Suspense fallback={null}>
+              <SyncStatusIndicator className={styles.syncStatus} />
+            </Suspense>}
+          </span>
         </header>
         {!addingTask && currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
         <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />

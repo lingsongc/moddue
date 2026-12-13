@@ -5,7 +5,7 @@ import { selectTasks, type EntryListData, type TaskListRules } from '../../src/s
 import type { ListedTask } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { createDeadline, type TaskStatus } from '../../src/shared/features/tasks/domain/task';
 
-const rules: TaskListRules = { tab: 'all', moduleIds: [], sort: 'date', reversed: false, ongoing: true };
+const rules: TaskListRules = { tab: 'all', moduleIds: [], categoryIds: [], sort: 'date', reversed: false, ongoing: true };
 const item = (id: string, day: string | null, moduleId: string | null = null, status: TaskStatus = 'pending'): ListedTask => ({
   createdAt: 1, record: { schemaVersion: 1, appDataId: 'data', id, title: id, moduleId, status, category: 'assignment',
     deadline: day ? createDeadline(day, '23:59', 'Asia/Singapore') : null },
@@ -79,4 +79,31 @@ test('events sort with tasks by their start, and follow the module filters', () 
   assert.deepEqual(select({ moduleIds: ['cs'] }), ['Earlier', 'Visit', 'Ongoing']);
   assert.deepEqual(select({ moduleIds: ['general'] }), ['Fair', 'Undated']);
   assert.deepEqual(select({ sort: 'name' }), ['Earlier', 'Fair', 'Later', 'Ongoing', 'Undated', 'Visit']);
+});
+
+
+test('task type filters combine as alternatives and intersect module and status filters', () => {
+  const quiz = item('Quiz', null, 'cs', 'ongoing');
+  quiz.record.category = 'quiz';
+  const exam = item('Exam', null, 'ma');
+  exam.record.category = 'exam';
+  const mixed = { ...data, tasks: [...data.tasks, quiz, exam], events: [event('Visit', '2026-12-13', 'cs')] };
+  const select = (options: Partial<TaskListRules>) => selectTasks(mixed, { ...rules, sort: 'name', ...options }, clock).map(entry => entry.record.id);
+  assert.deepEqual(select({ categoryIds: ['quiz', 'exam'] }), ['Exam', 'Quiz']);
+  assert.deepEqual(select({ categoryIds: ['assignment', 'quiz'], moduleIds: ['cs'] }), ['Earlier', 'Ongoing', 'Quiz']);
+  assert.deepEqual(select({ categoryIds: ['quiz'], tab: 'ongoing' }), ['Quiz']);
+  assert.deepEqual(select({ categoryIds: ['quiz'], tab: 'pending' }), []);
+  assert.deepEqual(select({ categoryIds: ['quiz'], moduleIds: ['general'] }), []);
+  assert.deepEqual(select({ categoryIds: [] }), ['Earlier', 'Exam', 'Later', 'Ongoing', 'Quiz', 'Undated', 'Visit']);
+});
+
+
+test('Event can be filtered alone or alongside task types, combined with module and status choices', () => {
+  const mixed = { ...data, events: [event('Visit', '2026-12-13', 'cs'), event('Fair', '2026-12-13')] };
+  const select = (options: Partial<TaskListRules>) => selectTasks(mixed, { ...rules, sort: 'name', ...options }, clock).map(entry => entry.record.id);
+  assert.deepEqual(select({ categoryIds: ['event'] }), ['Fair', 'Visit']);
+  assert.deepEqual(select({ categoryIds: ['event', 'assignment'], moduleIds: ['cs'] }), ['Earlier', 'Ongoing', 'Visit']);
+  assert.deepEqual(select({ categoryIds: ['event'], moduleIds: ['general'] }), ['Fair']);
+  assert.deepEqual(select({ categoryIds: ['event'], tab: 'pending' }), ['Fair', 'Visit']);
+  assert.deepEqual(select({ categoryIds: ['event'], tab: 'done' }), []);
 });

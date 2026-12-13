@@ -4,7 +4,7 @@
 .tasks:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
 .list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .list > li { min-inline-size: 0; }
-.inline { display: flex; flex-direction: column; flex: 1; min-block-size: 0; }
+.inline { display: flex; flex-direction: column; flex: 1; min-block-size: var(--calendar-day-min-size, 0px); }
 .inlineHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; margin-block-end: 8px; }
 .inlineHeader h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; }
 .dayNumber { font: var(--type-page); font-variant-numeric: tabular-nums; }

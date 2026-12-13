@@ -8,7 +8,7 @@ import type { TaskStatus } from './domain/task';
 
 export type TaskTab = 'all' | TaskStatus;
 export type TaskSort = 'name' | 'module' | 'date';
-export type TaskListRules = { tab: TaskTab; moduleIds: readonly string[]; sort: TaskSort; reversed: boolean; ongoing: boolean };
+export type TaskListRules = { tab: TaskTab; moduleIds: readonly string[]; categoryIds: readonly string[]; sort: TaskSort; reversed: boolean; ongoing: boolean };
 
 /** Tasks and events together; the kind says which record it holds. */
 export type ListEntry = ({ kind: 'task' } & ListedTask) | ({ kind: 'event' } & ListedEvent);
@@ -27,6 +27,7 @@ export function selectTasks(data: EntryListData, rules: TaskListRules, { now, ti
     const current = entry.kind === 'task' ? entry.record.status : eventTabs[eventStatus(entry.record.when, now, timeZone)];
     const status = !rules.ongoing && current === 'ongoing' ? 'pending' : current;
     return (rules.tab === 'all' || rules.tab === status)
+      && (rules.categoryIds.length === 0 || rules.categoryIds.includes(entry.kind === 'event' ? 'event' : entry.record.category))
       && (rules.moduleIds.length === 0 || rules.moduleIds.includes(record.moduleId ?? 'general'));
   }).sort((left, right) => {
     const a = left.record, b = right.record;

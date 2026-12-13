@@ -2,7 +2,7 @@
    directly, and every size between the states follows from it. */
 @property --calendar-stage { syntax: '<number>'; inherits: true; initial-value: 0; }
 .calendar { container-type: size; position: relative; display: flex; flex-direction: column; flex: 1; min-inline-size: 0; min-block-size: 0; overflow: hidden; }
-.calendar[data-mode] { --to-day: min(var(--calendar-stage), 1); --to-week: max(var(--calendar-stage) - 1, 0); transition: --calendar-stage 240ms ease-out; }
+.calendar[data-mode] { --calendar-month-size: 46cqh; --calendar-day-min-size: max(0px, calc(100cqh - 76px - var(--calendar-month-size))); --to-day: min(var(--calendar-stage), 1); --to-week: max(var(--calendar-stage) - 1, 0); transition: --calendar-stage 240ms ease-out; }
 .calendar[data-mode='expanded'] { --calendar-stage: 0; }
 .calendar[data-mode='compact'] { --calendar-stage: 1; }
 .calendar[data-mode='week'] { --calendar-stage: 2; }
@@ -11,9 +11,11 @@
 .calendar[data-mode] .toolbar { flex: none; margin-block-end: calc(24px - 8px * var(--to-day)); }
 .calendar[data-mode] .gridContainer {
   --expanded: calc(100cqh - 64px);
-  --month: 46cqh;
-  --one-week: calc(32px + (var(--month) - 32px) / var(--month-week-count));
-  flex: 0 1 calc(var(--expanded) + (var(--month) - var(--expanded)) * var(--to-day) + (var(--one-week) - var(--month)) * var(--to-week));
+  --month: var(--calendar-month-size);
+  --week-size: calc((var(--month) - 32px) / var(--month-week-count));
+  --one-week: calc(32px + var(--week-size));
+  --full-month-size: calc(var(--expanded) + (var(--month) - var(--expanded)) * var(--to-day));
+  flex: 0 0 calc(var(--full-month-size) + (var(--one-week) - var(--month)) * var(--to-week));
   margin-block-end: calc(20px * var(--to-day));
 }
 .assistiveView { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -37,7 +39,8 @@
 .weekdays { padding-inline: 2px; color: var(--text-secondary); font: var(--type-button); }
 .weekdays > div { padding: 0 8px 12px; }
 .outline { display: flex; flex-direction: column; flex: 1; min-block-size: 0; border: 2px solid var(--border); border-radius: 26.5px; }
-.week { --round-top: var(--to-week, 0); --round-bottom: var(--to-week, 0); flex: 1 1 0; min-block-size: 0; }
+.weekTrack { display: flex; flex-direction: column; flex: 1; min-block-size: 0; }
+.week { --round-top: 0; --round-bottom: 0; flex: 1 1 0; min-block-size: 0; }
 .week:first-child { --round-top: 1; }
 .week:last-child { --round-bottom: 1; }
 .week + .week { border-block-start: 2px solid var(--border); }
@@ -79,8 +82,6 @@
 .event[data-outside] { opacity: .55; }
 .eventBar { --radius: 6px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; inline-size: 100%; block-size: 100%; padding: 0 8px; border-radius: var(--radius); background: var(--module-colour, var(--module-slate)); color: var(--on-module); overflow: hidden; }
 .eventBar.taskCompact { display: none; }
-.event[data-before] .eventBar { border-start-start-radius: 0; border-end-start-radius: 0; }
-.event[data-after] .eventBar { border-start-end-radius: 0; border-end-end-radius: 0; }
 .eventTitle { flex: 1; min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--type-badge); }
 .eventTime { flex: none; font: 400 .625rem/.875rem var(--font-body); }
 .more { position: relative; z-index: 2; flex: none; align-self: start; block-size: 18px; margin-block-end: 4px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font: var(--type-badge); white-space: nowrap; overflow: hidden; cursor: pointer; }
@@ -100,8 +101,17 @@
 .notice { margin-block-end: 20px; }
 .gridContainer[data-layout] .weekdays > div { text-align: center; padding-inline: 0; font: var(--type-support); }
 .gridContainer[data-layout] .weekdays { block-size: 28px; flex: none; }
-.gridContainer[data-layout] .week + .week { border-block-start-width: calc(2px * (1 - var(--to-week))); }
-.gridContainer[data-layout] .week:not([data-selected-week]) { flex-grow: calc(1 - var(--to-week)); opacity: calc(1 - var(--to-week)); }
+.gridContainer[data-layout] .outline { clip-path: inset(0 round 26.5px); background: linear-gradient(to right, transparent calc(100% * 5 / 7), var(--schedule-band) 0); background-clip: padding-box; }
+.gridContainer[data-layout] .weekTrack { flex: none; block-size: calc(var(--full-month-size) - 32px); translate: 0 calc(-1 * var(--selected-week-index) * var(--week-size) * var(--to-week)); }
+.gridContainer[data-layout] .week + .week { border-block-start: 0; }
+.gridContainer[data-layout] .week + .week::before { content: ''; position: absolute; z-index: 1; inset-block-start: -2px; inset-inline: 0; block-size: 2px; background: var(--week-divider, var(--border)); pointer-events: none; }
+.gridContainer[data-layout] .week + .week[data-selected-week], .gridContainer[data-layout] .week[data-selected-week] + .week { --week-divider: color-mix(in srgb, var(--border) calc(100% * (1 - var(--to-week))), transparent); }
+.gridContainer[data-layout] .week { position: relative; }
+.gridContainer[data-layout] .week[data-selected-week] { --round-top: var(--to-week); --round-bottom: var(--to-week); }
+.gridContainer[data-layout] .week:first-child { --round-top: 1; }
+.gridContainer[data-layout] .week:last-child { --round-bottom: 1; }
+.gridContainer[data-layout] .week[inert] .day[aria-current='date']::after { visibility: hidden; }
+.gridContainer[data-layout] .day:nth-child(6), .gridContainer[data-layout] .day:nth-child(7) { background: transparent; }
 .gridContainer[data-layout] .day { padding: calc(4px - 2px * var(--to-day)) 2px; }
 .gridContainer[data-layout] .dayOpen { display: block; position: absolute; z-index: 1; inset: 0; inline-size: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
 .gridContainer[data-layout] .dayOpen[data-focus-visible] { outline: 2px solid var(--primary); outline-offset: -2px; }
@@ -118,10 +128,10 @@
 .gridContainer[data-layout] .eventTime { display: none; }
 .gridContainer[data-layout] .more { align-self: stretch; block-size: calc(18px - 18px * var(--to-day)); margin-block-end: calc(2px - 2px * var(--to-day)); padding: 0; font: 600 .625rem/.875rem var(--font-body); opacity: calc(1 - 2 * var(--to-day)); }
 .gridContainer:is([data-layout='compact'], [data-layout='week']) .more { visibility: hidden; }
-.gridContainer[data-layout] .tasks { gap: calc(4px - 3px * var(--to-day)); max-block-size: calc(7px + 100cqh * (1 - var(--to-day))); }
+.gridContainer[data-layout] .tasks { gap: calc(4px - 3px * var(--to-day)); max-block-size: calc(9px + 100cqh * (1 - var(--to-day))); }
 .gridContainer:is([data-layout='compact'], [data-layout='week']) .tasks { overflow: hidden; }
-.gridContainer[data-layout] .task { display: block; block-size: calc(18px - 15px * var(--to-day)); border-radius: calc(4.5px - 2.5px * var(--to-day)); padding: calc(2px - 2px * var(--to-day)); overflow: hidden; }
+.gridContainer[data-layout] .task { display: block; block-size: calc(18px - 14px * var(--to-day)); border-radius: calc(4.5px - 2.5px * var(--to-day)); padding: calc(2px - 2px * var(--to-day)); overflow: hidden; }
 .gridContainer[data-layout] .taskOpen { display: none; }
 .gridContainer[data-layout] .taskTitle { display: block; font: 600 .625rem/.875rem var(--font-body); text-overflow: clip; opacity: calc(1 - 2 * var(--to-day)); }
 .gridContainer[data-layout] .taskMeta { display: none; }
-.gridContainer[data-layout] .day[data-selected]::before { position: absolute; z-index: 2; inset: -2px; border: 2px solid var(--text-secondary); border-radius: inherit; content: ''; pointer-events: none; }
+.gridContainer[data-layout] .day[data-selected]::before { position: absolute; z-index: 2; inset: -2px; border: 2px solid var(--text-secondary); content: ''; pointer-events: none; }
