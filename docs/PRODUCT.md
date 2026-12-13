@@ -83,11 +83,12 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **Entry points:**
   - In the app view, the centre navigation button opens a dedicated Add task page.
   - In the web view, Add task opens a dialog at every width.
-  - From the calendar in either view, Add task opens a dedicated page with the selected date filled in. Submitting or cancelling returns to the calendar.
+  - In the wider calendar grid in either view, each cell's plus button opens an Add task dialog with that cell's date filled in, including adjacent-month dates. Submitting or cancelling keeps the displayed month and returns focus to that cell's button.
+  - The narrow calendar's day view opens the same date-prefilled dialog from Add task. Saving or cancelling returns to the selected day; its task list updates after a save.
 - **Fields:** Title (required), then Module (default General) and Type side by side, then an optional Deadline section. The section has a switch that is on by default; while it is on, Date and Time are required and Time starts at 23:59.
 - **App view actions:** an Add task button at the bottom of the form submits it. While the page is open, the centre navigation button becomes × ("Cancel task") and discards the draft. Browser Back also discards it, and reopening starts a fresh form. After the form closes, Back does not return to it.
 - **Return page:** submitting or cancelling returns to the page that opened the form.
-- **Web view actions:** the dialog footer has Cancel and Add task, and the dialog has no header Close button. Escape and backdrop click dismiss it, and focus returns to the sidebar's Add task button.
+- **Dialog actions:** the footer has Cancel and Add task, and the dialog has no header Close button. Escape and backdrop click dismiss it, and focus returns to the button that opened it.
 - **Validation:** an invalid submission keeps the draft and focuses the first missing or invalid field. Deadline dates before 2000 are rejected, which catches two-digit years. Turning the deadline off and on again keeps its values.
 - **Saving:** a valid submission saves the task on this device, closes the form and shows "Task saved on this device." on the page it returns to, until the user moves to another page. While saving, the Add task button shows a spinner and further submissions are ignored. If saving fails, the form stays open with the draft and an error. Editing any field clears the error. Retrying an unchanged draft never creates a duplicate. Cancelling while a save is running doesn't stop that save, and its completion never closes a form opened afterwards.
 - **Clock changes:** if the deadline time is skipped or repeated by a daylight-saving change in the device timezone, the Time field explains why and asks for another time.
@@ -103,7 +104,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ### Task details
 
-- Opening a task row shows live details: full title, labelled Module (code and name when available, or General) and Type, deadline with its full date and time (or No deadline), and status. The deadline follows the device timezone without a separate timezone line. The footer Cancel action dismisses details; there is no header ×.
+- Opening a task row shows live details: full title, labelled Module (code and name when available, or General) and Type, deadline with its full date and time (or No deadline), and status. The deadline follows the device timezone without a separate timezone line. The footer Close action dismisses details; there is no header ×.
 - Edit opens the task editor. Save or Cancel returns to details. The Status field offers single-selection chips for Pending, Ongoing and Done; a status must remain selected. Choosing another status saves immediately and keeps details open even if the task leaves the selected list tab. Delete is a separate footer action.
 - In the app editor, Save task submits the form and the navigation's Add task button becomes × (Cancel task), returning to details without saving. No navigation destination is selected while editing. The web editor uses the same form dialog as Add task, with Cancel and Save task in its footer.
 - Delete moves the task to the bin without a confirmation dialog, closes details after a successful save and offers immediate Restore under [the bin rules](CONFLICT.md#6-basic-recovery-bin).
@@ -111,7 +112,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ### Task widgets
 
-- **Current tasks:** a Home kanban widget with Pending, Ongoing and Done status tabs, or Pending and Done while Ongoing is off. It includes every unfinished task. A completed task remains until 48 hours after whichever is later: its deadline or its completion time. A task without a deadline remains for 48 hours after completion. Leaving the widget does not delete the task.
+- **Current tasks:** a Home kanban widget with Pending, Ongoing and Done, or Pending and Done while Ongoing is off. Show statuses as side-by-side columns when the widget has enough room, and tabs when narrow. It includes every unfinished task. A completed task remains until 48 hours after whichever is later: its deadline or its completion time. A task without a deadline remains for 48 hours after completion. Leaving the widget does not delete the task.
 - **Due soon:** a Home widget showing a simple list of unfinished tasks that are overdue or due within the next 24 hours. Completing a task removes it from this widget immediately; there is no completed-task grace period. Tasks without a deadline do not appear.
 
 ### Task status interactions
@@ -123,7 +124,15 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 ## Calendar
 
 - The calendar shows deadlines, including administrative tasks. Class sessions belong in the timetable. Personal events are not in scope.
-- The day view shows the date, previous/next-day controls, that day's deadlines and Add task. Opening a task replaces the day view body with its details and a Back action.
+- The month page opens on the viewer's current month, with Previous month, Next month and Today controls. It includes General tasks and tasks assigned to the open Handbook's modules, including completed tasks; undated tasks do not appear. Each deadline falls on its date in the viewer's current timezone. Tasks within a day use earliest-deadline order, with the Tasks page's tie-breakers.
+- An empty month shows its dates without an additional empty-state message.
+- In the wider month grid, clicking a task or activating it with the keyboard opens its live [task details](#task-details): a dialog in the web view and a bottom sheet in the app view. Editing returns to details; closing details preserves the displayed month and returns focus to the opening card, or Today if the card is no longer visible. Compact month cards remain previews for the day view.
+- Below the shared 840px window breakpoint, the web view shows only Month and day. The app offers three calendar states: Expanded month, Month and day, and Week and day. Month and day is the default. Vertical swipes over the calendar change state; swiping in the task list scrolls tasks. Keyboard and assistive technology users can also use a Calendar view selector. Switching states preserves the selected date, and a swipe does not activate a date.
+- Expanded month fills the calendar area with compact task titles. Tapping a date or its previews opens the day view in a bottom sheet. Adjacent-month and empty dates can be opened too. Closing returns focus to the opening date and preserves the displayed month.
+- Month and day shows the full month above the selected day's task cards, with plain module-coloured deadline markers. Week and day shows only the selected date's Monday-first week, giving the task list more space. Selecting a date updates the inline day instead of opening a dialog. Previous/Next navigate months in the month states and weeks in the week state, retaining the day where possible. Today selects today and brings its month or week into view.
+- The day view shows that day's deadlines as standard task cards, including completed tasks, in a scrollable section. Inline views place Add task beside the date and have no Close action; the task list scrolls independently below the calendar. The sheet shows the full date and previous/next-day controls, with Add task and primary Close fixed below the scrolling list. An empty day shows “No deadlines for this day.” Loading and failed queries remain distinct from an empty day and failures offer Retry.
+- Opening a day-view card replaces the body with live task details and Back to day, which restores the selected day's cards. Editing returns to details. Close dismisses the sheet or returns an inline view to its task cards; status changes, deletion and Restore update its task list through the shared task records.
+- Home includes a week calendar widget using the week presentation. Its Home placement and content layout follow [Home](#home).
 
 ## Timetable
 
@@ -172,10 +181,12 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 - Home is the landing page, navigation label and page title. It shows widgets, each with a tool title, a button that opens that feature, and content.
 - The two task widgets are [Current tasks and Due soon](#task-widgets), both opening the dedicated [All tasks page](#all-tasks-page).
-- **Default widget order:** Study statistics, Timetable, Quick links, Tasks, Modules. Study statistics content is not yet specified and does not add a study-tracking feature.
-- **Layout:** Home is one ordered list of widgets, each with a size from a set of snapped grid sizes (for example 1×1, 2×1 or 2×2) rather than any size. Every window lays out the same list in as many columns as fit, filling rows left to right in order; a widget wider than the space left on a row starts the next row. Widgets have no free position, so one layout makes sense on a phone, a tablet and the web.
+- **Default widget order:** Timetable, Quick links, Tasks, Modules. Study statistics joins Home when that feature is implemented; it is omitted until then. The placement of the two task widgets and the final order remain open.
+- **Timetable widget:** shows today's timetable as a cropped view of the timetable grid, spanning today's first class through its last. The time axis scrolls horizontally when the full span does not fit. Its initial scroll position brings the current time into view, clamped to the available scroll range.
+- **Layout:** Home uses an ordered widget list with snapped grid sizes (for example 1×1, 2×1 or 2×2). The grid adapts automatically to the available space, allowing widgets to expand or smaller widgets to fill gaps while retaining the general order. Users can edit the arrangement for the current column count. The automatic packing rules are in [Open questions](#open-questions).
+- **Layout preferences:** save arrangements locally on each device, separately for each grid column count, without syncing them. Nearby window widths that fit the same number of columns adapt the same saved arrangement; returning to a column count restores its arrangement.
 - **Customising:** widgets and the items inside them can be reordered at every width, and widgets can be resized wherever more than one column fits. Both views also offer a way to reorder without dragging.
-  - **App view:** long-press and drag to reorder, and choose a widget's size from its menu. A phone shows one column with every widget full width; a size chosen there applies in wider windows, and the menu says so.
+  - **App view:** long-press and drag to reorder, and choose a widget's size from its menu. A phone shows one column with every widget full width; how size preferences apply across viewport layouts remains open.
   - **Web view:** drag to reorder, and drag a widget's edge handles to resize; the size snaps to the set sizes.
 - Quick links reach the same destinations as More apps.
 
@@ -193,15 +204,22 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **Reminders:** a separate capability from recurrence, needing per-platform validation.
 - **Internship tracking:** company, role, link, location, deadline, stage, applied date, next action and notes. Multiple interviews and actions per application, with linked résumé and cover-letter versions. Entry is manual at first.
 - **Syllabus parsing:** extract assessment components and weights for review, with source references. Never rescale totals that don't add up to 100%. Scores are stored separately from weights, and manual entry stays available.
-- **GPA and study tracking:** explicit grading schemes (including S/U), never assuming NUS rules elsewhere. A study timer and history that survive backgrounding, and the optional study city with sync-safe rewards.
+- **GPA and study tracking:** explicit grading schemes (including S/U), never assuming NUS rules elsewhere. A study timer and history that survive backgrounding, and the optional [study city](#study-city).
 - **In-app PDF annotation.**
 - **Semantic search:** covers the user's own authored notes across modules and Handbooks. Attached PDFs, OCR and generated answers are not assumed to be included. Keep stable note IDs and a clean text-extraction boundary, without adding a vector service early.
 - **Campus shuttle buses:** NUS is the first candidate provider. Confirm API access before promising live arrivals. Never present cached estimates as live, and never sync arrival data through personal Drive storage.
 
+### Study city
+
+- A lightweight city builder that supports studying and stays secondary to the academic tools. Ordinary buildings appear automatically through study progress; users choose and place distinctive special buildings for more interaction.
+- One lasting city spans all Handbooks. Starting a new semester does not reset it. City progress and building placements sync across devices through the connected account, with rewards safe against duplicate application.
+- The visual direction is in [DESIGN](DESIGN.md#study-city); the rendering approach is in [ADL-016](ADL.md#adl-016).
+- Resource and reward rules, the building catalogue, movement and replacement of ordinary buildings, and any effects from neighbouring buildings remain open. Concurrent offline placement and spending behaviour must be decided before implementation.
+
 ## Open questions
 
-- Calendar day view presentation: a bottom drawer in the app view and a dialog in the web view is preferred, pending review of the implementation.
-- Home header actions, spacing, which widget sizes each widget offers, editing controls, whether the one layout syncs between devices or is kept per device, and whether the widget order is final.
+- Home header actions, spacing, which widget sizes each widget offers, editing controls and final widget order, including placement of Current tasks and Due soon. Settle the initial arrangement for a column count with no saved layout, how size preferences apply across column counts, and when automatic packing expands widgets or fills gaps. For today's cropped timetable, settle the no-classes state.
 - Swipe thresholds and feedback, taken from the chosen gesture implementation and tuned on device.
 - Supported file formats, maximum size, and in-app preview versus opening externally.
 - Internship stages (fixed or custom), syllabus input formats, and recurrence patterns.
+- Study city gameplay and concurrent offline changes, as listed under [Study city](#study-city).

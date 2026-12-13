@@ -1,5 +1,11 @@
 .shell { display: flex; min-height: 100dvh; }
 .page { box-sizing: border-box; flex: 1; min-width: 0; padding: 40px; }
+.page[data-calendar], .page[data-calendar] > .column { display: flex; flex-direction: column; }
+.page[data-calendar] > .column { flex: 1; min-block-size: 0; overflow: hidden; }
+.shell:has(.page[data-calendar]) { block-size: 100dvh; min-block-size: 0; overflow: hidden; }
+:global(html):has(.page[data-calendar]) { overflow: hidden; }
+.page[data-calendar] { min-block-size: 0; overflow: hidden; }
+.page[data-calendar] > .column > .header { flex: none; }
 .column[data-width] { margin-inline: auto; }
 .column[data-width='form'] { max-width: 688px; }
 .column[data-width='wide-form'] { max-width: 1080px; }
@@ -9,7 +15,7 @@
 .header h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .status:not(:empty) { margin-bottom: 28px; }
 /* The update notice and the setup warning share this centred slot above the page. */
-.setupWarning { max-inline-size: 688px; margin: 0 auto 28px; }
+.setupWarning { inline-size: 100%; max-inline-size: 688px; margin: 0 auto 28px; }
 .fullScreen { box-sizing: border-box; min-height: 100dvh; padding: 40px; }
 
-.shell[data-layout='narrow-web'] .page, .fullScreen[data-layout='narrow-web'] { padding: 24px; }
+.shell[data-layout='narrow-web'] .page, .fullScreen[data-layout='narrow-web'] { padding: 24px var(--page-gutter); }

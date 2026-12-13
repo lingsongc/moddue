@@ -1,7 +1,9 @@
 :root {
   color-scheme: light dark;
+  --page-gutter: clamp(16px, 4vw, 24px);
   --background: light-dark(#f7f7f8, #18181a);
   --surface: light-dark(#ffffff, #222225);
+  --schedule-band: light-dark(#efeff2, #222225);
   --text-primary: light-dark(#18181a, #f7f7f8);
   --text-secondary: light-dark(#52525a, #a3a3a9);
   --text-placeholder: light-dark(#6b6b73, #a3a3a9);

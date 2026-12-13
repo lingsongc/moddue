@@ -12,6 +12,8 @@
 }
 .title, .meta { flex: 1; min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .title { margin: 0; font: var(--type-heading); }
+.open { padding: 0; border: 0; background: transparent; color: inherit; text-align: start; cursor: pointer; }
+.open[data-focus-visible] { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 .row { display: flex; align-items: center; gap: 8px; min-inline-size: 0; min-block-size: 28px; }
 .meta { font: var(--type-support); color: var(--text-secondary); }
 .deadline { flex: none; display: flex; }

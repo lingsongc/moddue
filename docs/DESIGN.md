@@ -6,7 +6,7 @@ Shared components live in `src/shared/components`. The view entry points are `sr
 
 ## Principles
 
-- **No nested cards.** Group content with spacing, headings and dividers. Home widgets and kanban columns are unboxed groups with no card background, border or shadow; only task cards and Handbook cards are cards.
+- **No nested cards.** Group content with spacing, headings and dividers. Home follows the [Home widget grouping](#home-widget-grouping) rules. Kanban columns are unboxed groups with no card background, border or shadow; only task cards and Handbook cards are cards.
 - **Separate web and app views.** The web view and the app view have their own pages and navigation, built from the same components ([ADL-013](ADL.md#adl-013)). A stretched app page is not the web design, and a narrow web window is not the app view.
 - **Shared components are product-neutral.** Feature-specific designs belong to their feature.
 
@@ -31,7 +31,7 @@ Every screen follows one of four layouts. The view is fixed by the build ([ADL-0
 | **Navigation** | [Sidebar](#sidebar-web-view), expanded or compressed by the user | [Sidebar](#sidebar-web-view), always compressed, with a menu button that opens the full sidebar over the page | [Bottom bar](#bottom-navigation-app-view) | [Navigation rail](#navigation-rail-app-view) |
 | **Add task and other short forms** | Dialog | Dialog | Page or bottom sheet; the bottom bar stays | The second pane where the screen has one, otherwise a page or bottom sheet; the rail stays |
 | **Confirmations** | Dialog | Dialog | Dialog | Dialog |
-| **Page padding**, full-screen setup included | 40px | 24px | 24px at the sides; the bottom clears the bottom bar | 24px at the sides |
+| **Page padding**, full-screen setup included | 40px | [Page gutter](#page-gutter) at the sides, 24px above and below | [Page gutter](#page-gutter) at the sides; the bottom clears the bottom bar | 24px at the sides |
 | **Sync status** | Sidebar account button | Sidebar account button | Page header | Page header |
 | **Setup stepper** | Vertical, with labels | Horizontal markers | Horizontal markers | Vertical, with labels |
 | **Second pane** | Available | None | None | Available |
@@ -45,9 +45,23 @@ Every screen follows one of four layouts. The view is fixed by the build ([ADL-0
 
 | Item | Value |
 |---|---|
+| <a id="page-gutter"></a>Page gutter | `--page-gutter`: 16px on phones, growing with the window to 24px from 600px wide |
 | Sidebar width | 240px expanded, 56px compressed |
 | Navigation rail width | About 80px plus the left safe-area inset |
 | Paired form fields | Two columns, stacking when the fields have 420px or less |
+
+## Home widget grouping
+
+- Widgets are borderless sections with no surrounding background or shadow. Group each section through a consistent title row, aligned content and whitespace, with more space between widgets than between items inside one widget.
+- The title row holds the widget title, its open-feature action and its menu. Content shares the header's left and right alignment. Task cards keep their own backgrounds inside the section.
+- Show a temporary widget outline and a highlighted drop area while rearranging or resizing.
+- A thin divider beneath widget headers remains an option; its use, exact spacing and header controls are open in [Open questions](#open-questions).
+
+## Study city
+
+- Use a steeper, more top-down view than [Modulo's city](https://github.com/yujiankoh/modulo), with a cohesive illustrated style and consistent building perspective, proportions, lighting and detail.
+- Use one art direction that sits comfortably alongside Moddue; there is no selectable city colour scheme. Menus, typography and controls use the app's design language. Keep the presentation restrained so it supports the academic tools.
+- Keep artwork and animation lightweight. Exact artwork, scene scale and animation scope remain open; the rendering approach is in [ADL-016](ADL.md#adl-016).
 
 ## Colour
 
@@ -57,6 +71,7 @@ The app follows the system light/dark appearance by default, and `html[data-them
 |---|---|---|
 | Page background (`--background`) | `#F7F7F8` | `#18181A` |
 | Cards, fields and dialogs (`--surface`) | `#FFFFFF` | `#222225` |
+| Calendar weekends and timetable alternating rows (`--schedule-band`) | `#EFEFF2` | `#222225` |
 | Main text (`--text-primary`) | `#18181A` | `#F7F7F8` |
 | Supporting text/icons (`--text-secondary`) | `#52525A` | `#A3A3A9` |
 | Placeholder (`--text-placeholder`) | `#6B6B73` | `#A3A3A9` |
@@ -333,17 +348,18 @@ Used in the app layouts for quick input of one to three fields, such as renaming
 
 ### Task card
 
-Holds one task in lists, the calendar and the board.
+Holds one task in lists and the board. Compact calendar cards follow [Calendar](#calendar).
 
 - **Shape:** a `--surface` card with a 2px `--border` outline and two 28px rows 4px apart, padded 8px except at the start, where the content sits 14px past the strip. A 20.5px strip down the start edge, as wide as the corner radius, shows the module colour; General uses `--border-control`. The menu's touch target reaches the card edge, so the card does not clip its content.
 - **Corners:** 20.5px, concentric with the status badge and menu button: their 10.5px radius plus their 10px inset (2px border and 8px padding). The height × 3/8 rule is for fixed-height controls; a card's height follows its content, so it takes its corners from the controls it holds.
+- **Outer spacing:** no extra wrapper padding around the card. Its list owns the gap between cards; the card retains its internal content padding.
 - **First row:** the task title in `--type-heading`, on one line with an ellipsis, and a plain [action menu](#action-menu) at the end, with Edit, Move to each other status, and Delete.
 - **Second row:** "module · type" in `--type-support` and `--text-secondary`, using the module code or, without codes, the module title, and General for unassigned tasks. It truncates first. The deadline [status badge](#status-badge-and-inline-notice) sits at the end of the row, below the menu, lined up with the menu button.
-- **Deadline badge:** "Today" or "Tomorrow" with the time ("Today, 23:59") when the deadline falls on the viewer's current or next calendar day, otherwise the weekday, date and time ("Fri 11 Dec, 23:59"), with the year added when it is not the current year. In the calendar, where the day is already shown, it shows only the time. A task without a deadline has no badge. Tone and icon show urgency:
+- **Deadline badge:** "Today" or "Tomorrow" with the time ("Today, 23:59") when the deadline falls on the viewer's current or next calendar day, otherwise the weekday, date and time ("Fri 11 Dec, 23:59"), with the year added when it is not the current year. A task without a deadline has no badge. Tone and icon show urgency:
   - more than 3 days away: neutral, `calendar` icon
   - due within 3 days: warning, `Clock` icon
   - overdue: error, `CircleAlert` icon
-  - done, whatever the deadline: success, `CircleCheck` icon. This is how completion shows in the calendar; the card has no status badge.
+  - done, whatever the deadline: success, `CircleCheck` icon. The card has no separate status badge.
 - **Accessibility:** the card is labelled by its title, and the deadline badge's accessible text names its state ("Due soon", "Overdue", "Done").
 
 ### Task row
@@ -361,7 +377,22 @@ Holds one task in lists, the calendar and the board.
 ### Task details
 
 - Use the shared large dialog (up to 720px) in the web view and bottom sheet in the app view, titled Task details, without a header Close button. The body shows labelled Title, Module, Type, Deadline and Status fields, with the full task title wrapping in normal body typography, aligned to the container's content padding without an extra inset. Module shows its code and name when available, separated by ·, or General for an unassigned task. Status uses single-selection FilterChips for Pending, Ongoing and Done with the saved status selected.
-- The footer has a plain red Delete action with a bin icon at the start, with plain Cancel and primary Edit grouped at the end. Edit, Add task and Save task use the default content-sized Button without a forced width. Editing uses the presentation described under [Tasks page](#tasks-page); behaviour is in [Task details](PRODUCT.md#task-details).
+- The footer has a plain red Delete action with a bin icon at the start, with plain Edit followed by primary Close grouped at the end. Close, Edit, Add task and Save task use the default content-sized Button without a forced width. Editing uses the presentation described under [Tasks page](#tasks-page); behaviour is in [Task details](PRODUCT.md#task-details).
+
+## Calendar
+
+- The month toolbar sizes its heading slot to September and the displayed year, with tabular numerals, keeping the navigation arrows stationary across month changes. Plain Previous month and Next month icon buttons sit 4px apart. A square outline Today button shows today's day number, with Today as its accessible name. Keep Today on the same row at phone widths; the heading can truncate when needed. Use the shared control sizes, spacing and typography.
+- In the wide grid, each cell has a 28px tonal plus button beside its date, matching the TaskCard menu button. Reveal it while the cell is hovered or contains keyboard focus. Hide it in narrow layouts. Its capture behaviour is described under [Add task](PRODUCT.md#add-task).
+- Expanded task cards are buttons with a pointer cursor, a subtle hover treatment and a visible keyboard focus outline. Compact cards keep their preview appearance; opening behaviour follows [Calendar](PRODUCT.md#calendar).
+- The Monday-first grid fills complete weeks, including previous- and next-month dates in the leading and trailing cells. Adjacent-month dates use secondary text and their deadline content is muted, with a short month label at the boundary where space allows. Their cells keep the same background as other dates in their column. Saturday and Sunday cells use `--schedule-band`, shared with the timetable's lighter bands so one token controls both. Weekday headings sit above the outline.
+- Use the timetable's 2px outer outline with 26.5px corners, clipping internal dividers to the curve. Day cells have 4px padding and 2px dividers. Dates sit close to the top start corner. Today colours the cell's actual grid boundaries primary, following the curved outer outline at a corner, with no filled date background.
+- Calendar task cards use the full module colour and `--on-module` for all text, with no outline; General uses the slate module colour. Their 40px height and 10.25px corners keep the standard TaskCard's 20.5-to-80 corner-to-height proportion. Use 4px vertical and 8px horizontal padding, a 12px semibold title and 10px metadata. Show the title above the module and deadline time; the module truncates before the time, which has no icon. Full titles, module labels, urgency and times remain available to assistive technology.
+- The calendar follows the shared window breakpoint: narrow below 840px, wide from 840px. Each view's page passes the narrow option from the shared hook. Wide month cards and direct opening stay consistent at every wide width; the calendar has no separate width breakpoint.
+- Narrow Expanded month uses compact module-coloured cards with an 18px height, 4.5px corners, 2px padding and a 10px title. Clip the title at the end without an ellipsis, and hide metadata while preserving the full accessible description. Month cells share the available height without imposing a row minimum that extends the page.
+- Narrow Month and day gives roughly half the available calendar section to a shorter full-month grid; Week and day keeps one week row at the same height as a row in Month and day for that month and viewport. Both show plain module-coloured lines without task text and reserve the remaining space for the inline day. Keep date numbers in their normal text style; selected cells use a secondary-text-colour boundary and today retains its primary whole-cell boundary. Task cards align with the day section without an extra outer inset.
+- The app has no visible divider, state label or expand/collapse buttons. Swipes over the calendar snap between states while the task list retains normal scrolling. The app exposes a selector with the three named choices to assistive technology and reveals it on keyboard focus. Narrow web has no selector and no swipes.
+- The Calendar page fits the viewport in both views and has no page-level scrolling. Month rows share the available height; overflowing deadlines scroll within their cell or day list. The app view clears its navigation.
+- Expanded month's day view uses the shared bottom sheet, with the full weekday and date as its heading and plain previous/next-day arrows 4px apart. Show standard TaskCards in a vertically scrollable section, with enough room below the heading and above the fixed footer. The footer has plain Add task with a plus icon followed by primary Close; both use content width. Inline days use a short weekday/date heading with Add task beside it and no Close action. Use the standard task details content for an opened card, with Back to day. Behaviour follows [Calendar](PRODUCT.md#calendar).
 
 ## Handbooks
 
@@ -433,7 +464,7 @@ Holds one task in lists, the calendar and the board.
 ### Timetable grid
 
 - **Shape:** one row per day with hours across, scrolling sideways inside the page column. Monday to Friday always show; Saturday and Sunday show only when they have classes. Hours cover at least 10:00–16:00 and widen to whole hours around the earliest and latest classes.
-- **Sizes:** at least 120px per hour, stretching so the hours fill a wider page; 90px day rows and a 30px hour header. Three-letter day labels ("Mon") sit in a 36px column outside the scrolling area, so they stay in view. The rows sit inside a 2px `--border` outline with 26.5px corners, concentric with the corner blocks (their 20.5px radius plus their 4px inset and the outline). Inside it, 2px `--border` lines sit centred on each hour. Days have no lines between them: rows alternate between no fill and `--surface`, and today's row uses `--primary-container` with its day label in `--primary-foreground`.
+- **Sizes:** at least 120px per hour, stretching so the hours fill a wider page; 90px day rows and a 30px hour header. Three-letter day labels ("Mon") sit in a 36px column outside the scrolling area, so they stay in view. The rows sit inside a 2px `--border` outline with 26.5px corners, concentric with the corner blocks (their 20.5px radius plus their 4px inset and the outline). Inside it, 2px `--border` lines sit centred on each hour. Days have no lines between them: rows alternate between no fill and `--schedule-band`, and today's row uses `--primary-container` with its day label in `--primary-foreground`.
 - **Class blocks:** filled with the module colour and `--on-module` text, 4px inside the outline and their row (4px apart when split) and 2px clear of the hour lines, with 20.5px corners like the task card; half-height clash blocks round to their height. The first line shows the module label in bold, the class type and, for a class that doesn't run every week, its weeks (Odd Weeks); the module title follows when the module has a code, and the bottom line shows the location in bold, then the class group after a middle dot ("COM1-0208 · T03"). When space runs out the group is cut off first; screen readers hear it as "Group T03". Class types have no colours.
 - **Clashes:** overlapping classes split the row into equal lanes and show only their first line; the rest stays available to screen readers.
 - **Current time:** a 2px `--primary` line across every row. On opening, the grid scrolls to centre it.
@@ -487,8 +518,7 @@ The navigation of the wide app layout, 840px and wider.
 
 - The second pane for Notes and tasks in the wide layouts: what shows before an item is chosen, what opens beside the list, and what Back does. The form column width is confirmed on devices.
 - The 840px boundary between the narrow and wide layouts, to be reviewed on devices.
-- Final presentation of the calendar day view ([PRODUCT.md](PRODUCT.md#open-questions)).
-- Home widget header actions, spacing and content layouts.
+- Home widget header actions, header dividers, exact spacing and content layouts, following [Home widget grouping](#home-widget-grouping).
 - Spinner placement beyond buttons.
 - Colours for task types.
 - Layouts for the bin, backup/restore and account screens. Their behaviour is in [CONFLICT.md](CONFLICT.md).

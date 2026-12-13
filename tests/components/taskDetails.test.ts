@@ -3,15 +3,35 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { registerHooks } from 'node:module';
+import { CalendarDate } from '@internationalized/date';
+import { I18nProvider } from 'react-aria-components';
 
 const cssHook = registerHooks({ load(url, context, nextLoad) {
-  if (url.endsWith('.module.css')) return { format: 'module', source: 'export default {}', shortCircuit: true };
+  if (url.endsWith('.css')) return { format: 'module', source: 'export default {}', shortCircuit: true };
+  if (url.endsWith('/useTaskList.ts')) return { format: 'module', shortCircuit: true,
+    source: `export function useTaskDetails() { return { query: { status: 'loaded', value: { deleted: false, record: {
+      id: 'task', title: 'Read chapter', category: 'assignment', moduleId: null, status: 'pending', deadline: null
+    } } }, retry() {} }; }` };
+  if (url.endsWith('/DialogOrSheet.tsx')) return { format: 'module', shortCircuit: true,
+    source: `import { createElement } from 'react'; export function DialogOrSheet({children, footer}) {
+      return createElement('section', null, children, footer); }` };
   return nextLoad(url, context);
 } });
 const { TaskRow } = await import('../../src/shared/features/tasks/components/TaskRow/TaskRow');
 const { TaskActionMenu, TaskStatusChips } = await import('../../src/shared/features/tasks/components/TaskActionMenu');
 const { TaskFormActions } = await import('../../src/shared/features/tasks/components/TaskFormActions');
+const { TaskForm } = await import('../../src/shared/features/tasks/components/TaskForm');
+const { TaskDetails } = await import('../../src/shared/features/tasks/components/TaskDetails');
 cssHook.deregister();
+
+test('task details offers Close to dismiss alongside Edit and Delete', () => {
+  const html = renderToStaticMarkup(createElement(TaskDetails, { taskId: 'task', modules: [], presentation: 'dialog',
+    busy: false, failure: null, onClose() {}, onAction() {} }));
+  assert.match(html, /<button\b[^>]*>[\s\S]*?>Close<\/span>/);
+  assert.match(html, />Edit<\/span>/);
+  assert.match(html, />Delete<\/span>/);
+  assert.doesNotMatch(html, />Cancel</);
+});
 
 test('a task row exposes separate keyboard controls to open details and its action menu', () => {
   const html = renderToStaticMarkup(createElement(TaskRow, { title: 'Read <script> safely', moduleLabel: 'General', moduleColour: null,
@@ -69,4 +89,15 @@ test('task form submit actions keep their label available and prevent duplicate 
   assert.match(html, /aria-disabled="true"/);
   assert.match(html, /<span(?![^>]*aria-hidden="true")[^>]*>Save task<\/span>/);
   assert.match(html, /<svg[^>]*aria-hidden="true"/);
+});
+
+test('a calendar date prefills the task date without changing the default deadline time', () => {
+  const html = renderToStaticMarkup(createElement(I18nProvider, { locale: 'en-GB',
+    children: createElement(TaskForm, { initialDate: new CalendarDate(2026, 12, 8), onSaved() {} }) }));
+  const segments = html.match(/<[^>]+role="spinbutton"[^>]*>/g) ?? [];
+  assert.ok(segments.some(segment => /aria-label="day, /.test(segment) && /aria-valuenow="8"/.test(segment)));
+  assert.ok(segments.some(segment => /aria-label="month, /.test(segment) && /aria-valuenow="12"/.test(segment)));
+  assert.ok(segments.some(segment => /aria-label="year, /.test(segment) && /aria-valuenow="2026"/.test(segment)));
+  assert.ok(segments.some(segment => /aria-label="hour, /.test(segment) && /aria-valuenow="23"/.test(segment)));
+  assert.ok(segments.some(segment => /aria-label="minute, /.test(segment) && /aria-valuenow="59"/.test(segment)));
 });

@@ -10,8 +10,10 @@ export function useTaskList() {
 }
 
 export function useTaskDetails(id: string) {
-  const load = useCallback(() => taskRepository.load(id), [id]);
-  return useTaskQuery(load);
+  const load = useCallback(async () => ({ id, task: id ? await taskRepository.load(id) : null }), [id]);
+  const { query, retry } = useTaskQuery(load);
+  if (query.status !== 'loaded') return { query, retry };
+  return { query: query.value?.id === id ? { status: 'loaded' as const, value: query.value.task } : { status: 'loading' as const }, retry };
 }
 
 function useTaskQuery<T>(load: () => Promise<T>) {

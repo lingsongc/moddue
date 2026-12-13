@@ -19,6 +19,7 @@ import { useAcademicTerminology } from '../shared/features/handbooks/schools';
 
 const AddTaskDialog = lazy(() => import('./features/tasks/AddTaskDialog').then(module => ({ default: module.AddTaskDialog })));
 const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
+const CalendarPage = lazy(() => import('./features/calendar/CalendarPage').then(module => ({ default: module.CalendarPage })));
 const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
 const SidebarAccountButton = lazy(() => import('./features/account/SidebarAccountButton').then(module => ({ default: module.SidebarAccountButton })));
 const WelcomePage = lazy(() => import('../shared/features/handbooks/components/welcome/WelcomePage').then(module => ({ default: module.WelcomePage })));
@@ -117,7 +118,7 @@ export default function App() {
         renderStatus={({ compressed, tooltipClassName }) => <Suspense fallback={null}>
           <SidebarAccountButton compressed={compressed} current={currentPage === 'account'} tooltipClassName={tooltipClassName} onPress={() => navigate('account')} />
         </Suspense>} />
-      <main ref={page} tabIndex={-1} className={styles.page}>
+      <main ref={page} tabIndex={-1} className={styles.page} data-calendar={currentPage === 'calendar' || undefined}>
         <div className={styles.column} data-width={width}>
           {!ownHeading && <header className={styles.header}><h1 ref={heading} tabIndex={-1}>{title}</h1>
             {currentPage === 'timetable' && <EditTimetableButton className={styles.headerAction} onPress={() => navigate('manual-timetable')} />}
@@ -126,6 +127,7 @@ export default function App() {
           {currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
           <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
           {currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage /></Suspense>}
+          {currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage onTaskSaved={notices.taskSaved} /></Suspense>}
           {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
             <TimetableView detailsAs="dialog" onCreateHandbook={() => navigate('handbook-setup')}
               onEnterTimetable={moduleId => navigate('manual-timetable', moduleId ? { moduleId } : undefined)} />

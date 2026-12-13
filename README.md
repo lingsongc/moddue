@@ -1,6 +1,6 @@
 # Moddue
 
-React + TypeScript application using Vite and React Aria Components, packaged for Android with Capacitor. There are two views: the web view (`src/web`) has a sidebar, always compressed in windows narrower than 840px with a menu that opens it in full, with a temporary Components tab, and the Android app view (`src/app`) has a bottom bar, or a navigation rail in windows 840px and wider, and a More page; its form pages keep a centred column in wide windows. New Handbook on the Handbooks page (web sidebar, app More) opens full-screen Handbook setup with Cancel and editable sample dates; it saves the Handbook locally, without calendar integration, and its timetable step links to Manual timetable. The Modules page (web sidebar, app More) shows each module as a card in its colour and opens a module page with its classes and Edit for code, title and colour. Manual timetable opens a separate page from the Timetable page and the setup prompts for adding modules and their weekly classes together in expandable sections on one page; it saves them to the open Handbook, and Timetable shows them, with an Edit button and class details. A welcome page comes before first setup and can bring over an existing Google account's data. Home is empty; Calendar and Notes are blank title pages; Tasks opens from the web sidebar and app More, with status tabs, page-wide module filtering and sorting, task rows opening details in a web dialog or app bottom sheet, editing, status changes, and deletion with immediate Restore; Account (web sidebar) and More (app) are one Account page with the Google account (Connect, Reconnect, and Disconnect, which syncs first), Theme (System, Light, Dark), feature tiles in the app view, and a Sync now row that syncs tasks, Handbooks and timetables with the account's Google Drive; a device with its own records can merge them into an account that already has records. On Android, Google access renews silently. Add task saves General or module tasks to local SQLite storage. Sync also runs by itself on open, after reconnecting, when the app returns to the foreground or comes back online, and shortly after a task, Handbook or timetable change is saved; a cloud icon at the bottom of the sidebar (web) or in the page header (app) shows whether this device's data is local only, syncing, synced or not synced yet.
+React + TypeScript application using Vite and React Aria Components, packaged for Android with Capacitor.
 
 ## Development
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite to use the web view. `npm run dev:app` serves the app view the Android app bundles, for checking it in a browser. Add task opens a dialog in the web view and a page in the app view. A saved task returns you to the page you came from with a confirmation.
+Open the URL printed by Vite to use the web view. `npm run dev:app` serves the app view the Android app bundles, for checking it in a browser.
 
 On web, SQLite runs in a worker using OPFS storage. This needs a cross-origin isolated page. The Vite dev and preview servers send these headers, and any web host must send them too:
 

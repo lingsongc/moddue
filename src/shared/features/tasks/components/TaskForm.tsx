@@ -1,6 +1,6 @@
 // Task capture and edit fields shared by both views, with local saves and stable retries. Each view supplies its submit control.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { fromDate, getLocalTimeZone, parseTime, toCalendarDate, toTime } from '@internationalized/date';
+import { fromDate, getLocalTimeZone, parseTime, toCalendarDate, toTime, type CalendarDate } from '@internationalized/date';
 import { VisuallyHidden, type DateValue, type TimeValue } from 'react-aria-components';
 import { timeToClock } from '../../../time/clockTime';
 import { TextField } from '../../../components/Fields/TextField';
@@ -17,7 +17,7 @@ import { createDeadline, defaultDeadlineTime, DeadlineTimeError, taskCategoriesF
 import styles from './TaskForm.module.css';
 import { useAcademicTerminology } from '../../handbooks/schools';
 
-type TaskFormProps = { id?: string; editing?: EditableTask; onSaved(task: TaskRecord): void; onSavingChange?(saving: boolean): void; children?: ReactNode };
+type TaskFormProps = { id?: string; editing?: EditableTask; initialDate?: CalendarDate; onSaved(task: TaskRecord): void; onSavingChange?(saving: boolean): void; children?: ReactNode };
 
 const generalModule = 'general';
 const generalOption = { id: generalModule, label: 'General' };
@@ -34,7 +34,7 @@ const timeErrors = {
   ambiguous: 'This time happens twice because of a clock change. Choose another time.',
 };
 
-export function TaskForm({ id: formId, editing, onSaved, onSavingChange, children }: TaskFormProps) {
+export function TaskForm({ id: formId, editing, initialDate, onSaved, onSavingChange, children }: TaskFormProps) {
   const academicText = useAcademicTerminology();
   const initialDeadline = editing?.record.deadline ? fromDate(new Date(editing.record.deadline.instant), getLocalTimeZone()) : null;
   const [title, setTitle] = useState(editing?.record.title ?? '');
@@ -43,7 +43,7 @@ export function TaskForm({ id: formId, editing, onSaved, onSavingChange, childre
   const [taskType, setTaskType] = useState<string | number | null>(editing?.record.category ?? 'assignment');
   const [typeOptions, setTypeOptions] = useState<{ id: string; label: string }[]>(() => taskCategoriesFor(null));
   const [hasDeadline, setHasDeadline] = useState(editing ? initialDeadline !== null : true);
-  const [date, setDate] = useState<DateValue | null>(initialDeadline ? toCalendarDate(initialDeadline) : null);
+  const [date, setDate] = useState<DateValue | null>(initialDeadline ? toCalendarDate(initialDeadline) : editing ? null : initialDate ?? null);
   const [time, setTime] = useState<TimeValue | null>(initialDeadline ? toTime(initialDeadline) : defaultTime);
   const [submitted, setSubmitted] = useState(false);
   const [dateInvalid, setDateInvalid] = useState(false);

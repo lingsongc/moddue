@@ -251,6 +251,16 @@ Pages, navigation shells and page-level layouts belong to one view and are never
 
 **Why:** Reusing the repositories preserves the database and validation boundaries. Local filtering makes tab and control changes immediate; database-side filtering and pagination can be added behind the same boundary if list sizes require them.
 
+<a id="adl-016"></a>
+
+## ADL-016: Study city rendering direction
+
+**Direction:** Plan around the existing React and TypeScript stack, with SVG for the city scene and HTML/CSS for its controls, without adding a game engine. Confirm this approach with a representative scene on Android before committing to the renderer during implementation.
+
+**Why:** The [study city](PRODUCT.md#study-city) is a modest interactive scene with building placement and light animation. SVG offers scalable graphics and element-level interaction, while ordinary app controls preserve visual consistency. The feature must remain lightweight.
+
+**Constraints:** Keep growth, placement and reward rules separate from rendering. Sync city records and progression, not rendered images or animation state. Automatic growth must converge across devices rather than independently generate different cities. The record format and concurrent offline rules require design before implementation; selecting a renderer does not settle them.
+
 ## Open decisions
 
 - **Web hosting:** which provider. It must serve COOP/COEP headers for SQLite OPFS and work with the Google sign-in flow.
@@ -261,3 +271,4 @@ Pages, navigation shells and page-level layouts belong to one view and are never
 - **Note storage:** how Yjs note data is stored and sent over Drive, how Markdown source mode merges with Yjs, and how note history is kept.
 - **Backup format:** the file format, version label and checks for portable backups, and how attached files are included. What a backup contains is decided in [CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards).
 - **End-of-day encoding:** how the first slot of a split overnight class encodes its end time. `localTime` currently stops at 23:59.
+- **Study city:** confirm SVG performance on Android with representative artwork and scene size, and define the record and reward mechanics for convergent automatic growth and concurrent offline edits. Gameplay questions are in [PRODUCT](PRODUCT.md#study-city).

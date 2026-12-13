@@ -1,6 +1,7 @@
 .preview { container: component-preview / inline-size; display: flex; flex-direction: column; gap: 28px; }
 .row { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: center; gap: 24px; }
 .sample { min-width: 0; padding: 4px; }
+.sample:has(> article) { padding: 0; }
 .sample > button { margin: 4px; }
 .sample > svg { vertical-align: middle; }
 .label { margin: 0 0 2px; font: var(--type-heading); }

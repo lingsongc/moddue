@@ -21,6 +21,7 @@ import { useAcademicTerminology } from '../shared/features/handbooks/schools';
 const addTaskPath = '/add-task';
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
+const CalendarPage = lazy(() => import('./features/calendar/CalendarPage').then(module => ({ default: module.CalendarPage })));
 const SyncStatusIndicator = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncStatusIndicator })));
 const WelcomePage = lazy(() => import('../shared/features/handbooks/components/welcome/WelcomePage').then(module => ({ default: module.WelcomePage })));
 const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
@@ -38,7 +39,7 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
   const [addingTask, setAddingTask] = useState(() => location.pathname === addTaskPath);
   const [taskEditor, setTaskEditor] = useState<TaskEditorState | null>(null);
-  const editingTask = !addingTask && currentPage === 'tasks' && taskEditor !== null;
+  const editingTask = !addingTask && (currentPage === 'tasks' || currentPage === 'calendar') && taskEditor !== null;
   const [taskSession, setTaskSession] = useState(0);
   const latestSession = useRef(0);
   const closingTask = useRef(false);
@@ -133,6 +134,7 @@ export default function App() {
       {layout === 'wide-app' && <NavigationRail currentPage={addingTask || editingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
         onCancelTask={cancelTask} />}
       <main ref={page} tabIndex={-1} aria-label={title ? undefined : academicText(pageTitle)} className={styles.page}
+        data-calendar={!addingTask && !editingTask && currentPage === 'calendar' || undefined}
         data-width={addingTask || editingTask ? 'form' : width}>
         <header className={styles.header}>
           {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
@@ -165,6 +167,7 @@ export default function App() {
             onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
         </Suspense>}
         {!addingTask && currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage onEditingChange={setTaskEditor} /></Suspense>}
+        {!addingTask && currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage onTaskSaved={notices.taskSaved} onEditingChange={setTaskEditor} /></Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
           <MorePage onOpenTasks={() => navigate('tasks')} onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} onOpenModules={() => navigate('modules')} />
         </Suspense>}

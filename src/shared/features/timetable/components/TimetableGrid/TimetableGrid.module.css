@@ -16,7 +16,7 @@
 .hours span { position: absolute; inset-block-end: 6px; padding-inline-start: 4px; font: var(--type-label); color: var(--text-secondary); }
 
 .day { position: relative; block-size: var(--day-height); }
-.day:nth-of-type(even) { background: var(--surface); }
+.day:nth-of-type(even) { background: var(--schedule-band); }
 .day[data-today] { background: var(--primary-container); }
 .dayLetters [data-today] { color: var(--primary-foreground); }
 
