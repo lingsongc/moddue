@@ -1,4 +1,4 @@
-.controls { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: start; margin-block-end: 24px; }
+.controls { --filter-chip-column-gap: 4px; display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: start; margin-block-end: 24px; }
 .controlGroup { min-inline-size: 0; }
 .controlLabel { margin: 0 0 8px; color: var(--text-secondary); font: var(--type-label); }
 @media (pointer: coarse) {

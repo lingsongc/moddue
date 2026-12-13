@@ -12,6 +12,7 @@ type DialogOrSheetProps = {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  headerActions?: ReactNode;
   showCloseButton?: boolean;
   size?: 'small' | 'large';
 };

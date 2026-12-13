@@ -10,8 +10,8 @@ import { createDeadline } from '../../src/shared/features/tasks/domain/task';
 const cssHook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('.css')) return { format: 'module', source: 'export default {}', shortCircuit: true };
   if (url.endsWith('/DialogOrSheet.tsx')) return { format: 'module', shortCircuit: true,
-    source: `import { createElement } from 'react'; export function DialogOrSheet({title, children, footer}) {
-      return createElement('section', null, createElement('h2', null, title), children, footer); }` };
+    source: `import { createElement } from 'react'; export function DialogOrSheet({title, headerActions, children, footer}) {
+      return createElement('section', null, createElement('header', null, createElement('h2', null, title), headerActions), children, footer); }` };
   if (url.endsWith('/useTaskList.ts')) return { format: 'module',
     source: 'export function useTaskList() { return { query: { status: "loaded", value: { tasks: [], modules: [] } }, retry() {} }; } export function useTaskDetails(id) { if (!id) throw new Error("Read details without a task"); return { query: { status: "loaded", value: { deleted: false, record: { id, title: "Read chapter", category: "assignment", moduleId: null, status: "pending", deadline: null } } }, retry() {} }; }', shortCircuit: true };
   return nextLoad(url, context);
@@ -116,6 +116,7 @@ test('the day view names its date and exposes task details, actions, day navigat
     status: 'done', deadline: createDeadline('2026-12-12', '23:59', 'UTC'),
   } }] }));
   assert.match(html, /Saturday, 12 December 2026/);
+  assert.match(html, /<h2>12 Dec 2026<\/h2>/);
   assert.match(html, /aria-label="Tasks for Saturday, 12 December 2026" tabindex="0"/);
   assert.match(html, /aria-label="Open Read chapter"/);
   assert.match(html, /aria-label="Actions for Read chapter"/);
@@ -149,6 +150,9 @@ test('the day view shows an opened task in its place, with a way back to the day
 test('inline day content offers capture without a modal Close action', () => {
   const html = renderToStaticMarkup(createElement(CalendarDayView, { ...dayProps, tasks: [], inline: true }));
   assert.match(html, /aria-label="Selected day"/);
+  assert.match(html, /<h3[^>]*aria-label="Saturday, 12 December 2026"/);
+  assert.match(html, />12<\/span>/);
+  assert.match(html, />Saturday<\/span>/);
   assert.match(html, />Add task<\/span>/);
   assert.doesNotMatch(html, />Close<\/span>|aria-label="Previous day"/);
 });

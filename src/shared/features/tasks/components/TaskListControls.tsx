@@ -20,12 +20,6 @@ type TaskListControlsProps = {
 export function TaskListControls({ modules, moduleIds, onModulesChange, sort, onSortChange, reversed, onDirectionChange }: TaskListControlsProps) {
   const academicText = useAcademicTerminology();
   return <div className={styles.controls}>
-    <section className={styles.controlGroup} aria-label={academicText('Module filtering')}>
-      <p className={styles.controlLabel}>{academicText('Modules')}</p>
-      <FilterChips label={academicText('Module filters')} selectionMode="multiple" options={[
-        ...[...modules].sort((a, b) => moduleLabel(a).localeCompare(moduleLabel(b))).map(module => ({ id: module.id, label: moduleLabel(module) })),
-        { id: 'general', label: 'General' }]} selectedKeys={moduleIds} onSelectionChange={keys => onModulesChange([...keys].map(String))} />
-    </section>
     <section className={styles.controlGroup} aria-label="Task sorting">
       <p className={styles.controlLabel}>Sort by</p>
       <div className={styles.sortControls}>
@@ -39,6 +33,12 @@ export function TaskListControls({ modules, moduleIds, onModulesChange, sort, on
           aria-label={reversed ? 'Sort ascending' : 'Sort descending'}
           icon={reversed ? <ArrowDown size={16} /> : <ArrowUp size={16} />} onPress={() => onDirectionChange(!reversed)} />
       </div>
+    </section>
+    <section className={styles.controlGroup} aria-label={academicText('Module filtering')}>
+      <p className={styles.controlLabel}>{academicText('Modules')}</p>
+      <FilterChips label={academicText('Module filters')} selectionMode="multiple" options={[
+        ...[...modules].sort((a, b) => moduleLabel(a).localeCompare(moduleLabel(b))).map(module => ({ id: module.id, label: moduleLabel(module) })),
+        { id: 'general', label: 'General' }]} selectedKeys={moduleIds} onSelectionChange={keys => onModulesChange([...keys].map(String))} />
     </section>
   </div>;
 }

@@ -10,7 +10,8 @@
 }
 .header { display: flex; flex-direction: column; align-items: center; gap: 12px; flex: none; padding-block: 12px 4px; cursor: grab; }
 .handle { inline-size: 36px; block-size: 4px; border-radius: 2px; background: var(--border-control); }
-.title { align-self: stretch; margin: 0; font: var(--type-title); overflow-wrap: anywhere; }
+.titleRow { display: flex; align-items: center; align-self: stretch; gap: 12px; }
+.title { flex: 1; min-inline-size: 0; margin: 0; font: var(--type-title); overflow-wrap: anywhere; }
 .content { min-height: 0; padding-block: 16px; overflow: auto; overscroll-behavior: contain; line-height: var(--line-height-body); }
 .footer { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 8px; }
 .footer button[data-variant] { margin: 0; }

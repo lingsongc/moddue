@@ -7,7 +7,7 @@ import styles from './NavigationParts.module.css';
 // While the Add task page is open, the button becomes Cancel task.
 export function AddTaskButton({ cancelling, onPress, className = '' }: { cancelling: boolean; onPress: () => void; className?: string }) {
   return <Button className={`${styles.addTask} ${className}`} aria-label={cancelling ? 'Cancel task' : 'Add task'}
-    type="button" onPress={onPress}>
+    type="button" data-cancelling={cancelling || undefined} onPress={onPress}>
     <span>{cancelling ? <X size={24} aria-hidden="true" /> : <Plus size={24} aria-hidden="true" />}</span>
   </Button>;
 }

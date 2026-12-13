@@ -21,6 +21,7 @@
   --warning: light-dark(#b54708, #fec84b);
   --warning-container: light-dark(#fef0c7, #4a3214);
   --error: light-dark(#b42318, #fda29b);
+  --on-error: light-dark(#ffffff, #18181a);
   --error-container: light-dark(#fee4e2, #55160c);
   --info: light-dark(#175cd3, #84caff);
   --info-container: light-dark(#eff8ff, #102a43);

@@ -11,10 +11,11 @@ type BottomSheetProps = {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  headerActions?: ReactNode;
   preventDismissal?: boolean;
 };
 
-export function BottomSheet({ isOpen, onOpenChange, title, children, footer, preventDismissal = false }: BottomSheetProps) {
+export function BottomSheet({ isOpen, onOpenChange, title, children, footer, headerActions, preventDismissal = false }: BottomSheetProps) {
   return (
     <SheetOverlay isOpen={isOpen} onOpenChange={onOpenChange} preventDismissal={preventDismissal} className={styles.overlay}>
       <SheetBackdrop className={styles.backdrop} swipeAnimation={styles.fade} />
@@ -22,7 +23,10 @@ export function BottomSheet({ isOpen, onOpenChange, title, children, footer, pre
         <SheetContent className={styles.sheet}>
           <header className={styles.header}>
             <span className={styles.handle} aria-hidden="true" />
-            <Heading slot="title" className={styles.title}>{title}</Heading>
+            <div className={styles.titleRow}>
+              <Heading slot="title" className={styles.title}>{title}</Heading>
+              {headerActions}
+            </div>
           </header>
           <div className={styles.content}>{children}</div>
           {footer && <footer className={styles.footer}>{footer}</footer>}

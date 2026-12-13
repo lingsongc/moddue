@@ -52,7 +52,7 @@ export function ModuleSection({
         icon={expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />} iconPosition="right">
         {label} · {countLabel(classes.length, 'class', 'classes')}
       </Button></h3>
-      <Button variant="plain" iconOnly icon={<X size={16} />} aria-label={`Remove ${label}`} onPress={onRemove} />
+      <Button variant="plain" color="var(--error)" iconOnly icon={<X size={16} />} aria-label={`Remove ${label}`} onPress={onRemove} />
     </div>
     {!expanded && classes.length > 0 && <ClassSummary className={styles.summary} classes={classes} />}
     {expanded && <form id={`module-${module.id}`} className={styles.moduleBody} onSubmit={submit}>

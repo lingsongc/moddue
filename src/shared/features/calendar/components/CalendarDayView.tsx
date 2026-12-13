@@ -39,6 +39,8 @@ type CalendarDayViewProps = {
 };
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const shortDateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric' });
+const weekdayFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long' });
 
 export function CalendarDayView({ date, tasks, modules, now, presentation, busy, status, notice,
   inline = false, isInert = false, swipe, detailsId = null, failure = null, onBack, onDetailAction,
@@ -62,13 +64,13 @@ export function CalendarDayView({ date, tasks, modules, now, presentation, busy,
   }, [busy]);
   const footer = detailsId ? <TaskDetailsFooter taskId={detailsId} busy={busy} onClose={onClose} onAction={onDetailAction} />
     : <><Button variant="plain" icon={<Plus />} onPress={onAddTask}>Add task</Button><Button onPress={onClose}>Close</Button></>;
-  const content = detailsId ? <TaskDetailsBody key={detailsId} taskId={detailsId} modules={modules} busy={busy} failure={failure} onBack={onBack} onAction={onDetailAction} /> : <>
-    {!inline && <div className={styles.navigation} aria-label="Day navigation">
+  const navigation = <div className={styles.navigation} aria-label="Day navigation">
       <Button variant="plain" iconOnly icon={<ChevronLeft />} aria-label="Previous day"
         isDisabled={date.year === 1 && date.month === 1 && date.day === 1} onPress={() => onDateChange(date.subtract({ days: 1 }))} />
       <Button variant="plain" iconOnly icon={<ChevronRight />} aria-label="Next day"
         isDisabled={date.year === 9999 && date.month === 12 && date.day === 31} onPress={() => onDateChange(date.add({ days: 1 }))} />
-    </div>}
+    </div>;
+  const content = detailsId ? <TaskDetailsBody key={detailsId} taskId={detailsId} modules={modules} busy={busy} failure={failure} onBack={onBack} onAction={onDetailAction} /> : <>
     <section className={styles.tasks} aria-label={`Tasks for ${label}`} tabIndex={0} aria-busy={busy}>
       {notice}
       {status === 'loading' ? <p role="status">Loading deadlines…</p> : status === 'failed' ? null : tasks.length ? <ul className={styles.list} aria-label="Day deadlines">
@@ -84,14 +86,18 @@ export function CalendarDayView({ date, tasks, modules, now, presentation, busy,
   </>;
   if (inline) return <section className={styles.inline} aria-label="Selected day" inert={isInert}>
     <div className={styles.inlineHeader}>
-      <h3 aria-live="polite">{detailsId ? 'Task details' : new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(date.toDate('UTC'))}</h3>
+      <h3 aria-live="polite" aria-label={detailsId ? undefined : label}>{detailsId ? 'Task details' : <>
+        <span className={styles.dayNumber}>{String(date.day).padStart(2, '0')}</span>
+        <span className={styles.weekday}>{weekdayFormat.format(date.toDate('UTC'))}</span>
+      </>}</h3>
       {!detailsId && <Button variant="plain" icon={<Plus />} onPress={onAddTask}>Add task</Button>}
     </div>
     <div ref={body} tabIndex={-1} className={`${styles.body} ${styles.inlineBody}`} data-swipe={swipe}
       onScroll={event => event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollTop > 0)}>{content}</div>
     {detailsId && <div className={styles.inlineFooter}>{footer}</div>}
   </section>;
-  return <DialogOrSheet presentation={presentation} title={detailsId ? 'Task details' : label}
+  return <DialogOrSheet presentation={presentation} title={detailsId ? 'Task details' : shortDateFormat.format(date.toDate('UTC'))}
+    headerActions={detailsId ? undefined : navigation}
     size="large" showCloseButton={false} isOpen onOpenChange={open => { if (!open) onClose(); }} footer={footer}>
     <div ref={body} tabIndex={-1} className={styles.body}>{content}</div>
   </DialogOrSheet>;

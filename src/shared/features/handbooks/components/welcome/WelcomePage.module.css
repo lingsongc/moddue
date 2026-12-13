@@ -1,17 +1,18 @@
 /* Wide: the stage beside the panel, running under the panel's rounded left corners. Narrow: the stage above it,
    running under its rounded top corners, with the panel's content in a centred column. */
-.welcome { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(360px, 1fr); min-block-size: 100dvh; overflow: hidden; }
+.welcome { display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 40%, 50%); min-block-size: 100dvh; overflow: hidden; }
 .welcome > :first-child { margin-inline-end: -32px; }
-.panel { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; padding: 32px clamp(24px, 5vw, 72px) 40px;
+.panel { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; padding: 32px 40px 40px;
   border-radius: 32px 0 0 32px; background: var(--surface); }
+.panel > :not(.top) { inline-size: 100%; max-inline-size: 400px; margin-inline: auto; }
 .welcome[data-layout='narrow'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(240px, 1fr) auto; }
 .welcome[data-layout='narrow'] > :first-child { margin: 0 0 -32px; }
 .welcome[data-layout='narrow'] .panel { justify-content: flex-start; padding: 16px 24px max(24px, env(safe-area-inset-bottom)); border-radius: 32px 32px 0 0; }
 .welcome[data-layout='narrow'] .panel > * { inline-size: 100%; max-inline-size: 480px; margin-inline: auto; }
 
 /* The brand and Skip sit at the top of the panel. Narrow drops the brand and keeps Skip on the right. */
-.top { position: absolute; inset: 32px clamp(24px, 5vw, 72px) auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.welcome[data-layout='narrow'] .top { position: static; justify-content: flex-end; margin-top: -4px; }
+.top { position: absolute; inset: 32px auto auto 50%; inline-size: calc(100% - 80px); max-inline-size: 400px; translate: -50% 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.welcome[data-layout='narrow'] .top { position: static; translate: none; justify-content: flex-end; margin-top: -4px; }
 .welcome[data-layout='narrow'] .brand { display: none; }
 .welcome[data-layout='narrow'] .skip { margin-inline-end: -12px; }
 .brand { display: flex; align-items: center; gap: 10px; font: 700 1.5rem/1 var(--font-heading); }
@@ -42,7 +43,7 @@
 .stepButtons { display: flex; gap: 12px; }
 .next { flex: 1; }
 /* Google's sign-in button border, and a quiet border for the other choice; both override the shared button's own. */
-.actions .google { border: 1px solid #747775; }
+.actions .google { border: 2px solid #747775; }
 .actions .device { border-color: var(--border); }
 
 @media (prefers-reduced-motion: no-preference) {

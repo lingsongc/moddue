@@ -28,7 +28,7 @@ export function handbookSummary(handbook: HandbookRecord): string {
   const { educationLevel: level, studyYear } = handbook;
   if (!isInstitutionLevel(level)) return [handbookContext(handbook), handbook.academicYear].filter(Boolean).join(' · ');
   const period = academicPeriodsFor(school(handbook)).find(item => item.id === handbook.academicPeriod)?.label;
-  return [schoolLabel(handbook), period, studyYearLabel(level, studyYear)].filter(Boolean).join(' · ');
+  return [schoolLabel(handbook), studyYearLabel(level, studyYear), period].filter(Boolean).join(' · ');
 }
 
 export function handbookDates(handbook: HandbookRecord): HandbookDate[] {

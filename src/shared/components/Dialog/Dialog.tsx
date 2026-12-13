@@ -18,10 +18,11 @@ type DialogProps = {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  headerActions?: ReactNode;
   size?: 'small' | 'large';
   showCloseButton?: boolean;
 };
-export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer, size = 'small', showCloseButton = true }: DialogProps) {
+export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer, headerActions, size = 'small', showCloseButton = true }: DialogProps) {
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={styles.overlay}
       onExit={overlay => {
@@ -33,6 +34,7 @@ export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer
           {({ close }) => <>
             <header className={styles.header}>
               <Heading slot="title" className={styles.title}>{title}</Heading>
+              {headerActions}
               {showCloseButton && <Button
                 type="button"
                 iconOnly

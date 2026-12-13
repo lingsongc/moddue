@@ -26,9 +26,9 @@ test('date ranges write the year once and drop a repeated month, and a missing d
   assert.equal(formatRange(null, '2027-08-01'), null);
 });
 
-test('the details summary names the school, academic period and year of study, or the school level and year', () => {
-  assert.equal(handbookSummary(nus), 'NUS · Semester 2 · Year 2');
-  assert.equal(handbookSummary({ ...nus, educationLevel: 'polytechnic', institution: 'tp', academicPeriod: 'semester-1' }), 'TP · April Semester · Year 2');
+test('the details summary names the school, year of study and academic period, or the school level and year', () => {
+  assert.equal(handbookSummary(nus), 'NUS · Year 2 · Semester 2');
+  assert.equal(handbookSummary({ ...nus, educationLevel: 'polytechnic', institution: 'tp', academicPeriod: 'semester-1' }), 'TP · Year 2 · April Semester');
   assert.equal(handbookSummary(secondary), 'Secondary 3 · 2026');
 });
 

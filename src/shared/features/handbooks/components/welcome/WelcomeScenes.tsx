@@ -75,7 +75,7 @@ export function WelcomeScenes({ step, onSwipe }: WelcomeScenesProps) {
         </div>
         <div className={styles.handbookCard}>
           <span className={styles.handbookTop}><span className={styles.handbookName}>AY2026/27 · Semester 1</span><span className={styles.badge} data-tone="success">Current</span></span>
-          <span className={styles.handbookMeta}>NUS · Semester 1 · Year 2</span>
+          <span className={styles.handbookMeta}>NUS · Year 2 · Semester 1</span>
           <dl className={styles.handbookDates}>{handbookDates.map(([label, dates]) => <div key={label}><dt>{label}</dt><dd>{dates}</dd></div>)}</dl>
           <span className={styles.handbookHeading}>{handbookModules.length} modules</span>
           <span className={styles.handbookModules}>

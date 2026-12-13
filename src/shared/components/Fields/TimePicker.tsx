@@ -46,7 +46,7 @@ export function TimePicker({ label, value, wheelDefault, minuteStep = 1, descrip
   };
 
   return (
-    <TimeField {...props} isRequired={isRequired} ref={fieldRef} value={value} granularity="minute" hourCycle={24} className={styles.field}>
+    <TimeField {...props} isRequired={isRequired} ref={fieldRef} value={value} granularity="minute" hourCycle={24} shouldForceLeadingZeros className={styles.field}>
       {({ state }) => <>
       <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>
       <Group ref={controlRef} className={styles.control}>

@@ -21,6 +21,8 @@
 .destination span { font: var(--type-navigation); }
 
 .addTask {
+  --add-task-fill: var(--primary);
+  --add-task-content: var(--on-primary);
   display: grid;
   place-items: center;
   width: 52px;
@@ -29,15 +31,16 @@
   border-radius: 19.5px;
   padding: 0;
   rotate: 45deg;
-  background: var(--primary);
-  color: var(--on-primary);
+  background: var(--add-task-fill);
+  color: var(--add-task-content);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
 .addTask span { display: flex; rotate: -45deg; }
-.addTask[data-hovered] { background: color-mix(in srgb, var(--primary), #fff 8%); }
-.addTask[data-pressed] { background: color-mix(in srgb, var(--primary), #000 12%); }
+.addTask[data-cancelling] { --add-task-fill: var(--error); --add-task-content: var(--on-error); }
+.addTask[data-hovered] { background: color-mix(in srgb, var(--add-task-fill), #fff 8%); }
+.addTask[data-pressed] { background: color-mix(in srgb, var(--add-task-fill), #000 12%); }
 .addTask[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: no-preference) {

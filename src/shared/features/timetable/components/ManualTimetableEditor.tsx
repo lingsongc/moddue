@@ -4,10 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Plus } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
-import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { ConfirmationDialog } from '../../../components/Dialog/Dialog';
-import { countLabel } from '../../../text/countLabel';
 import { ModuleDeletedError } from '../../../sync/liveRecords';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { CurrentHandbook, Editable } from '../../academic/data-access/academicRepository';
@@ -41,7 +39,6 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const [restoring, setRestoring] = useState(false);
   // Used until the timetable has classes; PRODUCT sets Asia/Singapore when no institution timezone is known.
   const [timezone, setTimezone] = useState('Asia/Singapore');
-  const [timezoneError, setTimezoneError] = useState<string | undefined>();
   const [error, setError] = useState<{ moduleId: string; message: string; restorable?: boolean } | null>(null);
   const [newClassId, setNewClassId] = useState<string | null>(null);
   // A module id to focus after the next render, or 'add' for the Add another module button.
@@ -221,14 +218,6 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   };
 
   return <div className={styles.editor}>
-    <div className={styles.settings}>
-      <TextField label="Timezone" value={timezone} isInvalid={Boolean(timezoneError)} errorMessage={timezoneError}
-        onChange={value => { setTimezone(value); setTimezoneError(undefined); }}
-        onBlur={() => setTimezoneError(canonicalTimeZone(timezone) ? undefined : 'Enter a valid timezone, such as Asia/Singapore.')} />
-    </div>
-    <div className={styles.heading}><h2>{academicText('Modules')} and weekly timetable</h2>
-      <span>{current!.handbook.name} · {countLabel(modules.length, academicText('module'), academicText('modules'))} · {countLabel(sessions.length, 'weekly class', 'weekly classes')} · Weekly</span>
-    </div>
     {deleted && <InlineNotice tone={deleted.failed ? 'error' : 'info'} announcement={deleted.failed ? 'assertive' : 'polite'}
       action={<Button variant="plain" isDisabled={restoring} onPress={() => { void restoreModule(deleted.id); }}>Restore</Button>}>
       {deleted.failed ? `Couldn’t restore ${deleted.label}. Try again.` : `${deleted.label} moved to bin.`}

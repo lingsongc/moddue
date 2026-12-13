@@ -27,7 +27,7 @@ export function ManualClassFields({ value, index, classTypes, autoFocus, onChang
   return <fieldset className={styles.classFields}>
     <legend>Class {index + 1}</legend>
     <div className={styles.classActions}>
-      <Button type="button" variant="plain" iconOnly icon={<X size={16} />} aria-label={`Remove class ${index + 1}`} onPress={onRemove} />
+      <Button type="button" variant="plain" color="var(--error)" iconOnly icon={<X size={16} />} aria-label={`Remove class ${index + 1}`} onPress={onRemove} />
     </div>
     <div className={styles.pair}>
       <Selector label="Weekday" options={weekdayOptions} autoFocus={autoFocus}

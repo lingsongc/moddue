@@ -1,6 +1,6 @@
 // Welcome page backgrounds, one per step: an uncoloured echo of the step's content with a few faint splashes of
 // module colour. Tags for the welcome, empty task cards, an empty week, Wi-Fi rings and a term timeline.
-import { useId, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import styles from './WelcomeBackgrounds.module.css';
 
 const tagRows = [
@@ -20,22 +20,47 @@ const firstRing = 64;
 const ringReach = 2000;
 
 export function TagMarquee() {
+  const marquee = useRef<HTMLDivElement>(null);
+  const [repetitions, setRepetitions] = useState<Record<number, number>>({});
   const moving = [...tagRows, ...tagRows.map(row => [...row.slice(3), ...row.slice(0, 3)])];
-  return <div className={styles.marquee}>
-    {tagRows.slice(0, 6).reverse().map((row, r) => <StillTrack key={`above-${r}`} labels={row} row={5 - r} />)}
+  useEffect(() => {
+    const element = marquee.current;
+    if (!element) return;
+    const runs = [...element.querySelectorAll<HTMLDivElement>(`.${styles.tagRun}`)].filter(run => run === run.parentElement?.firstElementChild);
+    const resize = new ResizeObserver(() => setRepetitions(current => {
+      const next = { ...current };
+      let changed = false;
+      runs.forEach((run, index) => {
+        const count = current[index] ?? 2;
+        const sequenceWidth = run.offsetWidth / count;
+        if (!sequenceWidth) return;
+        const needed = Math.max(2, Math.ceil((element.clientWidth + 12) / sequenceWidth));
+        if (needed !== count) { next[index] = needed; changed = true; }
+      });
+      return changed ? next : current;
+    }));
+    resize.observe(element);
+    runs.forEach(run => resize.observe(run));
+    return () => resize.disconnect();
+  }, []);
+  return <div ref={marquee} className={styles.marquee}>
+    {tagRows.slice(0, 6).reverse().map((row, r) => <StillTrack key={`above-${r}`} labels={row} row={5 - r} repetitions={repetitions[r] ?? 2} />)}
     {moving.map((row, r) => <div key={`moving-${r}`} className={styles.track} style={{ animationDuration: `${50 + (r % 3) * 15}s` }}>
-      {repeat(row, 4).map((label, i) => <span key={i} className={styles.tag} data-outline={(i + r) % 4 === 3 || undefined}
-        style={{ '--c': colourAt(i * 3 + r) } as Style}>{label}</span>)}
+      {[0, 1].map(copy => <div key={copy} className={styles.tagRun}>
+        {repeat(row, repetitions[r + 6] ?? 2).map((label, i) => <span key={i} className={styles.tag} data-outline={(i + r) % 4 === 3 || undefined}
+          style={{ '--c': colourAt(i * 3 + r) } as Style}>{label}</span>)}
+      </div>)}
     </div>)}
-    {tagRows.slice(3).map((row, r) => <StillTrack key={`below-${r}`} labels={row} row={r + 1} />)}
+    {tagRows.slice(3).map((row, r) => <StillTrack key={`below-${r}`} labels={row} row={r + 1} repetitions={repetitions[r + 24] ?? 2} />)}
   </div>;
 }
 
 // Still rows above and below the moving band fill the rest of the stage. Their labels only set each tag's width.
-function StillTrack({ labels, row }: { labels: string[]; row: number }) {
+function StillTrack({ labels, row, repetitions }: { labels: string[]; row: number; repetitions: number }) {
   return <div className={styles.stillTrack} style={{ translate: `${-(row % 4) * 60}px 0` }}>
-    {repeat(labels, 3).map((label, i) => <span key={i} className={styles.stillTag} data-splotch={scattered(row * 13 + i, 16) || undefined}
+    <div className={styles.tagRun}>{repeat(labels, repetitions).map((label, i) => <span key={i} className={styles.stillTag} data-splotch={scattered(row * 13 + i, 16) || undefined}
       style={{ '--c': colourAt(i * 5 + row) } as Style}>{label}</span>)}
+    </div>
   </div>;
 }
 

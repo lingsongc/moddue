@@ -84,10 +84,7 @@ function EditFields({ handbook, onDone }: { handbook: Editable<HandbookRecord>; 
 
   return (
     <form ref={form} onSubmit={save} className={styles.form}>
-      <div className={styles.context}>
-        <p className={styles.summary}>{handbookSummary(record)}</p>
-        <p className={styles.caption}>Education level, school and academic period can’t be changed.</p>
-      </div>
+      <p className={styles.summary}>{handbookSummary(record)}</p>
       <TextField label="Handbook Name" value={name} onChange={setName} validate={handbookNameError} />
       <div className={styles.periods}>
         <PeriodFields title="Handbook Period" value={dates.handbook} error={periodErrors.handbook} onChange={value => {
@@ -109,7 +106,7 @@ function EditFields({ handbook, onDone }: { handbook: Editable<HandbookRecord>; 
       </section>}
       {problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
       <footer className={styles.actions}>
-        <Button type="button" variant="tonal" onPress={() => changed ? setConfirming(true) : onDone()}>Cancel</Button>
+        <Button type="button" variant="plain" onPress={() => changed ? setConfirming(true) : onDone()}>Cancel</Button>
         <Button type="submit" isPending={saving}>Save</Button>
       </footer>
       <ConfirmationDialog isOpen={confirming} onOpenChange={setConfirming} title="Discard your changes?" confirmLabel="Discard"

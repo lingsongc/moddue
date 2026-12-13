@@ -87,6 +87,7 @@ The app follows the system light/dark appearance by default, and `html[data-them
 | Warning (`--warning`) | `#B54708` | `#FEC84B` |
 | Warning background (`--warning-container`) | `#FEF0C7` | `#4A3214` |
 | Error (`--error`) | `#B42318` | `#FDA29B` |
+| Text/icons on error fill (`--on-error`) | `#FFFFFF` | `#18181A` |
 | Error background (`--error-container`) | `#FEE4E2` | `#55160C` |
 | Information (`--info`) | `#175CD3` | `#84CAFF` |
 | Information background (`--info-container`) | `#EFF8FF` | `#102A43` |
@@ -259,7 +260,7 @@ import { Button } from './components/Button/Button';
 
 #### Time picker
 
-- **Input:** 24-hour segments with minute precision. The popup anchors to the whole field. `minuteStep` configures the minute wheel and the minute field’s Up/Down arrow keys, and defaults to 1; positive whole-minute intervals that divide 60 are supported, with invalid intervals falling back to 1. Typing remains precise to the minute. In the minute field, Up/Down add or subtract the interval, wrapping within the same hour without snapping typed minutes (for example, 09:07 becomes 09:22 with Up at a 15-minute interval). Page Up/Down in the minute field keep React Aria's 15-minute jump, and hour arrows retain their usual one-hour step.
+- **Input:** 24-hour segments with minute precision; hours and minutes always use two digits with leading zeros, in both the field and wheels. The popup anchors to the whole field. `minuteStep` configures the minute wheel and the minute field’s Up/Down arrow keys, and defaults to 1; positive whole-minute intervals that divide 60 are supported, with invalid intervals falling back to 1. Typing remains precise to the minute. In the minute field, Up/Down add or subtract the interval, wrapping within the same hour without snapping typed minutes (for example, 09:07 becomes 09:22 with Up at a 15-minute interval). Page Up/Down in the minute field keep React Aria's 15-minute jump, and hour arrows retain their usual one-hour step.
 - **Wheels:** two looping wheels (hour and minute), each 88px wide, with a 12px colon column and 8px gaps. Each wheel is a 3D cylinder with 48px rows, about 244px tall: five rows read clearly, their neighbours fade at the edges, and the centre row is selected.
 - **Colours:** the selected band is `--primary-container`, and selected digits and the colon are `--primary-foreground`. Other digits are `--text-placeholder`. Headings (30px rows, grade 100) are `--text-secondary`.
 - **Input methods:** each mouse wheel event moves one step. Touch and mouse dragging glide with momentum and snap to a value. Click, the arrow keys and Page Up/Down (five steps) work, typing digits jumps to a value, Left and Right move between the wheels, and Enter closes the popup. Hours wrap 23 ↔ 00; minutes wrap from the last available choice to 00 (59 by default, 45 for a 15-minute interval). Keyboard, mouse-wheel and touch selection use the configured choices.
@@ -370,7 +371,7 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 
 ### Tasks page
 
-- Use the full page width. Above the status tabs, show labelled module and sort [FilterChips](#filter-chips) groups, with 32px between groups and 20px when wrapping to another row. The sort group has one tonal icon button beside it, 32×32px with 12px corners and a 16px up or down arrow, matching the chip height. There is a 12px gap before the button, and it wraps below when space runs out. Status tabs use the standard [Tabs](#tabs) layout.
+- Use the full page width. Above the status tabs, show labelled sort and module [FilterChips](#filter-chips) groups in that order, with 4px horizontally between chips, 32px between groups and 20px when wrapping to another row. Keep the standard chip row spacing and touch padding. The sort group has one tonal icon button beside it, 32×32px with 12px corners and a 16px up or down arrow, matching the chip height. There is a 12px gap before the button, and it wraps below when space runs out. Status tabs use the standard [Tabs](#tabs) layout.
 - Module and sort labels have an 8px gap before the chips. Where chip groups include 8px touch padding, labels have no bottom margin; elsewhere labels supply the gap with an 8px bottom margin. The module label reads Modules without helper text.
 - Task rows form one continuous list below the tabs, with no outer card. Add and Edit share their form presentation: a large web dialog with 8px above the fields, no header Close button and a footer with plain Cancel and primary submit; an app page in a centred column up to 688px wide with its page heading inside the column and a right-aligned submit action padded 4px. The app edit form replaces the list and toolbar, keeping navigation available.
 
@@ -393,7 +394,7 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 - The app has no visible divider, state label or expand/collapse buttons. During a swipe the month, week rows, deadline previews and inline day resize together with the finger, up to one state from where it started. On release they settle in 240ms. Other weeks shrink and fade into the selected week between Month and day and Week and day. With reduced motion, nothing follows the finger and the new state appears at once.
 - The app exposes a selector with the three named choices to assistive technology and reveals it on keyboard focus. Narrow web has no selector and no swipes.
 - The Calendar page fits the viewport in both views and has no page-level scrolling. Month rows share the available height; overflowing deadlines scroll within their cell or day list. The app view clears its navigation.
-- Expanded month's day view uses the shared bottom sheet, with the full weekday and date as its heading and plain previous/next-day arrows 4px apart. Show standard TaskCards in a vertically scrollable section, with enough room below the heading and above the fixed footer. The footer has plain Add task with a plus icon followed by primary Close; both use content width. Inline days use a short weekday/date heading with Add task beside it and no Close action. Use the standard task details content for an opened card, with Back to day. Behaviour follows [Calendar](PRODUCT.md#calendar).
+- Expanded month's day view uses the shared bottom sheet, with a short date heading (13 Dec 2026) and plain previous/next-day arrows 4px apart on the same row. Show standard TaskCards in a vertically scrollable section, with enough room below the heading and above the fixed footer. The footer has plain Add task with a plus icon followed by primary Close; both use content width. Inline days show a two-digit day number in page-title type followed by the weekday in compact supporting type, with the complete date as the accessible heading name and Add task beside it and no Close action. Use the standard task details content for an opened card, with Back to day. Behaviour follows [Calendar](PRODUCT.md#calendar).
 
 ## Handbooks
 
@@ -402,11 +403,12 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 - A web sidebar destination and an app view More shortcut. The page has a New Handbook button, then a grid of Handbook cards, latest start date first, at least 360px wide so a suggested name and the Current badge share a line, that drops to one column when narrow.
 - **Date ranges:** a spaced hyphen, with the year written once and a repeated month dropped: 3 Aug 2026 - 10 Jan 2027, 21 Nov - 5 Dec 2026, 19 - 27 Sep 2026.
 - **Card:** a `--surface` card with a 2px `--border` outline, 20px corners and 16px padding. It shows the Handbook name with a Current info badge on the open Handbook (below the name when both don't fit on one line), the school and year of study (NUS · Year 2, Secondary 3), the Handbook period and the module count. The whole card is one button.
-- **Details:** pressing a card opens a dialog in the web view and a bottom sheet in the app view, titled with the Handbook name. Under the title, a secondary line names the school, academic period and year of study (NUS · Semester 1 · Year 2), or the school level and year (Secondary 3 · 2026). A Dates section lists Handbook, Teaching and each special week under the school's name for it; a Modules section lists module labels, or "No modules yet". Its footer has Edit at the start, then Cancel and Switch at the end; the open Handbook's details have Edit and Close.
+- **Details:** pressing a card opens a dialog in the web view and a bottom sheet in the app view, titled with the Handbook name. Under the title, a secondary line names the school, year of study and academic period (NUS · Year 2 · Semester 1), or the school level and year (Secondary 3 · 2026). A Dates section lists Handbook, Teaching and each special week under the school's name for it; a Modules section lists module labels, or "No modules yet". Its footer has Edit at the start, then Cancel and Switch at the end; the open Handbook's details have Edit and Close.
 
 ### Edit Handbook
 
-- A form page in the app's navigation, opened from a Handbook's details; the web sidebar keeps Handbooks current. It starts with the Handbook's summary line and a caption that education level, school and academic period can't be changed, then Handbook Name, the Handbook and Teaching Period date pairs and a Special Weeks section with setup's date fields and errors. Its footer has Cancel and Save; Cancel asks before discarding changes ("Discard your changes?", Keep editing and Discard), and Save returns to Handbooks.
+- A form page in the app's navigation, opened from a Handbook's details; the web sidebar keeps Handbooks current. It starts with the Handbook's summary line, then Handbook Name, the Handbook and Teaching Period date pairs and a Special Weeks section with setup's date fields and errors. Its footer has a plain Cancel button and a primary Save button; Cancel asks before discarding changes ("Discard your changes?", Keep editing and Discard), and Save returns to Handbooks.
+- Period sections have 28px between their content and each 2px divider. The last period has no bottom inset, leaving the form's 28px gap to separate it from Special Weeks.
 
 ## Modules
 
@@ -427,19 +429,19 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 - **Wide pages:** from 760px of page width, the account sits in a 320px column with no card around it, its picture, name, status line and full-width button centred, and stays in place while the page scrolls. Beside it, a column up to 560px holds the feature tiles, Settings and Sync, so a row's value stays near its label. Narrower pages stack everything in one column.
 - **Header:** a 96px rounded-square picture (36px corners) in `--primary-container` with the account email's first letter in `--primary` (a `User` icon when not connected), then the email or "Not connected" in `--type-title` and a `--text-secondary` status line: Synced, Changes waiting to sync, Syncing…, The last sync didn't finish, Google access has ended, or Everything stays on this device. Connect Google or Reconnect sits under them as a filled button. Below 360px of page width the picture is 64px (24px corners) and the button takes its own full-width row under the picture and name.
 - **Feature tiles (app view):** under a Features label, the shared feature tiles: a grid of tiles at least 96px wide, each a 56px icon square with 20px corners and a 2px `--border` outline, the icon in `--primary`, and the feature name below.
-- **Rows:** grouped under a `--type-label` heading in `--text-secondary` (Settings, Sync), with no card around them and a 1px `--border` line between rows. Each row is at least 56px tall: a 20px icon in `--text-secondary`, the label, a `--text-secondary` value on the right where it has one, and a chevron when it opens a choice. Hover and press tint the row. Disconnect uses `--error` for its icon and label. A row with a running action shows a spinner in place of its icon.
+- **Rows:** grouped under a `--type-label` heading in `--text-secondary` (Settings, Sync), with no card around them and a 2px `--border` line between rows. Each row is at least 56px tall: a 20px icon in `--text-secondary`, the label, a `--text-secondary` value on the right where it has one, and a chevron when it opens a choice. Hover and press tint the row. Disconnect uses `--error` for its icon and label. A row with a running action shows a spinner in place of its icon.
 - **Theme choice:** a dialog in the web view and a bottom sheet in the app view, with System, Light and Dark radios. Choosing one applies it and closes.
 - **Sync results:** the last Sync now result, the merge offer with Merge and sync and Cancel, and errors sit under the Sync rows.
 
 ## Welcome page
 
-- **Layout:** full screen, with an illustrated stage and a `--surface` panel. Wide windows put the stage beside the panel (1.1 : 1, the panel at least 360px), running under the panel's 32px rounded left corners. Narrow windows put the stage above the panel, running under its 32px rounded top corners, with the panel's content in a centred column up to 480px wide. Wide app and wide web look the same, as do narrow app and narrow web.
+- **Layout:** full screen, with an illustrated stage and a `--surface` panel. Wide windows put the stage beside a panel that grows from 360px toward 40% of the window and never exceeds 50%, with 40px horizontal padding and its content centred and capped at 400px; the stage fills the remaining space and runs under the panel's 32px rounded left corners. Narrow windows put the stage above the panel, running under its 32px rounded top corners, with the panel's content in a centred column up to 480px wide. Wide app and wide web look the same, as do narrow app and narrow web.
 - **Panel:** the logo (40px) and "Moddue" at the top left, hidden on the first step and in narrow windows, and a Skip plain button at the top right, hidden on the last step. Then the step's title in `--type-page` and its text in `--text-secondary`, step dots (8px, the current one 28px wide in `--primary`), and the buttons. "Moddue" in the first title is the only text with a gradient, from `--primary` to `--secondary`.
 - **Buttons stay put:** the text area keeps the height of the longest step, and space for the last step's legal line and two buttons is kept on every step. Buttons are 52px: a tonal Back icon button and a filled Get started or Next with an arrow; on the last step, Continue with Google (white, with Google's "G" and border) and Continue on this device (outlined in `--border`). Any error sits above the legal line.
 - **Stage:** each step has an illustration over its own background, an uncoloured echo of the step with a few faint splashes of module colour, under a slight darker tint:
   | Step | Illustration | Background |
   |---|---|---|
-  | Welcome | The logo on a rounded square of `--background` with a short soft edge, sized to the stage up to 560px | A diagonal marquee of module, subject, school and term tags, with still, label-less tags above and below |
+  | Welcome | The logo directly over the stage, up to 292px wide in wide windows and 220px in narrow windows, shrinking to fit the stage | A diagonal marquee of module, subject, school and term tags, with tags that enlarge with the stage to fill its rotated corners, identical repeated runs that grow to cover its width for a seamless loop and still, label-less tags above and below |
   | Deadlines | Three fanned task cards and a tick | A tilted wall of empty task cards |
   | Timetable | A week grid with classes, their labels shrinking with the grid | An empty week grid with tall gaps |
   | Sync | A tablet, laptop and phone in a triangle around the sync icon | Rings centred on the sync icon, cut along both upper diagonals into a Wi-Fi symbol |
@@ -451,16 +453,16 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 ### Handbook setup
 
 - Full screen, without the sidebar, page header or bottom bar. The page's own heading names the flow, and the step heading names the current step. The flow title uses `--type-display` in web and wide app and `--type-page` in narrow web and app.
-- A Handbook created from inside the app has a Cancel action on every step. First setup has none.
+- A Handbook created from inside the app has a plain Cancel button on every step. First setup has none.
 - Confirm periods and Special weeks have no divider above their footer actions. Dividers separate period sections or special-week rows only.
 - Handbook and teaching periods each use two individual date pickers. Start and End sit side by side when space allows and stack at narrower widths; special weeks use the shared date range picker.
 - The [layout](#layouts) picks the stepper. Web and wide app use numbered steps with labels and short vertical connecting bars. Narrow web and app use the same numbered markers horizontally, with a connecting bar between each pair and no visible step labels. Both expose the step names and current step to assistive technology.
 
 ### Manual timetable setup
 
-- One page of expandable module sections, with no stepper or separate review screen. Timezone sits above the modules; education level comes from the open Handbook, and the summary line names it. Done shows a spinner while the module saves, and a failed save keeps the draft with an error in that module. Removing a saved module uses a destructive confirmation dialog. Each module has its code/title and inline class fields; module details sit beside its class fields when the section has room and stack above them when it does not. Done collapses the section to its module label, class count and class summaries; Add another module opens the next section. Expanded module content and collapsed class summaries share an indent that aligns their left edges with the module title text.
+- One page of expandable module sections, with no stepper or separate review screen. The editor starts directly with the module sections, without a timezone field or a module/timetable summary heading; education level comes from the open Handbook. Done shows a spinner while the module saves, and a failed save keeps the draft with an error in that module. Removing a saved module uses a destructive confirmation dialog. Each module has its code/title and inline class fields; module details sit beside its class fields when the section has room and stack above them when it does not. Done collapses the section to its module label, class count and class summaries; Add another module opens the next section. Expanded module content and collapsed class summaries share an indent that aligns their left edges with the module title text.
 - Use shared selectors, text fields, time pickers, notices and buttons. Module creation has no colour controls; assignment follows [Academic structure](PRODUCT.md#academic-structure). Editing an existing module may show named colour swatches with a check mark for the selected colour. Module labels remain visible beside colours. The app’s primary colour is excluded from module colour choices and automatic assignment.
-- Each class has its own labelled group and Remove action inside its module. Add class stays within that module, so there is no repeated module selector. Timezone and weekly repetition are shown explicitly. Manual class start and end time wheels use 15-minute intervals.
+- Each class has its own labelled group and Remove action inside its module. Module and class Remove buttons use the error colour. Add class stays within that module, so there is no repeated module selector. Weekly repetition is shown explicitly. Manual class start and end time wheels use 15-minute intervals.
 
 ### Timetable grid
 
@@ -483,7 +485,7 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 The navigation of the app layout, below 840px.
 
 - **Bar:** a 64px bar plus the safe-area inset, with 24px top corners. It spans the window width, and the destinations share it in equal columns around the centre button.
-- **Add task button:** a 52px square with 19.5px corners, rotated 45° with an upright icon. Its left and right tips meet the top of the bar.
+- **Add task button:** a 52px square with 19.5px corners, rotated 45° with an upright icon. Its left and right tips meet the top of the bar. Cancel mode uses an error fill and `--on-error` icon colour.
 - **Cutout:** the bar is cut out around the button with an 8px gap and 4px fillets where the cutout meets the bar's top edge.
 - **Destinations:** 24px icons with 12px labels, in `--text-secondary`. Hover, press and the current page use `--primary-foreground`. No destination is current while the Add task page is open. The centre button has no visible label: its accessible name is "Add task", or "Cancel task" (× icon) while the Add task page is open.
 
@@ -492,6 +494,7 @@ The navigation of the app layout, below 840px.
 The navigation of the wide app layout, 840px and wider.
 
 - **Placement:** a column about 80px wide on the left edge, with Add task at the top followed by Home, Calendar, Notes and More.
+- **Corners:** the top and bottom right corners have a radius of 3/8 of the rail width, including its left safe-area inset (30px at 80px wide).
 - **Add task:** the same primary action as the bottom bar's centre button, and Cancel task (× icon) while the Add task page is open.
 - **Destinations:** 24px icons with short labels below them and touch targets of at least 48px, styled like the bottom bar's destinations.
 - **Not the sidebar:** the rail is built for touch. It has no collapse control, no tooltips and no extra destinations; features without a slot stay in More.
