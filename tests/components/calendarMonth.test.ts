@@ -167,7 +167,7 @@ test('the day view lists events before tasks, and an event has no status to chan
 });
 
 const juneGrid = (events: ReturnType<typeof event>[], layout?: 'expanded') => renderToStaticMarkup(createElement(CalendarMonthGrid, {
-  weeks: calendarMonthDays(new CalendarDate(2026, 6, 1), { tasks: [], events }, 'UTC'), modules: [], monthLabel: 'June 2026', today: new CalendarDate(2026, 6, 1),
+  weeks: calendarMonthDays(new CalendarDate(2026, 6, 1), { tasks: [], events }, 'UTC', { capacity: 3 }), modules: [], monthLabel: 'June 2026', today: new CalendarDate(2026, 6, 1),
   now: new Date('2026-06-01T00:00:00Z'), timeZone: 'UTC', layout, onOpenEntry() {}, onOpenDay() {} }));
 
 test('an event is one named button a week, with its module, status and full range', () => {
@@ -177,11 +177,11 @@ test('an event is one named button a week, with its module, status and full rang
   assert.equal((twoWeeks.match(/<button\b[^>]*aria-label="Camp, General, Upcoming, 12 - 16 Jun"/g) ?? []).length, 2);
 });
 
-test('a day with more events than fit offers a button for the rest', () => {
+test('a day with more entries than fit offers a button for the rest', () => {
   for (const layout of [undefined, 'expanded'] as const) {
-    assert.match(juneGrid(['a', 'b', 'c', 'd', 'e'].map(id => event(id)), layout), /<button\b[^>]*aria-label="2 more events on 12 June 2026"[^>]*>\+2 more</);
-    assert.match(juneGrid(['a', 'b', 'c', 'd'].map(id => event(id)), layout), /aria-label="1 more event on 12 June 2026"/);
-    assert.doesNotMatch(juneGrid(['a', 'b', 'c'].map(id => event(id)), layout), / more event/);
+    assert.match(juneGrid(['a', 'b', 'c', 'd', 'e'].map(id => event(id)), layout), /<button\b[^>]*aria-label="3 more on 12 June 2026"[^>]*>\+3 more</);
+    assert.match(juneGrid(['a', 'b', 'c', 'd'].map(id => event(id)), layout), /aria-label="2 more on 12 June 2026"/);
+    assert.doesNotMatch(juneGrid(['a', 'b', 'c'].map(id => event(id)), layout), / more on /);
   }
 });
 

@@ -9,7 +9,6 @@ import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLay
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
 import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
-import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
 import type { SavedEntry } from '../shared/features/tasks/taskActions';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
@@ -45,7 +44,7 @@ export default function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLElement>(null);
   const shownPage = useRef(currentPage);
-  const notices = useTaskSaveNotices(addingTask);
+  const notices = useTaskSaveNotices();
   const layout = useWebLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => addTaskButton.current);
   useAutoSync();
@@ -80,7 +79,6 @@ export default function App() {
     setTaskSession(latestSession.current);
     setTaskMounted(true);
     setAddingTask(true);
-    notices.clearSaved();
   };
   const closeTask = () => setAddingTask(false);
   const entrySaved = (entry: SavedEntry) => {
@@ -89,7 +87,6 @@ export default function App() {
     if (latestSession.current === taskSession) closeTask();
   };
   const navigate = (page: PageId, state?: object) => {
-    if (page !== currentPage) notices.clearSaved();
     // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
     go(pathFor(page), false, pages.find(({ id }) => id === page)!.fullScreen ? { openedInApp: true } : state ?? null);
   };
@@ -125,7 +122,6 @@ export default function App() {
           </header>}
           <UpdateNotice className={styles.setupWarning} />
           {currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
-          <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
           {currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage /></Suspense>}
           {currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage onEntrySaved={notices.entrySaved} /></Suspense>}
           {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>

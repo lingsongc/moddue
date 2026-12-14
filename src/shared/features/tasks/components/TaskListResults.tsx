@@ -19,8 +19,8 @@ import type { useTaskControls } from '../useTaskControls';
 import styles from './TaskList.module.css';
 
 type TaskListResultsProps = { controls: ReturnType<typeof useTaskControls>; presentation: Presentation; onEditingChange?(editor: TaskEditorState | null): void };
-const statuses: { id: TaskTab; label: string }[] = [
-  { id: 'all', label: 'All' }, { id: 'pending', label: 'Pending' }, { id: 'ongoing', label: 'Ongoing' }, { id: 'done', label: 'Completed' },
+export const taskTabs: { id: TaskTab; label: string }[] = [
+  { id: 'all', label: 'All' }, { id: 'pending', label: 'Pending' }, { id: 'ongoing', label: 'Ongoing' }, { id: 'done', label: 'Done' },
 ];
 
 export function TaskListResults({ controls, presentation, onEditingChange }: TaskListResultsProps) {
@@ -35,7 +35,8 @@ export function TaskListResults({ controls, presentation, onEditingChange }: Tas
   });
   const actions = useTaskActions(({ kind }) => {
     if (kind === 'deleted') setDetails(null);
-    if (kind === 'deleted' || (kind !== 'edit-opened' && !details)) focusTab();
+    // After Restore, the toast returns focus to where it was.
+    if (kind === 'deleted' || (kind !== 'edit-opened' && kind !== 'restored' && !details)) focusTab();
   });
   const { busy, editing, failure } = actions;
   // A refreshed filter can remove the row that had focus while details were closing.
@@ -63,8 +64,8 @@ export function TaskListResults({ controls, presentation, onEditingChange }: Tas
 
   return <div ref={result} aria-busy={busy}>
     <TaskActionNotices actions={actions} className={styles.message} showFailure={!details} />
-    <Tabs aria-label="Task status" selectedKey={tab} onSelectionChange={key => setTab(String(key) as TaskTab)}
-      items={statuses.map(status => ({ ...status, children: content }))} />
+    <Tabs aria-label="Task status" equalWidth selectedKey={tab} onSelectionChange={key => setTab(String(key) as TaskTab)}
+      items={taskTabs.map(status => ({ ...status, children: content }))} />
     {details && !editing && <EntryDetails key={details.id} entry={details} modules={data.modules} presentation={presentation}
       busy={busy} failure={failure} onClose={() => { setDetails(null); restoreDetailsFocus(); }}
       onAction={(entry, action) => { void actions.act(details, action, entry); }} />}

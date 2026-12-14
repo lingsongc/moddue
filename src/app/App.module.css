@@ -1,6 +1,5 @@
-/* The bottom bar is fixed, so a classic scrollbar would shift it and narrow the page. Wide app reserves a thin one instead. */
-:global(html):has([data-layout='app']) { scrollbar-width: none; }
-:global(html):has([data-layout='wide-app']) { scrollbar-width: thin; scrollbar-gutter: stable; }
+/* Touch layouts show no scrollbars, which would also shift the fixed navigation. Scrolling areas fade at their edges instead. */
+:global(:root), :global(:root *) { scrollbar-width: none; }
 
 .shell { display: flex; min-height: 100dvh; }
 .shell[data-layout='wide-app'] { padding-left: calc(80px + env(safe-area-inset-left, 0px)); }
@@ -17,9 +16,10 @@
 .page[data-calendar] > .header { flex: none; }
 .headerStatus { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .syncStatus { display: inline-flex; color: var(--text-secondary); }
-.status:not(:empty) { margin-bottom: 28px; }
 .setupWarning { inline-size: 100%; max-inline-size: 688px; margin: 0 auto 28px; }
 .header h1 { margin: 0; font: var(--type-page); }
+.header[data-empty] { position: absolute; margin: 0; }
+.header h1[data-hidden] { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .header h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .fullScreen { box-sizing: border-box; min-height: 100dvh; padding: 24px var(--page-gutter) calc(40px + env(safe-area-inset-bottom, 0px)); }
 

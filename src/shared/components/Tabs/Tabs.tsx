@@ -29,13 +29,13 @@ type TabsProps = {
   defaultSelectedKey?: Key;
   onSelectionChange?: (key: Key) => void;
 } & (
-  | { iconOnly?: false; items: TabItem[] }
+  | { iconOnly?: false; items: TabItem[]; /** Every tab as wide as the longest, filling the row in a narrow container. */ equalWidth?: boolean }
   // Icon-only tabs show nothing else, so each one needs an icon.
-  | { iconOnly: true; items: (TabItem & { icon: ReactNode })[] }
+  | { iconOnly: true; items: (TabItem & { icon: ReactNode })[]; equalWidth?: never }
 );
 export function Tabs({
   'aria-label': ariaLabel, items, selectedKey, defaultSelectedKey,
-  onSelectionChange, iconOnly,
+  onSelectionChange, iconOnly, equalWidth,
 }: TabsProps) {
   const firstEnabled = items.find((item) => !item.isDisabled)?.id;
   const normalizeSelection = (key: Key | null | undefined) =>
@@ -58,7 +58,7 @@ export function Tabs({
       onSelectionChange={handleSelectionChange}
       className={styles.tabs}
     >
-      <div className={styles.listViewport}>
+      <div className={styles.listViewport} data-equal-width={equalWidth || undefined}>
         <div className={styles.frame}>
           <TabList aria-label={ariaLabel} className={styles.list} data-icon-only={iconOnly || undefined}>
             {items.map((item) => (

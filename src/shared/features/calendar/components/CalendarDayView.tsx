@@ -14,6 +14,7 @@ import { taskCategoryLabel } from '../../tasks/domain/task';
 import type { EditableEntry, EntryRef } from '../../tasks/taskActions';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
 import { moduleLabel } from '../../tasks/taskList';
+import { formatShortMonth } from '../../../time/shortMonths';
 import styles from './CalendarDayView.module.css';
 
 type CalendarDayViewProps = {
@@ -82,7 +83,7 @@ export function CalendarDayView({ date, tasks, events, modules, now, presentatio
       {status === 'loading' ? <p role="status">Loading your day…</p> : status === 'failed' ? null : tasks.length || events.length ? <ul className={styles.list} aria-label="Events and tasks">
         {events.map(({ record }) => {
           const module = modules.find(item => item.id === record.moduleId), entry: EntryRef = { kind: 'event', id: record.id };
-          return <li key={`event:${record.id}`}><EventCard event={record} moduleLabel={moduleLabel(module)} moduleColour={module?.colour ?? null} now={now}
+          return <li key={`event:${record.id}`}><EventCard event={record} format="day" moduleLabel={moduleLabel(module)} moduleColour={module?.colour ?? null} now={now}
             isDisabled={busy} onOpen={() => onOpenEntry(entry)} onAction={action => onAction(entry, action)} /></li>;
         })}
         {tasks.map(({ record }) => {
@@ -107,7 +108,7 @@ export function CalendarDayView({ date, tasks, events, modules, now, presentatio
       onScroll={event => event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollTop > 0)}>{content}</div>
     {details && <div className={styles.inlineFooter}>{footer}</div>}
   </section>;
-  return <DialogOrSheet presentation={presentation} title={detailsTitle ?? shortDateFormat.format(date.toDate('UTC'))}
+  return <DialogOrSheet presentation={presentation} title={detailsTitle ?? formatShortMonth(shortDateFormat, date.toDate('UTC'))}
     headerActions={details ? undefined : navigation}
     size="large" showCloseButton={false} isOpen onOpenChange={open => { if (!open) onClose(); }} footer={footer}>
     <div ref={body} tabIndex={-1} className={styles.body}>{content}</div>

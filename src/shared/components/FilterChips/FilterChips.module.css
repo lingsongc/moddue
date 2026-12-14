@@ -10,7 +10,7 @@
   padding: 6px 10px 6px 6px;
   border: 2px solid transparent;
   border-radius: 12px;
-  background: var(--border);
+  background: var(--surface-strong);
   color: var(--text-primary);
   font: var(--type-badge);
   text-align: start;
@@ -26,7 +26,8 @@
 .icon { display: inline-flex; flex: none; inline-size: 16px; block-size: 16px; }
 .icon svg { inline-size: 100%; block-size: 100%; }
 .label { min-inline-size: 0; overflow-wrap: anywhere; }
-.group.scrollable { flex-wrap: nowrap; overflow-x: auto; padding: 8px 4px; scrollbar-width: thin; }
+.group.scrollable { flex-wrap: nowrap; overflow-x: auto; padding: 8px 4px; }
+.scrollable { composes: fadeInline from '../ScrollFade/ScrollFade.module.css'; }
 .scrollable .chip { flex: none; max-inline-size: none; white-space: nowrap; }
 @media (pointer: coarse) {
   .group { row-gap: 16px; padding-block: 8px; }

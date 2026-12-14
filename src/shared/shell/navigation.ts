@@ -1,4 +1,6 @@
 // Path-based navigation shared by the web and app shells.
+import { parseDate, type CalendarDate } from '@internationalized/date';
+
 export function pathFor(page: string): string {
   return page === 'home' ? '/' : `/${page}`;
 }
@@ -23,6 +25,13 @@ export function requestedModuleId(): string | undefined {
 export function requestedHandbookId(): string | null {
   const handbookId: unknown = history.state?.handbookId;
   return typeof handbookId === 'string' ? handbookId : null;
+}
+
+// The date the calendar asked Add task to fill in.
+export function requestedEntryDate(): CalendarDate | undefined {
+  const date: unknown = history.state?.date;
+  if (typeof date !== 'string') return undefined;
+  try { return parseDate(date); } catch { return undefined; }
 }
 
 // Edit Handbook was opened from Handbooks, so leaving steps back there; one opened without a Handbook goes to Handbooks.

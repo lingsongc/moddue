@@ -1,5 +1,6 @@
 // Task detail values in the viewer's timezone and focus return to the current task list.
 import type { ModuleRecord } from '../academic/domain/academicRecords';
+import { formatShortMonth } from '../../time/shortMonths';
 import { taskCategoryLabel, type TaskRecord } from './domain/task';
 
 export function taskDetailValues(task: TaskRecord, module: ModuleRecord | undefined, timeZone: string, moduleTerm = 'Module') {
@@ -7,9 +8,9 @@ export function taskDetailValues(task: TaskRecord, module: ModuleRecord | undefi
     title: task.title,
     module: moduleDetailLabel(task.moduleId, module, moduleTerm),
     type: taskCategoryLabel(task.category),
-    deadline: task.deadline ? new Intl.DateTimeFormat('en-GB', {
+    deadline: task.deadline ? formatShortMonth(new Intl.DateTimeFormat('en-GB', {
       timeZone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    }).format(new Date(task.deadline.instant)) : 'No deadline',
+    }), new Date(task.deadline.instant)) : 'No deadline',
     description: task.description || null,
   };
 }

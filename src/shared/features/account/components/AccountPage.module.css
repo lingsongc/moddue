@@ -4,7 +4,7 @@
 .avatar {
   grid-row: span 2; display: inline-flex; align-items: center; justify-content: center;
   inline-size: 96px; block-size: 96px; border-radius: 36px;
-  background: var(--primary-container); color: var(--primary); font: var(--type-display);
+  background: var(--primary-container); color: var(--primary-foreground); font: var(--type-display);
 }
 .identity { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-inline-size: 0; }
 .identity h2 { margin: 0; font: var(--type-title); overflow-wrap: anywhere; }

@@ -42,8 +42,7 @@
 .actions { display: grid; gap: 12px; align-content: start; min-block-size: calc(2 * 52px + 12px); }
 .stepButtons { display: flex; gap: 12px; }
 .next { flex: 1; }
-/* Google's sign-in button border, and a quiet border for the other choice; both override the shared button's own. */
-.actions .google { border: 2px solid #747775; }
+/* A quiet border for the other choice, which overrides the shared button's own. */
 .actions .device { border-color: var(--border); }
 
 @media (prefers-reduced-motion: no-preference) {

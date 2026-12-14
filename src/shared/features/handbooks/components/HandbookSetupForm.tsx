@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
+import { formatShortMonth } from '../../../time/shortMonths';
 import { Selector } from '../../../components/Fields/Selector';
+import { FieldPair } from '../../../components/Fields/FieldPair';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { educationLevels, studyYearLabel, studyYearsFor, type EducationLevel } from '../educationLevels';
 import type { SetupStart } from '../useSetupPage';
@@ -167,17 +169,17 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
         if (isInstitutionLevel(next) && next !== level) chooseSchool(next, schools[next][0].id);
       }} />
       {institutional ? <>
-        <div className={styles.fieldPair}>
+        <FieldPair kind="compact">
           <Selector label={level === 'polytechnic' ? 'Polytechnic' : 'University'} options={schools[level]} selectedKey={schoolId}
             onSelectionChange={value => chooseSchool(level, value as SchoolId)} />
           {studyField}
-        </div>
-        <div className={styles.fieldPair}>
+        </FieldPair>
+        <FieldPair kind="compact">
           <Selector label="Academic Period" options={periodOptions}
             selectedKey={semester} onSelectionChange={value => setSemester(value as AcademicPeriod)} />
           {yearField}
-        </div>
-      </> : <div className={styles.fieldPair}>{studyField}{yearField}</div>}
+        </FieldPair>
+      </> : <FieldPair kind="compact">{studyField}{yearField}</FieldPair>}
       {duplicate && <InlineNotice tone="warning" announcement="polite">You already have a Handbook for this period: {duplicate.name}.</InlineNotice>}
       <div className={styles.nameSection}>
         <TextField label="Handbook Name" value={name} onChange={setCustomName} validate={handbookNameError} />
@@ -225,7 +227,7 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
 }
 
 function handoverMessage({ kind, name, end, days }: Handover): string {
-  const ends = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${end}T00:00:00Z`));
+  const ends = formatShortMonth(new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }), new Date(`${end}T00:00:00Z`));
   const dayCount = `${days} ${days === 1 ? 'day' : 'days'}`;
   if (kind === 'joins') return `Starts the day after ${name} ends on ${ends}.`;
   if (kind === 'gap') return `Starts ${dayCount} after ${name} ends on ${ends}.`;

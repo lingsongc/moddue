@@ -15,7 +15,7 @@ function event(id: string, startDate: string, endDate = startDate, startTime: st
 const week = (monday: string) => Array.from({ length: 7 }, (_, index) => parseDate(monday).add({ days: index }));
 const bars = (monday: string, events: ListedEvent[]) => weekEventBars(week(monday), events, zone);
 const lanes = (monday: string, events: ListedEvent[]) => Object.fromEntries(bars(monday, events).map(bar => [bar.event.record.id, bar.lane]));
-const june = (events: ListedEvent[]) => calendarMonthDays(new CalendarDate(2026, 6, 1), { tasks: [], events }, zone).flat();
+const june = (events: ListedEvent[]) => calendarMonthDays(new CalendarDate(2026, 6, 1), { tasks: [], events }, zone, { capacity: 3 }).flat();
 const dayOf = (events: ListedEvent[], date: string) => june(events).find(day => day.date.toString() === date)!;
 
 test('an event across two weeks has a bar in each, marked where it continues', () => {
@@ -50,11 +50,11 @@ test('every day a bar covers keeps its lane free, and lists the event', () => {
   assert.equal(dayOf(events, '2026-06-12').lanes, 0);
 });
 
-test('a day shows three bars, counts the events it hides and still lists them all', () => {
+test('a day with too many events counts those it hides and still lists them all', () => {
   const day = dayOf(['a', 'b', 'c', 'd', 'e'].map(id => event(id, '2026-06-12')), '2026-06-12');
-  assert.equal(day.bars.length, 3);
-  assert.equal(day.lanes, 3);
-  assert.equal(day.hiddenEvents, 2);
+  assert.equal(day.bars.length, 2);
+  assert.equal(day.lanes, 2);
+  assert.equal(day.hiddenEntries, 3);
   assert.deepEqual(day.events.map(item => item.record.id), ['a', 'b', 'c', 'd', 'e']);
 });
 

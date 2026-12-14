@@ -13,7 +13,7 @@
   font: var(--type-badge);
 }
 
-.badge[data-tone='neutral'] { --status-color: var(--text-primary); --status-bg: var(--border); }
+.badge[data-tone='neutral'] { --status-color: var(--text-primary); --status-bg: var(--neutral-container); }
 .badge[data-tone='info'] { --status-color: var(--info); --status-bg: var(--info-container); }
 .badge[data-tone='success'] { --status-color: var(--success); --status-bg: var(--success-container); }
 .badge[data-tone='warning'] { --status-color: var(--warning); --status-bg: var(--warning-container); }
@@ -21,4 +21,4 @@
 
 .icon { display: inline-flex; flex: none; inline-size: 16px; block-size: 16px; }
 .icon :where(svg) { inline-size: 100%; block-size: 100%; }
-.label { min-inline-size: 0; overflow-wrap: anywhere; }
+.label { min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -1,0 +1,7 @@
+.container { container: field-pair / inline-size; min-inline-size: 0; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; align-items: start; }
+.pair[data-kind='date-time'] { grid-template-columns: minmax(171px, 1fr) minmax(127px, 1fr); }
+.pair[data-kind='dates'] { row-gap: 24px; }
+@container field-pair (width < 300px) { .pair[data-kind='compact'] { grid-template-columns: minmax(0, 1fr); } }
+@container field-pair (width < 310px) { .pair[data-kind='date-time'] { grid-template-columns: minmax(0, 1fr); } }
+@container field-pair (width < 354px) { .pair[data-kind='dates'] { grid-template-columns: minmax(0, 1fr); } }

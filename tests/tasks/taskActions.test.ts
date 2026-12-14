@@ -48,20 +48,37 @@ function setup() {
 test('deleting then restoring calls restore with the deleted ID', async () => {
   const { actions, named, outcomes } = setup();
   await actions.act(taskRef('a'), 'delete');
-  assert.deepEqual(actions.getState().deleted, taskRef('a'));
-  await actions.restoreDeleted();
+  assert.equal(await actions.restore(taskRef('a')), true);
   assert.deepEqual(named('restore').map(item => item.args), [['a']]);
-  assert.equal(actions.getState().deleted, null);
   assert.deepEqual(outcomes, [{ kind: 'deleted', entry: taskRef('a') }, { kind: 'restored', entry: taskRef('a') }]);
 });
 
-test('a failed restore keeps offering it', async () => {
-  const { actions, failing } = setup();
+test('restoring an earlier deletion restores that entry, not the latest', async () => {
+  const { actions, named } = setup();
   await actions.act(taskRef('a'), 'delete');
+  await actions.act(taskRef('b'), 'delete');
+  assert.equal(await actions.restore(taskRef('a')), true);
+  assert.deepEqual(named('restore').map(item => item.args), [['a']]);
+});
+
+test('a restore reports that it failed, and can be tried again', async () => {
+  const { actions, failing, outcomes } = setup();
   failing.add('restore');
-  await actions.restoreDeleted();
-  assert.deepEqual(actions.getState().deleted, taskRef('a'));
-  assert.ok(actions.getState().failure);
+  assert.equal(await actions.restore(taskRef('a')), false);
+  assert.equal(actions.getState().busy, false);
+  assert.deepEqual(outcomes, []);
+  failing.clear();
+  assert.equal(await actions.restore(taskRef('a')), true);
+});
+
+test('a restore reports that it did not run while another action was running', async () => {
+  const { actions, named, hold } = setup();
+  const release = hold();
+  const first = actions.act(taskRef('b'), { moveTo: 'done' });
+  assert.equal(await actions.restore(taskRef('a')), false);
+  release();
+  await first;
+  assert.equal(named('restore').length, 0);
 });
 
 test('a late save for one task leaves another task’s editor open', async () => {
@@ -135,8 +152,7 @@ test('listeners hear every state change until they unsubscribe', async () => {
 test('an event is deleted and restored through the event repository alone', async () => {
   const { actions, calls, outcomes } = setup();
   await actions.act(eventRef('a'), 'delete');
-  assert.deepEqual(actions.getState().deleted, eventRef('a'));
-  await actions.restoreDeleted();
+  assert.equal(await actions.restore(eventRef('a')), true);
   assert.deepEqual(calls.map(item => item.name), ['load event', 'change event', 'restore event']);
   assert.deepEqual(outcomes, [{ kind: 'deleted', entry: eventRef('a') }, { kind: 'restored', entry: eventRef('a') }]);
 });

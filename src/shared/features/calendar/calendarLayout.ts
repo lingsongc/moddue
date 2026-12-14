@@ -23,6 +23,9 @@ export function canSwipeCalendar(layout: CalendarLayout, direction: SwipeDirecti
 // The first day of the month on screen, and the selected date, which can belong to an adjacent month.
 export type CalendarPosition = { month: CalendarDate; selected: CalendarDate };
 
+// Where the calendar was left, so it can reopen there.
+export type CalendarPlace = CalendarPosition & { layout: CalendarLayout };
+
 export function navigateCalendar({ month, selected }: CalendarPosition, layout: CalendarLayout, direction: -1 | 1): CalendarPosition {
   if (layout === 'week') {
     const next = selected.add({ days: direction * 7 });

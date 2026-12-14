@@ -1,8 +1,5 @@
-.form { container: entry-form / inline-size; display: flex; flex-direction: column; gap: 16px; }
+.form { display: flex; flex-direction: column; gap: 16px; }
 .section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .section h2 { margin: 0; font: var(--type-heading); }
-.pairedFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .sectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin-block: -10px; }
 .optional { color: var(--text-secondary); font: var(--type-support); }
-
-@container entry-form (max-width: 420px) { .pairedFields { grid-template-columns: minmax(0, 1fr); } }

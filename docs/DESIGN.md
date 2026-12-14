@@ -32,7 +32,7 @@ Every screen follows one of four layouts. The view is fixed by the build ([ADL-0
 | **Adding a task or event, and other short forms** | Dialog | Dialog | Page or bottom sheet; the bottom bar stays | The second pane where the screen has one, otherwise a page or bottom sheet; the rail stays |
 | **Confirmations** | Dialog | Dialog | Dialog | Dialog |
 | **Page padding**, full-screen setup included | 40px | [Page gutter](#page-gutter) at the sides, 24px above and below | [Page gutter](#page-gutter) at the sides; the bottom clears the bottom bar | 24px at the sides |
-| **Sync status** | Sidebar account button | Sidebar account button | Page header | Bottom of navigation rail |
+| **Sync status** | Sidebar account button | Sidebar account button | Home's page header | Bottom of navigation rail |
 | **Setup stepper** | Vertical, with labels | Horizontal markers | Horizontal markers | Vertical, with labels |
 | **Second pane** | Available | None | None | Available |
 
@@ -41,14 +41,14 @@ Every screen follows one of four layouts. The view is fixed by the build ([ADL-0
 - **Control sizes are the same in every layout.** Type, buttons and fields keep one scale in all four layouts, in line with Material 3 on Android: 16px body text, 40px buttons with 14px labels (52px on the [welcome page](#welcome-page)), and 52px fields. Touch layouts enlarge hit areas to 48px ([Touch targets](#accessibility-and-input)), not the visible controls, and wide app does not step up for tablets.
 - **Home** lays out its one ordered, sized widget list ([PRODUCT](PRODUCT.md#home)) in as many columns as fit: one on a phone, two from about 600px, more in wider windows. Column counts are tuned on devices.
 - **Second pane:** in the wide layouts, Notes and tasks can show the list beside the open item. What fills it is settled with those pages ([Open questions](#open-questions)).
-- **App page scrolling:** in the app layout the page scrollbar is hidden so it never shifts the content or navigation; scrolling still works. Wide app shows a thin scrollbar with its space reserved, so a tablet used with a mouse or trackpad can see that the page scrolls.
+- **Scrolling:** the web view uses thin scrollbars, `--border-control` on a transparent track. Both app layouts hide every scrollbar, so one never shifts the content or navigation. In both views, areas that scroll inside a page (tabs, filter chips, the timetable, dialogs, sheets, menus, selector lists, date pickers and the calendar's day view) fade over 24px at each edge that has more content. Nothing fades when the content fits, and the page itself never fades. `ScrollFade` in `src/shared/components` owns the fade.
 
 | Item | Value |
 |---|---|
 | <a id="page-gutter"></a>Page gutter | `--page-gutter`: 16px on phones, growing with the window to 24px from 600px wide |
 | Sidebar width | 240px expanded, 56px compressed |
 | Navigation rail width | About 80px plus the left safe-area inset |
-| Paired form fields | Two columns, stacking when the fields have 420px or less |
+| Paired form fields | Two columns 12px apart, stacking only when the pair no longer fits: below 300px for selectors, times and short text, 310px for a date with a time, and 354px for two dates. `FieldPair` in `src/shared/components/Fields` owns these limits |
 
 ## Home widget grouping
 
@@ -70,38 +70,43 @@ The app follows the system light/dark appearance by default, and `html[data-them
 | Role / token | Light | Dark |
 |---|---|---|
 | Page background (`--background`) | `#F7F7F8` | `#18181A` |
-| Cards, fields and dialogs (`--surface`) | `#FFFFFF` | `#222225` |
+| Cards and fields (`--surface`) | `#FFFFFF` | `#222225` |
+| Dialogs, sheets, popovers, menus and toasts (`--surface-raised`) | `#FFFFFF` | `#2B2B2F` |
+| Inactive chips (`--surface-strong`) | `#E4E4E9` | `#34343A` |
+| Neutral badges (`--neutral-container`) | `#D8D8DD` | `#46464C` |
 | Calendar weekends and timetable alternating rows (`--schedule-band`) | `#EFEFF2` | `#222225` |
 | Main text (`--text-primary`) | `#18181A` | `#F7F7F8` |
 | Supporting text/icons (`--text-secondary`) | `#52525A` | `#A3A3A9` |
 | Placeholder (`--text-placeholder`) | `#6B6B73` | `#A3A3A9` |
 | Disabled text (`--text-disabled`) | `#94949C` | `#76767D` |
-| Primary fill (`--primary`) | `#4F46E5` | `#5C6CFF` |
+| Primary fill (`--primary`) | `#4F46E5` | `#5664F5` |
 | Primary text/icons on neutral surfaces (`--primary-foreground`) | `#4338CA` | `#9CA7FF` |
 | Text/icons on primary fill (`--on-primary`) | `#FFFFFF` | `#FFFFFF` |
-| Tonal primary background (`--primary-container`) | 10% primary in surface | 10% primary in surface |
+| Tonal primary background (`--primary-container`) | 18% primary in surface | 24% primary in surface |
+| Hover fills and today in the calendar and timetable (`--primary-subtle`) | 10% primary, see-through | 18% primary, see-through |
 | Secondary (`--secondary`) | `#0F766E` | `#6CCFC4` |
 | Tonal secondary background (`--secondary-container`) | `#D1FAE5` | `#153D3A` |
-| Success (`--success`) | Alias of secondary | Alias of secondary |
-| Success background (`--success-container`) | Alias of secondary container | Alias of secondary container |
-| Warning (`--warning`) | `#B54708` | `#FEC84B` |
-| Warning background (`--warning-container`) | `#FEF0C7` | `#4A3214` |
-| Error (`--error`) | `#B42318` | `#FDA29B` |
+| Success (`--success`) | `#0B5850` | `#86DED4` |
+| Success background (`--success-container`) | `#A7EBD0` | `#1C524D` |
+| Warning (`--warning`) | `#8A3506` | `#FED470` |
+| Warning background (`--warning-container`) | `#FBDC8C` | `#5C3F18` |
+| Error (`--error`) | `#96190F` | `#FFBAB4` |
 | Text/icons on error fill (`--on-error`) | `#FFFFFF` | `#18181A` |
-| Error background (`--error-container`) | `#FEE4E2` | `#55160C` |
-| Information (`--info`) | `#175CD3` | `#84CAFF` |
-| Information background (`--info-container`) | `#DBEAFE` | `#102A43` |
+| Error background (`--error-container`) | `#FCCAC5` | `#74231A` |
+| Information (`--info`) | `#1249AB` | `#A3D7FF` |
+| Information background (`--info-container`) | `#C3DAFB` | `#1B4468` |
 | Borders/dividers (`--border`) | `#E4E4E7` | `#3A3A3E` |
-| Control outlines (`--border-control`) | `#94949C` | `#76767D` |
+| Control outlines (`--border-control`) | `#85858E` | `#76767D` |
 | Keyboard focus (`--focus-ring`) | Alias of primary foreground | Alias of primary foreground |
 | Modal backdrop (`--scrim`) | `#18181A` at 10% | Black at 45% |
 | Popover and menu shadow (`--shadow-color`) | `#18181A` at 16% | Black at 16% |
 
 - **Naming:** indigo is primary and teal is secondary. `--text-secondary` is neutral supporting text and is unrelated to `--secondary`.
-- **Success:** success and secondary are separate roles that currently share values.
+- **Contrast:** badge and button labels reach at least 4.5:1 on their fill, and the fill at least 1.2:1 (light) or 1.4:1 (dark) against the page so its shape stays visible. Control outlines reach 3:1.
+- **Hover and selected:** hover uses `--primary-subtle`, which is see-through so it works on every surface. Selected and tonal items use `--primary-container`.
 - **Disabled text:** `--text-disabled` is below the 4.5:1 text contrast minimum, so it is only for disabled controls and decorative content, such as days outside the month. Never use it for text the user needs to read.
 - **Task status colours:** Pending is amber (`--warning`/`--warning-container`), Ongoing is blue (`--info`/`--info-container`) and Done is green (`--success`/`--success-container`). Red stays reserved for overdue tasks and failures. Status always also has a label or icon. These colours are theme tokens, not stored task data. The generic progress bar stays primary.
-- **Module colours:** ten fills, `--module-sky`, `-teal`, `-green`, `-olive`, `-ochre`, `-rust`, `-rose`, `-berry`, `-violet` and `-slate`, with `--on-module` for text and icons on them. Light mode uses medium fills with white text; dark mode uses muted pastels with `#18181A` text, never saturated neon. Every pair passes 4.5:1. The app's primary indigo is not among them. Module codes or titles remain visible so colour is not the only identifier.
+- **Module colours:** ten fills, `--module-sky`, `-teal`, `-green`, `-olive`, `-ochre`, `-rust`, `-rose`, `-berry`, `-violet` and `-slate`, with `--on-module` for text and icons on them. Light mode uses medium fills with white text; dark mode uses muted pastels with `#18181A` text, never saturated neon. Every pair passes 4.5:1. The app's primary indigo is not among them. Module codes or titles remain visible so colour is not the only identifier, except on calendar chips, where the module is in the accessible name, tooltip and details.
 
 | Module colour | Light | Dark |
 |---|---|---|
@@ -198,7 +203,7 @@ import { Button } from './components/Button/Button';
 | Icon size / stroke / gap | 20px / 2px / 8px |
 | Outline | 2px solid button foreground |
 | Other borders | 2px transparent |
-| Tonal background | 10% button colour in surface |
+| Tonal background | Button colour in surface, 18% in light and 24% in dark |
 | Hover / pressed overlay | 8% / 14% of the foreground colour |
 | Keyboard focus | 2px focus ring, 3px offset |
 | Disabled | 38% opacity |
@@ -238,18 +243,18 @@ import { Button } from './components/Button/Button';
 
 #### Popovers
 
-- **Surface:** 8px padding, a 2px `--border` outline, `--surface` fill and a `--shadow-color` shadow.
+- **Surface:** 8px padding, a 2px `--border` outline, `--surface-raised` fill and a `--shadow-color` shadow.
 - **Radius:** the outer radius matches the field (19.5px). Inner items use the outer radius minus the padding (11.5px).
 - **Text:** all popup text follows the field's font size. `useFieldPopoverStyle` forwards the radius and font size into the body portal.
 - **Width and placement:** selector popups match the trigger width. Date and time popups fit their content, align to the field's right edge (`bottom end`) and stay within the viewport.
-- **Rows and options:** rows and calendar cells have 4px gaps. Selected options use `--primary` with `--on-primary` text, hover uses `--primary-container`, and focus uses `--focus-ring` (`--on-primary` on a selected option).
+- **Rows and options:** rows and calendar cells have 4px gaps. Selected options use `--primary` with `--on-primary` text, hover uses `--primary-subtle`, and focus uses `--focus-ring` (`--on-primary` on a selected option).
 - **Behaviour:** the selector chevron rotates 180° while open. Escape and outside clicks dismiss the popup, and focus returns to the trigger.
 
 #### Date picker
 
 - **Input:** editable `dd/mm/yyyy` date segments, plus a Clear action when the field is optional.
-- **Calendar size:** a 360px grid of seven 48px day cells with 4px gaps. Narrow viewports scroll inside the popup.
-- **Day states:** today has a 2px inset `--primary` marker. The selected day is `--primary` with `--on-primary` text. Hover uses `--primary-container`. Weekday headings use `--text-placeholder`, and days outside the month use `--text-disabled`.
+- **Calendar size:** a grid of seven equal, square day cells with 4px gaps, 360px wide with 48px cells where that fits and shrinking with narrower windows, so it never scrolls sideways. The gaps belong to the nearest day's press area.
+- **Day states:** today has a 2px inset `--primary` marker. The selected day is `--primary` with `--on-primary` text. Hover uses `--primary-subtle`. Weekday headings use `--text-placeholder`, and days outside the month use `--text-disabled`.
 - **Focus frame:** keyboard focus is one 2px `--focus-ring` frame that slides between cells.
 
 #### Date range picker
@@ -289,8 +294,9 @@ import { Button } from './components/Button/Button';
 ### Tabs
 
 - **Shape:** all tabs share one split-button style. Segments have 4px gaps and 8px corners, and only the group's outer corners use height × 3/8 (15px).
+- **Equal widths:** `equalWidth` makes every text tab as wide as the longest. In a container up to 480px wide the tabs fill the row instead: longer labels keep their width and spare space goes to the shorter ones first. The row scrolls when the labels still don't fit.
 - **Outer spacing:** text tabs have no outer rail padding or segment margins; the containing page owns spacing around the component. Icon tabs keep their rail geometry below.
-- **Inactive segments:** `--surface` with `--text-secondary` labels. Hover uses `--primary-container`.
+- **Inactive segments:** `--surface` with `--text-secondary` labels. Hover uses `--primary-subtle`.
 - **Selected segment:** `--primary` with `--on-primary` text by default. The optional `error`, `info` and `success` tones use that colour's foreground token as the fill, with `--on-primary` text in light mode and `--background` text in dark mode.
 - **Indicator:** one active background slides and resizes between segments over 180ms, including its corner radius and colour. Labels never move or change width.
 - **Selection fallback:** a missing or disabled selection falls back to the first enabled tab. Controlled owners reconcile their own key.
@@ -301,7 +307,7 @@ import { Button } from './components/Button/Button';
 `<Tabs iconOnly>` shows each tab as its icon: a single-selection tablist.
 
 - **Geometry:** 40×40px segments with 15px corners and 20px icons, in a `--surface` rail with 4px padding, 4px gaps and 19px corners.
-- **Colours:** the selected segment is `--primary` with an `--on-primary` icon. Inactive segments are transparent with `--text-secondary` icons, and hover uses `--primary-container`.
+- **Colours:** the selected segment is `--primary` with an `--on-primary` icon. Inactive segments are transparent with `--text-secondary` icons, and hover uses `--primary-subtle`.
 - **Icons:** each option needs an icon and an accessible label. `selectedIcon` supplies the filled artwork.
 - **Overflow:** any number of options can be added. The rail scrolls horizontally rather than shrinking icons.
 - **Touch targets:** coarse pointers add 4px margins and a 48px hit area to each segment.
@@ -329,13 +335,23 @@ Used in the app layouts for quick input of one to three fields, such as renaming
 
 ### Status badge and inline notice
 
-- **Status badge:** compact and tonal, with an icon and a label. 28px nominal height, 10.5px radius (height × 3/8), a 16px icon 4px from its label, and 4px padding on the top, bottom and left with 8px on the right inside a 2px transparent border, which places the icon 6px from the edges. Semantic tones use their `*-container` background with the tone colour. Neutral uses `--border` as its fill with `--text-primary` text.
+- **Status badge:** compact and tonal, with an icon and a label. 28px nominal height, 10.5px radius (height × 3/8), a 16px icon 4px from its label, and 4px padding on the top, bottom and left with 8px on the right inside a 2px transparent border, which places the icon 6px from the edges. Semantic tones use their `*-container` background with the tone colour. Neutral uses `--neutral-container` as its fill with `--text-primary` text.
 - **Inline notice:** unboxed, with a 20px tone-coloured icon, a `--text-primary` body, an optional title and an optional action. The action sits at the end of the message by default, wrapping below only when the line runs out of room. A title stays grouped with its body. The owner chooses the announcement behaviour (off, polite or assertive).
+
+### Toast
+
+- **Use:** short confirmations that need no decision, such as a save or a move to the bin, and failures of an action whose page may be gone. Page states, form errors, setup warnings and the Manual timetable editor's Restore stay inline.
+- **Shape:** an [inline notice](#status-badge-and-inline-notice) on `--surface-raised` with a 2px `--border` outline, 20px corners and the popover shadow, up to 400px wide, with a plain Close icon button at the end and an optional plain action.
+- **Position:** any of six: the top or bottom of the screen, at the left, centre or right. The default is bottom right in the web view and bottom centre in the app view, above the bottom bar and its Add button. A narrower window gives every toast the full width less 16px at each side. Toasts sit above dialogs, which stay open while a toast is used.
+- **Stacking:** up to three show at once, the newest nearest the edge, 8px apart. Older ones return as newer ones close.
+- **Timing:** 6 seconds, or 10 with an action; an owner can keep one until it is closed. Hovering or focusing the stack pauses its timers. Pressing the action closes the toast.
+- **Keyboard:** F6 moves focus to the stack, and closing the last toast returns focus to where it was. Each toast is announced when it appears.
+- **Motion:** enters and leaves like a [popover](#shape-and-motion), from the edge it sits on, while the others slide into place.
 
 ### Filter chips
 
 - `FilterChips` is a labelled group of toggles, supporting single selection (at most one active) or multiple selection (independent toggles). Groups allow clearing selection unless the caller requires a selection with `disallowEmptySelection`; controlled and uncontrolled selections are supported.
-- Chips use a 32px minimum height, 12px corners, 16px icons, a 6px icon-to-label gap, and 6px top, bottom and left padding with 10px on the right, inside a 2px transparent border. Labels use `--type-badge`. An inactive chip shows `Circle`, `--border` fill and `--text-primary` text; an active chip shows a plain `Check`, `--primary-container` fill and `--primary-foreground` text.
+- Chips use a 32px minimum height, 12px corners, 16px icons, a 6px icon-to-label gap, and 6px top, bottom and left padding with 10px on the right, inside a 2px transparent border. Labels use `--type-badge`. An inactive chip shows `Circle`, `--surface-strong` fill and `--text-primary` text; an active chip shows a plain `Check`, `--primary-container` fill and `--primary-foreground` text.
 - Groups wrap with 8px gaps. Touch layouts add vertical space for 48px targets. Keyboard focus uses a 2px focus ring; single selection exposes radio checked states, while multiple selection exposes toggle-button pressed states. Groups have accessible labels. Disabled chips cannot be changed.
 
 ### Spinner and progress bar
@@ -343,7 +359,7 @@ Used in the app layouts for quick input of one to three fields, such as renaming
 - **Spinner shape:** an open rounded-square stroke, 16px by default with a 2px stroke. It rotates once per second while the stroke grows from 18% to 75% of the perimeter and back over 1.6s.
 - **Reduced motion:** the spinner shows a static 60% stroke.
 - **Spinner use:** a standalone spinner needs an accessible label. In a pending button it fills the icon slot.
-- **Progress bar:** an 8px track with 4px corners, `--primary` fill on a `--primary-container` track. A missing, non-finite or invalid value renders as indeterminate rather than inventing progress.
+- **Progress bar:** an 8px track with 4px corners, `--primary` fill on a `--primary-subtle` track. A missing, non-finite or invalid value renders as indeterminate rather than inventing progress.
 
 ## Tasks
 
@@ -361,19 +377,19 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
   - due within 3 days: warning, `Clock` icon
   - overdue: error, `CircleAlert` icon
   - done, whatever the deadline: success, `CircleCheck` icon. The card has no separate status badge.
-- **Event card:** the same layout, with "module · Event", Edit and Delete in its menu, and a badge showing the event's [dates](PRODUCT.md#events): upcoming is neutral with the `Calendar` icon, ongoing is info with `Clock`, and ended is success with `CircleCheck`. When a long range doesn't fit beside the module, the badge moves to its own line.
+- **Event card:** the same layout, with "module · Event", Edit and Delete in its menu, and a badge showing the event's [dates](PRODUCT.md#events): upcoming is neutral with the `Calendar` icon, ongoing is info with `Clock`, and ended is success with `CircleCheck`. The calendar's day view uses the short dates.
 - **Accessibility:** the card is labelled by its title, and the deadline badge's accessible text names its state ("Due soon", "Overdue", "Done").
 
 ### Task row
 
 - All tasks and Due soon use `TaskRow`: an unboxed two-line row with no background, outline or rounded corners, following the settings list rows. Rows have a minimum height of 56px, 8px vertical and 4px horizontal padding, and 2px `--border` dividers between rows. Settings list rows also use 2px dividers.
 - An 8px-wide, 32px-high module-colour marker sits on the left, with 3px rounding on all four corners; General uses `--border-control`. The title uses `--type-button` above the module and type. The deadline badge and plain action menu sit together on the right, vertically centred. The badge always uses `dd MMM, HH:mm` (for example, `07 Dec, 09:00`), without a weekday, year, Today or Tomorrow. Keep the task card's urgency and accessible actions; truncate the title and metadata when space is limited.
-- An event row uses the same layout with the event card's badge and menu. In a list up to 560px wide, the badge of a timed event moves under the title, so a long range never hides the title.
+- An event row uses the same layout and height with the event card's badge and menu, showing the [short dates](PRODUCT.md#events). Badges stay on one line; titles and metadata truncate instead.
 - Share the settings list row's interaction surface: a 6% current-colour hover wash and 12% pressed wash, inset 2px vertically and extended 8px horizontally with 12px corners.
 
 ### Tasks page
 
-- Use the full page width. Above the status tabs, show Sort by and Filter controls in that order, using [FilterChips](#filter-chips), with 4px horizontally between chips, 32px between groups and 20px when wrapping to another row. Keep the standard chip row spacing and touch padding. The sort group has one tonal icon button beside it, 32×32px with 12px corners and a 16px up or down arrow, matching the chip height. There is a 12px gap before the button, and it wraps below when space runs out. Status tabs use the standard [Tabs](#tabs) layout.
+- Use the full page width. Above the status tabs, show Sort by and Filter controls in that order, using [FilterChips](#filter-chips), with 4px horizontally between chips, 32px between groups and 20px when wrapping to another row. Keep the standard chip row spacing and touch padding. The sort group has one tonal icon button beside it, 32×32px with 12px corners and a 16px up or down arrow, matching the chip height. There is a 12px gap before the button, and it wraps below when space runs out. Status tabs use the standard [Tabs](#tabs) layout with equal widths.
 - Filter contains two stacked chip groups: task types including Event on top, modules below. Each stays on one line and scrolls horizontally, with unbroken chip labels and space for touch targets and focus rings.
 - Filter and sort labels have an 8px gap before the chips. Where chip groups include 8px vertical padding, labels have no bottom margin; elsewhere labels supply the gap with an 8px bottom margin. The filter label reads Filter without helper text.
 - Task and event rows form one continuous list below the tabs, with no outer card. Add and Edit share their form presentation: a large web dialog with 8px above the fields, no header Close button and a footer with plain Cancel and primary submit; an app page in a centred column up to 688px wide with its page heading inside the column and a right-aligned submit action padded 4px. The app edit form replaces the list and toolbar, keeping navigation available.
@@ -388,17 +404,19 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 
 - The month toolbar sizes its heading slot to September and the displayed year, with tabular numerals, keeping the navigation arrows stationary across month changes. Plain Previous month and Next month icon buttons sit 4px apart. A square outline Today button shows today's day number, with Today as its accessible name. Keep Today on the same row at phone widths; the heading can truncate when needed. Use the shared control sizes, spacing and typography.
 - In the wide grid, each cell has a 28px tonal plus button beside its date, matching the TaskCard menu button. Reveal it while the cell is hovered or contains keyboard focus. Hide it in narrow layouts. Its capture behaviour is described under [Add task or event](PRODUCT.md#add-task-or-event).
-- Expanded task cards are buttons with a pointer cursor, a subtle hover treatment and a visible keyboard focus outline. Compact cards keep their preview appearance; opening behaviour follows [Calendar](PRODUCT.md#calendar).
-- The Monday-first grid fills complete weeks, including previous- and next-month dates in the leading and trailing cells. Adjacent-month dates use secondary text and their deadline content is muted, with a short month label at the boundary where space allows. Their cells keep the same background as other dates in their column. Saturday and Sunday cells use `--schedule-band`, shared with the timetable's lighter bands so one token controls both. Weekday headings sit above the outline.
-- Use the timetable's 2px outer outline with 26.5px corners, clipping internal dividers to the curve. Day cells have 4px padding and 2px dividers. Dates sit close to the top start corner. Today colours the cell's actual grid boundaries primary, following the curved outer outline at a corner, with no filled date background. Selected corner cells follow the same outer curve. In weekly view the first and last cells follow both corners at their end of the row, and weekend shading stays inside the continuous frame and cell outlines.
-- Calendar task cards use the full module colour and `--on-module` for all text, with no outline; General uses the slate module colour. Their 40px height and 10.25px corners keep the standard TaskCard's 20.5-to-80 corner-to-height proportion. Use 4px vertical and 8px horizontal padding, a 12px semibold title and 10px metadata. Show the title above the module and deadline time; the module truncates before the time, which has no icon. Full titles, module labels, urgency and times remain available to assistive technology.
-- **Event bars:** a bar is 18px high with 6px corners in the module colour, on lanes 22px apart between the date and the day's tasks. It keeps one lane for the whole week and reaches over the cells between its first and last day. Every row segment keeps all four corners rounded, including where it continues into another week. It shows the title in 12px semibold and, where a timed event starts, its start time. "+N more" sits below the bars in `--text-secondary`. Bars entirely in an adjacent month are muted.
-- The calendar follows the shared window breakpoint: narrow below 840px, wide from 840px. Each view's page passes the narrow option from the shared hook. Wide month cards and direct opening stay consistent at every wide width; the calendar has no separate width breakpoint.
-- Narrow Expanded month uses compact module-coloured cards with an 18px height, 4.5px corners, 2px padding and a 10px title. Clip the title at the end without an ellipsis, and hide metadata while preserving the full accessible description. Event bars take the same height, corners and title. Month cells share the available height without imposing a row minimum that extends the page.
-- Narrow Month and day gives roughly half the available calendar section to a shorter full-month grid; Week and day keeps one week row at the same height as a row in Month and day for that month and viewport. Both show plain module-coloured lines without task text and reserve the remaining space for the inline day. Collapsed task markers are 4px high. Keep date numbers in their normal text style; selected cells use a secondary-text-colour boundary and today retains its primary whole-cell boundary. Task cards align with the day section without an extra outer inset.
+- Chips in the wide grid are buttons with a pointer cursor, a subtle hover treatment and a visible keyboard focus outline. Narrow chips are previews; opening behaviour follows [Calendar](PRODUCT.md#calendar).
+- The grid fills complete weeks, including previous- and next-month dates in the leading and trailing cells. Adjacent-month dates use secondary text and their deadline content is muted, with a short month label at the boundary where space allows. Their cells keep the same background as other dates in their column. Saturday and Sunday cells use `--schedule-band`, shared with the timetable's lighter bands so one token controls both. Weekday headings sit above the outline in the schedule heading style.
+- **Shared schedule frame:** the calendar and the [timetable grid](#timetable-grid) use one frame so they match side by side: a 2px `--border` outline with 20px corners (`--schedule-corner`), a 30px heading row (`--schedule-header`) in `--type-badge` and `--text-secondary`, and today filled with `--primary-subtle` with its label in `--primary-foreground`. Headings start 8px in from their column; narrow calendar headings are centred over their dates.
+- Internal dividers are clipped to the outline's curve. Day cells have 4px padding and 2px dividers. Dates are 28px high, level with the Add button, close to the top start corner. Today's fill replaces weekend shading. An outline on a cell always means it is selected. Selected corner cells follow the same outer curve. In weekly view the first and last cells follow both corners at their end of the row, and weekend shading stays inside the continuous frame and cell outlines.
+- **Chips:** tasks and events share one chip in the full module colour with `--on-module` content and no outline: the title in 12px semibold, then the time in 10px; General uses the slate module colour. Chips in the wide grid are 20px high with 7.5px corners, 2px apart. A task leads with a 12px `Circle`, `CircleCheck` when done or `CircleAlert` when overdue; an event has no icon and shows its start time on the day it starts. Titles truncate before the time. The full title, module, urgency or status, and time are in the accessible name and tooltip.
+- **Event chips across days:** an event keeps one lane for the whole week, above the day's tasks, and reaches over the cells between its first and last day. Every row segment keeps all four corners rounded, including where it continues into another week. Events entirely in an adjacent month are muted.
+- **"+N more":** a day shows as many lines as its cell holds, at least three in the wide grid and one in Expanded month. When something is left out, the last line is "+N more" in `--text-secondary`. The number of lines comes from the Expanded month's height, so a swipe never changes which entries are shown.
+- The calendar follows the shared window breakpoint: narrow below 840px, wide from 840px. Each view's page passes the narrow option from the shared hook. Wide month chips and direct opening stay consistent at every wide width; the calendar has no separate width breakpoint.
+- Narrow Expanded month uses chips 18px high with 4.5px corners and 2px padding, showing only a 10px title, clipped at the end without an ellipsis. Month rows share the available height equally.
+- Narrow Month and day gives roughly half the available calendar section to a shorter full-month grid; Week and day keeps one week row at the same height as a row in Month and day for that month and viewport. Both show plain module-coloured lines without text, plus a `--border-control` line for entries left out, and reserve the remaining space for the inline day. Collapsed chips are 4px high. Keep date numbers in their normal text style; selected cells use a secondary-text-colour boundary, which can sit over today's fill. Task cards align with the day section without an extra outer inset.
 - The app has no visible divider, state label or expand/collapse buttons. During a swipe the month, week rows, deadline previews and inline day resize together with the finger, up to one state from where it started. On release they settle in 240ms. Between Month and day and Expanded month, the day list keeps its Month and day height and slides below the clipped calendar area instead of shrinking into a scrollable sliver. Between Month and day and Week and day, the month grid keeps its row heights and 2px dividers while sliding the selected week to the top behind a shrinking, rounded outer clip. The two dividers beside the selected week fade as they meet the outer frame, retaining their 2px width. The weekly row and every row in Month and day use the same height calculation; rows do not fade or gain their own rounded corners. With reduced motion, nothing follows the finger and the new state appears at once.
 - The app exposes a selector with the three named choices to assistive technology and reveals it on keyboard focus. Narrow web has no selector and no swipes.
-- The Calendar page fits the viewport in both views and has no page-level scrolling. Month rows share the available height; overflowing deadlines scroll within their cell or day list. A week with events is taller when it needs room for its bars, "+N more" and part of a task. If the wide month can't fit all its weeks this way, the grid scrolls below its fixed weekday headings; the narrow month shrinks and clips its busy weeks instead, so the dates of other weeks stay as readable as in a month without events. The app view clears its navigation.
+- The Calendar page fits the viewport in both views and has no page-level scrolling, and day cells never scroll. Month rows share the available height. A wide week grows to fit its chips, up to three lines when the window is short; if the month then can't fit, the grid scrolls below its fixed weekday headings. The app view clears its navigation.
 - Expanded month's day view uses the shared bottom sheet, with a short date heading (13 Dec 2026) and plain previous/next-day arrows 4px apart on the same row. Show standard event cards, then TaskCards, in a vertically scrollable section, with enough room below the heading and above the fixed footer. The footer has plain Add with a plus icon followed by primary Close; both use content width. Inline days show a two-digit day number in page-title type followed by the weekday in compact supporting type, with the complete date as the accessible heading name and Add beside it and no Close action. Use the standard details content for an opened card, with Back to day. Behaviour follows [Calendar](PRODUCT.md#calendar).
 
 ## Handbooks
@@ -407,7 +425,9 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 
 - A web sidebar destination and an app view More shortcut. The page has a New Handbook button, then a grid of Handbook cards, latest start date first, at least 360px wide so a suggested name and the Current badge share a line, that drops to one column when narrow.
 - **Date ranges:** a spaced hyphen, with the year written once and a repeated month dropped: 3 Aug 2026 - 10 Jan 2027, 21 Nov - 5 Dec 2026, 19 - 27 Sep 2026.
-- **Card:** a `--surface` card with a 2px `--border` outline, 20px corners and 16px padding. It shows the Handbook name with a Current info badge on the open Handbook (below the name when both don't fit on one line), the school and year of study (NUS · Year 2, Secondary 3), the Handbook period and the module count. The whole card is one button.
+- **Card:** a `--surface` card with a 2px `--border` outline, 20px corners and 16px padding. It shows the Handbook name with a Current info badge on the open Handbook (below the name when both don't fit on one line), the school and year of study (NUS · Year 2, Secondary 3), the timeline and its modules, 12px apart. The whole card is one button.
+- **Timeline:** an 8px `--surface-strong` line for the Handbook period, with teaching in `--primary`, special weeks in `--warning` and a 4px `--text-primary` marker on today. The start and end dates sit below its two ends. A Handbook without both dates has neither.
+- **Modules on the card:** up to three labels, each in its module's colour with `--on-module` text, then "+2" for the rest, or "No modules yet". Screen readers also hear how many there are.
 - **Details:** pressing a card opens a dialog in the web view and a bottom sheet in the app view, titled with the Handbook name. Under the title, a secondary line names the school, year of study and academic period (NUS · Year 2 · Semester 1), or the school level and year (Secondary 3 · 2026). A Dates section lists Handbook, Teaching and each special week under the school's name for it; a Modules section lists module labels, or "No modules yet". Its footer has Edit at the start, then Cancel and Switch at the end; the open Handbook's details have Edit and Close.
 
 ### Edit Handbook
@@ -432,10 +452,10 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 
 - One page for the web view's Account and the app view's More, using the full page width like other pages.
 - **Wide pages:** from 760px of page width, the account sits in a 320px column with no card around it, its picture, name, status line and full-width button centred, and stays in place while the page scrolls. Beside it, a column up to 560px holds the feature tiles, Settings and Sync, so a row's value stays near its label. Narrower pages stack everything in one column.
-- **Header:** a 96px rounded-square picture (36px corners) in `--primary-container` with the account email's first letter in `--primary` (a `User` icon when not connected), then the email or "Not connected" in `--type-title` and a `--text-secondary` status line: Synced, Changes waiting to sync, Syncing…, The last sync didn't finish, Google access has ended, or Everything stays on this device. Connect Google or Reconnect sits under them as a filled button. Below 360px of page width the picture is 64px (24px corners) and the button takes its own full-width row under the picture and name.
+- **Header:** a 96px rounded-square picture (36px corners) in `--primary-container` with the account email's first letter in `--primary-foreground` (a `User` icon when not connected), then the email or "Not connected" in `--type-title` and a `--text-secondary` status line: Synced, Changes waiting to sync, Syncing…, The last sync didn't finish, Google access has ended, or Everything stays on this device. Continue with Google (the [welcome page's](#welcome-page) Google button, at 40px) or a filled Reconnect button sits under them. Below 360px of page width the picture is 64px (24px corners) and the button takes its own full-width row under the picture and name.
 - **Feature tiles (app view):** under a Features label, the shared feature tiles: a grid of tiles at least 96px wide, each a 56px icon square with 20px corners and a 2px `--border` outline, the icon in `--primary`, and the feature name below.
 - **Rows:** grouped under a `--type-label` heading in `--text-secondary` (Settings, Sync), with no card around them and a 2px `--border` line between rows. Each row is at least 56px tall: a 20px icon in `--text-secondary`, the label, a `--text-secondary` value on the right where it has one, and a chevron when it opens a choice. Hover and press tint the row. Disconnect uses `--error` for its icon and label. A row with a running action shows a spinner in place of its icon.
-- **Theme choice:** a dialog in the web view and a bottom sheet in the app view, with System, Light and Dark radios. Choosing one applies it and closes.
+- **Theme and week start choices:** a dialog in the web view and a bottom sheet in the app view, with radios for System, Light and Dark, or Monday and Sunday. Choosing one applies it and closes.
 - **Sync results:** the last Sync now result, the merge offer with Merge and sync and Cancel, and errors sit under the Sync rows.
 
 ## Welcome page
@@ -460,23 +480,24 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 - Full screen, without the sidebar, page header or bottom bar. The page's own heading names the flow, and the step heading names the current step. The flow title uses `--type-display` in web and wide app and `--type-page` in narrow web and app.
 - A Handbook created from inside the app has a plain Cancel button on every step. First setup has none.
 - Confirm periods and Special weeks have no divider above their footer actions. Dividers separate period sections or special-week rows only.
-- Handbook and teaching periods each use two individual date pickers. Start and End sit side by side when space allows and stack at narrower widths; special weeks use the shared date range picker.
+- Handbook and teaching periods each use two individual date pickers. Start and End are [paired fields](#layouts); special weeks use the shared date range picker.
 - The [layout](#layouts) picks the stepper. Web and wide app use numbered steps with labels and short vertical connecting bars. Narrow web and app use the same numbered markers horizontally, with a connecting bar between each pair and no visible step labels. Both expose the step names and current step to assistive technology.
 
 ### Manual timetable setup
 
-- One page of expandable module sections, with no stepper or separate review screen. The editor starts directly with the module sections, without a timezone field or a module/timetable summary heading; education level comes from the open Handbook. Done shows a spinner while the module saves, and a failed save keeps the draft with an error in that module. Removing a saved module uses a destructive confirmation dialog. Each module has its code/title and inline class fields; module details sit beside its class fields when the section has room and stack above them when it does not. Done collapses the section to its module label, class count and class summaries; Add another module opens the next section. Expanded module content and collapsed class summaries share an indent that aligns their left edges with the module title text.
+- One page of expandable module sections, with no stepper or separate review screen. The editor starts directly with the module sections, without a timezone field or a module/timetable summary heading; education level comes from the open Handbook. Done shows a spinner while the module saves, and a failed save keeps the draft with an error in that module. Removing a saved module uses a destructive confirmation dialog. Each module has its code/title and inline class fields; module details sit beside its class fields when the section has room and stack above them when it does not. Done collapses the section to its header and class summaries; Add another module opens the next section.
+- **Module header:** a full-width, 40px button with the module label, class count and a chevron, filled with the module's colour and `--on-module` text, or tonal before a colour is assigned. Sections are 12px apart, with no divider. Module fields sit flush with the header; only classes are inset, 10px from a 4px line in the module's colour. Collapsed class summaries start level with the header's text.
 - Use shared selectors, text fields, time pickers, notices and buttons. Module creation has no colour controls; assignment follows [Academic structure](PRODUCT.md#academic-structure). Editing an existing module may show named colour swatches with a check mark for the selected colour. Module labels remain visible beside colours. The app’s primary colour is excluded from module colour choices and automatic assignment.
-- Each class has a chevron header button and Remove action inside its module, using the module disclosure pattern. When collapsed, its summary uses the same class summary as the collapsed module; expanding reveals the labelled fields. The header stays available in both states. Module detail fields and class fields use the Add task form’s 16px gaps, including paired fields. Module and class Remove buttons use the error colour. Add class stays within that module, so there is no repeated module selector. Weekly repetition is shown explicitly. Manual class start and end time wheels use 15-minute intervals.
+- Each class has a chevron header button reading as its summary does in the collapsed module, such as "Monday · 10:00–12:00 · Lecture", in both states; expanding reveals the labelled fields. Module detail fields and class fields use the Add task form’s 16px gaps, including paired fields. Remove class ends an open class's fields and Delete module starts the open module's footer, opposite Done; both are plain text buttons in the error colour. Removing a class moves focus to Add class. Add class stays within that module, so there is no repeated module selector. Weekly repetition is shown explicitly. Manual class start and end time wheels use 15-minute intervals.
 
 ### Timetable grid
 
 - **Shape:** one row per day with hours across, scrolling sideways inside the page column. Monday to Friday always show; Saturday and Sunday show only when they have classes. Hours cover at least 10:00–16:00 and widen to whole hours around the earliest and latest classes.
-- **Sizes:** at least 120px per hour, stretching so the hours fill a wider page; 90px day rows and a 30px hour header. Three-letter day labels ("Mon") sit in a 36px column outside the scrolling area, so they stay in view. The rows sit inside a 2px `--border` outline with 26.5px corners, concentric with the corner blocks (their 20.5px radius plus their 4px inset and the outline). Inside it, 2px `--border` lines sit centred on each hour. Days have no lines between them: rows alternate between no fill and `--schedule-band`, and today's row uses `--primary-container` with its day label in `--primary-foreground`.
-- **Class blocks:** filled with the module colour and `--on-module` text, 4px inside the outline and their row (4px apart when split) and 2px clear of the hour lines, with 20.5px corners like the task card; half-height clash blocks round to their height. The first line shows the module label in bold, the class type and, for a class that doesn't run every week, its weeks (Odd Weeks); the module title follows when the module has a code, and the bottom line shows the location in bold, then the class group after a middle dot ("COM1-0208 · T03"). When space runs out the group is cut off first; screen readers hear it as "Group T03". Class types have no colours.
+- **Sizes:** at least 120px per hour, stretching so the hours fill a wider page; 90px day rows and a 30px hour header. Three-letter day labels ("Mon") sit in a 36px column outside the scrolling area, so they stay in view. The outline, its corners, the hour headings and today follow the [shared schedule frame](#calendar). Inside it, 2px `--border` lines sit centred on each hour. Days have no lines between them: rows alternate between no fill and `--schedule-band`.
+- **Class blocks:** filled with the module colour and `--on-module` text, 4px inside the outline and their row (4px apart when split) and 2px clear of the hour lines, with 14px corners (`--schedule-item-corner`), concentric with the frame: its 20px less the 4px inset and the outline. The first line shows the module label in bold, the class type and, for a class that doesn't run every week, its weeks (Odd Weeks); the module title follows when the module has a code, and the bottom line shows the location in bold, then the class group after a middle dot ("COM1-0208 · T03"). When space runs out the group is cut off first; screen readers hear it as "Group T03". Class types have no colours.
 - **Clashes:** overlapping classes split the row into equal lanes and show only their first line; the rest stays available to screen readers.
 - **Current time:** a 2px `--primary` line across every row. On opening, the grid scrolls to centre it.
-- **Header action:** a tonal button with a pen icon labelled "Edit" (named "Edit timetable" for screen readers) at the right of the page header, before the app view's sync status.
+- **Header action:** a tonal button with a pen icon labelled "Edit" (named "Edit timetable" for screen readers) at the right of the page header.
 - **Class details:** each class block is a button. It opens a small dialog in the web view and a bottom sheet in the app view, titled with the module label, listing the class's details as label and value rows, with an outline `--error` Delete and a primary Edit in the footer. Delete opens a destructive confirmation dialog.
 - **Empty states:** with no Handbook or no saved classes, the page shows an info notice and one button below it (Create Handbook or Enter timetable) instead of the grid. While timetable setup is incomplete it shows only the setup warning.
 - **Update notice:** in the web view, once a new version has downloaded, an info notice reading "A new version is ready." sits above the setup warning, in the same centred slot, with a Reload plain button (named "Reload to update" for screen readers) at the end of its line. It is announced politely and has no dismiss. Full-screen pages leave it out.
@@ -488,6 +509,8 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 ### Bottom navigation (app view)
 
 The navigation of the app layout, below 840px.
+
+- **Page titles:** the navigation names its own pages, so Home, Calendar, Notes and More show no visible title in either app layout; it stays as a heading for screen readers and takes focus on arrival. Pages opened from More, and Add and Edit forms, show theirs.
 
 - **Bar:** a 64px bar plus the safe-area inset, with 24px top corners. It spans the window width, and the destinations share it in equal columns around the centre button.
 - **Add button:** a 52px square with 19.5px corners, rotated 45° with an upright icon. Its left and right tips meet the top of the bar. Cancel mode uses an error fill and `--on-error` icon colour.
@@ -513,13 +536,13 @@ The navigation of the wide app layout, 840px and wider.
 - **Padding:** 8px on every side, so every button sits 8px from the sidebar's edges, and the compressed sidebar is 56px wide around its 40px buttons.
 - **Corners:** the top and bottom right corners are rounded 23px, the 15px button radius plus the 8px padding, so they follow the curve of the collapse button at the top and the account button at the bottom.
 - **Rows:** 40px buttons 4px apart. Icons are 20px and stay at fixed horizontal positions; a 10px inset centres them in the 40px compressed button.
-- **Row states:** default rows are transparent. Hover and the current page use `--primary-container` with a `--primary-foreground` foreground.
+- **Row states:** default rows are transparent. Hover uses `--primary-subtle` and the current page `--primary-container`, both with a `--primary-foreground` foreground.
 - **Tooltips:** compressed controls show tooltips on the right.
-- **Account button:** at the bottom, in place of a destination. Expanded, it shows a 40px rounded-square picture (15px corners) (the email's first letter in `--primary` on `--primary-container`, or a `User` icon when not connected), then the email or "Not connected" in `--type-button`, cut off with an ellipsis, over the sync status icon and label in `--type-support` and `--text-secondary`. Compressed, it shows the picture alone in a 40px button, with a 10px `--warning` dot on its corner while changes are not synced, the last sync failed or access has ended, and a tooltip with the email and status. It uses the sidebar buttons' 15px corner radius, expanded and compressed. Hover, press and the current page use `--primary-container`. Its accessible name gives the account and the sync status.
+- **Account button:** at the bottom, in place of a destination. Expanded, it shows a 40px rounded-square picture (15px corners) (the email's first letter in `--primary-foreground` on `--primary-container`, or a `User` icon when not connected), then the email or "Not connected" in `--type-button`, cut off with an ellipsis, over the sync status icon and label in `--type-support` and `--text-secondary`. Compressed, it shows the picture alone in a 40px button, with a 10px `--warning` dot on its corner while changes are not synced, the last sync failed or access has ended, and a tooltip with the email and status. It uses the sidebar buttons' 15px corner radius, expanded and compressed. Hover uses `--primary-subtle`; press and the current page use `--primary-container`. Its accessible name gives the account and the sync status.
 
 ### Sync status
 
-- **Placement:** inside the web sidebar's [account button](#sidebar-web-view), at the right of the narrow app view's page header, and at the bottom of the wide app's navigation rail. In both app layouts it is a non-interactive icon.
+- **Placement:** inside the web sidebar's [account button](#sidebar-web-view), at the right of Home's page header in the narrow app view, and at the bottom of the wide app's navigation rail. In both app layouts it is a non-interactive icon.
 - **States and Keyline icons:** `CloudOff` for local mode (no Google account connected), `CloudSync` while syncing, `CloudCheck` when synced, and `CloudAlert` when changes are not synced yet, the last sync failed or access has ended (Reconnect). None of these block local use.
 - **Labels:** the expanded sidebar's account button shows a 16px icon with a short label; the compressed one marks problems on the picture. The app view shows a 24px icon only, with the label in its accessible name.
 - **Announcements:** routine changes, including the short not-synced-yet state after each save, are not announced; the accessible name stays current. A sync that didn't finish and a needed reconnect are announced politely, once, and again only after a sync succeeds or the account disconnects. The status found when the app opens is not announced.

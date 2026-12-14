@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CalendarDate } from '@internationalized/date';
 import { calendarMonthDays } from '../../src/shared/features/calendar/calendarMonth';
+import { createEventWhen } from '../../src/shared/features/events/domain/event';
 import type { ListedTask } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { createDeadline } from '../../src/shared/features/tasks/domain/task';
 
@@ -67,4 +68,28 @@ test('a task due at midnight is on the day before, and one due a minute later is
   const dayOf = (id: string) => days.find(day => day.tasks.some(item => item.record.id === id))?.date.toString();
   assert.equal(dayOf('midnight'), '2026-06-12');
   assert.equal(dayOf('later'), '2026-06-13');
+});
+
+test('a week can start on Sunday, which changes the weeks a month needs and where an event is split', () => {
+  const february = new CalendarDate(2026, 2, 1);
+  assert.equal(calendarMonthDays(february, none, 'UTC', { weekStart: 'sun' }).length, 4);
+  assert.equal(calendarMonthDays(february, none, 'UTC', { weekStart: 'mon' }).length, 5);
+  const camp = { createdAt: 1, record: { schemaVersion: 1 as const, appDataId: 'data', id: 'camp', title: 'Camp', moduleId: null,
+    when: createEventWhen({ startDate: '2026-02-14', endDate: '2026-02-16', startTime: null, endTime: null }, 'UTC') } };
+  const bars = (weekStart: 'mon' | 'sun') => calendarMonthDays(february, { tasks: [], events: [camp] }, 'UTC', { weekStart }).flat()
+    .flatMap(day => day.bars.map(bar => [day.date.toString(), bar.span]));
+  assert.deepEqual(bars('mon'), [['2026-02-14', 2], ['2026-02-16', 1]]);
+  assert.deepEqual(bars('sun'), [['2026-02-14', 1], ['2026-02-15', 2]]);
+});
+
+test('hidden tasks and events are counted together, on every day a hidden event covers', () => {
+  const event = (id: string, endDate: string) => ({ createdAt: 1, record: { schemaVersion: 1 as const, appDataId: 'data', id, title: id, moduleId: null,
+    when: createEventWhen({ startDate: '2026-12-08', endDate, startTime: null, endTime: null }, 'UTC') } });
+  const days = calendarMonthDays(new CalendarDate(2026, 12, 1), { events: [event('a', '2026-12-10'), event('b', '2026-12-10'), event('c', '2026-12-09')],
+    tasks: [task('one', '2026-12-08'), task('two', '2026-12-08')] }, 'Asia/Singapore', { capacity: 3 }).flat();
+  const on = (date: string) => days.find(day => day.date.toString() === date)!;
+  assert.deepEqual(['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'].map(date => on(date).hiddenEntries), [3, 1, 0, 0]);
+  assert.equal(on('2026-12-08').shownTasks.length, 0);
+  assert.equal(on('2026-12-08').tasks.length, 2);
+  assert.equal(on('2026-12-08').events.length, 3);
 });

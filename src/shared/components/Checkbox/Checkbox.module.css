@@ -72,7 +72,7 @@
 .checkbox[data-indeterminate] .checkmark { opacity: 0; }
 .checkbox[data-indeterminate] .mixedMark { opacity: 1; }
 .checkbox[data-hovered]:not([data-disabled]):not([data-selected]):not([data-indeterminate]) .indicator { border-color: var(--primary); }
-.checkbox[data-pressed]:not([data-disabled]) .indicator { background: var(--primary-container); color: var(--primary); }
+.checkbox[data-pressed]:not([data-disabled]) .indicator { background: var(--primary-subtle); color: var(--primary); }
 .checkbox[data-selected][data-pressed]:not([data-disabled]) .indicator,
 .checkbox[data-indeterminate][data-pressed]:not([data-disabled]) .indicator { color: var(--on-primary); }
 .checkbox[data-focus-visible] .indicator { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

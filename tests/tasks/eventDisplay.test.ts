@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEventWhen } from '../../src/shared/features/events/domain/event';
-import { eventDays, eventRangeText, eventStatus } from '../../src/shared/features/events/eventDisplay';
+import { eventDays, eventRangeText, eventShortText, eventStatus } from '../../src/shared/features/events/eventDisplay';
 
 const timeZone = 'Asia/Singapore';
 const now = new Date('2026-06-10T04:00:00Z');
@@ -23,6 +23,20 @@ test('event text shows one date or a range, its times, and a year only when it i
     [['2026-12-31', '2027-01-01', '22:00', '02:00'], '31 Dec 2026, 22:00 - 1 Jan 2027, 02:00'],
   ];
   for (const [input, text] of cases) assert.equal(eventRangeText(when(...input), { now, timeZone }), text);
+});
+
+test('short event text fits a list row or a day view, where the date is already known', () => {
+  const cases: [Parameters<typeof when>, string, string][] = [
+    [['2026-12-16', '2026-12-16', '10:00', '16:30'], '16 Dec, 10:00', '10:00 - 16:30'],
+    [['2026-12-14', '2026-12-16', '09:00', '18:00'], '14 - 16 Dec', '14 - 16 Dec'],
+    [['2026-12-28', '2027-01-10'], '28 Dec - 10 Jan', '28 Dec - 10 Jan'],
+    [['2026-12-07', '2026-12-07'], '07 Dec', 'All day'],
+    [['2026-09-28', '2026-09-30'], '28 - 30 Sep', '28 - 30 Sep'],
+    [['2026-12-16', '2026-12-16', '20:00', '00:00'], '16 Dec, 20:00', '20:00 - 24:00'],
+  ];
+  for (const [input, row, day] of cases) {
+    assert.deepEqual([eventShortText(when(...input), 'row', timeZone), eventShortText(when(...input), 'day', timeZone)], [row, day]);
+  }
 });
 
 test('an event ending at midnight belongs to the day before', () => {

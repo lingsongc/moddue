@@ -13,20 +13,21 @@ export type SavedEntry = { kind: 'task'; record: TaskRecord } | { kind: 'event';
 type Writes<T extends TaskRepository | EventRepository> = Pick<T, 'load' | 'change' | 'restore'>;
 type EntryRepositories = { task: Writes<TaskRepository>; event: Writes<EventRepository> };
 
-export type TaskActionsState = { busy: boolean; failure: { retry(): void } | null; deleted: EntryRef | null; editing: EditableEntry | null };
+export type TaskActionsState = { busy: boolean; failure: { retry(): void } | null; editing: EditableEntry | null };
 export type TaskOutcome = { kind: 'changed' | 'deleted' | 'restored' | 'edit-opened' | 'edit-closed'; entry: EntryRef };
 export type TaskActions = {
   getState(): TaskActionsState;
   subscribe(listener: () => void): () => void;
   act(entry: EntryRef, action: TaskAction, displayed?: EditableEntry): Promise<void>;
-  restoreDeleted(): Promise<void>;
+  /** Resolves to false when the restore failed or another action is running. */
+  restore(entry: EntryRef): Promise<boolean>;
   clearFailure(): void;
   editSaved(entry: EditableEntry): void;
   cancelEdit(): void;
 };
 
 export function createTaskActions(repositories: EntryRepositories, onOutcome: (outcome: TaskOutcome) => void): TaskActions {
-  let state: TaskActionsState = { busy: false, failure: null, deleted: null, editing: null };
+  let state: TaskActionsState = { busy: false, failure: null, editing: null };
   const listeners = new Set<() => void>();
   const update = (change: Partial<TaskActionsState>) => {
     state = { ...state, ...change };
@@ -71,7 +72,6 @@ export function createTaskActions(repositories: EntryRepositories, onOutcome: (o
     const requestId = crypto.randomUUID();
     const change = async () => {
       await write(editable, action === 'delete' ? { kind: 'delete' } : { kind: 'patch', fields: { status: action.moveTo } }, requestId);
-      if (action === 'delete') update({ deleted: entry });
       onOutcome({ kind: action === 'delete' ? 'deleted' : 'changed', entry });
     };
     retryWith(change);
@@ -92,13 +92,19 @@ export function createTaskActions(repositories: EntryRepositories, onOutcome: (o
       return () => { listeners.delete(listener); };
     },
     act,
-    restoreDeleted: () => run(async () => {
-      const entry = state.deleted;
-      if (!entry) return;
-      await repositories[entry.kind].restore(entry.id);
-      update({ deleted: null });
+    async restore(entry) {
+      if (state.busy) return false;
+      update({ busy: true });
+      try {
+        await repositories[entry.kind].restore(entry.id);
+      } catch {
+        return false;
+      } finally {
+        update({ busy: false });
+      }
       onOutcome({ kind: 'restored', entry });
-    }),
+      return true;
+    },
     clearFailure: () => update({ failure: null }),
     // A save that finishes after its form was cancelled must not close the editor opened since.
     editSaved: entry => { if (state.editing === entry) closeEditor(); },

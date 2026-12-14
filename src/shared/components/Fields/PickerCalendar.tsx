@@ -2,11 +2,13 @@
 import { useState } from 'react';
 import { Calendar, RangeCalendar, Heading, CalendarGrid, CalendarGridHeader, CalendarHeaderCell, CalendarGridBody, CalendarCell, Button } from 'react-aria-components';
 import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
+import { useWeekStart } from '../../shell/weekStartPreference';
 import styles from './Fields.module.css';
 
 type CalendarCursor = { x: number; y: number; width: number; height: number };
 export function PickerCalendar({ range = false }: { range?: boolean }) {
   const [cursor, setCursor] = useState<CalendarCursor | null>(null);
+  const weekStart = useWeekStart();
 
   const content = <>
       <header className={styles.calendarHeader}>
@@ -31,7 +33,7 @@ export function PickerCalendar({ range = false }: { range?: boolean }) {
       const target = cell.getBoundingClientRect();
       setCursor({ x: target.x - root.x, y: target.y - root.y, width: target.width, height: target.height });
     }}>
-      {range ? <RangeCalendar>{content}</RangeCalendar> : <Calendar>{content}</Calendar>}
+      {range ? <RangeCalendar firstDayOfWeek={weekStart}>{content}</RangeCalendar> : <Calendar firstDayOfWeek={weekStart}>{content}</Calendar>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // Account page shared by the web Account page and the app view's More: the account, optional feature tiles, settings and
 // sync.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { LogOut, RefreshCw, SunMoon, User } from '@keyline-icons/react';
+import { Calendar, LogOut, RefreshCw, SunMoon, User } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { FeatureTiles, type Feature } from '../../../components/FeatureTile/FeatureTile';
@@ -9,12 +9,14 @@ import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { ListGroup, ListRow } from '../../../components/ListRow/ListRow';
 import { RadioGroup } from '../../../components/RadioGroup/RadioGroup';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '../../../shell/themePreference';
+import { setWeekStart, useWeekStart, type WeekStart } from '../../../shell/weekStartPreference';
 import type { RecordCounts } from '../../../sync/drive/syncNow';
 import { countLabel, joinLabels } from '../../../text/countLabel';
 import type { SyncStatus } from '../syncStatus';
 import { syncNow } from '../syncNowStore';
 import { syncStatus } from '../syncStatusStore';
 import { useGoogleAccountActions } from '../useGoogleAccountActions';
+import { GoogleButton } from './GoogleButton';
 import { DisconnectDialog } from './DisconnectDialog';
 import styles from './AccountPage.module.css';
 
@@ -24,12 +26,15 @@ const themeOptions: { value: ThemeChoice; label: string }[] = [
   { value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' },
 ];
 
+const weekStartOptions: { value: WeekStart; label: string }[] = [{ value: 'mon', label: 'Monday' }, { value: 'sun', label: 'Sunday' }];
+
 export function AccountPage({ features, presentation }: AccountPageProps) {
   const account = useGoogleAccountActions();
   const { state, pending } = account;
   const status = useSyncExternalStore(syncStatus.subscribe, syncStatus.getState);
   const theme = useThemeChoice();
-  const [choosingTheme, setChoosingTheme] = useState(false);
+  const weekStart = useWeekStart();
+  const [choosing, setChoosing] = useState<'theme' | 'week-start' | null>(null);
   const name = useRef<HTMLHeadingElement>(null);
   const acted = useRef(false);
   const linked = state.status === 'connected' || state.status === 'reconnect' ? state.account : null;
@@ -47,7 +52,13 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
     onChange={value => {
       const choice = themeOptions.find(option => option.value === value);
       if (choice) setThemeChoice(choice.value);
-      setChoosingTheme(false);
+      setChoosing(null);
+    }} />;
+  const weekStartChooser = <RadioGroup label="Week starts on" options={weekStartOptions} value={weekStart} isRequired={false}
+    onChange={value => {
+      const choice = weekStartOptions.find(option => option.value === value);
+      if (choice) setWeekStart(choice.value);
+      setChoosing(null);
     }} />;
 
   return <div className={styles.page}><div className={styles.layout}>
@@ -60,7 +71,7 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
           </h2>
           <p>{statusLine(status, Boolean(linked))}</p>
         </div>
-        {state.status === 'disconnected' && <div className={styles.headerAction}><Button onPress={act(account.connect)} isPending={pending === 'connect'}>Connect Google</Button></div>}
+        {state.status === 'disconnected' && <div className={styles.headerAction}><GoogleButton onPress={act(account.connect)} isPending={pending === 'connect'} /></div>}
         {state.status === 'reconnect' && <div className={styles.headerAction}><Button onPress={act(account.connect)} isPending={pending === 'connect'}
           isDisabled={pending === 'disconnect' || pending === 'final-sync'}>Reconnect</Button></div>}
       </section>
@@ -76,12 +87,15 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
       </section>}
       <ListGroup title="Settings">
         <ListRow icon={<SunMoon size={20} />} label="Theme" value={themeOptions.find(option => option.value === theme)!.label} opens
-          onPress={() => setChoosingTheme(true)} />
+          onPress={() => setChoosing('theme')} />
+        <ListRow icon={<Calendar size={20} />} label="Week starts on" value={weekStartOptions.find(option => option.value === weekStart)!.label} opens
+          onPress={() => setChoosing('week-start')} />
       </ListGroup>
       {linked && <SyncRows canSync={state.status === 'connected'} disconnecting={pending === 'final-sync' || pending === 'disconnect'}
         connecting={pending === 'connect'} onDisconnect={act(account.disconnect)} />}
     </div>
-    <DialogOrSheet presentation={presentation} isOpen={choosingTheme} onOpenChange={setChoosingTheme} title="Theme">{themeChooser}</DialogOrSheet>
+    <DialogOrSheet presentation={presentation} isOpen={choosing === 'theme'} onOpenChange={open => { if (!open) setChoosing(null); }} title="Theme">{themeChooser}</DialogOrSheet>
+    <DialogOrSheet presentation={presentation} isOpen={choosing === 'week-start'} onOpenChange={open => { if (!open) setChoosing(null); }} title="Week starts on">{weekStartChooser}</DialogOrSheet>
     <DisconnectDialog result={account.unsynced} onRetry={act(account.retry)} onCancel={account.cancelDisconnect}
       onDisconnect={act(account.disconnectAnyway)} />
   </div></div>;

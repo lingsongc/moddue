@@ -1,11 +1,18 @@
 .tabs { min-width: 0; color: var(--text-primary); font: var(--type-body); }
-.listViewport { max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; scrollbar-width: thin; }
+.listViewport { composes: fadeInline from '../ScrollFade/ScrollFade.module.css'; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; }
 .frame { position: relative; width: max-content; min-width: 0; isolation: isolate; }
 .activeIndicator {
   position: absolute; top: -2px; left: -2px; z-index: 1; width: calc(100% + 4px); height: calc(100% + 4px);
   border-radius: inherit; background: var(--tab-fill); pointer-events: none;
 }
 .list { box-sizing: border-box; display: flex; width: max-content; min-width: 0; gap: 4px; padding: 0; border-radius: 12px; background: var(--background); }
+.listViewport[data-equal-width] { container: tab-list / inline-size; }
+.listViewport[data-equal-width] .list { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+/* Long labels keep their width here, so the spare space goes to the shorter tabs first. */
+@container tab-list (max-width: 480px) {
+  .listViewport[data-equal-width] .frame { width: 100%; min-width: min-content; }
+  .listViewport[data-equal-width] .list { width: 100%; }
+}
 .tab {
   --tab-height: 40px;
   --tab-fill: var(--primary);
@@ -43,7 +50,7 @@
 .tab[data-icon-only]:not([data-selected]) { background: transparent; color: var(--text-secondary); }
 .icon { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; }
 .icon > svg { width: 100%; height: 100%; }
-.tab[data-hovered]:not([data-selected]) { background: var(--primary-container); }
+.tab[data-hovered]:not([data-selected]) { background: var(--primary-subtle); }
 .tab[data-selected], .tab[data-selected][data-hovered] { background: transparent; color: var(--tab-on-color); font-variation-settings: 'GRAD' 100; }
 .tab[data-focus-visible] { z-index: 3; outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .tab[data-selected][data-focus-visible] { outline-color: var(--tab-on-color); box-shadow: inset 0 0 0 2px var(--tab-fill); }

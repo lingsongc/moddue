@@ -52,6 +52,11 @@ test('Today and Tomorrow follow the viewer calendar day, not the entry timezone'
   assert.equal(deadlineDisplay(enteredInLondon, 'pending', { now, timeZone })?.text, 'Tomorrow, 04:00');
 });
 
+test('September is written with three letters, like every other month', () => {
+  assert.equal(deadlineDisplay(deadline('2027-09-28'), 'pending', { now, timeZone })?.text, 'Tue 28 Sep 2027, 23:59');
+  assert.equal(deadlineDisplay(deadline('2027-09-28'), 'pending', { now, timeZone, format: 'compact' })?.text, '28 Sep, 23:59');
+});
+
 test('the calendar can show only the time', () => {
   assert.equal(deadlineDisplay(deadline('2026-12-18', '14:00'), 'done', { now, timeZone, format: 'time' })?.text, '14:00');
 });

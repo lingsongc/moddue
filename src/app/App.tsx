@@ -1,6 +1,8 @@
 // App view shell: the bottom bar, or the navigation rail in the wide layout, path-based pages, the Add task page and
 // full-screen Handbook setup, which opens on its own as first setup, after the welcome page, when the device has no Handbook.
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import type { CalendarDate } from '@internationalized/date';
+import type { CalendarPlace } from '../shared/features/calendar/calendarLayout';
 import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { NavigationRail } from './layout/NavigationRail/NavigationRail';
 import { useAppLayout } from './layout/useAppLayout';
@@ -10,7 +12,6 @@ import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLay
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
 import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
-import { TaskSaveNotices } from '../shared/features/tasks/components/TaskSaveNotices';
 import type { EntryKind, SavedEntry } from '../shared/features/tasks/taskActions';
 import type { TaskEditorState } from '../shared/features/tasks/components/TaskEditor';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
@@ -49,7 +50,10 @@ export default function App() {
   const wasAddingTask = useRef(addingTask);
   const shownPage = useRef(currentPage);
   const wasEditingTask = useRef(editingTask);
-  const notices = useTaskSaveNotices(addingTask);
+  // Where the calendar was left, so it reopens there after adding from it.
+  const calendarPlace = useRef<CalendarPlace | undefined>(undefined);
+  const keepCalendarPlace = useCallback((place: CalendarPlace) => { calendarPlace.current = place; }, []);
+  const notices = useTaskSaveNotices();
   const layout = useAppLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => document.querySelector<HTMLElement>('nav[aria-label="Main navigation"] button'));
   useAutoSync();
@@ -61,7 +65,6 @@ export default function App() {
       latestSession.current += 1;
       setTaskSession(latestSession.current);
       setAddedKind('task');
-      notices.clearSaved();
     }
   };
 
@@ -72,6 +75,7 @@ export default function App() {
       const nextPage = readPage();
       if (!opening && !nextPage) { go('/', true); return; }
       showTask(opening);
+      if (nextPage && nextPage !== 'calendar') calendarPlace.current = undefined;
       if (nextPage) setCurrentPage(nextPage);
     };
     if (location.pathname !== addTaskPath && !readPage()) history.replaceState(null, '', '/');
@@ -100,13 +104,13 @@ export default function App() {
     } else go(pathFor(currentPage), true);
   };
   const openTask = () => go(addTaskPath, false, { openedInApp: true });
+  const openTaskOn = (date: CalendarDate) => go(addTaskPath, false, { openedInApp: true, date: date.toString() });
   const entrySaved = (entry: SavedEntry) => {
     notices.entrySaved(entry);
     // A save that finishes after its form was cancelled must not close a newer form.
     if (latestSession.current === taskSession) closeTask();
   };
   const navigate = (page: PageId, state?: object) => {
-    if (page !== currentPage) notices.clearSaved();
     // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
     const fullScreen = pages.find(({ id }) => id === page)!.fullScreen;
     go(pathFor(page), location.pathname === addTaskPath, fullScreen ? { openedInApp: true } : state ?? null);
@@ -116,8 +120,11 @@ export default function App() {
     else go('/', true);
   };
 
-  const { title: pageTitle, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
+  const { title: pageTitle, fullScreen, width, ownHeading, inNavigation } = pages.find(({ id }) => id === currentPage)!;
   const title = addingTask ? `Add ${addedKind}` : editingTask ? `Edit ${taskEditor.kind}` : ownHeading ? null : academicText(pageTitle);
+  // The navigation already names its current page, so the page's own title is for screen readers only.
+  const titleHidden = Boolean(inNavigation) && !addingTask && !editingTask;
+  const showsSyncStatus = layout === 'app' && currentPage === 'home' && !addingTask;
   const cancelTask = addingTask ? closeTask : editingTask ? taskEditor.cancel : undefined;
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
@@ -138,17 +145,16 @@ export default function App() {
       <main ref={page} tabIndex={-1} aria-label={title ? undefined : academicText(pageTitle)} className={styles.page}
         data-calendar={!addingTask && !editingTask && currentPage === 'calendar' || undefined}
         data-width={addingTask || editingTask ? 'form' : width}>
-        <header className={styles.header}>
-          {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
+        <header className={styles.header} data-empty={titleHidden && !showsSyncStatus || undefined}>
+          {title && <h1 ref={heading} tabIndex={-1} data-hidden={titleHidden || undefined}>{title}</h1>}
           <span className={styles.headerStatus}>
             {!addingTask && currentPage === 'timetable' && <EditTimetableButton onPress={() => navigate('manual-timetable')} />}
-            {layout === 'app' && <Suspense fallback={null}>
+            {showsSyncStatus && <Suspense fallback={null}>
               <SyncStatusIndicator className={styles.syncStatus} />
             </Suspense>}
           </span>
         </header>
         {!addingTask && currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
-        <TaskSaveNotices className={styles.status} formOpen={addingTask} {...notices} />
         {!addingTask && currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
           <TimetableView detailsAs="sheet" onCreateHandbook={() => navigate('handbook-setup')}
             onEnterTimetable={moduleId => navigate('manual-timetable', moduleId ? { moduleId } : undefined)} />
@@ -170,7 +176,8 @@ export default function App() {
             onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
         </Suspense>}
         {!addingTask && currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage onEditingChange={setTaskEditor} /></Suspense>}
-        {!addingTask && currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage swipeArea={page} onEntrySaved={notices.entrySaved} onEditingChange={setTaskEditor} /></Suspense>}
+        {!addingTask && currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage swipeArea={page} onEntrySaved={notices.entrySaved} onEditingChange={setTaskEditor}
+          onAdd={openTaskOn} initialPlace={calendarPlace.current} onPlaceChange={keepCalendarPlace} /></Suspense>}
         {!addingTask && currentPage === 'more' && <Suspense fallback={<p role="status">Loading…</p>}>
           <MorePage onOpenTasks={() => navigate('tasks')} onOpenHandbooks={() => navigate('handbooks')} onOpenTimetable={() => navigate('timetable')} onOpenModules={() => navigate('modules')} />
         </Suspense>}

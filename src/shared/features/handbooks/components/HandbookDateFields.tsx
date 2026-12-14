@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { parseDate } from '@internationalized/date';
 import { DatePicker } from '../../../components/Fields/DatePicker';
 import { DateRangePicker } from '../../../components/Fields/DateRangePicker';
+import { FieldPair } from '../../../components/Fields/FieldPair';
 import type { SpecialWeekKind } from '../schools';
 import type { SetupWeek, WeekProblems } from '../setupDates';
 import styles from './HandbookDateFields.module.css';
@@ -27,12 +28,12 @@ export function PeriodFields({ title, caption, value, error, onChange, children 
         <h3>{title}</h3>
         {caption && <span className={styles.caption}>{caption}</span>}
       </div>
-      <div className={styles.datePair}>
+      <FieldPair kind="dates">
         <DatePicker label="Start" value={start} isInvalid={Boolean(error)} errorMessage={startError}
           onChange={date => onChange([date?.toString() ?? '', value[1]])} />
         <DatePicker label="End" minValue={start ?? undefined} value={end} isInvalid={Boolean(error)} errorMessage={endError}
           onChange={date => onChange([value[0], date?.toString() ?? ''])} />
-      </div>
+      </FieldPair>
       {children}
     </section>
   );

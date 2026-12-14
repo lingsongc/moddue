@@ -8,14 +8,12 @@ type EntryCardProps = {
   meta: string;
   moduleColour: string | null;
   badge: ReactNode;
-  /** The badge can be long, so it moves to its own line when the card is narrow. */
-  wideBadge?: boolean;
   menu: ReactNode;
   onOpen?(): void;
   isDisabled?: boolean;
 };
 
-export function EntryCard({ title, meta, moduleColour, badge, wideBadge, menu, onOpen, isDisabled }: EntryCardProps) {
+export function EntryCard({ title, meta, moduleColour, badge, menu, onOpen, isDisabled }: EntryCardProps) {
   const titleId = useId();
 
   return <article className={styles.card} aria-labelledby={titleId}
@@ -26,7 +24,7 @@ export function EntryCard({ title, meta, moduleColour, badge, wideBadge, menu, o
         : <p id={titleId} className={styles.title}>{title}</p>}
       {menu}
     </div>
-    <div className={`${styles.row} ${wideBadge ? styles.wideBadge : ''}`}>
+    <div className={styles.row}>
       <span className={styles.meta}>{meta}</span>
       {badge && <span className={styles.badge}>{badge}</span>}
     </div>

@@ -17,5 +17,3 @@
 .row { display: flex; align-items: center; gap: 8px; min-inline-size: 0; min-block-size: 28px; }
 .meta { font: var(--type-support); color: var(--text-secondary); }
 .badge { flex: none; display: flex; max-inline-size: 100%; }
-.wideBadge { flex-wrap: wrap; row-gap: 4px; }
-.wideBadge .meta { flex-basis: 120px; }

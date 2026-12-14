@@ -42,5 +42,5 @@ function partsIn(date: Date, timeZone: string): Record<string, string> {
   const format = new Intl.DateTimeFormat('en-GB', {
     timeZone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
-  return Object.fromEntries(format.formatToParts(date).map(({ type, value }) => [type, value]));
+  return Object.fromEntries(format.formatToParts(date).map(({ type, value }) => [type, type === 'month' ? value.slice(0, 3) : value]));
 }

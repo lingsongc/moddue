@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { getLocalTimeZone } from '@internationalized/date';
 import { Button, VisuallyHidden } from 'react-aria-components';
 import { formatMinutes, moduleLabel, weekdayLabel, weeksLabel, type ModuleDraft, type SessionDraft } from '../../timetableDraft';
-import { timetableClock, timetableLayout } from '../../timetableLayout';
+import { timetableClock, timetableLayout, type TimetableBlock } from '../../timetableLayout';
 import styles from './TimetableGrid.module.css';
 
 type TimetableGridProps = {
@@ -44,35 +44,14 @@ export function TimetableGrid({ modules, sessions, timezone = getLocalTimeZone()
             {days.map(({ day, blocks }) => (
               <section key={day} className={styles.day} aria-label={weekdayLabel(day)} data-today={day === today || undefined}>
                 {blocks.length > 0 && <ul className={styles.blocks}>
-                  {blocks.map(({ session, module, lane, lanes }) => {
-                    // Narrow side-by-side blocks keep secondary lines for screen readers only.
-                    const line = (className: string, children: ReactNode) => lanes > 1
-                      ? <VisuallyHidden elementType="span">{children}</VisuallyHidden> : <span className={className}>{children}</span>;
-                    const startInset = session.start === startHour * 60 ? 4 : 3;
-                    const endInset = session.end === endHour * 60 ? 4 : 3;
-                    const content = <>
-                      <span className={styles.heading}>
-                        <strong>{moduleLabel(module)}</strong>{session.type && ` · ${session.type}`}{weeksLabel(session.weeks) && ` · ${weeksLabel(session.weeks)}`}
-                      </span>
-                      {module.code && module.title && line(styles.line, module.title)}
-                      <VisuallyHidden elementType="span">{formatMinutes(session.start)} to {formatMinutes(session.end)}</VisuallyHidden>
-                      {(session.location || session.group) && line(`${styles.line} ${styles.where}`, <>
-                        {session.location && <span className={styles.location}>{session.location}</span>}
-                        {session.group && <span className={styles.group}>
-                          {session.location && ' · '}<VisuallyHidden elementType="span">Group </VisuallyHidden>{session.group}
-                        </span>}
-                      </>)}
-                    </>;
-                    return <li key={session.id} className={styles.block} style={{
-                      insetInlineStart: `calc(${position(session.start!)} + ${startInset}px)`,
-                      inlineSize: `calc(${(session.end! - session.start!) / 60} * var(--hour-width) - ${startInset + endInset}px)`,
-                      '--lane': lane, '--lanes': lanes,
-                      '--module-colour': module.colour ? `var(--module-${module.colour})` : undefined,
-                    } as CSSProperties}>
-                      {onSelectClass
-                        ? <Button className={styles.content} onPress={() => onSelectClass(session.id)}>{content}</Button>
-                        : <div className={styles.content}>{content}</div>}
-                    </li>;
+                  {blocks.map(block => {
+                    const { id, start, end } = block.session;
+                    const startInset = start === startHour * 60 ? 4 : 3;
+                    const endInset = end === endHour * 60 ? 4 : 3;
+                    return <ClassBlock key={id} block={block} onSelectClass={onSelectClass} style={{
+                      insetInlineStart: `calc(${position(start!)} + ${startInset}px)`,
+                      inlineSize: `calc(${(end! - start!) / 60} * var(--hour-width) - ${startInset + endInset}px)`,
+                    }} />;
                   })}
                 </ul>}
               </section>
@@ -83,6 +62,36 @@ export function TimetableGrid({ modules, sessions, timezone = getLocalTimeZone()
       </div>
     </div>
   );
+}
+
+type ClassBlockProps = { block: TimetableBlock; style?: CSSProperties; onSelectClass?: (sessionId: string) => void };
+
+// One class in its module's colour; the grid places it.
+export function ClassBlock({ block: { session, module, lane, lanes }, style, onSelectClass }: ClassBlockProps) {
+  // Narrow side-by-side blocks keep secondary lines for screen readers only.
+  const line = (className: string, children: ReactNode) => lanes > 1
+    ? <VisuallyHidden elementType="span">{children}</VisuallyHidden> : <span className={className}>{children}</span>;
+  const content = <>
+    <span className={styles.heading}>
+      <strong>{moduleLabel(module)}</strong>{session.type && ` · ${session.type}`}{weeksLabel(session.weeks) && ` · ${weeksLabel(session.weeks)}`}
+    </span>
+    {module.code && module.title && line(styles.line, module.title)}
+    <VisuallyHidden elementType="span">{formatMinutes(session.start)} to {formatMinutes(session.end)}</VisuallyHidden>
+    {(session.location || session.group) && line(`${styles.line} ${styles.where}`, <>
+      {session.location && <span className={styles.location}>{session.location}</span>}
+      {session.group && <span className={styles.group}>
+        {session.location && ' · '}<VisuallyHidden elementType="span">Group </VisuallyHidden>{session.group}
+      </span>}
+    </>)}
+  </>;
+  return <li className={styles.block} style={{
+    ...style, '--lane': lane, '--lanes': lanes,
+    '--module-colour': module.colour ? `var(--module-${module.colour})` : undefined,
+  } as CSSProperties}>
+    {onSelectClass
+      ? <Button className={styles.content} onPress={() => onSelectClass(session.id)}>{content}</Button>
+      : <div className={styles.content}>{content}</div>}
+  </li>;
 }
 
 function useTimetableClock(timezone: string): { day: string; minutes: number } {

@@ -1,0 +1,34 @@
+.region {
+  --toast-inset: 16px;
+  position: fixed; z-index: 1200; display: flex; flex-direction: column; gap: 8px;
+  box-sizing: border-box; inline-size: 100%; max-inline-size: calc(400px + 2 * var(--toast-inset)); padding-inline: var(--toast-inset);
+  outline: none; pointer-events: none;
+}
+.region[data-position^='top'] { inset-block-start: calc(var(--toast-inset) + env(safe-area-inset-top, 0px)); }
+/* The newest toast comes first, so a bottom stack is reversed to keep it nearest the edge. */
+.region[data-position^='bottom'] { inset-block-end: var(--toast-bottom, calc(var(--toast-inset) + env(safe-area-inset-bottom, 0px))); flex-direction: column-reverse; }
+.region[data-position$='left'] { inset-inline-start: 0; }
+.region[data-position$='center'] { inset-inline: 0; margin-inline: auto; }
+.region[data-position$='right'] { inset-inline-end: 0; }
+.region[data-focus-visible] .toast { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.toast {
+  box-sizing: border-box; display: flex; align-items: flex-start; gap: 8px; padding: 14px 8px 14px 14px;
+  border: 2px solid var(--border); border-radius: 20px; background: var(--surface-raised); color: var(--text-primary);
+  box-shadow: 0 8px 28px var(--shadow-color); outline: none; pointer-events: auto;
+}
+.toast[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.content { flex: 1; min-inline-size: 0; }
+.close { flex: none; margin-block: -8px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast { transition: opacity 160ms, scale 160ms, translate 160ms; transition-timing-function: cubic-bezier(.16, 1, .3, 1); }
+  @starting-style {
+    .toast { opacity: 0; scale: .97; translate: 0 8px; }
+    .region[data-position^='top'] .toast { translate: 0 -8px; }
+  }
+}
+
+/* Only toasts take part in their view transitions, so the page stays live and usable while one leaves. */
+:global(:root) { view-transition-name: none; }
+:global(::view-transition) { pointer-events: none; }
+:global(::view-transition-group(*)), :global(::view-transition-old(*)), :global(::view-transition-new(*)) { animation-duration: 160ms; }

@@ -2,6 +2,7 @@
 import { EntryCard } from '../../entries/components/EntryCard/EntryCard';
 import type { EventRecord } from '../domain/event';
 import { EventActionMenu, type EventAction } from './EventActionMenu';
+import type { EventTextFormat } from '../eventDisplay';
 import { EventBadge } from './EventBadge';
 
 type EventCardProps = {
@@ -9,13 +10,14 @@ type EventCardProps = {
   moduleLabel: string;
   moduleColour: string | null;
   now: Date;
+  format?: EventTextFormat;
   onAction(action: EventAction): void;
   onOpen?(): void;
   isDisabled?: boolean;
 };
 
-export function EventCard({ event, moduleLabel, now, onAction, ...layout }: EventCardProps) {
-  return <EntryCard {...layout} title={event.title} meta={`${moduleLabel} · Event`} wideBadge
-    badge={<EventBadge when={event.when} now={now} />}
+export function EventCard({ event, moduleLabel, now, format, onAction, ...layout }: EventCardProps) {
+  return <EntryCard {...layout} title={event.title} meta={`${moduleLabel} · Event`}
+    badge={<EventBadge when={event.when} now={now} format={format} />}
     menu={<EventActionMenu title={event.title} onAction={onAction} isDisabled={layout.isDisabled} />} />;
 }

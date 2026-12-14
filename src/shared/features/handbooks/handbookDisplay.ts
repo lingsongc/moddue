@@ -1,13 +1,12 @@
 // How a saved Handbook is described on the Handbooks page: the context line on its card (school and year of study), the
 // summary line under its details title, short date ranges, and the dates its details list, using each school's own
 // period and special-week names.
+import { shortMonths } from '../../time/shortMonths';
 import type { HandbookRecord } from '../academic/domain/academicRecords';
 import { educationLevels, studyYearLabel } from './educationLevels';
 import { academicPeriodsFor, isInstitutionLevel, schoolOf, specialWeekName } from './schools';
 
 export type HandbookDate = { label: string; range: string };
-
-const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 // The year is written once and a repeated month is dropped: "19 - 27 Sep 2026", "21 Nov - 5 Dec 2026".
 export function formatRange(start: string | null, end: string | null): string | null {
@@ -17,6 +16,11 @@ export function formatRange(start: string | null, end: string | null): string | 
   if (from.year !== to.year) return `${from.day} ${from.month} ${from.year} - ${last}`;
   if (from.month !== to.month) return `${from.day} ${from.month} - ${last}`;
   return `${from.day} - ${last}`;
+}
+
+export function formatDay(date: string): string {
+  const { year, month, day } = parts(date);
+  return `${day} ${month} ${year}`;
 }
 
 export function handbookContext(handbook: HandbookRecord): string {
@@ -42,7 +46,7 @@ export function handbookDates(handbook: HandbookRecord): HandbookDate[] {
 
 function parts(date: string) {
   const [year, month, day] = date.split('-').map(Number);
-  return { year, month: months[month - 1], day };
+  return { year, month: shortMonths[month - 1], day };
 }
 
 function school(handbook: HandbookRecord) {

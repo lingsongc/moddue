@@ -1,17 +1,19 @@
-// Module pieces shared by the Manual timetable editor and the module page: the one-line summary of each class and the
-// module colour swatches.
+// Module pieces shared by the Manual timetable editor and the module page: each class in one line, and the module colour
+// swatches.
 import { Check } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { formatMinutes, moduleColours, weekdayLabel, weeksLabel, type SessionDraft } from '../timetableDraft';
 import styles from './ModuleParts.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
+export function classText(item: SessionDraft): string {
+  return [weekdayLabel(item.day), `${formatMinutes(item.start)}–${formatMinutes(item.end)}`, weeksLabel(item.weeks), item.type, item.group, item.location]
+    .filter(Boolean).join(' · ');
+}
+
 export function ClassSummary({ classes, className = '' }: { classes: SessionDraft[]; className?: string }) {
   return <ul className={`${styles.summary} ${className}`}>
-    {classes.map(item => <li key={item.id}>
-      {weekdayLabel(item.day)} · {formatMinutes(item.start)}–{formatMinutes(item.end)}
-      {[weeksLabel(item.weeks), item.type, item.group, item.location].filter(Boolean).map((detail, index) => <span key={index}> · {detail}</span>)}
-    </li>)}
+    {classes.map(item => <li key={item.id}>{classText(item)}</li>)}
   </ul>;
 }
 

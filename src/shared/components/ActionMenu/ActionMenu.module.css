@@ -6,13 +6,13 @@
   padding: 8px;
   border: 2px solid var(--border);
   border-radius: 16px;
-  background: var(--surface);
+  background: var(--surface-raised);
   color: var(--text-primary);
   font: var(--type-body);
   box-shadow: 0 8px 28px var(--shadow-color);
   outline: none;
 }
-.menu { display: flex; flex-direction: column; gap: 2px; max-height: min(60dvh, 400px); overflow: auto; outline: none; }
+.menu { composes: fadeBlock from '../ScrollFade/ScrollFade.module.css'; display: flex; flex-direction: column; gap: 2px; max-height: min(60dvh, 400px); overflow: auto; outline: none; }
 .item {
   box-sizing: border-box;
   display: flex;
@@ -26,7 +26,7 @@
   outline: none;
   overflow-wrap: anywhere;
 }
-.item[data-hovered], .item[data-focused] { background: var(--primary-container); }
+.item[data-hovered], .item[data-focused] { background: var(--primary-subtle); }
 .item[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .item[data-disabled] { opacity: .45; cursor: not-allowed; }
 .item[data-destructive] { color: var(--error); }

@@ -1,53 +1,29 @@
-// Task and event save confirmations: receipts recovered on start, the saved notice, and acknowledging receipts once shown.
-import { useEffect, useRef, useState } from 'react';
-import type { EntryKind, SavedEntry } from './taskActions';
+// Task and event save confirmations, shown as toasts: new saves, and receipts of earlier saves recovered on start. A
+// receipt is acknowledged only once its toast is queued; one that can't be acknowledged stays for the next start.
+import { useEffect } from 'react';
+import { showToast } from '../../components/Toast/toastQueue';
+import type { SavedEntry } from './taskActions';
 
-// A save still to be acknowledged: the kind says which repository holds its receipt.
-type Confirmation = { kind: EntryKind; requestId: string };
-const keyOf = ({ kind, requestId }: Confirmation) => `${kind} ${requestId}`;
-
-export function useTaskSaveNotices(formOpen: boolean) {
-  const [saved, setSaved] = useState<EntryKind | null>(null);
-  const [recovered, setRecovered] = useState(false);
-  const [recoveryFailed, setRecoveryFailed] = useState(false);
-  const [confirmations, setConfirmations] = useState<readonly Confirmation[]>([]);
-  // Confirmations already being acknowledged, so a re-render doesn't send them again.
-  const inFlight = useRef(new Set<string>());
-  const confirm = (added: readonly Confirmation[]) => setConfirmations(current =>
-    [...new Map([...current, ...added].map(confirmation => [keyOf(confirmation), confirmation])).values()]);
-
+export function useTaskSaveNotices() {
   useEffect(() => {
     let active = true;
     void loadRepositories().then(async repositories => {
       const pending = (await Promise.all((['task', 'event'] as const).map(async kind =>
         (await repositories[kind].unconfirmedSaves()).map(({ requestId }) => ({ kind, requestId }))))).flat();
-      if (active && pending.length) {
-        setRecovered(true);
-        confirm(pending);
-      }
-    }).catch(() => { if (active) setRecoveryFailed(true); });
+      if (!active || !pending.length) return;
+      showToast({ message: 'Previous saves were recovered on this device.', tone: 'success' });
+      await Promise.all(pending.map(({ kind, requestId }) => repositories[kind].confirmSave(requestId))).catch(() => {});
+    }).catch(() => {
+      if (active) showToast({ message: 'Couldn’t check previous saves on this device. Try reopening the app.', tone: 'error' }, { duration: null });
+    });
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    const batch = confirmations.filter(confirmation => !inFlight.current.has(keyOf(confirmation)));
-    if (formOpen || !batch.length) return;
-    batch.forEach(confirmation => inFlight.current.add(keyOf(confirmation)));
-    // Acknowledge only after the save confirmation has rendered. A failed acknowledgement
-    // leaves the receipt available on restart and never changes pending upload work.
-    void loadRepositories().then(async repositories => {
-      await Promise.all(batch.map(({ kind, requestId }) => repositories[kind].confirmSave(requestId)));
-      const done = new Set(batch.map(keyOf));
-      setConfirmations(current => current.filter(confirmation => !done.has(keyOf(confirmation))));
-    }).catch(() => {}).finally(() => { batch.forEach(confirmation => inFlight.current.delete(keyOf(confirmation))); });
-  }, [formOpen, confirmations]);
-
   const entrySaved = ({ kind, record }: SavedEntry) => {
-    setSaved(kind);
-    setRecoveryFailed(false);
-    confirm([{ kind, requestId: `create:${record.id}` }]);
+    showToast({ message: `${kind === 'task' ? 'Task' : 'Event'} saved on this device.`, tone: 'success' });
+    void loadRepositories().then(repositories => repositories[kind].confirmSave(`create:${record.id}`)).catch(() => {});
   };
-  return { saved, recovered, recoveryFailed, entrySaved, clearSaved: () => setSaved(null) };
+  return { entrySaved };
 }
 
 async function loadRepositories() {

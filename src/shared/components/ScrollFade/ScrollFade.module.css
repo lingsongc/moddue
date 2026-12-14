@@ -1,0 +1,16 @@
+/* Fades the edges of a scrolling area that has more content past them. Use with `composes` on the element that scrolls.
+   The fade follows the scroll position, so content that fits has none, and browsers without scroll timelines show none. */
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.fadeInline, .fadeBlock {
+  --fade-mask: transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent;
+  /* Keeps a focus ring around the scrolling area itself. */
+  mask-clip: no-clip;
+  animation: fadeStart linear both, fadeEnd linear both;
+  animation-range: 0 24px, calc(100% - 24px) 100%;
+}
+/* Focused items stop clear of the fade. */
+.fadeInline { mask-image: linear-gradient(to right, var(--fade-mask)); animation-timeline: scroll(self inline); scroll-padding-inline: 24px; }
+.fadeBlock { mask-image: linear-gradient(to bottom, var(--fade-mask)); animation-timeline: scroll(self block); scroll-padding-block: 24px; }
+@keyframes fadeStart { from { --fade-start: 0px; } to { --fade-start: 24px; } }
+@keyframes fadeEnd { from { --fade-end: 24px; } to { --fade-end: 0px; } }

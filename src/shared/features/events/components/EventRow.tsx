@@ -14,7 +14,7 @@ type EventRowProps = {
 };
 
 export function EventRow({ event, moduleLabel, now, onAction, ...layout }: EventRowProps) {
-  return <EntryRow {...layout} title={event.title} meta={`${moduleLabel} · Event`} wideBadge={!event.when.allDay}
-    badge={<EventBadge when={event.when} now={now} />}
+  return <EntryRow {...layout} title={event.title} meta={`${moduleLabel} · Event`}
+    badge={<EventBadge when={event.when} now={now} format="row" />}
     menu={<EventActionMenu title={event.title} onAction={onAction} />} />;
 }

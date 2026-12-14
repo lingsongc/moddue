@@ -4,6 +4,7 @@ import { getLocalTimeZone, parseDate, parseTime, type CalendarDate } from '@inte
 import { VisuallyHidden, type DateValue, type TimeValue } from 'react-aria-components';
 import { timeToClock } from '../../../time/clockTime';
 import { DateRangePicker } from '../../../components/Fields/DateRangePicker';
+import { FieldPair } from '../../../components/Fields/FieldPair';
 import { TimePicker } from '../../../components/Fields/TimePicker';
 import { Switch } from '../../../components/Switch/Switch';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
@@ -106,10 +107,10 @@ export function EventForm({ id: formId, fields, typeField, onKindChange, editing
       <EntryTitle fields={fields} onEdit={clearFailure} placeholder="Event title" autoFocus={Boolean(editing)}
         error={submitted && !fields.title.trim() ? 'Enter an event title.' : null} />
       {onKindChange
-        ? <div className={styles.pairedFields}>
+        ? <FieldPair kind="compact">
             <EntryModule fields={fields} onEdit={clearFailure} />
             <EntryType {...typeField} fields={fields} kind="event" onKindChange={onKindChange} onEdit={clearFailure} />
-          </div>
+          </FieldPair>
         : <EntryModule fields={fields} onEdit={clearFailure} />}
       <DateRangePicker {...fieldProps('dates')} label="Dates" value={dates} onChange={edited(setDates)} />
       <section className={styles.section} aria-labelledby="event-times-heading">
@@ -119,12 +120,12 @@ export function EventForm({ id: formId, fields, typeField, onKindChange, editing
             <VisuallyHidden elementType="span">Set start and end times</VisuallyHidden>
           </Switch>
         </div>
-        {hasTimes && <div className={styles.pairedFields}>
+        {hasTimes && <FieldPair kind="compact">
           <TimePicker {...fieldProps('startTime')} label="Start time" value={startTime} wheelDefault={defaultStart}
             onChange={edited(setStartTime)} />
           <TimePicker {...fieldProps('endTime')} label="End time" value={endTime} wheelDefault={startTime ?? defaultStart}
             onChange={edited(setEndTime)} />
-        </div>}
+        </FieldPair>}
       </section>
       <EntryDescription fields={fields} onEdit={clearFailure} />
 

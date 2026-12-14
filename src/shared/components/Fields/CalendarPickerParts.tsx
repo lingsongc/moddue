@@ -33,7 +33,7 @@ export function CalendarButtons({ label, canClear, isDisabled, isReadOnly, input
 export function CalendarPopover({ label, style, range = false }: { label: string; style?: CSSProperties; range?: boolean }) {
   return (
     <Popover className={`${styles.popover} ${styles.calendarPopover}`} style={style} placement="bottom end">
-      <Dialog className={styles.dialog} aria-label={`Choose ${label}`}>
+      <Dialog className={styles.calendarDialog} aria-label={`Choose ${label}`}>
         <PickerCalendar range={range} />
       </Dialog>
     </Popover>

@@ -1,17 +1,18 @@
 // Handbooks page content shared by both views: a card for each saved Handbook and its details, with Switch and Edit.
 import { Fragment, useState } from 'react';
+import { getLocalTimeZone, fromDate, toCalendarDate } from '@internationalized/date';
 import { Plus } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import { StatusBadge } from '../../../components/StatusBadge/StatusBadge';
-import { countLabel } from '../../../text/countLabel';
+import { useNow } from '../../../time/useNow';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { HandbookOverviews } from '../../academic/data-access/academicRepository';
 import { useLocalQuery } from '../../../data/localQueries';
 import { moduleLabel } from '../../timetable/timetableDraft';
 import { recordToModule } from '../../timetable/timetableRecords';
-import { formatRange, handbookContext, handbookDates, handbookSummary } from '../handbookDisplay';
+import { handbookDates, handbookSummary } from '../handbookDisplay';
+import { HandbookCard } from './HandbookCard';
 import styles from './HandbooksView.module.css';
 import { academicTerminology } from '../academicTerminology';
 
@@ -22,6 +23,7 @@ const switchError = 'Couldn’t switch Handbooks on this device. Reload and try 
 
 export function HandbooksView({ detailsAs, onNewHandbook, onEdit }: HandbooksViewProps) {
   const { query } = useLocalQuery(['handbooks'], academicRepository.handbookOverviews);
+  const today = toCalendarDate(fromDate(useNow(), getLocalTimeZone()));
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   if (query.status === 'loading') return <p role="status">Loading your Handbooks…</p>;
@@ -34,19 +36,8 @@ export function HandbooksView({ detailsAs, onNewHandbook, onEdit }: HandbooksVie
     <ul className={styles.cards} aria-label="Handbooks">
       {loaded.handbooks.map(item => {
         const { handbook, modules } = item;
-        const academicText = academicTerminology(handbook.educationLevel);
-        const current = handbook.id === loaded.currentId;
-        const dates = formatRange(handbook.startDate, handbook.endDate);
         return <li key={handbook.id}>
-          <button type="button" className={styles.card} onClick={() => setSelectedId(handbook.id)}>
-            <span className={styles.cardTop}>
-              <span className={styles.name}>{handbook.name}</span>
-              {current && <span className={styles.badge}><StatusBadge tone="info">Current</StatusBadge></span>}
-            </span>
-            <span className={styles.meta}>{handbookContext(handbook)}</span>
-            {dates && <span className={styles.meta}>{dates}</span>}
-            <span className={styles.meta}>{countLabel(modules.length, academicText('module'), academicText('modules'))}</span>
-          </button>
+          <HandbookCard handbook={handbook} modules={modules} current={handbook.id === loaded.currentId} today={today} onPress={() => setSelectedId(handbook.id)} />
         </li>;
       })}
     </ul>

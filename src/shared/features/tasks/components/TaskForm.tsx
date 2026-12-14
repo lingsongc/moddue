@@ -4,6 +4,7 @@ import { fromDate, getLocalTimeZone, parseTime, toCalendarDate, toTime, type Cal
 import { VisuallyHidden, type DateValue, type TimeValue } from 'react-aria-components';
 import { timeToClock } from '../../../time/clockTime';
 import { DatePicker } from '../../../components/Fields/DatePicker';
+import { FieldPair } from '../../../components/Fields/FieldPair';
 import { TimePicker } from '../../../components/Fields/TimePicker';
 import { Switch } from '../../../components/Switch/Switch';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
@@ -89,10 +90,10 @@ export function TaskForm({ id: formId, fields, typeField, onKindChange, editing,
       <EntryTitle fields={fields} onEdit={clearFailure} placeholder="Task title" autoFocus={Boolean(editing)}
         error={submitted && !fields.title.trim() ? 'Enter a task title.' : null} />
 
-      <div className={styles.pairedFields}>
+      <FieldPair kind="compact">
         <EntryModule fields={fields} onEdit={clearFailure} />
         <EntryType {...typeField} fields={fields} kind="task" onKindChange={onKindChange} onEdit={clearFailure} />
-      </div>
+      </FieldPair>
 
       <section className={styles.section} aria-labelledby="task-deadline-heading">
         <div className={styles.sectionHeading}>
@@ -101,14 +102,14 @@ export function TaskForm({ id: formId, fields, typeField, onKindChange, editing,
             <VisuallyHidden elementType="span">Set a deadline</VisuallyHidden>
           </Switch>
         </div>
-        {hasDeadline && <div className={styles.pairedFields}>
+        {hasDeadline && <FieldPair kind="date-time">
           <DatePicker id="task-deadline-date" label="Date" value={date}
             onChange={edited(value => { setDate(value); setDateInvalid(false); setTimeProblem(null); })}
             validationBehavior="aria" isInvalid={dateError !== null} errorMessage={dateError ? dateErrors[dateError] : undefined} />
           <TimePicker id="task-deadline-time" label="Time" value={time} wheelDefault={defaultTime}
             onChange={edited(value => { setTime(value); setTimeProblem(null); })}
             validationBehavior="aria" isInvalid={timeError !== null} errorMessage={timeError ? timeErrors[timeError] : undefined} />
-        </div>}
+        </FieldPair>}
       </section>
 
       <EntryDescription fields={fields} onEdit={clearFailure} />

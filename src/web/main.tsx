@@ -6,6 +6,8 @@ import App from './App';
 import { LocalQueryProvider } from '../shared/data/localQueries';
 import { AcademicTerminologyProvider } from '../shared/features/handbooks/academicTerminology';
 import './features/update/appUpdate';
+import { ToastRegions } from '../shared/components/Toast/Toast';
+import { setDefaultToastPosition } from '../shared/components/Toast/toastQueue';
 import { applyStoredTheme } from '../shared/shell/themePreference';
 import { dateLocale } from '../shared/shell/dateLocale';
 import '@fontsource-variable/google-sans/full.css';
@@ -14,10 +16,12 @@ import '../shared/theme.css';
 import '../shared/fonts.css';
 
 applyStoredTheme();
+setDefaultToastPosition('bottom-right');
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <I18nProvider locale={dateLocale}>
       <LocalQueryProvider><AcademicTerminologyProvider><App /></AcademicTerminologyProvider></LocalQueryProvider>
+      <ToastRegions />
     </I18nProvider>
   </StrictMode>,
 );

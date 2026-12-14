@@ -32,7 +32,7 @@
 }
 
 .progressLabel { min-inline-size: 0; overflow-wrap: anywhere; }
-.progressTrack { block-size: 8px; overflow: hidden; border-radius: 4px; background: var(--primary-container); }
+.progressTrack { block-size: 8px; overflow: hidden; border-radius: 4px; background: var(--primary-subtle); }
 .progressFill {
   block-size: 100%;
   border-radius: inherit;

@@ -6,6 +6,9 @@
   isolation: isolate;
 }
 
+/* Toasts at the bottom clear the bar and the Add button above it. */
+:global(html):has(.bar) { --toast-bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
+
 .bar::after {
   content: '';
   position: absolute;

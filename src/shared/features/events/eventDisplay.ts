@@ -2,12 +2,14 @@
 import { fromDate, parseDate, toCalendarDate, toTime, type CalendarDate } from '@internationalized/date';
 import { timeToClock } from '../../time/clockTime';
 import { endingDay } from '../../time/endingDay';
+import { shortMonths } from '../../time/shortMonths';
 import type { EventWhen } from './domain/event';
 
 export type EventStatus = 'upcoming' | 'ongoing' | 'ended';
 export const eventStatusLabels: Record<EventStatus, string> = { upcoming: 'Upcoming', ongoing: 'Ongoing', ended: 'Ended' };
 
-const monthName = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'short' });
+/** The whole date and time, or a short form for a list row or a day view, where the date is already shown. */
+export type EventTextFormat = 'full' | 'row' | 'day';
 
 export function eventStatus(when: EventWhen, now: Date, timeZone: string): EventStatus {
   if (now.getTime() < eventStart(when, timeZone)) return 'upcoming';
@@ -40,6 +42,19 @@ export function eventRangeText(when: EventWhen, { now, timeZone }: { now: Date; 
     : `${dateText(first, withYear)}, ${start} - ${dateText(last, withYear)}, ${end}`;
 }
 
+export function eventShortText(when: EventWhen, format: 'row' | 'day', timeZone: string): string {
+  const { first, last } = eventDays(when, timeZone);
+  const day = (date: CalendarDate) => String(date.day).padStart(2, '0');
+  const dated = (date: CalendarDate) => `${day(date)} ${shortMonths[date.month - 1]}`;
+  if (first.compare(last) !== 0) {
+    const sameMonth = first.year === last.year && first.month === last.month;
+    return `${sameMonth ? day(first) : dated(first)} - ${dated(last)}`;
+  }
+  if (when.allDay) return format === 'day' ? 'All day' : dated(first);
+  const start = startClock(when, timeZone);
+  return format === 'day' ? `${start} - ${endClock(when, timeZone)}` : `${dated(first)}, ${start}`;
+}
+
 export function startClock(when: EventWhen & { allDay: false }, timeZone: string): string {
   return clock(when.start.instant, timeZone);
 }
@@ -55,5 +70,5 @@ function clock(instant: string, timeZone: string): string {
 }
 
 function dateText(date: CalendarDate, withYear: boolean): string {
-  return `${date.day} ${monthName.format(date.toDate('UTC'))}${withYear ? ` ${date.year}` : ''}`;
+  return `${date.day} ${shortMonths[date.month - 1]}${withYear ? ` ${date.year}` : ''}`;
 }

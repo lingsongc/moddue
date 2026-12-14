@@ -42,7 +42,7 @@
 .button[data-hovered]::after { background: currentColor; opacity: .08; }
 .button[data-pressed]::after { background: currentColor; opacity: .14; }
 .button[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-.button[data-variant='tonal'] { background: color-mix(in srgb, var(--button-color) 10%, var(--surface)); color: var(--button-foreground); }
+.button[data-variant='tonal'] { background: light-dark(color-mix(in srgb, var(--button-color) 18%, var(--surface)), color-mix(in srgb, var(--button-color) 24%, var(--surface))); color: var(--button-foreground); }
 .button[data-variant='plain'] { background: transparent; color: var(--button-foreground); }
 .button[data-variant='outline'] { background: transparent; color: var(--button-foreground); border-color: var(--button-foreground); }
 .button[data-has-icon='true'] { --button-padding: var(--button-icon-padding); }

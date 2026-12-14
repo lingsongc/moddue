@@ -1,10 +1,11 @@
 // Saved tasks and events with responsive month/week states, selected-day content and shared actions.
-import { useEffect, useRef, useState, type RefObject } from 'react';
-import { fromDate, toCalendarDate, type CalendarDate } from '@internationalized/date';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { fromDate, getWeeksInMonth, toCalendarDate, type CalendarDate } from '@internationalized/date';
 import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { useVerticalSwipe } from '../../../gestures/useVerticalSwipe';
+import { useWeekStart } from '../../../shell/weekStartPreference';
 import { useNow } from '../../../time/useNow';
 import { useTaskList } from '../../tasks/useTaskList';
 import { TaskFormDialog } from '../../tasks/components/TaskFormDialog';
@@ -17,15 +18,19 @@ import type { EntryListData } from '../../tasks/taskList';
 import { useTaskActions } from '../../tasks/useTaskActions';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { calendarMonthDays } from '../calendarMonth';
+import { dayCapacity } from '../dayCapacity';
 import { CalendarMonthGrid } from './CalendarMonthGrid';
 import { CalendarDayView } from './CalendarDayView';
 import { CalendarViewSelect } from './CalendarViewSelect';
-import { calendarLayouts, canSwipeCalendar, navigateCalendar, stepCalendarLayout, type CalendarLayout } from '../calendarLayout';
+import { calendarLayouts, canSwipeCalendar, navigateCalendar, stepCalendarLayout, type CalendarLayout, type CalendarPlace } from '../calendarLayout';
 import styles from './CalendarMonth.module.css';
 
 const monthFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
 const noEntries: EntryListData = { tasks: [], events: [], modules: [] };
+
+// The weekday headings and outline above and around the week rows, and the toolbar above the narrow calendar's grid.
+const gridFrame = 34, toolbarSpace = 64;
 
 // How far a finger moves between two states, as a share of the calendar's height.
 const dragPerStage = 0.4;
@@ -36,23 +41,38 @@ type CalendarMonthViewProps = {
   swipeArea?: RefObject<HTMLElement | null>;
   onEntrySaved(entry: SavedEntry): void;
   presentation: Presentation;
+  /** Opens the view's own Add page; without it, Add opens a dialog. */
+  onAdd?(date: CalendarDate): void;
+  initialPlace?: CalendarPlace;
+  onPlaceChange?(place: CalendarPlace): void;
   onEditingChange?(editor: TaskEditorState | null): void;
 };
 
-export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentation, onEditingChange }: CalendarMonthViewProps) {
+export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentation, onAdd, initialPlace, onPlaceChange, onEditingChange }: CalendarMonthViewProps) {
   const wide = !narrow;
   const now = useNow();
+  const weekStart = useWeekStart();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = toCalendarDate(fromDate(now, timeZone));
-  const [month, setMonth] = useState(() => today.set({ day: 1 }));
-  const [selected, setSelected] = useState(() => today);
-  const [layout, setLayout] = useState<CalendarLayout>('compact');
+  const [month, setMonth] = useState(() => initialPlace?.month ?? today.set({ day: 1 }));
+  const [selected, setSelected] = useState(() => initialPlace?.selected ?? today);
+  const [layout, setLayout] = useState<CalendarLayout>(initialPlace?.layout ?? 'compact');
+  useEffect(() => { onPlaceChange?.({ month, selected, layout }); }, [month, selected, layout, onPlaceChange]);
   const inlineDay = !wide && layout !== 'expanded';
   const [capture, setCapture] = useState<{ id: string; date: CalendarDate } | null>(null);
   const [details, setDetails] = useState<EntryRef | null>(null);
   const [day, setDay] = useState<CalendarDate | null>(null);
   const visibleDay = inlineDay ? selected : day;
   const calendar = useRef<HTMLElement>(null);
+  const [gridHeight, setGridHeight] = useState(0);
+  // The narrow calendar always measures its Expanded month, so a swipe never changes which entries are shown.
+  const measureGrid = useCallback((grid: HTMLDivElement | null) => {
+    if (!grid) return;
+    const area = narrow ? grid.parentElement! : grid;
+    const observer = new ResizeObserver(() => setGridHeight(area.clientHeight - gridFrame - (narrow ? toolbarSpace : 0)));
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [narrow]);
   const triggerId = useRef<string | null>(null);
   const dayTrigger = useRef<string | null>(null);
   const restoreFocus = () => requestAnimationFrame(() => {
@@ -67,7 +87,7 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
   });
   const actions = useTaskActions(({ kind, entry }) => {
     if (kind === 'deleted') setDetails(null);
-    if ((kind === 'deleted' || kind === 'restored') && !visibleDay) restoreFocus();
+    if (kind === 'deleted' && !visibleDay) restoreFocus();
     // Closing the editor returns to the details, also when it was opened from a card.
     if (kind === 'edit-opened') { triggerId.current = entry.id; setDetails(entry); }
   });
@@ -80,14 +100,15 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
   const monthLabel = monthFormat.format(month.toDate('UTC'));
   const headingMeasure = monthFormat.format(month.set({ month: 9 }).toDate('UTC'));
   const data = query.status === 'loaded' ? query.value : noEntries;
-  const weeks = calendarMonthDays(month, data, timeZone);
+  const weeks = calendarMonthDays(month, data, timeZone, { weekStart,
+    capacity: dayCapacity(gridHeight, getWeeksInMonth(month, 'en-GB', weekStart), wide ? 'wide' : 'narrow') });
   const entriesOn = (date: CalendarDate) => {
     const { tasks, events } = calendarMonthDays(date, data, timeZone).flat().find(item => item.date.compare(date) === 0)!;
     return { tasks, events };
   };
   const act = (entry: EditableEntry, action: TaskAction) => { void actions.act({ kind: entry.kind, id: entry.item.record.id }, action, entry); };
   const openEntry = (entry: EntryRef) => { triggerId.current = entry.id; actions.clearFailure(); setDetails(entry); };
-  const addOn = (date: CalendarDate) => setCapture({ id: crypto.randomUUID(), date });
+  const addOn = onAdd ?? ((date: CalendarDate) => setCapture({ id: crypto.randomUUID(), date }));
   const closeDay = () => { setDay(null); setDetails(null); restoreFocus(); };
   const chooseDate = (date: CalendarDate) => {
     dayTrigger.current = date.toString();
@@ -163,7 +184,7 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
     {!visibleDay && query.status === 'failed' && <div className={styles.notice}><InlineNotice tone="error"
       action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load the calendar on this device.</InlineNotice></div>}
     {!visibleDay && taskNotices}
-    <CalendarMonthGrid weeks={weeks} modules={data.modules} monthLabel={monthLabel} today={today} now={now} timeZone={timeZone}
+    <CalendarMonthGrid ref={measureGrid} weeks={weeks} modules={data.modules} monthLabel={monthLabel} today={today} now={now} timeZone={timeZone}
       layout={wide ? undefined : layout} selected={wide ? undefined : selected}
       onAdd={addOn}
       onOpenEntry={entry => { dayTrigger.current = null; openEntry(entry); }}
