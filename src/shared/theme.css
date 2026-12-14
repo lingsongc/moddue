@@ -27,6 +27,7 @@
   --success-container: light-dark(#a7ebd0, #1c524d);
   --warning: light-dark(#8a3506, #fed470);
   --warning-container: light-dark(#fbdc8c, #5c3f18);
+  --attention: light-dark(#c98500, #fed470);
   --error: light-dark(#96190f, #ffbab4);
   --on-error: light-dark(#ffffff, #18181a);
   --error-container: light-dark(#fccac5, #74231a);

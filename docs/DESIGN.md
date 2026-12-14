@@ -90,6 +90,7 @@ The app follows the system light/dark appearance by default, and `html[data-them
 | Success background (`--success-container`) | `#A7EBD0` | `#1C524D` |
 | Warning (`--warning`) | `#8A3506` | `#FED470` |
 | Warning background (`--warning-container`) | `#FBDC8C` | `#5C3F18` |
+| Attention dot (`--attention`) | `#C98500` | `#FED470` |
 | Error (`--error`) | `#96190F` | `#FFBAB4` |
 | Text/icons on error fill (`--on-error`) | `#FFFFFF` | `#18181A` |
 | Error background (`--error-container`) | `#FCCAC5` | `#74231A` |
@@ -150,7 +151,7 @@ Sans-serif only. **Urbanist 700** is used for headings and the app name beside t
 - **Rounded corners:** height × 3/8 for buttons, icon buttons, tabs, fields and account pictures, which are rounded squares, never circles (15px at 40px, 19.5px at 52px, 36px at 96px). Nested surfaces subtract the gap or border so their corners stay concentric.
 - **Popovers:** enter over 160ms from scale 0.97, opacity 0 and a −8px vertical offset (+8px when placed above the trigger), using `cubic-bezier(.16, 1, .3, 1)`. The transform origin follows the trigger. This applies to selector, calendar, time and action-menu popovers.
 - **Dialogs:** grow from the centre over 160ms, from scale 0.97 with a fade, using the popover curve. The scrim fades with them.
-- **Tooltips:** grow from the edge nearest their control (the left edge for sidebar tooltips) over 160ms, from scale 0.97 with a fade, using the popover curve.
+- **Tooltips:** grow from the edge nearest their control over 160ms, from scale 0.97 with a fade, using the popover curve.
 - **Exits:** popovers, dialogs and tooltips leave by playing their enter animation in reverse. Popovers and dialogs ignore pointer input while leaving.
 - **Press feedback:** buttons and field icon buttons scale to 0.97 while pressed, with a 100ms ease-out on press and release. A control that opens a popup returns to full size on release rather than staying pressed while the popup is open.
 - **Selection:** tab and icon-tab indicators slide and resize over 180ms. Checkbox fills take 160ms, the calendar focus frame 140ms, and time-wheel mouse-wheel and key steps 160ms.
@@ -333,6 +334,22 @@ Used in the app layouts for quick input of one to three fields, such as renaming
 - **Trigger:** an icon-only button showing a 20px Keyline `MoreHorizontal` icon, 40px by default or 28px compact (the [status badge](#status-badge-and-inline-notice) height) with the same 48px touch target. It is tonal by default; the plain style is a transparent `plain` button in `--text-secondary` that shows only the hover and press overlays, for places where the trigger sits beside other content. Task cards use the plain, compact trigger.
 - **Popup:** sized to its content, capped at 320px and the viewport width minus 32px, so edge positioning does not squeeze labels during opening. It has 8px padding, 16px outer and 8px inner radius, rows at least 48px tall, and a `--shadow-color` shadow. Destructive items use `--error`.
 
+### Tooltip
+
+- **Use:** names an icon-only control or gives the full text of one that is cut off. It never holds anything that can't be reached another way, because touch doesn't show it. Every tooltip uses this component, never the browser's own.
+- **Shape:** a `--surface-raised` box with a 2px `--border` outline, 15px corners and 8px × 12px padding, up to 240px wide, wrapping longer text. The label is in `--type-compact`; an optional second line in `--type-support` and `--text-secondary` holds details.
+- **Timing and placement:** opens after 350ms of hovering, or at once on keyboard focus, above its control by default and 8px away. Pressing the control or Escape closes it.
+
+### Conflict indicator
+
+Marks an item with [conflicting changes](CONFLICT.md#2-structured-field-conflicts). Behaviour is in [Conflicting changes](PRODUCT.md#conflicting-changes).
+
+- **Dot:** a 10px circle in `--attention` with a 2px ring in the colour of the surface behind it, on the top end corner of the control that leads to the item's details. It never blocks pointer input or moves the content around it.
+- **Task and event rows and cards:** the dot sits on the action menu button, and Review is the menu's first item, in `--attention`.
+- **Calendar chips:** no dot; the accessible name and tooltip mention the conflict.
+- **Details:** a warning inline notice above the fields reads "Changed on two devices." with a plain Review button.
+- **Review changes:** a large dialog in the web view and a bottom sheet in the app view. The versions stand side by side as equal columns, like a choice of plans, each a 16px-cornered card naming its device and when it changed, then each conflicting field under its label. Fields line up across the columns, which are at least 232px wide when side by side. When the available width cannot fit two columns, the cards stack vertically and fill the available width. The version shown now has a Current info status badge at the top right, with the device title vertically centred beside it, and starts selected; the selected card has a `--primary` outline and `--primary-container` fill. The footer has plain Cancel and primary Confirm.
+
 ### Status badge and inline notice
 
 - **Status badge:** compact and tonal, with an icon and a label. 28px nominal height, 10.5px radius (height × 3/8), a 16px icon 4px from its label, and 4px padding on the top, bottom and left with 8px on the right inside a 2px transparent border, which places the icon 6px from the edges. Semantic tones use their `*-container` background with the tone colour. Neutral uses `--neutral-container` as its fill with `--text-primary` text.
@@ -462,7 +479,7 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 
 - **Layout:** full screen, with an illustrated stage and a `--surface` panel. Wide windows put the stage beside a panel that grows from 360px toward 40% of the window and never exceeds 50%, with 40px horizontal padding and its content centred and capped at 400px; the stage fills the remaining space and runs under the panel's 32px rounded left corners. Narrow windows put the stage above the panel, running under its 32px rounded top corners, with the panel's content in a centred column up to 480px wide. Wide app and wide web look the same, as do narrow app and narrow web.
 - **Panel:** the logo (40px) and "Moddue" at the top left, hidden on the first step and in narrow windows, and a Skip plain button at the top right, hidden on the last step. Then the step's title in `--type-page` and its text in `--text-secondary`, step dots (8px, the current one 28px wide in `--primary`), and the buttons. "Moddue" in the first title is the only text with a gradient, from `--primary` to `--secondary`.
-- **Buttons stay put:** the text area keeps the height of the longest step, and space for the last step's legal line and two buttons is kept on every step. Buttons are 52px: a tonal Back icon button and a filled Get started or Next with an arrow; on the last step, Continue with Google (white, with Google's "G" and border) and Continue on this device (outlined in `--border`). Any error sits above the legal line.
+- **Buttons stay put:** the text area keeps the height of the longest step, and space for the last step's legal line and two buttons is kept on every step. Buttons are 52px: a tonal Back icon button and a filled Get started or Next with an arrow; on the last step, Continue with Google (white, with Google's official gradient G from [its branding guide](https://developers.google.com/identity/branding-guidelines#google-logo-in-the-sign-in-with-google-button), bundled as `public/google-g.png`, and border) and Continue on this device (outlined in `--border`). Any error sits above the legal line.
 - **Stage:** each step has an illustration over its own background, an uncoloured echo of the step with a few faint splashes of module colour, under a slight darker tint:
   | Step | Illustration | Background |
   |---|---|---|
@@ -531,13 +548,13 @@ The navigation of the wide app layout, 840px and wider.
 ### Sidebar (web view)
 
 - **By layout:** the web layout starts expanded and the user can compress it. Narrow web always shows it compressed, at every width including phones, so Add and every destination stay one tap away. In place of the expand button, a menu button (accessible name "Open menu") opens the full sidebar, with labels, over the page and the scrim; it never pushes the page. The open menu is modal: choosing a destination, tapping the scrim or pressing Escape closes it, and focus returns to the menu button. Widening the window back to the web layout closes the menu and restores the user's last expanded or compressed choice. Every feature has a destination. Rarely used features are later expected to move into Account rather than into an overflow menu.
-- **Header:** when expanded, the logo (`public/moddue-logo.svg`, 32px wide) and "Moddue" in `--type-title` and `--text-primary` share a row with the collapse button. When compressed, the logo alone sits above the expand button. The logo is centred on the same 28px line as the destination icons in both states, so it doesn't move when the sidebar collapses. Both header rows are always reserved, so Add and the navigation never move vertically.
+- **Header:** when expanded, the logo (`public/moddue-logo.svg`, 32px wide) and "Moddue" in `--type-title` and `--text-primary` share a row with the collapse button. When compressed, the logo stays at the top and the expand or menu button sits directly below its row, with no extra gap. The logo is centred on the same 28px line as the destination icons in both states. Leave one button-height gap (40px) between the compressed header's expand or menu button and Add; the expanded header reserves the second button row as well, leaving about two button heights below its collapse button. Add and the navigation stay vertically aligned between states.
 - **Add:** comes before the navigation, as a filled primary button with the accessible name "Add task or event". It becomes plus-only when compressed.
-- **Padding:** 8px on every side, so every button sits 8px from the sidebar's edges, and the compressed sidebar is 56px wide around its 40px buttons.
+- **Padding:** 8px on every side, so every button sits 8px from the sidebar's edges, and the compressed sidebar is 56px wide around its 40px buttons. An extra button-height gap (40px) separates Notes from Handbooks, in expanded and compressed sidebars and the overlay menu.
 - **Corners:** the top and bottom right corners are rounded 23px, the 15px button radius plus the 8px padding, so they follow the curve of the collapse button at the top and the account button at the bottom.
 - **Rows:** 40px buttons 4px apart. Icons are 20px and stay at fixed horizontal positions; a 10px inset centres them in the 40px compressed button.
 - **Row states:** default rows are transparent. Hover uses `--primary-subtle` and the current page `--primary-container`, both with a `--primary-foreground` foreground.
-- **Tooltips:** compressed controls show tooltips on the right.
+- **Tooltips:** compressed controls show [tooltips](#tooltip) on the right, 12px away.
 - **Account button:** at the bottom, in place of a destination. Expanded, it shows a 40px rounded-square picture (15px corners) (the email's first letter in `--primary-foreground` on `--primary-container`, or a `User` icon when not connected), then the email or "Not connected" in `--type-button`, cut off with an ellipsis, over the sync status icon and label in `--type-support` and `--text-secondary`. Compressed, it shows the picture alone in a 40px button, with a 10px `--warning` dot on its corner while changes are not synced, the last sync failed or access has ended, and a tooltip with the email and status. It uses the sidebar buttons' 15px corner radius, expanded and compressed. Hover uses `--primary-subtle`; press and the current page use `--primary-container`. Its accessible name gives the account and the sync status.
 
 ### Sync status

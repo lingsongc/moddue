@@ -11,10 +11,11 @@ type EventRowProps = {
   now: Date;
   onAction(action: EventAction): void;
   onOpen?(): void;
+  hasConflicts?: boolean;
 };
 
-export function EventRow({ event, moduleLabel, now, onAction, ...layout }: EventRowProps) {
+export function EventRow({ event, moduleLabel, now, onAction, hasConflicts, ...layout }: EventRowProps) {
   return <EntryRow {...layout} title={event.title} meta={`${moduleLabel} · Event`}
     badge={<EventBadge when={event.when} now={now} format="row" />}
-    menu={<EventActionMenu title={event.title} onAction={onAction} />} />;
+    menu={<EventActionMenu title={event.title} onAction={onAction} hasConflicts={hasConflicts} />} />;
 }

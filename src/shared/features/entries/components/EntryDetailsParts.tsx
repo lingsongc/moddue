@@ -24,11 +24,12 @@ export type DetailsBodyProps = {
 type DetailsFrameProps<T> = Pick<DetailsBodyProps, 'busy' | 'failure' | 'onBack'> & {
   kind: EntryKind;
   details: { query: LocalQuery<T | null>; retry(): void };
+  onReview(live: T): void;
   /** The labelled values, as dt and dd pairs. */
   children(live: T): ReactNode;
 };
 
-export function DetailsFrame<T extends { deleted: boolean }>({ kind, details: { query, retry }, busy, failure, onBack, children }: DetailsFrameProps<T>) {
+export function DetailsFrame<T extends { deleted: boolean; conflicts?: object }>({ kind, details: { query, retry }, busy, failure, onBack, onReview, children }: DetailsFrameProps<T>) {
   const content = useRef<HTMLDivElement>(null);
   const wasBusy = useRef(false);
   // Disabling actions during a save can leave focus on the document body.
@@ -45,6 +46,8 @@ export function DetailsFrame<T extends { deleted: boolean }>({ kind, details: { 
     {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load this {kind} on this device.</InlineNotice>}
     {query.status === 'loaded' && !live && <InlineNotice tone="info" announcement="polite">{`This ${kind} ${deleted ? 'was deleted' : 'is no longer available'}.`}</InlineNotice>}
     {live && <div ref={content} className={styles.details} tabIndex={-1} aria-busy={busy}>
+      {live.conflicts && <InlineNotice tone="warning" action={<Button variant="plain" isDisabled={busy}
+        onPress={() => onReview(live)}>Review</Button>}>Changed on two devices.</InlineNotice>}
       <dl className={styles.fields}>{children(live)}</dl>
     </div>}
     {failure && <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={failure.retry} isDisabled={busy}>Retry</Button>}>{`Couldn’t save this ${kind}. Your saved data is kept.`}</InlineNotice>}

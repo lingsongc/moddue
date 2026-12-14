@@ -14,10 +14,11 @@ type EventCardProps = {
   onAction(action: EventAction): void;
   onOpen?(): void;
   isDisabled?: boolean;
+  hasConflicts?: boolean;
 };
 
-export function EventCard({ event, moduleLabel, now, format, onAction, ...layout }: EventCardProps) {
+export function EventCard({ event, moduleLabel, now, format, onAction, hasConflicts, ...layout }: EventCardProps) {
   return <EntryCard {...layout} title={event.title} meta={`${moduleLabel} · Event`}
     badge={<EventBadge when={event.when} now={now} format={format} />}
-    menu={<EventActionMenu title={event.title} onAction={onAction} isDisabled={layout.isDisabled} />} />;
+    menu={<EventActionMenu title={event.title} onAction={onAction} hasConflicts={hasConflicts} isDisabled={layout.isDisabled} />} />;
 }

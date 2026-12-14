@@ -9,6 +9,7 @@ import { useWeekStart } from '../../../shell/weekStartPreference';
 import { useNow } from '../../../time/useNow';
 import { useTaskList } from '../../tasks/useTaskList';
 import { TaskFormDialog } from '../../tasks/components/TaskFormDialog';
+import { ReviewChanges } from '../../entries/components/ReviewChanges';
 import { EntryDetails } from '../../entries/components/EntryDetails';
 import { TaskActionNotices } from '../../tasks/components/TaskActionNotices';
 import { TaskEditor, type TaskEditorState } from '../../tasks/components/TaskEditor';
@@ -89,14 +90,15 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
     if (kind === 'deleted') setDetails(null);
     if (kind === 'deleted' && !visibleDay) restoreFocus();
     // Closing the editor returns to the details, also when it was opened from a card.
+    if (kind === 'review-opened') triggerId.current = entry.id;
     if (kind === 'edit-opened') { triggerId.current = entry.id; setDetails(entry); }
   });
-  const { busy, editing, failure } = actions;
+  const { busy, editing, reviewing, failure } = actions;
   const { query, retry } = useTaskList();
   // A deletion or deadline edit can remove the card while details are closing.
   useEffect(() => {
-    if (!details && !editing && !visibleDay && (triggerId.current || dayTrigger.current) && document.activeElement === document.body) restoreFocus();
-  }, [query, details, editing, visibleDay]);
+    if (!details && !editing && !reviewing && !visibleDay && (triggerId.current || dayTrigger.current) && document.activeElement === document.body) restoreFocus();
+  }, [query, details, editing, reviewing, visibleDay]);
   const monthLabel = monthFormat.format(month.toDate('UTC'));
   const headingMeasure = monthFormat.format(month.set({ month: 9 }).toDate('UTC'));
   const data = query.status === 'loaded' ? query.value : noEntries;
@@ -130,7 +132,7 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
     if (value === 'expanded' || layout === 'expanded') setDetails(null);
   };
   useVerticalSwipe(swipeArea ?? calendar, {
-    enabled: narrow && swipeArea !== undefined && !editing,
+    enabled: narrow && swipeArea !== undefined && !editing && !reviewing,
     canSwipe: (direction, target) => {
       const scroller = target.closest<HTMLElement>('[data-swipe="scroll"]');
       return canSwipeCalendar(layout, direction, scroller && { scrolled: scroller.scrollTop > 0 });
@@ -150,7 +152,7 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
       if (direction) changeLayout(stepCalendarLayout(layout, direction));
     },
   });
-  const taskNotices = <TaskActionNotices actions={actions} className={styles.notice} showFailure={!details} />;
+  const taskNotices = <TaskActionNotices actions={actions} className={styles.notice} showFailure={!details && !reviewing} />;
   const dayNotice = <>{query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load the calendar on this device.</InlineNotice>}{taskNotices}</>;
   const dayProps = { modules: data.modules, now, presentation, busy, status: query.status, failure,
     onDateChange: (date: CalendarDate) => { setDay(date); setSelected(date); },
@@ -192,11 +194,12 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
     {narrow && !editing && <CalendarDayView {...dayProps} date={selected} {...entriesOn(selected)} inline isInert={!inlineDay}
       swipe={!swipeArea ? undefined : layout === 'week' || details ? 'scroll' : 'page'} details={inlineDay ? details : null}
       onAdd={() => addOn(selected)} onClose={() => setDetails(null)} notice={inlineDay && dayNotice} />}
-    {!inlineDay && day && !editing && <CalendarDayView {...dayProps} date={day} {...entriesOn(day)} details={details}
+    {!inlineDay && day && !editing && !reviewing && <CalendarDayView {...dayProps} date={day} {...entriesOn(day)} details={details}
       onAdd={() => addOn(day)} onClose={closeDay} notice={dayNotice} />}
-    {details && !visibleDay && !editing && <EntryDetails key={details.id} entry={details} modules={data.modules} presentation={presentation}
+    {details && !visibleDay && !editing && !reviewing && <EntryDetails key={details.id} entry={details} modules={data.modules} presentation={presentation}
       busy={busy} failure={failure} onClose={closeDay} onAction={act} />}
     {editor}
+    {reviewing && <ReviewChanges actions={actions} entry={reviewing} modules={data.modules} now={now} presentation={presentation} />}
     {capture && <TaskFormDialog key={capture.id} isOpen initialDate={capture.date} onClose={() => setCapture(null)}
       onSaved={entry => {
         onEntrySaved(entry);

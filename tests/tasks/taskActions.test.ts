@@ -173,3 +173,38 @@ test('a task and an event with the same ID keep separate editors', async () => {
   actions.editSaved(first);
   assert.equal(actions.getState().editing?.kind, 'event');
 });
+
+const conflicted: EditableTask = { ...task('a'), conflicts: { title: ['a', 'b'] } };
+
+test('a review saves the chosen values against the version it shows, then closes', async () => {
+  const { actions, named, outcomes } = setup();
+  await actions.act(taskRef('a'), 'review', { kind: 'task', item: conflicted });
+  assert.deepEqual(outcomes, [{ kind: 'review-opened', entry: taskRef('a') }]);
+  await actions.resolve({ title: 'b' });
+  assert.deepEqual(named('change')[0].args.slice(0, 2), [conflicted, { kind: 'patch', fields: { title: 'b' } }]);
+  assert.equal(actions.getState().reviewing, null);
+});
+
+test('a failed review stays open, and keeping the same choices repeats the same request', async () => {
+  const { actions, named, failing } = setup();
+  await actions.act(taskRef('a'), 'review', { kind: 'task', item: conflicted });
+  failing.add('change');
+  await actions.resolve({ title: 'b' });
+  assert.equal(actions.getState().reviewing?.item, conflicted);
+  assert.ok(actions.getState().failure);
+  failing.clear();
+  await actions.resolve({ title: 'b' });
+  const [first, second] = named('change').map(item => item.args[2]);
+  assert.equal(first, second);
+  assert.equal(actions.getState().reviewing, null);
+});
+
+test('cancelling a review changes nothing, and a settled conflict has nothing to review', async () => {
+  const { actions, named } = setup();
+  await actions.act(taskRef('a'), 'review', { kind: 'task', item: conflicted });
+  actions.cancelReview();
+  assert.equal(actions.getState().reviewing, null);
+  await actions.act(taskRef('a'), 'review');
+  assert.equal(actions.getState().reviewing, null);
+  assert.equal(named('change').length, 0);
+});

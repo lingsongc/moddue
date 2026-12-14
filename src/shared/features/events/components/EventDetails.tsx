@@ -17,11 +17,12 @@ export function EventDetails({ presentation, ...props }: EventDetailsProps) {
     onOpenChange={open => { if (!open) props.onClose(); }} footer={<EventDetailsFooter {...props} />}><EventDetailsBody {...props} /></DialogOrSheet>;
 }
 
-export function EventDetailsBody({ eventId, modules, busy, failure, onBack }: EventDetailsBodyProps) {
+export function EventDetailsBody({ eventId, modules, busy, failure, onBack, onAction }: EventDetailsBodyProps) {
   const academicText = useAcademicTerminology();
   const now = useNow();
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
-  return <DetailsFrame kind="event" details={useEventDetails(eventId)} busy={busy} failure={failure} onBack={onBack}>{({ record }) => <>
+  return <DetailsFrame kind="event" details={useEventDetails(eventId)} busy={busy} failure={failure} onBack={onBack}
+    onReview={item => onAction({ kind: 'event', item }, 'review')}>{({ record }) => <>
     <div><dt>Title</dt><dd>{record.title}</dd></div>
     <div><dt>{academicText('Module')}</dt><dd>{moduleDetailLabel(record.moduleId, modules.find(module => module.id === record.moduleId), academicText('Module'))}</dd></div>
     <div><dt>When</dt><dd>{eventRangeText(record.when, { now, timeZone })}</dd></div>

@@ -13,6 +13,7 @@ import { FieldPair } from '../../../shared/components/Fields/FieldPair';
 import { Checkbox } from '../../../shared/components/Checkbox/Checkbox';
 import { Switch } from '../../../shared/components/Switch/Switch';
 import { RadioGroup } from '../../../shared/components/RadioGroup/RadioGroup';
+import { Tooltip } from '../../../shared/components/Tooltip/Tooltip';
 import { Tabs } from '../../../shared/components/Tabs/Tabs';
 import { ActionMenu } from '../../../shared/components/ActionMenu/ActionMenu';
 import { FeatureTiles } from '../../../shared/components/FeatureTile/FeatureTile';
@@ -82,6 +83,9 @@ export function ComponentPreview() {
     <PreviewRow label="Icon button · sort direction" target="button"><Button iconOnly variant="tonal" height={32} iconSize={16} expandTouchTarget
       aria-label={sortReversed ? 'Sort ascending' : 'Sort descending'} icon={sortReversed ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
       onPress={() => setSortReversed(value => !value)} /></PreviewRow>
+    <PreviewRow label="Tooltip" target="button"><Tooltip label="Tooltip" detail="Optional details">
+      <Button iconOnly variant="tonal" aria-label="Show tooltip" icon={<Plus />} />
+    </Tooltip></PreviewRow>
     <PreviewRow label="Action menu" target="button"><ActionMenu triggerLabel="Open action menu" onAction={() => {}}
       items={[{ id: 'edit', label: 'Edit' }, { id: 'delete', label: 'Delete', isDestructive: true }]} /></PreviewRow>
     {(['small', 'large', 'confirmation'] as const).map(size => <PreviewRow key={size} label={`Dialog · ${size}`}

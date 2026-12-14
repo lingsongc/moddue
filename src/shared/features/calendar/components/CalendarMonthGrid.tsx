@@ -4,6 +4,7 @@ import { Button as AriaButton } from 'react-aria-components';
 import { isWeekend, type CalendarDate } from '@internationalized/date';
 import { Circle, CircleAlert, CircleCheck, Plus } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
+import { Tooltip } from '../../../components/Tooltip/Tooltip';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
 import { eventRangeText, eventStatus, eventStatusLabels, startClock } from '../../events/eventDisplay';
 import type { ListedTask } from '../../tasks/data-access/taskRepository';
@@ -11,6 +12,7 @@ import { deadlineDisplay } from '../../tasks/deadlineDisplay';
 import { formatShortMonth } from '../../../time/shortMonths';
 import type { EntryRef } from '../../tasks/taskActions';
 import { moduleLabel } from '../../tasks/taskList';
+import { conflictNote } from '../../entries/conflicts';
 import type { CalendarMonthDay } from '../calendarMonth';
 import type { CalendarLayout } from '../calendarLayout';
 import type { EventBar } from '../eventBars';
@@ -87,24 +89,25 @@ export function CalendarMonthGrid({ weeks, modules, monthLabel, today, now, time
   </div>;
 }
 
-type ChipProps = { entry: EntryRef; description: string; icon?: ReactNode; title: string; time?: ReactNode; onOpenEntry?(entry: EntryRef): void };
+type ChipProps = { entry: EntryRef; details: string; icon?: ReactNode; title: string; time?: ReactNode; onOpenEntry?(entry: EntryRef): void };
 
-// A task or event in the module's colour: its title, then its time where there is one.
-function Chip({ entry, description, icon, title, time, onOpenEntry }: ChipProps) {
+// A task or event in the module's colour: its title, then its time where there is one. Chips that open show the full text in a tooltip.
+function Chip({ entry, details, icon, title, time, onOpenEntry }: ChipProps) {
+  const description = `${title}, ${details}`;
   const content = <>{icon}<span className={styles.chipTitle} aria-hidden="true">{title}</span>{time && <span className={styles.chipTime} aria-hidden="true">{time}</span>}</>;
   return onOpenEntry
-    ? <AriaButton className={`${styles.chip} ${styles.chipOpen}`} aria-label={description} aria-haspopup="dialog" onPress={() => onOpenEntry(entry)}>{content}</AriaButton>
+    ? <Tooltip label={title} detail={details}><AriaButton className={`${styles.chip} ${styles.chipOpen}`} aria-label={description} aria-haspopup="dialog" onPress={() => onOpenEntry(entry)}>{content}</AriaButton></Tooltip>
     : <span className={styles.chip} role="img" aria-label={description}>{content}</span>;
 }
 
 type TaskItemProps = { task: ListedTask; module: ModuleRecord | undefined; now: Date; timeZone: string; onOpenEntry?(entry: EntryRef): void };
 
-export function TaskItem({ task: { record }, module, now, timeZone, onOpenEntry }: TaskItemProps) {
+export function TaskItem({ task: { record, conflicts }, module, now, timeZone, onOpenEntry }: TaskItemProps) {
   const deadline = deadlineDisplay(record.deadline, record.status, { now, timeZone, format: 'time' })!;
-  const description = `${record.title}, ${moduleLabel(module)}, ${deadline.stateLabel}, ${deadline.text}`;
+  const details = `${moduleLabel(module)}, ${deadline.stateLabel}, ${deadline.text}${conflicts ? conflictNote : ''}`;
   const Icon = deadline.state === 'done' ? CircleCheck : deadline.state === 'overdue' ? CircleAlert : Circle;
-  return <li data-task-id={record.id} title={description} style={moduleColour(module)}>
-    <Chip entry={{ kind: 'task', id: record.id }} description={description} icon={<Icon size={12} className={styles.chipIcon} aria-hidden="true" />}
+  return <li data-task-id={record.id} style={moduleColour(module)}>
+    <Chip entry={{ kind: 'task', id: record.id }} details={details} icon={<Icon size={12} className={styles.chipIcon} aria-hidden="true" />}
       title={record.title} time={<time dateTime={record.deadline!.instant}>{deadline.text}</time>} onOpenEntry={onOpenEntry} />
   </li>;
 }
@@ -114,10 +117,10 @@ type EventBarItemProps = { bar: EventBar; module: ModuleRecord | undefined; now:
 // One event's bar for a week, placed in the day it starts and reaching over the days after it.
 export function EventBarItem({ bar, module, now, timeZone, outside, onOpenEntry }: EventBarItemProps) {
   const { id, title, when } = bar.event.record;
-  const description = `${title}, ${moduleLabel(module)}, ${eventStatusLabels[eventStatus(when, now, timeZone)]}, ${eventRangeText(when, { now, timeZone })}`;
+  const details = `${moduleLabel(module)}, ${eventStatusLabels[eventStatus(when, now, timeZone)]}, ${eventRangeText(when, { now, timeZone })}${bar.event.conflicts ? conflictNote : ''}`;
   return <li className={styles.event} data-task-id={id} data-outside={outside || undefined}
-    title={description} style={{ '--lane': bar.lane, '--span': bar.span, ...moduleColour(module) } as CSSProperties}>
-    <Chip entry={{ kind: 'event', id }} description={description} title={title}
+    style={{ '--lane': bar.lane, '--span': bar.span, ...moduleColour(module) } as CSSProperties}>
+    <Chip entry={{ kind: 'event', id }} details={details} title={title}
       time={!when.allDay && !bar.continuesBefore ? startClock(when, timeZone) : undefined} onOpenEntry={onOpenEntry} />
   </li>;
 }

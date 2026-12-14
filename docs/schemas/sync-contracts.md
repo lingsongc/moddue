@@ -30,7 +30,7 @@ Each record (a task, event, Handbook, module, timetable or slot) is one Automerg
 
 ## 3. Change order and restart
 
-Automerge's change history decides which change came after which, ignores duplicates and keeps simultaneous values as conflicts. It also picks the displayed value consistently. Clock time may be shown to the user but never picks a winner. Moddue keeps no device counters, clocks or field history of its own.
+Automerge's change history decides which change came after which, ignores duplicates and keeps simultaneous values as conflicts. It also picks the displayed value consistently. Clock time may be shown to the user but never picks a winner. Moddue keeps no device counters, clocks or field history of its own. A conflict review groups values by the change history that produced them, and recognises this device's changes from its own save receipts; nothing about devices is written to the synced document.
 
 To save: prepare the change against the remembered version, then apply it to the latest saved document. Local read–merge–write goes through the SQL wrapper and the platform's database lock. Save the document, its query values, the upload marker and the request receipt together, and only report success after they are saved. A failed transaction leaves the previous state. If the result is unclear, look up the request receipt before doing anything else. Keeping the request ID across a real app restart is the app's job.
 

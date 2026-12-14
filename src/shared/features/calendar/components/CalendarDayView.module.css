@@ -9,7 +9,7 @@
 .inlineHeader h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; }
 .dayNumber { font: var(--type-page); font-variant-numeric: tabular-nums; }
 .weekday { color: var(--text-secondary); font: var(--type-compact); }
-.inlineBody { composes: fadeBlock from '../../../components/ScrollFade/ScrollFade.module.css'; flex: 1; min-block-size: 0; overflow: auto; }
+.inlineBody { composes: fadeBlock from '../../../components/ScrollFade/ScrollFade.module.css'; flex: 1; min-block-size: 0; overflow: hidden auto; }
 .inlineBody[data-swipe='page'] { touch-action: pan-x pinch-zoom; }
 /* At the top, only moving up scrolls, so pulling down reaches the page's swipe. */
 .inlineBody[data-swipe='scroll'] { touch-action: pan-down pinch-zoom; }

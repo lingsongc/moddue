@@ -13,7 +13,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/Button.tsx')) return { format: 'module', shortCircuit: true,
     source: 'export function Button(props) { globalThis.calendarPresses.set(props["aria-label"], props.onPress); return null; }' };
   if (url.endsWith('/useTaskList.ts')) return { format: 'module', shortCircuit: true,
-    source: 'export function useTaskList() { return { query: { status: "loaded", value: { tasks: [], events: [], modules: [] } }, retry() {} }; } export function useTaskDetails() {} export function useEventDetails() {}' };
+    source: 'export function useTaskList() { return { query: { status: "loaded", value: { tasks: [], events: [], modules: [] } }, retry() {} }; } export function useTaskDetails() {} export function useEntryDetails() {} export function useEventDetails() {}' };
   return nextLoad(url, context);
 } });
 const { CalendarMonthView } = await import('../../src/shared/features/calendar/components/CalendarMonthView');

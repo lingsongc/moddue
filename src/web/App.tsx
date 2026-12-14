@@ -112,8 +112,8 @@ export default function App() {
   return (
     <div ref={shell} className={styles.shell} data-layout={layout}>
       <SidebarNavigation addTaskRef={addTaskButton} alwaysCompressed={layout === 'narrow-web'} currentPage={sidebarPage(currentPage)} onAddTask={openTask} onNavigate={navigate}
-        renderStatus={({ compressed, tooltipClassName }) => <Suspense fallback={null}>
-          <SidebarAccountButton compressed={compressed} current={currentPage === 'account'} tooltipClassName={tooltipClassName} onPress={() => navigate('account')} />
+        renderStatus={({ compressed }) => <Suspense fallback={null}>
+          <SidebarAccountButton compressed={compressed} current={currentPage === 'account'} onPress={() => navigate('account')} />
         </Suspense>} />
       <main ref={page} tabIndex={-1} className={styles.page} data-calendar={currentPage === 'calendar' || undefined}>
         <div className={styles.column} data-width={width}>

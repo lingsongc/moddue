@@ -1,7 +1,7 @@
 /* The narrow calendar's state as one number: 0 is the expanded month, 1 month and day, 2 week and day. Swipes set it
    directly, and every size between the states follows from it. */
 @property --calendar-stage { syntax: '<number>'; inherits: true; initial-value: 0; }
-.calendar { container-type: size; position: relative; display: flex; flex-direction: column; flex: 1; min-inline-size: 0; min-block-size: 0; overflow: hidden; }
+.calendar { container-type: size; position: relative; display: flex; flex-direction: column; flex: 1; min-inline-size: 0; min-block-size: 0; overflow: clip; }
 .calendar[data-mode] { --calendar-month-size: 46cqh; --calendar-day-min-size: max(0px, calc(100cqh - 76px - var(--calendar-month-size))); --to-day: min(var(--calendar-stage), 1); --to-week: max(var(--calendar-stage) - 1, 0); transition: --calendar-stage 240ms ease-out; }
 .calendar[data-mode='expanded'] { --calendar-stage: 0; }
 .calendar[data-mode='compact'] { --calendar-stage: 1; }

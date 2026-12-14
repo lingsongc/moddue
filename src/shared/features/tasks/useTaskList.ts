@@ -2,6 +2,9 @@
 import { useLocalQuery } from '../../data/localQueries';
 import { eventRepository } from '../events/data-access/eventStore';
 import { taskRepository } from './data-access/taskStore';
+import type { EditableEvent } from '../events/data-access/eventRepository';
+import type { EditableTask } from './data-access/taskRepository';
+import type { EntryRef } from './taskActions';
 import type { EntryListData } from './taskList';
 
 async function loadEntries(): Promise<EntryListData> {
@@ -11,6 +14,11 @@ async function loadEntries(): Promise<EntryListData> {
 
 export function useTaskList() {
   return useLocalQuery(['tasks'], loadEntries);
+}
+
+/** Either kind's details, read through the same query as its own details. */
+export function useEntryDetails({ kind, id }: EntryRef) {
+  return useLocalQuery<EditableTask | EditableEvent | null>([kind, id], () => kind === 'task' ? taskRepository.load(id) : eventRepository.load(id));
 }
 
 export function useTaskDetails(id: string) {

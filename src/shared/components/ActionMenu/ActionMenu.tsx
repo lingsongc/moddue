@@ -16,6 +16,7 @@ type ActionMenuItem = {
   icon?: ReactNode;
   isDisabled?: boolean;
   isDestructive?: boolean;
+  isAttention?: boolean;
 };
 
 type ActionMenuProps = {
@@ -25,12 +26,14 @@ type ActionMenuProps = {
   triggerStyle?: 'tonal' | 'plain';
   triggerSize?: 'default' | 'compact';
   isDisabled?: boolean;
+  /** Shows the attention dot; say why in the trigger label. */
+  isMarked?: boolean;
 };
-export function ActionMenu({ items, onAction, triggerLabel, triggerStyle = 'tonal', triggerSize = 'default', isDisabled = false }: ActionMenuProps) {
+export function ActionMenu({ items, onAction, triggerLabel, triggerStyle = 'tonal', triggerSize = 'default', isDisabled = false, isMarked }: ActionMenuProps) {
   return (
     <MenuTrigger>
       <Button variant={triggerStyle} color={triggerStyle === 'plain' ? 'var(--text-secondary)' : undefined}
-        height={triggerSize === 'compact' ? 28 : undefined} iconOnly icon={<MoreHorizontal />} expandTouchTarget
+        height={triggerSize === 'compact' ? 28 : undefined} iconOnly icon={<><MoreHorizontal />{isMarked && <span className={styles.dot} />}</>} expandTouchTarget
         aria-label={triggerLabel} isDisabled={isDisabled} className={triggerSize === 'compact' ? undefined : styles.trigger} />
       <Popover className={styles.popover}>
         <Menu aria-label={triggerLabel} className={styles.menu} onAction={(key) => onAction(String(key))}>
@@ -42,6 +45,7 @@ export function ActionMenu({ items, onAction, triggerLabel, triggerStyle = 'tona
               textValue={item.label}
               className={styles.item}
               data-destructive={item.isDestructive || undefined}
+              data-attention={item.isAttention || undefined}
             >
               {item.icon && <span className={styles.icon} aria-hidden="true">{item.icon}</span>}
               <span className={styles.label}>{item.label}</span>

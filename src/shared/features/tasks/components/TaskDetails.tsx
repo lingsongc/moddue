@@ -19,7 +19,8 @@ export function TaskDetails({ presentation, ...props }: TaskDetailsProps) {
 export function TaskDetailsBody({ taskId, modules, busy, failure, onBack, onAction }: TaskDetailsBodyProps) {
   const academicText = useAcademicTerminology();
   const details = useTaskDetails(taskId);
-  return <DetailsFrame kind="task" details={details} busy={busy} failure={failure} onBack={onBack}>{live => {
+  return <DetailsFrame kind="task" details={details} busy={busy} failure={failure} onBack={onBack}
+    onReview={item => onAction({ kind: 'task', item }, 'review')}>{live => {
     const values = taskDetailValues(live.record, modules.find(module => module.id === live.record.moduleId),
       Intl.DateTimeFormat().resolvedOptions().timeZone, academicText('Module'));
     return <>

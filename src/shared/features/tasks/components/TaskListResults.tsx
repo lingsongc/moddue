@@ -8,6 +8,7 @@ import { TaskRow } from './TaskRow/TaskRow';
 import type { TaskAction } from './TaskActionMenu';
 import { TaskActionNotices } from './TaskActionNotices';
 import { TaskEditor, type TaskEditorState } from './TaskEditor';
+import { ReviewChanges } from '../../entries/components/ReviewChanges';
 import { EntryDetails } from '../../entries/components/EntryDetails';
 import { EventRow } from '../../events/components/EventRow';
 import { moduleLabel, type TaskTab } from '../taskList';
@@ -33,17 +34,18 @@ export function TaskListResults({ controls, presentation, onEditingChange }: Tas
   const restoreDetailsFocus = () => requestAnimationFrame(() => {
     restoreTaskDetailsFocus(result.current, detailsTriggerId.current);
   });
-  const actions = useTaskActions(({ kind }) => {
+  const actions = useTaskActions(({ kind, entry }) => {
     if (kind === 'deleted') setDetails(null);
+    if (kind === 'review-opened') { detailsTriggerId.current = entry.id; return; }
     // After Restore, the toast returns focus to where it was.
     if (kind === 'deleted' || (kind !== 'edit-opened' && kind !== 'restored' && !details)) focusTab();
   });
-  const { busy, editing, failure } = actions;
+  const { busy, editing, reviewing, failure } = actions;
   // A refreshed filter can remove the row that had focus while details were closing.
   useEffect(() => {
-    if (!details && !editing && detailsTriggerId.current
+    if (!details && !editing && !reviewing && detailsTriggerId.current
       && document.activeElement === document.body) restoreDetailsFocus();
-  }, [query, details, editing]);
+  }, [query, details, editing, reviewing]);
   const content = query.status === 'loading' ? <p role="status">Loading your tasks…</p>
     : query.status === 'failed' ? <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load your tasks on this device.</InlineNotice>
       : entries.length === 0 ? <p role="status">{data.tasks.length || data.events.length ? 'No tasks or events match these filters.' : 'No tasks or events yet. Use Add to create one.'}</p>
@@ -51,7 +53,7 @@ export function TaskListResults({ controls, presentation, onEditingChange }: Tas
           {entries.map(entry => {
             const { record } = entry, ref: EntryRef = { kind: entry.kind, id: record.id };
             const module = data.modules.find(module => module.id === record.moduleId);
-            const row = { moduleLabel: moduleLabel(module), moduleColour: module?.colour ?? null, now,
+            const row = { moduleLabel: moduleLabel(module), moduleColour: module?.colour ?? null, now, hasConflicts: Boolean(entry.conflicts),
               onAction: (action: TaskAction) => { void actions.act(ref, action); },
               onOpen: () => { detailsTriggerId.current = record.id; actions.clearFailure(); setDetails(ref); } };
             return <li key={`${entry.kind}:${record.id}`} data-task-id={record.id}>{entry.kind === 'event' ? <EventRow {...row} event={entry.record} />
@@ -63,12 +65,13 @@ export function TaskListResults({ controls, presentation, onEditingChange }: Tas
   if (presentation === 'sheet' && editing) return editor;
 
   return <div ref={result} aria-busy={busy}>
-    <TaskActionNotices actions={actions} className={styles.message} showFailure={!details} />
+    <TaskActionNotices actions={actions} className={styles.message} showFailure={!details && !reviewing} />
     <Tabs aria-label="Task status" equalWidth selectedKey={tab} onSelectionChange={key => setTab(String(key) as TaskTab)}
       items={taskTabs.map(status => ({ ...status, children: content }))} />
-    {details && !editing && <EntryDetails key={details.id} entry={details} modules={data.modules} presentation={presentation}
+    {details && !editing && !reviewing && <EntryDetails key={details.id} entry={details} modules={data.modules} presentation={presentation}
       busy={busy} failure={failure} onClose={() => { setDetails(null); restoreDetailsFocus(); }}
       onAction={(entry, action) => { void actions.act(details, action, entry); }} />}
     {editor}
+    {reviewing && <ReviewChanges actions={actions} entry={reviewing} modules={data.modules} now={now} presentation={presentation} />}
   </div>;
 }

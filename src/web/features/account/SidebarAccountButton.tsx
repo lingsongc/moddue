@@ -1,16 +1,17 @@
 // Web sidebar account button: the account picture, the email or "Not connected", and the sync status, opening the Account
 // page. Compressed, it shows the picture alone, marked when sync needs attention, with the details in a tooltip.
 import { useSyncExternalStore } from 'react';
-import { Button, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Button } from 'react-aria-components';
 import { User } from '@keyline-icons/react';
+import { Tooltip } from '../../../shared/components/Tooltip/Tooltip';
 import { syncPresentation, useSyncAnnouncement } from '../../../shared/features/account/components/syncStatusDisplay';
 import { syncStatus } from '../../../shared/features/account/syncStatusStore';
 import { useAccountConnection } from '../../../shared/features/account/useAccountConnection';
 import styles from './SidebarAccountButton.module.css';
 
-type SidebarAccountButtonProps = { compressed: boolean; current: boolean; tooltipClassName: string; onPress: () => void };
+type SidebarAccountButtonProps = { compressed: boolean; current: boolean; onPress: () => void };
 
-export function SidebarAccountButton({ compressed, current, tooltipClassName, onPress }: SidebarAccountButtonProps) {
+export function SidebarAccountButton({ compressed, current, onPress }: SidebarAccountButtonProps) {
   const { state } = useAccountConnection();
   const status = useSyncExternalStore(syncStatus.subscribe, syncStatus.getState);
   const liveRegion = useSyncAnnouncement(status);
@@ -22,7 +23,7 @@ export function SidebarAccountButton({ compressed, current, tooltipClassName, on
   const label = presentation ? `Account: ${name}. Sync: ${presentation.label}` : `Account: ${name}`;
 
   return <>
-    <TooltipTrigger delay={350} isDisabled={!compressed}>
+    <Tooltip label={presentation ? `${name} · ${presentation.label}` : name} placement="right" offset={12} isDisabled={!compressed}>
       <Button className={styles.account} data-compressed={compressed} aria-label={label} aria-current={current ? 'page' : undefined} onPress={onPress}>
         <span className={styles.avatar} aria-hidden="true">
           {email ? email.charAt(0).toUpperCase() : <User size={20} />}
@@ -33,8 +34,7 @@ export function SidebarAccountButton({ compressed, current, tooltipClassName, on
           {presentation && StatusIcon && <span className={styles.status}><StatusIcon size={16} />{presentation.label}</span>}
         </span>}
       </Button>
-      <Tooltip placement="right" offset={12} className={tooltipClassName}>{presentation ? `${name} · ${presentation.label}` : name}</Tooltip>
-    </TooltipTrigger>
+    </Tooltip>
     {liveRegion}
   </>;
 }

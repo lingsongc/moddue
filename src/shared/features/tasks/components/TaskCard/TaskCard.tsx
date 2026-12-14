@@ -17,10 +17,11 @@ type TaskCardProps = {
   onAction(action: TaskAction): void;
   onOpen?(): void;
   isDisabled?: boolean;
+  hasConflicts?: boolean;
 };
 
-export function TaskCard({ title, moduleLabel, typeLabel, status, deadline, deadlineFormat, now, onAction, isDisabled, ...card }: TaskCardProps) {
+export function TaskCard({ title, moduleLabel, typeLabel, status, deadline, deadlineFormat, now, onAction, isDisabled, hasConflicts, ...card }: TaskCardProps) {
   return <EntryCard {...card} title={title} meta={`${moduleLabel} · ${typeLabel}`} isDisabled={isDisabled}
     badge={deadline && <DeadlineBadge deadline={deadline} status={status} now={now} format={deadlineFormat} />}
-    menu={<TaskActionMenu title={title} status={status} onAction={onAction} isDisabled={isDisabled} />} />;
+    menu={<TaskActionMenu title={title} status={status} onAction={onAction} hasConflicts={hasConflicts} isDisabled={isDisabled} />} />;
 }

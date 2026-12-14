@@ -1,18 +1,22 @@
 // Task detail values in the viewer's timezone and focus return to the current task list.
 import type { ModuleRecord } from '../academic/domain/academicRecords';
 import { formatShortMonth } from '../../time/shortMonths';
-import { taskCategoryLabel, type TaskRecord } from './domain/task';
+import { taskCategoryLabel, type Deadline, type TaskRecord } from './domain/task';
 
 export function taskDetailValues(task: TaskRecord, module: ModuleRecord | undefined, timeZone: string, moduleTerm = 'Module') {
   return {
     title: task.title,
     module: moduleDetailLabel(task.moduleId, module, moduleTerm),
     type: taskCategoryLabel(task.category),
-    deadline: task.deadline ? formatShortMonth(new Intl.DateTimeFormat('en-GB', {
-      timeZone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    }), new Date(task.deadline.instant)) : 'No deadline',
+    deadline: deadlineText(task.deadline, timeZone),
     description: task.description || null,
   };
+}
+
+export function deadlineText(deadline: Deadline | null, timeZone: string): string {
+  return deadline ? formatShortMonth(new Intl.DateTimeFormat('en-GB', {
+    timeZone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }), new Date(deadline.instant)) : 'No deadline';
 }
 
 export function moduleDetailLabel(moduleId: string | null, module: ModuleRecord | undefined, moduleTerm: string): string {

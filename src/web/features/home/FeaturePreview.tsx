@@ -92,6 +92,8 @@ export function FeaturePreview() {
           now={now} onAction={() => {}} deadline={createDeadline(sampleDay.toString(), '23:59', timeZone)} />
         <TaskRow title="Revision quiz" moduleLabel="MA1521" moduleColour="rose" typeLabel="Quiz" status="ongoing"
           now={now} onAction={() => {}} deadline={createDeadline(sampleDay.subtract({ days: 1 }).toString(), '12:00', timeZone)} />
+        <TaskRow title="Lab report" moduleLabel="MA1521" moduleColour="rose" typeLabel="Assignment" status="pending" hasConflicts
+          now={now} onAction={() => {}} deadline={null} />
         <TaskRow title="Email tutor" moduleLabel="General" moduleColour={null} typeLabel="Admin" status="pending"
           now={now} onAction={() => {}} deadline={null} />
         <EventRow event={event} moduleLabel="CS2040S" moduleColour="sky" now={now} onAction={() => {}} />

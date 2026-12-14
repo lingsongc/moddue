@@ -81,16 +81,16 @@ export function CalendarDayView({ date, tasks, events, modules, now, presentatio
     <section className={styles.tasks} aria-label={`Tasks and events for ${label}`} tabIndex={0} aria-busy={busy}>
       {notice}
       {status === 'loading' ? <p role="status">Loading your day…</p> : status === 'failed' ? null : tasks.length || events.length ? <ul className={styles.list} aria-label="Events and tasks">
-        {events.map(({ record }) => {
+        {events.map(({ record, conflicts }) => {
           const module = modules.find(item => item.id === record.moduleId), entry: EntryRef = { kind: 'event', id: record.id };
-          return <li key={`event:${record.id}`}><EventCard event={record} format="day" moduleLabel={moduleLabel(module)} moduleColour={module?.colour ?? null} now={now}
+          return <li key={`event:${record.id}`}><EventCard event={record} hasConflicts={Boolean(conflicts)} format="day" moduleLabel={moduleLabel(module)} moduleColour={module?.colour ?? null} now={now}
             isDisabled={busy} onOpen={() => onOpenEntry(entry)} onAction={action => onAction(entry, action)} /></li>;
         })}
-        {tasks.map(({ record }) => {
+        {tasks.map(({ record, conflicts }) => {
           const module = modules.find(item => item.id === record.moduleId), entry: EntryRef = { kind: 'task', id: record.id };
           return <li key={`task:${record.id}`}><TaskCard title={record.title} moduleLabel={moduleLabel(module)} moduleColour={module?.colour ?? null}
             typeLabel={taskCategoryLabel(record.category)}
-            status={record.status} deadline={record.deadline} deadlineFormat="time" now={now} isDisabled={busy}
+            hasConflicts={Boolean(conflicts)} status={record.status} deadline={record.deadline} deadlineFormat="time" now={now} isDisabled={busy}
             onOpen={() => onOpenEntry(entry)} onAction={action => onAction(entry, action)} /></li>;
         })}
       </ul> : <p>Nothing on this day.</p>}

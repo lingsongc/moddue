@@ -1,4 +1,4 @@
-// Edit, status, delete, restore and retry state for one view's tasks and events, independent of React.
+// Edit, status, delete, restore, conflict review and retry state for one view's tasks and events, independent of React.
 import type { TaskAction } from './components/TaskActionMenu';
 import type { EditableEvent, EventRepository } from '../events/data-access/eventRepository';
 import type { EventRecord } from '../events/domain/event';
@@ -13,8 +13,8 @@ export type SavedEntry = { kind: 'task'; record: TaskRecord } | { kind: 'event';
 type Writes<T extends TaskRepository | EventRepository> = Pick<T, 'load' | 'change' | 'restore'>;
 type EntryRepositories = { task: Writes<TaskRepository>; event: Writes<EventRepository> };
 
-export type TaskActionsState = { busy: boolean; failure: { retry(): void } | null; editing: EditableEntry | null };
-export type TaskOutcome = { kind: 'changed' | 'deleted' | 'restored' | 'edit-opened' | 'edit-closed'; entry: EntryRef };
+export type TaskActionsState = { busy: boolean; failure: { retry(): void } | null; editing: EditableEntry | null; reviewing: EditableEntry | null };
+export type TaskOutcome = { kind: 'changed' | 'deleted' | 'restored' | 'edit-opened' | 'edit-closed' | 'review-opened'; entry: EntryRef };
 export type TaskActions = {
   getState(): TaskActionsState;
   subscribe(listener: () => void): () => void;
@@ -24,10 +24,13 @@ export type TaskActions = {
   clearFailure(): void;
   editSaved(entry: EditableEntry): void;
   cancelEdit(): void;
+  /** Saves the values chosen in the open review, based on the version it shows, and closes it. */
+  resolve(fields: Record<string, unknown>): Promise<void>;
+  cancelReview(): void;
 };
 
 export function createTaskActions(repositories: EntryRepositories, onOutcome: (outcome: TaskOutcome) => void): TaskActions {
-  let state: TaskActionsState = { busy: false, failure: null, editing: null };
+  let state: TaskActionsState = { busy: false, failure: null, editing: null, reviewing: null };
   const listeners = new Set<() => void>();
   const update = (change: Partial<TaskActionsState>) => {
     state = { ...state, ...change };
@@ -67,6 +70,13 @@ export function createTaskActions(repositories: EntryRepositories, onOutcome: (o
       onOutcome({ kind: 'edit-opened', entry });
       return;
     }
+    if (action === 'review') {
+      // The conflict may have been resolved on another device since the row was drawn.
+      if (!editable.item.conflicts) return;
+      update({ reviewing: editable });
+      onOutcome({ kind: 'review-opened', entry });
+      return;
+    }
     if (action !== 'delete' && editable.kind === 'event') throw new Error('An event has no status to change');
     // A retry repeats the exact request, so a change that was saved without its confirmation isn't applied twice.
     const requestId = crypto.randomUUID();
@@ -77,6 +87,21 @@ export function createTaskActions(repositories: EntryRepositories, onOutcome: (o
     retryWith(change);
     await change();
   });
+
+  // Keeping the same choices again repeats the exact request, in case the first was saved without its confirmation.
+  let attempt: { reviewing: EditableEntry | null; chosen: string; requestId: string } | null = null;
+  const resolve = (fields: Record<string, unknown>) => {
+    const { reviewing } = state;
+    const chosen = JSON.stringify(fields);
+    if (attempt?.reviewing !== reviewing || attempt.chosen !== chosen) attempt = { reviewing, chosen, requestId: crypto.randomUUID() };
+    const { requestId } = attempt;
+    return run(async () => {
+      if (!reviewing) return;
+      await write(reviewing, { kind: 'patch', fields }, requestId);
+      // The review may have been cancelled while this was saving.
+      if (state.reviewing === reviewing) update({ reviewing: null });
+    });
+  };
 
   const closeEditor = () => {
     if (!state.editing) return;
@@ -109,5 +134,7 @@ export function createTaskActions(repositories: EntryRepositories, onOutcome: (o
     // A save that finishes after its form was cancelled must not close the editor opened since.
     editSaved: entry => { if (state.editing === entry) closeEditor(); },
     cancelEdit: closeEditor,
+    resolve,
+    cancelReview: () => update({ reviewing: null, failure: null }),
   };
 }

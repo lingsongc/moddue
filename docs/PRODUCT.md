@@ -122,6 +122,16 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Event details show Title, Module, When, Status and Description, with the same Edit, Delete and Close actions as a task and no status choice.
 - Closing details preserves page filters and sorting and returns focus to the opening row, or the selected status tab if that row is no longer shown. Loading and save failures offer Retry; a task deleted elsewhere shows an unavailable notice.
 
+### Conflicting changes
+
+- When two devices change the same field of a task or event differently, the item keeps working with one of the values and is marked with one small indicator, however many fields conflict. The rules are in [structured field conflicts](CONFLICT.md#2-structured-field-conflicts).
+- Review opens from the item's action menu and from its details. It shows each device's version of the conflicting fields side by side, named This device or Another device with the time it was changed by that device's clock. Other fields are not listed.
+- One version is chosen as a whole. The one shown now comes first, is marked Current and starts selected. When the shown values come from different devices, that mix is offered as a version of its own, named Mixed.
+- A version in a module that is no longer available can be read but not chosen.
+- Confirm saves the chosen version and clears the indicator. Cancel changes nothing. If another conflicting value arrives while the review is open, the item stays marked after saving.
+- The action menu button on rows and cards, and calendar entries, say that the item has conflicting changes in their accessible names.
+- If the item is deleted elsewhere while the review is open, the review says so and nothing can be saved.
+
 ### Task widgets
 
 - **Current tasks:** a Home kanban widget with Pending, Ongoing and Done, or Pending and Done while Ongoing is off. Show statuses as side-by-side columns when the widget has enough room, and tabs when narrow. It includes every unfinished task. A completed task remains until 48 hours after whichever is later: its deadline or its completion time. A task without a deadline remains for 48 hours after completion. Leaving the widget does not delete the task.

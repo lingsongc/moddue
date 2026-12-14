@@ -7,14 +7,24 @@ import { isModuleDeleted, ModuleDeletedError, readLiveRecords } from '../../../s
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import type { RecordEdit, RecordView } from '../../../sync/recordDocument';
 import { createRecordDocumentStore, type RecordDocumentStore } from '../../../sync/recordDocumentStore';
+import { readRecordVersions, type RecordVersion } from '../../../sync/recordVersions';
 import type { SyncedRecords } from '../../../sync/recordKinds';
 import * as v from 'valibot';
 import { moduleRecordSchema, type ModuleRecord } from '../../academic/domain/academicRecords';
 
 export type ModuleItemType = 'task' | 'event';
-export type ListedItem<T extends ModuleItemType> = { record: SyncedRecords[T]; createdAt: number };
+export type ListedItem<T extends ModuleItemType> = {
+  record: SyncedRecords[T];
+  createdAt: number;
+  /** Every value of each field that devices changed differently; absent when nothing conflicts. */
+  conflicts?: RecordView['conflicts'];
+};
 // An item counts as deleted while it, or the module it belongs to, is deleted.
-export type EditableItem<T extends ModuleItemType> = ListedItem<T> & { context: Uint8Array; deleted: boolean };
+export type EditableItem<T extends ModuleItemType> = ListedItem<T> & { context: Uint8Array;
+  deleted: boolean;
+  /** The conflicting values grouped by device; absent when nothing conflicts. */
+  versions?: RecordVersion[];
+};
 export interface ModuleItemRepositoryOptions {
   openDatabase?: (name: string) => Promise<Database>;
   // An existing managed database to share, so one page never opens the same database twice.
@@ -97,7 +107,7 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
           && (view.record.moduleId === null || moduleIds.has(view.record.moduleId)));
         const items: ListedItem<T>[] = [];
         for (const view of views) {
-          items.push({ record: view.record, createdAt: await creationTime(store, scope, view.record.id) });
+          items.push({ record: view.record, createdAt: await creationTime(store, scope, view.record.id), ...conflictsIn(view) });
         }
         return { items, modules };
       });
@@ -110,7 +120,8 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
         const stored = await store.read(type, id);
         if (!stored) return null;
         const { record, deleted } = stored.view;
-        return { record, context: stored.bytes, createdAt: await creationTime(store, scope, id),
+        const versions = await readRecordVersions(database, scope, type, stored.bytes);
+        return { record, ...conflictsIn(stored.view), ...(versions.length > 0 && { versions }), context: stored.bytes, createdAt: await creationTime(store, scope, id),
           deleted: deleted || await isModuleDeleted(database, scope, record.moduleId) };
       });
     },
@@ -193,6 +204,10 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
       return managedDatabase.close();
     },
   };
+}
+
+function conflictsIn({ conflicts }: RecordView): Pick<ListedItem<ModuleItemType>, 'conflicts'> {
+  return Object.keys(conflicts).length > 0 ? { conflicts } : {};
 }
 
 async function storedModuleId(executor: SqlExecutor, scope: RecordScope, type: ModuleItemType, id: string): Promise<string | null> {
