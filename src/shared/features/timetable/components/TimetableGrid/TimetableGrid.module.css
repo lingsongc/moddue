@@ -1,4 +1,4 @@
-.timetable { --day-height: 90px; --header-height: var(--schedule-header); display: flex; min-inline-size: 0; }
+.timetable { --day-height: 88px; --header-height: var(--schedule-header); display: flex; min-inline-size: 0; }
 
 .dayLetters { flex: none; display: grid; grid-auto-rows: var(--day-height); inline-size: 36px; padding-block-start: calc(var(--header-height) + 2px); }
 .dayLetters span { display: flex; align-items: center; justify-content: center; font: var(--type-badge); color: var(--text-secondary); }
@@ -34,6 +34,7 @@
   margin: 0; padding: 6px 12px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start;
 }
 button.content { cursor: pointer; outline: none; }
+.block[data-clashing] .content { justify-content: center; }
 button.content::after { position: absolute; inset: 0; border-radius: inherit; content: ''; pointer-events: none; }
 button.content[data-hovered]::after { background: currentColor; opacity: .08; }
 button.content[data-pressed]::after { background: currentColor; opacity: .14; }

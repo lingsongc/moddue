@@ -2,7 +2,7 @@
 .body { outline: none; }
 .tasks { composes: fadeBlock from '../../../components/ScrollFade/ScrollFade.module.css'; max-block-size: min(50dvh, max(80px, calc(100dvh - 300px))); overflow: auto; overscroll-behavior: contain; padding: 0; }
 .tasks:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
-.list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .list > li { min-inline-size: 0; }
 .inline { display: flex; flex-direction: column; flex: 1; min-block-size: var(--calendar-day-min-size, 0px); }
 .inlineHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; margin-block-end: 8px; }

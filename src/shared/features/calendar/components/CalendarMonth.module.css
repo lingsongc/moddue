@@ -61,14 +61,15 @@
 .dayOpen { display: none; }
 .day + .day { border-inline-start: 2px solid var(--border); }
 .day[data-weekend] { background: var(--schedule-band); }
-.day:first-child, .day:first-child::before { border-start-start-radius: calc(var(--corner) * var(--round-top)); border-end-start-radius: calc(var(--corner) * var(--round-bottom)); }
-.day:last-child, .day:last-child::before { border-start-end-radius: calc(var(--corner) * var(--round-top)); border-end-end-radius: calc(var(--corner) * var(--round-bottom)); }
+.day:first-child, .day:first-child::before, .day:first-child::after { border-start-start-radius: calc(var(--corner) * var(--round-top)); border-end-start-radius: calc(var(--corner) * var(--round-bottom)); }
+.day:last-child, .day:last-child::before, .day:last-child::after { border-start-end-radius: calc(var(--corner) * var(--round-top)); border-end-end-radius: calc(var(--corner) * var(--round-bottom)); }
 .day { --corner: calc(var(--schedule-corner) - 2px); }
-.day::before { --corner: var(--schedule-corner); }
+.day::before, .day::after { --corner: var(--schedule-corner); }
+.day[aria-current='date']::after { position: absolute; z-index: 3; inset: -2px; inset-block-end: calc(-1 * var(--cell-bottom-outset, 2px)); border: 2px solid var(--primary); content: ''; pointer-events: none; }
 .day[data-outside] .tasks { opacity: .55; }
 .dateLine { display: flex; align-items: center; gap: 4px; flex: none; margin-block-end: 4px; }
 .cellAdd { margin-inline-start: auto; opacity: 0; pointer-events: none; }
-.day:hover .cellAdd, .day:focus-within .cellAdd { opacity: 1; pointer-events: auto; }
+.day:hover .cellAdd, .day:has(.cellAdd[data-focus-visible]) .cellAdd { opacity: 1; pointer-events: auto; }
 .date { box-sizing: border-box; display: inline-flex; justify-content: center; align-items: center; inline-size: 28px; block-size: 28px; border-radius: 10.5px; font: var(--type-button); flex: none; }
 .day[data-outside] .date, .monthName { color: var(--text-secondary); }
 .day[aria-current='date'] .dateLine .date { color: var(--primary-foreground); }
@@ -80,6 +81,7 @@
 .event[data-outside] { opacity: .55; }
 .chip { box-sizing: border-box; display: flex; align-items: center; gap: 4px; inline-size: 100%; min-inline-size: 0; block-size: var(--chip); padding: 0 8px 0 6px; border: 0; border-radius: var(--chip-corner); background: var(--module-colour, var(--module-slate)); color: var(--on-module); text-align: start; overflow: hidden; }
 .chipIcon { flex: none; }
+.chip:has(> .chipIcon) { padding-inline-start: 4px; }
 .chipTitle { flex: 1; min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--type-badge); }
 .chipTime { flex: none; font: 400 .625rem/.875rem var(--font-body); }
 .chipOpen { cursor: pointer; }
@@ -98,15 +100,14 @@
 .gridContainer[data-layout] .week + .week { border-block-start: 0; }
 .gridContainer[data-layout] .week + .week::before { content: ''; position: absolute; z-index: 1; inset-block-start: -2px; inset-inline: 0; block-size: 2px; background: var(--week-divider, var(--border)); pointer-events: none; }
 .gridContainer[data-layout] .week + .week[data-selected-week], .gridContainer[data-layout] .week[data-selected-week] + .week { --week-divider: color-mix(in srgb, var(--border) calc(100% * (1 - var(--to-week))), transparent); }
-.gridContainer[data-layout] .week { position: relative; }
-.gridContainer[data-layout] .week[data-selected-week] { --round-top: var(--to-week); --round-bottom: var(--to-week); }
+.gridContainer[data-layout] .week { position: relative; --cell-bottom-outset: 0px; }
+.gridContainer[data-layout] .week[data-selected-week] { --round-top: var(--to-week); --round-bottom: var(--to-week); --cell-bottom-outset: calc(2px * var(--to-week)); }
 .gridContainer[data-layout] .week:first-child { --round-top: 1; }
-.gridContainer[data-layout] .week:last-child { --round-bottom: 1; }
+.gridContainer[data-layout] .week:last-child { --round-bottom: 1; --cell-bottom-outset: 2px; }
+.gridContainer[data-layout] .week[inert] .day[aria-current='date']::after { visibility: hidden; }
 .gridContainer[data-layout] .day[data-weekend] { background: transparent; }
-.gridContainer .outline .day[aria-current='date'][role] { background: var(--primary-subtle); }
 .gridContainer[data-layout] .day { padding: 2px; }
-.gridContainer[data-layout] .dayOpen { display: block; position: absolute; z-index: 1; inset: 0; inline-size: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
-.gridContainer[data-layout] .dayOpen[data-focus-visible] { outline: 2px solid var(--primary); outline-offset: -2px; }
+.gridContainer[data-layout] .dayOpen { display: block; position: absolute; z-index: 1; inset: 0; inline-size: 100%; border: 0; border-radius: inherit; background: transparent; outline: none; cursor: pointer; }
 .gridContainer[data-layout] .dateLine { justify-content: center; margin-block-end: calc(4px - 4px * var(--to-day)); }
 .gridContainer[data-layout] .date { block-size: calc(28px - 8px * var(--to-day)); }
 .gridContainer[data-layout] .monthName { display: none; }
@@ -119,4 +120,5 @@
 /* Beside the inline day, "+N more" shrinks with the chips to a plain line, so hidden entries still mark their date. */
 .gridContainer[data-layout] .more { align-self: stretch; padding: 0 2px; text-align: start; font: 600 .625rem/.875rem var(--font-body); line-height: var(--chip); background: color-mix(in srgb, var(--border-control) calc(100% * var(--to-day)), transparent); color: color-mix(in srgb, var(--text-secondary) calc(100% * (1 - var(--to-day))), transparent); }
 .gridContainer span.more { pointer-events: none; }
-.gridContainer[data-layout] .day[data-selected]::before { position: absolute; z-index: 2; inset: -2px; border: 2px solid var(--text-secondary); content: ''; pointer-events: none; }
+.gridContainer[data-layout] .day[data-selected]::before, .gridContainer[data-layout] .day:has(.dayOpen[data-focus-visible])::before { position: absolute; z-index: 2; inset: -2px; inset-block-end: calc(-1 * var(--cell-bottom-outset)); border: 2px solid var(--text-secondary); content: ''; pointer-events: none; }
+.gridContainer[data-layout] .day:has(.dayOpen[data-focus-visible])::before { z-index: 4; border-color: var(--primary); }

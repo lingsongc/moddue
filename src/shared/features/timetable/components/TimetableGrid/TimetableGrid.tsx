@@ -84,7 +84,7 @@ export function ClassBlock({ block: { session, module, lane, lanes }, style, onS
       </span>}
     </>)}
   </>;
-  return <li className={styles.block} style={{
+  return <li className={styles.block} data-clashing={lanes > 1 || undefined} style={{
     ...style, '--lane': lane, '--lanes': lanes,
     '--module-colour': module.colour ? `var(--module-${module.colour})` : undefined,
   } as CSSProperties}>

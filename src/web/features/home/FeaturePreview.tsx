@@ -115,12 +115,12 @@ export function FeaturePreview() {
     <CalendarPreview now={now} />
     <PreviewRow label="Timetable class" target="li">
       <ul className={`${timetableStyles.timetable} ${styles.classBlocks}`}>
-        <ClassBlock block={timetableClass} style={{ position: 'relative', inlineSize: 240 }} onSelectClass={ignore} />
+        <ClassBlock block={timetableClass} style={{ position: 'relative', insetBlockStart: 0, inlineSize: '100%' }} onSelectClass={ignore} />
       </ul>
     </PreviewRow>
     <PreviewRow label="Timetable class · clashing" target="li">
       <ul className={`${timetableStyles.timetable} ${styles.classBlocks}`}>
-        <ClassBlock block={{ ...timetableClass, lanes: 2 }} style={{ position: 'relative', inlineSize: 240 }} onSelectClass={ignore} />
+        <ClassBlock block={{ ...timetableClass, lanes: 2 }} style={{ position: 'relative', insetBlockStart: 0, inlineSize: '100%' }} onSelectClass={ignore} />
       </ul>
     </PreviewRow>
     <section className={styles.wide} aria-label="Timetable">

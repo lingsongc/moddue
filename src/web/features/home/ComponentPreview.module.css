@@ -16,5 +16,5 @@
 .swatch { display: grid; place-items: center; inline-size: 56px; block-size: 40px; border-radius: 8px; color: var(--on-module); font: var(--type-badge); }
 .calendarWide { display: flex; flex-direction: column; block-size: 600px; }
 .calendarNarrow { display: flex; flex-direction: column; block-size: 600px; margin-block-start: 8px; }
-.classBlocks { margin: 0; padding: 0; list-style: none; }
+.classBlocks { inline-size: 240px; max-inline-size: 100%; margin: 0; padding: 0; list-style: none; }
 .moduleCard { inline-size: 160px; }
