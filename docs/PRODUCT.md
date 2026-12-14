@@ -75,7 +75,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Tasks can be created, edited, completed, reopened and deleted (recoverably). Opening a task shows its details with edit options.
 - Tasks and [events](#events) can be sorted by name, module or date. There is no manual ordering.
 - **Types:** the master list is Assignment, Homework, Quiz, Exam, Tutorial and Admin, and may grow. The open Handbook's education level decides which are offered: university and polytechnic offer all but Homework; junior college all but Assignment; secondary school Homework, Quiz, Exam and Admin. A task whose saved type isn't offered keeps it.
-- **Statuses:** Pending, Ongoing and Done (`pending`, `ongoing`, `done`). Ongoing is on by default and can be turned off with a switch in Account (the More page in the app view). The setting is saved per device and does not sync. While it is off, ongoing tasks appear under Pending and keep their stored status; turning it back on shows them under Ongoing again.
+- **Statuses:** Pending, Ongoing and Done (`pending`, `ongoing`, `done`). Ongoing is on by default and can be turned off in Account (the More page in the app view). The setting is saved per device and does not sync. While it is off, ongoing tasks appear under Pending and keep their stored status; turning it back on shows them under Ongoing again. The Ongoing tab and status choices are hidden while it is off, and ongoing events are listed under Pending.
 - **Deadlines:** a task may have no deadline. If a time isn't given it defaults to 23:59. Deadlines are shown in the viewer's current timezone.
 
 ### Events

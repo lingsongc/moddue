@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useNow } from '../../time/useNow';
 import { useTaskList } from './useTaskList';
+import { useOngoingStatus } from '../../shell/ongoingPreference';
 import { useEducationLevel } from '../handbooks/academicTerminology';
 import { entryTypeOptions, generalModuleOption } from './entryOptions';
 import { selectTasks, type TaskSort, type TaskTab } from './taskList';
@@ -11,7 +12,10 @@ export function useTaskControls(onlyModule?: string | null) {
   const educationLevel = useEducationLevel();
   const { query, retry } = useTaskList();
   const now = useNow();
-  const [tab, setTab] = useState<TaskTab>('all');
+  const ongoing = useOngoingStatus();
+  const [chosenTab, setTab] = useState<TaskTab>('all');
+  // Another browser tab can turn Ongoing off while its tab is selected here.
+  const tab = !ongoing && chosenTab === 'ongoing' ? 'pending' : chosenTab;
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [moduleIds, setModuleIds] = useState<string[]>([]);
   const [sort, setSort] = useState<TaskSort>('date');
@@ -23,6 +27,6 @@ export function useTaskControls(onlyModule?: string | null) {
   const availableCategories = new Set<string>(entryTypeOptions(educationLevel).map(option => option.id));
   const selectedCategories = categoryIds.filter(id => availableCategories.has(id));
   const place = { now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
-  const entries = selectTasks(data, { tab, moduleIds: selectedModules, categoryIds: selectedCategories, sort, reversed, ongoing: true }, place);
-  return { query, retry, data, entries, now, tab, setTab, educationLevel, moduleIds: selectedModules, setModuleIds, categoryIds: selectedCategories, setCategoryIds, sort, setSort, reversed, setReversed };
+  const entries = selectTasks(data, { tab, moduleIds: selectedModules, categoryIds: selectedCategories, sort, reversed, ongoing }, place);
+  return { query, retry, data, entries, now, ongoing, tab, setTab, educationLevel, moduleIds: selectedModules, setModuleIds, categoryIds: selectedCategories, setCategoryIds, sort, setSort, reversed, setReversed };
 }

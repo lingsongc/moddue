@@ -25,7 +25,7 @@ const taskTabs: { id: TaskTab; label: string }[] = [
 ];
 
 export function TaskListResults({ controls, presentation, onEditingChange }: TaskListResultsProps) {
-  const { query, data, entries, now, tab, setTab, retry } = controls;
+  const { query, data, entries, now, ongoing, tab, setTab, retry } = controls;
   const [details, setDetails] = useState<EntryRef | null>(null);
   const result = useRef<HTMLDivElement>(null);
   const detailsTriggerId = useRef<string | null>(null);
@@ -67,7 +67,7 @@ export function TaskListResults({ controls, presentation, onEditingChange }: Tas
   return <div ref={result} aria-busy={busy}>
     <TaskActionNotices actions={actions} className={styles.message} showFailure={!details && !reviewing} />
     <Tabs aria-label="Task status" equalWidth selectedKey={tab} onSelectionChange={key => setTab(String(key) as TaskTab)}
-      items={taskTabs.map(status => ({ ...status, children: content }))} />
+      items={taskTabs.filter(status => ongoing || status.id !== 'ongoing').map(status => ({ ...status, children: content }))} />
     {details && !editing && !reviewing && <EntryDetails key={details.id} entry={details} modules={data.modules} presentation={presentation}
       busy={busy} failure={failure} onClose={() => { setDetails(null); restoreDetailsFocus(); }}
       onAction={(entry, action) => { void actions.act(details, action, entry); }} />}

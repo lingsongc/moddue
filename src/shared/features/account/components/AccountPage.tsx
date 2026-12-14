@@ -1,13 +1,14 @@
 // Account page shared by the web Account page and the app view's More: the account, optional feature tiles, settings and
 // sync.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Calendar, LogOut, RefreshCw, SunMoon, User } from '@keyline-icons/react';
+import { Calendar, Clock, LogOut, RefreshCw, SunMoon, User } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { FeatureTiles, type Feature } from '../../../components/FeatureTile/FeatureTile';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { ListGroup, ListRow } from '../../../components/ListRow/ListRow';
 import { RadioGroup } from '../../../components/RadioGroup/RadioGroup';
+import { setOngoingStatus, useOngoingStatus } from '../../../shell/ongoingPreference';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '../../../shell/themePreference';
 import { setWeekStart, useWeekStart, type WeekStart } from '../../../shell/weekStartPreference';
 import type { RecordCounts } from '../../../sync/drive/syncNow';
@@ -28,12 +29,15 @@ const themeOptions: { value: ThemeChoice; label: string }[] = [
 
 const weekStartOptions: { value: WeekStart; label: string }[] = [{ value: 'mon', label: 'Monday' }, { value: 'sun', label: 'Sunday' }];
 
+const ongoingOptions: { value: 'on' | 'off'; label: string }[] = [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }];
+
 export function AccountPage({ features, presentation }: AccountPageProps) {
   const account = useGoogleAccountActions();
   const { state, pending } = account;
   const status = useSyncExternalStore(syncStatus.subscribe, syncStatus.getState);
   const theme = useThemeChoice();
   const weekStart = useWeekStart();
+  const ongoing = useOngoingStatus();
   const name = useRef<HTMLHeadingElement>(null);
   const acted = useRef(false);
   const linked = state.status === 'connected' || state.status === 'reconnect' ? state.account : null;
@@ -74,6 +78,8 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
       <ListGroup title="Settings">
         <ChoiceRow icon={<SunMoon size={20} />} label="Theme" options={themeOptions} value={theme} onChange={setThemeChoice} presentation={presentation} />
         <ChoiceRow icon={<Calendar size={20} />} label="Week starts on" options={weekStartOptions} value={weekStart} onChange={setWeekStart} presentation={presentation} />
+        <ChoiceRow icon={<Clock size={20} />} label="Ongoing status" options={ongoingOptions} value={ongoing ? 'on' : 'off'}
+          onChange={choice => setOngoingStatus(choice === 'on')} presentation={presentation} />
       </ListGroup>
       {linked && <SyncRows canSync={state.status === 'connected'} disconnecting={pending === 'final-sync' || pending === 'disconnect'}
         connecting={pending === 'connect'} onDisconnect={act(account.disconnect)} />}
@@ -96,7 +102,7 @@ function ChoiceRow<T extends string>({ icon, label, options, value, onChange, pr
   return <>
     <ListRow icon={icon} label={label} value={options.find(option => option.value === value)?.label} opens onPress={() => setOpen(true)} />
     <DialogOrSheet presentation={presentation} isOpen={open} onOpenChange={setOpen} title={label}>
-      <RadioGroup label={label} options={options} value={value} isRequired={false} onChange={chosen => {
+      <RadioGroup label={label} isLabelHidden options={options} value={value} isRequired={false} onChange={chosen => {
         const choice = options.find(option => option.value === chosen);
         if (choice) onChange(choice.value);
         setOpen(false);

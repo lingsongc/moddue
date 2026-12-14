@@ -23,7 +23,7 @@ test('equal-width tabs keep each name and the controlled selection', () => {
 
 test('the task tabs use the same names as task statuses', () => {
   const controls = { query: { status: 'loading' as const }, data: { tasks: [], events: [], modules: [] }, entries: [], now: new Date(),
-    tab: 'all' as const, setTab() {}, retry() {} } as unknown as Parameters<typeof TaskListResults>[0]['controls'];
+    tab: 'all' as const, ongoing: true, setTab() {}, retry() {} } as unknown as Parameters<typeof TaskListResults>[0]['controls'];
   const html = renderToStaticMarkup(createElement(TaskListResults, { controls, presentation: 'dialog' }));
   assert.deepEqual([...html.matchAll(/<div[^>]*role="tab"[^>]*>.*?<\/div>(?=<div[^>]*role="tab"|<\/div>)/gs)].map(([tab]) => tab.replace(/<[^>]*>/g, '')),
     ['All', 'Pending', 'Ongoing', 'Done']);

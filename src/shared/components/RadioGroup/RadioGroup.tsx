@@ -16,12 +16,15 @@ type RadioGroupOption = {
 
 type RadioGroupProps = Omit<AriaRadioGroupProps, 'children' | 'className'> & {
   label: string;
+  /** Names the group for assistive technology only, where a heading already shows the label. */
+  isLabelHidden?: boolean;
   options: RadioGroupOption[];
   description?: string;
   errorMessage?: string;
 };
 export function RadioGroup({
   label,
+  isLabelHidden = false,
   options,
   description,
   errorMessage,
@@ -29,8 +32,8 @@ export function RadioGroup({
   ...props
 }: RadioGroupProps) {
   return (
-    <AriaRadioGroup {...props} isRequired={isRequired} className={styles.group}>
-      <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>
+    <AriaRadioGroup {...props} isRequired={isRequired} className={styles.group} aria-label={isLabelHidden ? label : undefined}>
+      {!isLabelHidden && <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>}
       <div className={styles.options}>
         {options.map((option) => (
           <Radio
