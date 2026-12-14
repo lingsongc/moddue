@@ -1,9 +1,9 @@
 // The open Handbook's tasks and events, and one task's or event's details, refreshed whenever saved data changes.
 import { useLocalQuery } from '../../data/localQueries';
 import { eventRepository } from '../events/data-access/eventStore';
-import { taskRepository } from './data-access/taskStore';
+import { taskRepository } from '../tasks/data-access/taskStore';
 import type { EditableEvent } from '../events/data-access/eventRepository';
-import type { EditableTask } from './data-access/taskRepository';
+import type { EditableTask } from '../tasks/data-access/taskRepository';
 import type { EntryRef } from './taskActions';
 import type { EntryListData } from './taskList';
 

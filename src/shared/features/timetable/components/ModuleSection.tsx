@@ -53,7 +53,7 @@ export function ModuleSection({
     onDone();
   };
 
-  return <section className={styles.moduleSection} aria-label={label} style={{ '--module-colour': moduleColourValue(module.colour) } as CSSProperties}>
+  return <section aria-label={label} style={{ '--module-colour': moduleColourValue(module.colour) } as CSSProperties}>
     <h3 className={styles.moduleHeader}><Button ref={toggleRef} variant={module.colour ? 'primary' : 'tonal'}
         color={module.colour ? 'var(--module-colour)' : undefined} onColor={module.colour ? 'var(--on-module)' : undefined} width="100%" textAlign="left"
         aria-expanded={expanded} aria-controls={`module-${module.id}`} onPress={onToggle}

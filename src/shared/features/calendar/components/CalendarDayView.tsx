@@ -11,9 +11,9 @@ import type { ListedEvent } from '../../events/data-access/eventRepository';
 import type { TaskAction } from '../../tasks/components/TaskActionMenu';
 import type { ListedTask } from '../../tasks/data-access/taskRepository';
 import { taskCategoryLabel } from '../../tasks/domain/task';
-import type { EditableEntry, EntryRef } from '../../tasks/taskActions';
+import type { EditableEntry, EntryRef } from '../../entries/taskActions';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
-import { moduleLabel } from '../../tasks/taskList';
+import { moduleLabel } from '../../entries/taskList';
 import { formatShortMonth } from '../../../time/shortMonths';
 import styles from './CalendarDayView.module.css';
 

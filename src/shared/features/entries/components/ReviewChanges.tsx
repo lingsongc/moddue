@@ -9,9 +9,9 @@ import { StatusBadge } from '../../../components/StatusBadge/StatusBadge';
 import { formatShortMonth } from '../../../time/shortMonths';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
-import type { EditableEntry } from '../../tasks/taskActions';
-import type { ViewTaskActions } from '../../tasks/useTaskActions';
-import { useEntryDetails } from '../../tasks/useTaskList';
+import type { EditableEntry } from '../taskActions';
+import type { ViewTaskActions } from '../useTaskActions';
+import { useEntryDetails } from '../useTaskList';
 import { conflictVersions } from '../conflicts';
 import styles from './ReviewChanges.module.css';
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CalendarDate } from '@internationalized/date';
-import { calendarMonthDays } from '../../src/shared/features/calendar/calendarMonth';
+import { calendarMonthDays, dayEntries } from '../../src/shared/features/calendar/calendarMonth';
 import { createEventWhen } from '../../src/shared/features/events/domain/event';
 import type { ListedTask } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { createDeadline } from '../../src/shared/features/tasks/domain/task';
@@ -92,4 +92,13 @@ test('hidden tasks and events are counted together, on every day a hidden event 
   assert.equal(on('2026-12-08').shownTasks.length, 0);
   assert.equal(on('2026-12-08').tasks.length, 2);
   assert.equal(on('2026-12-08').events.length, 3);
+});
+
+test('one day’s entries match what its month holds for it, in the same order', () => {
+  const data = { tasks: [task('Zulu', '2026-12-12'), task('Early', '2026-12-12', '09:00'), task('Other', '2026-12-13')],
+    events: [{ createdAt: 1, record: { schemaVersion: 1 as const, appDataId: 'data', id: 'camp', title: 'camp', moduleId: null,
+      when: createEventWhen({ startDate: '2026-12-11', endDate: '2026-12-12', startTime: null, endTime: null }, 'UTC') } }] };
+  const { tasks, events } = dayEntries(new CalendarDate(2026, 12, 12), data, 'Asia/Singapore');
+  assert.deepEqual([tasks.map(item => item.record.id), events.map(item => item.record.id)], [['Early', 'Zulu'], ['camp']]);
+  assert.deepEqual(dayEntries(new CalendarDate(2026, 12, 14), data, 'Asia/Singapore'), { tasks: [], events: [] });
 });

@@ -149,12 +149,16 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
       return managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         const store = await createRecordDocumentStore(database, scope);
-        const change = async (edit: RecordEdit) => {
-          await store.save({ requestId: crypto.randomUUID(), type, id, command: { kind: 'change', context: stored!.bytes, edit } });
-          stored = await store.read(type, id);
+        const read = async () => {
+          const found = await store.read(type, id);
+          if (!found) throw new Error(`${type === 'task' ? 'Task' : 'Event'} is missing`);
+          return found;
         };
-        let stored = await store.read(type, id);
-        if (!stored) throw new Error(`${type === 'task' ? 'Task' : 'Event'} is missing`);
+        let stored = await read();
+        const change = async (edit: RecordEdit) => {
+          await store.save({ requestId: crypto.randomUUID(), type, id, command: { kind: 'change', context: stored.bytes, edit } });
+          stored = await read();
+        };
         const orphaned = await isModuleDeleted(database, scope, stored.view.record.moduleId);
         if (!stored.view.deleted && !orphaned) return stored.view.record;
         if (stored.view.deleted) await change({ kind: 'restore' });

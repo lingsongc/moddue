@@ -21,8 +21,8 @@ const dayOf = (events: ListedEvent[], date: string) => june(events).find(day => 
 test('an event across two weeks has a bar in each, marked where it continues', () => {
   const camp = event('Camp', '2026-06-13', '2026-06-16');
   const shape = (monday: string) => bars(monday, [camp]).map(({ event: _, ...bar }) => bar);
-  assert.deepEqual(shape('2026-06-08'), [{ start: 5, span: 2, lane: 0, continuesBefore: false, continuesAfter: true }]);
-  assert.deepEqual(shape('2026-06-15'), [{ start: 0, span: 2, lane: 0, continuesBefore: true, continuesAfter: false }]);
+  assert.deepEqual(shape('2026-06-08'), [{ start: 5, span: 2, lane: 0, continuesBefore: false }]);
+  assert.deepEqual(shape('2026-06-15'), [{ start: 0, span: 2, lane: 0, continuesBefore: true }]);
   assert.deepEqual(shape('2026-06-22'), []);
 });
 

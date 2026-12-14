@@ -1,7 +1,7 @@
 // Web Tasks page: shared page-wide controls above status-tab results.
-import { useTaskControls } from '../../../shared/features/tasks/useTaskControls';
-import { TaskListControls } from '../../../shared/features/tasks/components/TaskListControls';
-import { TaskListResults } from '../../../shared/features/tasks/components/TaskListResults';
+import { useTaskControls } from '../../../shared/features/entries/useTaskControls';
+import { TaskListControls } from '../../../shared/features/entries/components/TaskListControls';
+import { TaskListResults } from '../../../shared/features/entries/components/TaskListResults';
 
 export function TasksPage() {
   const controls = useTaskControls();

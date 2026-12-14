@@ -2,7 +2,7 @@
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { EventDetails, EventDetailsBody, EventDetailsFooter } from '../../events/components/EventDetails';
 import { TaskDetails, TaskDetailsBody, TaskDetailsFooter } from '../../tasks/components/TaskDetails';
-import type { EntryRef } from '../../tasks/taskActions';
+import type { EntryRef } from '../taskActions';
 import type { DetailsBodyProps, DetailsFooterProps } from './EntryDetailsParts';
 
 type WithEntry<T> = T & { entry: EntryRef };

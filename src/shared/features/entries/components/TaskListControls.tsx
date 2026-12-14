@@ -3,10 +3,10 @@ import { ArrowUp, ArrowDown } from '@keyline-icons/react';
 import { FilterChips } from '../../../components/FilterChips/FilterChips';
 import { Button } from '../../../components/Button/Button';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
-import { taskCategoriesFor } from '../domain/task';
+import { entryTypeOptions, generalModuleOption } from '../entryOptions';
 import type { EducationLevel } from '../../handbooks/educationLevels';
 import { moduleLabel, type TaskSort } from '../taskList';
-import styles from './TaskList.module.css';
+import styles from '../../tasks/components/TaskList.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 type TaskListControlsProps = {
@@ -42,11 +42,11 @@ export function TaskListControls({ educationLevel, modules, moduleIds, onModules
     <section className={`${styles.controlGroup} ${styles.filters}`} aria-label="Filtering">
       <p className={styles.controlLabel}>Filter</p>
       <div className={styles.filterControls}>
-        <FilterChips label="Task type filters" selectionMode="multiple" scrollable options={[...taskCategoriesFor(educationLevel), { id: 'event', label: 'Event' }]}
+        <FilterChips label="Task type filters" selectionMode="multiple" scrollable options={entryTypeOptions(educationLevel)}
           selectedKeys={categoryIds} onSelectionChange={keys => onCategoriesChange([...keys].map(String))} />
         <FilterChips label={academicText('Module filters')} selectionMode="multiple" scrollable options={[
           ...[...modules].sort((a, b) => moduleLabel(a).localeCompare(moduleLabel(b))).map(module => ({ id: module.id, label: moduleLabel(module) })),
-          { id: 'general', label: 'General' }]} selectedKeys={moduleIds} onSelectionChange={keys => onModulesChange([...keys].map(String))} />
+          generalModuleOption]} selectedKeys={moduleIds} onSelectionChange={keys => onModulesChange([...keys].map(String))} />
       </div>
     </section>
   </div>;

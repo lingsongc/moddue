@@ -4,12 +4,10 @@ import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
+import { eventTypeOption, generalModuleOption } from '../entryOptions';
 import { maxDescriptionLength, taskCategoriesFor, taskCategoryLabel } from '../../tasks/domain/task';
-import type { EntryKind } from '../../tasks/taskActions';
+import type { EntryKind } from '../taskActions';
 
-const generalModule = 'general';
-const generalOption = { id: generalModule, label: 'General' };
-const eventOption = { id: 'event', label: 'Event' };
 
 export type EntryFieldsState = ReturnType<typeof useEntryFields>;
 type EntryFieldProps = { fields: EntryFieldsState; onEdit(): void };
@@ -21,13 +19,13 @@ export function useEntryFields(initial?: { title: string; moduleId: string | nul
   const [moduleId, setModuleId] = useState(initial?.moduleId ?? null);
   const [description, setDescription] = useState(initial?.description ?? '');
   const [chosenType, setTaskType] = useState(initial?.category ?? 'assignment');
-  const [moduleOptions, setModuleOptions] = useState([generalOption]);
+  const [moduleOptions, setModuleOptions] = useState([generalModuleOption]);
   const [educationLevel, setEducationLevel] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     academicRepository.loadTimetable().then(current => {
       if (!active) return;
-      setModuleOptions([generalOption, ...(current?.modules.map(({ record }) => ({ id: record.id, label: record.code ?? record.name ?? academicText('Module') })) ?? [])]);
+      setModuleOptions([generalModuleOption, ...(current?.modules.map(({ record }) => ({ id: record.id, label: record.code ?? record.name ?? academicText('Module') })) ?? [])]);
       setEducationLevel(current?.handbook.educationLevel ?? null);
     }, () => {});
     return () => { active = false; };
@@ -51,16 +49,16 @@ export function EntryTitle({ fields, onEdit, placeholder, error, autoFocus }: En
 
 export function EntryModule({ fields, onEdit }: EntryFieldProps) {
   const academicText = useAcademicTerminology();
-  return <Selector label={academicText('Module')} name="module" options={fields.moduleOptions} selectedKey={fields.moduleId ?? generalModule}
-    onSelectionChange={key => { fields.setModuleId(key === null || key === generalModule ? null : String(key)); onEdit(); }} />;
+  return <Selector label={academicText('Module')} name="module" options={fields.moduleOptions} selectedKey={fields.moduleId ?? generalModuleOption.id}
+    onSelectionChange={key => { fields.setModuleId(key === null || key === generalModuleOption.id ? null : String(key)); onEdit(); }} />;
 }
 
 /** The task types, with Event after them when the form can change to one. */
 export function EntryType({ fields, onEdit, kind, onKindChange, ...state }: EntryFieldProps & EntryTypeState & { kind: EntryKind; onKindChange?(kind: EntryKind): void }) {
-  return <Selector {...state} label="Type" name="type" options={onKindChange ? [...fields.typeOptions, eventOption] : fields.typeOptions}
-    selectedKey={kind === 'event' ? eventOption.id : fields.taskType}
+  return <Selector {...state} label="Type" name="type" options={onKindChange ? [...fields.typeOptions, eventTypeOption] : fields.typeOptions}
+    selectedKey={kind === 'event' ? eventTypeOption.id : fields.taskType}
     onSelectionChange={key => {
-      const next: EntryKind = onKindChange && key === eventOption.id ? 'event' : 'task';
+      const next: EntryKind = onKindChange && key === eventTypeOption.id ? 'event' : 'task';
       if (next === 'task') fields.setTaskType(String(key));
       if (next !== kind) onKindChange?.(next);
       onEdit();

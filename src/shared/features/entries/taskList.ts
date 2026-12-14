@@ -3,8 +3,9 @@
 import type { ModuleRecord } from '../academic/domain/academicRecords';
 import type { ListedEvent } from '../events/data-access/eventRepository';
 import { eventStart, eventStatus, type EventStatus } from '../events/eventDisplay';
-import type { ListedTask } from './data-access/taskRepository';
-import type { TaskStatus } from './domain/task';
+import type { ListedTask } from '../tasks/data-access/taskRepository';
+import type { TaskStatus } from '../tasks/domain/task';
+import { eventTypeOption, generalModuleOption } from './entryOptions';
 
 export type TaskTab = 'all' | TaskStatus;
 export type TaskSort = 'name' | 'module' | 'date';
@@ -27,8 +28,8 @@ export function selectTasks(data: EntryListData, rules: TaskListRules, { now, ti
     const current = entry.kind === 'task' ? entry.record.status : eventTabs[eventStatus(entry.record.when, now, timeZone)];
     const status = !rules.ongoing && current === 'ongoing' ? 'pending' : current;
     return (rules.tab === 'all' || rules.tab === status)
-      && (rules.categoryIds.length === 0 || rules.categoryIds.includes(entry.kind === 'event' ? 'event' : entry.record.category))
-      && (rules.moduleIds.length === 0 || rules.moduleIds.includes(record.moduleId ?? 'general'));
+      && (rules.categoryIds.length === 0 || rules.categoryIds.includes(entry.kind === 'event' ? eventTypeOption.id : entry.record.category))
+      && (rules.moduleIds.length === 0 || rules.moduleIds.includes(record.moduleId ?? generalModuleOption.id));
   }).sort((left, right) => {
     const a = left.record, b = right.record;
     const names = () => collator.compare(a.title, b.title);
@@ -43,6 +44,12 @@ export function selectTasks(data: EntryListData, rules: TaskListRules, { now, ti
     }
     return order || left.createdAt - right.createdAt || a.id.localeCompare(b.id);
   });
+}
+
+/** Pending and ongoing tasks, and events that haven't ended. */
+export function unfinishedCount(data: Pick<EntryListData, 'tasks' | 'events'>, { now, timeZone }: { now: Date; timeZone: string }): number {
+  return data.tasks.filter(task => task.record.status !== 'done').length
+    + data.events.filter(event => eventStatus(event.record.when, now, timeZone) !== 'ended').length;
 }
 
 export function moduleLabel(module: ModuleRecord | undefined): string {

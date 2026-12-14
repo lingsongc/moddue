@@ -5,7 +5,7 @@ import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import type { LocalQuery } from '../../../data/localQueries';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
-import type { EditableEntry, EntryKind } from '../../tasks/taskActions';
+import type { EditableEntry, EntryKind } from '../taskActions';
 import type { TaskAction } from '../../tasks/components/TaskActionMenu';
 import styles from './EntryDetails.module.css';
 

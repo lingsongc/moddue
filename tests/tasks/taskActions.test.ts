@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { EditableTask, TaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
 import type { EditableEvent, EventRepository } from '../../src/shared/features/events/data-access/eventRepository';
-import { createTaskActions, type EntryRef, type TaskOutcome } from '../../src/shared/features/tasks/taskActions';
+import { createTaskActions, type EntryRef, type TaskOutcome } from '../../src/shared/features/entries/taskActions';
 
 const task = (id: string): EditableTask => ({ createdAt: 0, deleted: false, context: new Uint8Array([1]), record: {
   schemaVersion: 1, appDataId: 'data', id, title: id, moduleId: null, category: 'assignment', status: 'pending', deadline: null } });
@@ -71,14 +71,17 @@ test('a restore reports that it failed, and can be tried again', async () => {
   assert.equal(await actions.restore(taskRef('a')), true);
 });
 
-test('a restore reports that it did not run while another action was running', async () => {
+test('a restore asked for while another action is running waits its turn instead of failing', async () => {
   const { actions, named, hold } = setup();
   const release = hold();
   const first = actions.act(taskRef('b'), { moveTo: 'done' });
-  assert.equal(await actions.restore(taskRef('a')), false);
+  const restores = [actions.restore(taskRef('a')), actions.restore(taskRef('b'))];
+  assert.equal(named('restore').length, 0);
   release();
   await first;
-  assert.equal(named('restore').length, 0);
+  assert.deepEqual(await Promise.all(restores), [true, true]);
+  assert.deepEqual(named('restore').map(item => item.args), [['a'], ['b']]);
+  assert.equal(actions.getState().busy, false);
 });
 
 test('a late save for one task leaves another task’s editor open', async () => {

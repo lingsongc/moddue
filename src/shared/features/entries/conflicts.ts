@@ -4,7 +4,7 @@ import type { ModuleRecord } from '../academic/domain/academicRecords';
 import type { EventWhen } from '../events/domain/event';
 import { eventRangeText } from '../events/eventDisplay';
 import { taskCategoryLabel, taskStatusLabels, type Deadline, type TaskStatus } from '../tasks/domain/task';
-import type { EditableEntry } from '../tasks/taskActions';
+import type { EditableEntry } from './taskActions';
 import { deadlineText, moduleDetailLabel } from '../tasks/taskDetails';
 
 /** One version of the conflicting fields, shown as a column. */

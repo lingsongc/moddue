@@ -4,7 +4,7 @@ import { getLocalTimeZone, today, type CalendarDate } from '@internationalized/d
 import { GoogleButton } from '../../../shared/features/account/components/GoogleButton';
 import { syncPresentation } from '../../../shared/features/account/components/syncStatusDisplay';
 import type { HandbookRecord, ModuleRecord } from '../../../shared/features/academic/domain/academicRecords';
-import { calendarMonthDays } from '../../../shared/features/calendar/calendarMonth';
+import { calendarMonthDays, dayEntries } from '../../../shared/features/calendar/calendarMonth';
 import type { CalendarLayout } from '../../../shared/features/calendar/calendarLayout';
 import { CalendarDayView } from '../../../shared/features/calendar/components/CalendarDayView';
 import { CalendarMonthGrid, EventBarItem, TaskItem } from '../../../shared/features/calendar/components/CalendarMonthGrid';
@@ -112,7 +112,7 @@ export function FeaturePreview() {
     </PreviewRow>
     <PreviewRow label="Calendar chip · event" target="li > *">
       <div className={calendarStyles.gridContainer}><ul className={calendarStyles.events} style={{ '--lanes': 1 } as CSSProperties}>
-        <EventBarItem bar={{ event: events[1], start: 0, span: 1, lane: 0, continuesBefore: false, continuesAfter: false }} module={moduleRecords[3]} now={now} timeZone={timeZone} outside={false} onOpenEntry={ignore} />
+        <EventBarItem bar={{ event: events[1], start: 0, span: 1, lane: 0, continuesBefore: false }} module={moduleRecords[3]} now={now} timeZone={timeZone} outside={false} onOpenEntry={ignore} />
       </ul></div>
     </PreviewRow>
     <CalendarPreview now={now} />
@@ -159,7 +159,7 @@ function CalendarPreview({ now }: { now: Date }) {
   const [day, setDay] = useState<CalendarDate | null>(null);
   const weeks = (capacity: number) => calendarMonthDays(calendarDay, { tasks, events }, timeZone, { weekStart, capacity });
   const grid = { modules: moduleRecords, monthLabel: monthFormat.format(calendarDay.toDate('UTC')), today: sampleDay, now, timeZone };
-  const dayView = (date: CalendarDate) => ({ ...calendarMonthDays(date, { tasks, events }, timeZone).flat().find(item => item.date.compare(date) === 0)!, date, modules: moduleRecords, now, presentation: 'dialog' as const, busy: false, status: 'loaded' as const,
+  const dayView = (date: CalendarDate) => ({ ...dayEntries(date, { tasks, events }, timeZone), date, modules: moduleRecords, now, presentation: 'dialog' as const, busy: false, status: 'loaded' as const,
     onBack: ignore, onDetailAction: ignore, onOpenEntry: ignore, onAction: ignore, onAdd: ignore });
 
   return <>

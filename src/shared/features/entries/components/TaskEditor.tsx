@@ -1,12 +1,12 @@
 // The open task's or event's edit form: a dialog in the web view, or a page in the app view whose shell offers Cancel.
 import { useEffect, useState } from 'react';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
-import { EntryForm } from '../../entries/components/EntryForm';
+import { EntryForm } from './EntryForm';
 import type { EditableEntry, EntryKind } from '../taskActions';
 import type { ViewTaskActions } from '../useTaskActions';
-import { TaskFormActions } from './TaskFormActions';
+import { TaskFormActions } from '../../tasks/components/TaskFormActions';
 import { TaskFormDialog } from './TaskFormDialog';
-import styles from './TaskFormPresentation.module.css';
+import styles from '../../tasks/components/TaskFormPresentation.module.css';
 
 export type TaskEditorState = { kind: EntryKind; cancel(): void };
 type TaskEditorProps = { actions: ViewTaskActions; presentation: Presentation; onEditingChange?(editor: TaskEditorState | null): void };

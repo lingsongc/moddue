@@ -11,9 +11,9 @@ import { go, leaveHandbookEdit, pathFor, requestedHandbookId, requestedModuleId 
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
-import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
-import type { EntryKind, SavedEntry } from '../shared/features/tasks/taskActions';
-import type { TaskEditorState } from '../shared/features/tasks/components/TaskEditor';
+import { useTaskSaveNotices } from '../shared/features/entries/useTaskSaveNotices';
+import type { EntryKind, SavedEntry } from '../shared/features/entries/taskActions';
+import type { TaskEditorState } from '../shared/features/entries/components/TaskEditor';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
 import styles from './App.module.css';

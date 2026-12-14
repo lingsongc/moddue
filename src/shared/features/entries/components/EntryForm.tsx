@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import type { CalendarDate } from '@internationalized/date';
 import { EventForm } from '../../events/components/EventForm';
 import { TaskForm } from '../../tasks/components/TaskForm';
-import type { EditableEntry, EntryKind, SavedEntry } from '../../tasks/taskActions';
+import type { EditableEntry, EntryKind, SavedEntry } from '../taskActions';
 import { useEntryFields } from './EntryFields';
 
 type EntryFormProps = {

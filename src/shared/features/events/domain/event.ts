@@ -42,6 +42,9 @@ export type EventWhen = v.InferOutput<typeof eventWhenSchema>;
 export type EventRecord = v.InferOutput<typeof eventRecordSchema>;
 export type NewEvent = v.InferInput<typeof newEventSchema>;
 
+/** An event's dates and times as they are typed. */
+export type EventWhenEntry = { startDate: string; endDate: string; startTime: string | null; endTime: string | null };
+
 export type EventWhenProblem = {
   field: 'dates' | 'startTime' | 'endTime';
   reason: 'invalid' | 'required' | 'nonexistent' | 'ambiguous' | 'order';
@@ -57,8 +60,7 @@ export class EventWhenError extends Error {
 
 const midnight = '00:00';
 
-export function createEventWhen({ startDate, endDate, startTime, endTime }:
-{ startDate: string; endDate: string; startTime: string | null; endTime: string | null }, timezone: string): EventWhen {
+export function createEventWhen({ startDate, endDate, startTime, endTime }: EventWhenEntry, timezone: string): EventWhen {
   const first = parseRealDate(startDate), last = parseRealDate(endDate);
   // A two-digit year is read as a year in the first century.
   if (!first || !last || first.year < earliestYear || last.year < earliestYear) throw problem('dates', 'invalid');
@@ -75,7 +77,7 @@ export function createEventWhen({ startDate, endDate, startTime, endTime }:
 }
 
 /** What to enter to get these dates and times again, in the given timezone. */
-export function eventWhenEntry(when: EventWhen, timeZone: string): { startDate: string; endDate: string; startTime: string | null; endTime: string | null } {
+export function eventWhenEntry(when: EventWhen, timeZone: string): EventWhenEntry {
   if (when.allDay) return { startDate: when.startDate, endDate: when.endDate, startTime: null, endTime: null };
   const [start, end] = [when.start, when.end].map(({ instant }) => toCalendarDateTime(fromDate(new Date(instant), timeZone)));
   const [first, last] = [toCalendarDate(start), toCalendarDate(end)];

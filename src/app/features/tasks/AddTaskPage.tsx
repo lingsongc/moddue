@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { EntryForm } from '../../../shared/features/entries/components/EntryForm';
 import { TaskFormActions } from '../../../shared/features/tasks/components/TaskFormActions';
 import { requestedEntryDate, requestedModuleId } from '../../../shared/shell/navigation';
-import type { EntryKind, SavedEntry } from '../../../shared/features/tasks/taskActions';
+import type { EntryKind, SavedEntry } from '../../../shared/features/entries/taskActions';
 
 type AddTaskPageProps = { kind: EntryKind; onKindChange(kind: EntryKind): void; onSaved(entry: SavedEntry): void };
 

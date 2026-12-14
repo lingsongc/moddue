@@ -1,10 +1,10 @@
 // Edit, status, delete, restore, conflict review and retry state for one view's tasks and events, independent of React.
-import type { TaskAction } from './components/TaskActionMenu';
+import type { TaskAction } from '../tasks/components/TaskActionMenu';
 import type { EditableEvent, EventRepository } from '../events/data-access/eventRepository';
 import type { EventRecord } from '../events/domain/event';
 import type { RecordEdit } from '../../sync/recordDocument';
-import type { EditableTask, TaskRepository } from './data-access/taskRepository';
-import type { TaskRecord } from './domain/task';
+import type { EditableTask, TaskRepository } from '../tasks/data-access/taskRepository';
+import type { TaskRecord } from '../tasks/domain/task';
 
 export type EntryKind = 'task' | 'event';
 export type EntryRef = { kind: EntryKind; id: string };
@@ -19,7 +19,7 @@ export type TaskActions = {
   getState(): TaskActionsState;
   subscribe(listener: () => void): () => void;
   act(entry: EntryRef, action: TaskAction, displayed?: EditableEntry): Promise<void>;
-  /** Resolves to false when the restore failed or another action is running. */
+  /** Waits for any running action. Resolves to false when the restore failed. */
   restore(entry: EntryRef): Promise<boolean>;
   clearFailure(): void;
   editSaved(entry: EditableEntry): void;
@@ -37,17 +37,20 @@ export function createTaskActions(repositories: EntryRepositories, onOutcome: (o
     for (const listener of listeners) listener();
   };
 
+  // Settles when the operation now running ends, for what must wait its turn.
+  let running: Promise<void> = Promise.resolve();
+  const occupy = <T>(work: Promise<T>): Promise<T> => {
+    running = work.then(() => {}, () => {});
+    return work;
+  };
+
   // Runs one operation at a time. A failure offers the same operation again, or the one it got as far as.
   async function run(operation: (retryWith: (next: () => Promise<void>) => void) => Promise<void>): Promise<void> {
     if (state.busy) return;
     let retry = () => run(operation);
     update({ busy: true, failure: null });
-    try {
-      await operation(next => { retry = () => run(next); });
-      update({ busy: false });
-    } catch {
-      update({ busy: false, failure: { retry: () => { void retry(); } } });
-    }
+    await occupy(operation(next => { retry = () => run(next); })
+      .then(() => update({ busy: false }), () => update({ busy: false, failure: { retry: () => { void retry(); } } })));
   }
 
   async function load({ kind, id }: EntryRef): Promise<EditableEntry | null> {
@@ -118,10 +121,11 @@ export function createTaskActions(repositories: EntryRepositories, onOutcome: (o
     },
     act,
     async restore(entry) {
-      if (state.busy) return false;
+      // Restore is pressed on a toast that closes at once, so it waits for a running action instead of failing.
+      while (state.busy) await running;
       update({ busy: true });
       try {
-        await repositories[entry.kind].restore(entry.id);
+        await occupy<unknown>(repositories[entry.kind].restore(entry.id));
       } catch {
         return false;
       } finally {

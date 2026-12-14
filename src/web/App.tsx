@@ -8,15 +8,15 @@ import { go, leaveHandbookEdit, pathFor, requestedHandbookId, requestedModuleId 
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
-import { useTaskSaveNotices } from '../shared/features/tasks/useTaskSaveNotices';
-import type { SavedEntry } from '../shared/features/tasks/taskActions';
+import { useTaskSaveNotices } from '../shared/features/entries/useTaskSaveNotices';
+import type { SavedEntry } from '../shared/features/entries/taskActions';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
 import { UpdateNotice } from './features/update/UpdateNotice';
 import styles from './App.module.css';
 import { useAcademicTerminology } from '../shared/features/handbooks/academicTerminology';
 
-const TaskFormDialog = lazy(() => import('../shared/features/tasks/components/TaskFormDialog').then(module => ({ default: module.TaskFormDialog })));
+const TaskFormDialog = lazy(() => import('../shared/features/entries/components/TaskFormDialog').then(module => ({ default: module.TaskFormDialog })));
 const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
 const CalendarPage = lazy(() => import('./features/calendar/CalendarPage').then(module => ({ default: module.CalendarPage })));
 const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').then(module => ({ default: module.ComponentPreview })));

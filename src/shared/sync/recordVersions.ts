@@ -22,7 +22,8 @@ export async function readRecordVersions(executor: SqlExecutor, scope: RecordSco
   if (names.length === 0) return [];
   const changes = A.getAllChanges(doc).map(change => A.decodeChange(change));
   const byHash = new Map(changes.map(change => [change.hash, change]));
-  // A value's operation ID is its position in its writer's changes.
+  // A value's operation ID is its position in its writer's changes. Every ID and hash here comes from this document's own
+  // changes, so the lookups always find one.
   const changeOf = (operationId: string) => {
     const [counter, actor] = operationId.split('@');
     return changes.find(change => change.actor === actor && change.startOp <= Number(counter) && Number(counter) < change.startOp + change.ops.length)!.hash;

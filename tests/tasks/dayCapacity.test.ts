@@ -20,7 +20,8 @@ test('one crowded day limits the events of its whole week, so a bar never appear
 
 test('a taller calendar shows at least as many entries a day, and even a tiny one shows some or their number', () => {
   for (const size of ['wide', 'narrow'] as const) {
-    const shown = [0, 100, 300, 600, 1200, 2400].map(height => dayCapacity(height, 5, size));
+    const shown = [0, 100, 300, 600, 1200, 2400].map(height => dayCapacity({ height, line: 20, space: 34 }, 5, size));
+    assert.equal(dayCapacity(null, 5, size), shown[0]);
     assert.ok(shown[0] >= 1);
     assert.ok(shown.at(-1)! > shown[0]);
     assert.deepEqual(shown, [...shown].sort((a, b) => a - b));

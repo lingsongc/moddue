@@ -9,7 +9,7 @@ const cssHook = registerHooks({ load(url, context, nextLoad) {
   return nextLoad(url, context);
 } });
 const { FilterChips } = await import('../../src/shared/components/FilterChips/FilterChips');
-const { TaskListControls } = await import('../../src/shared/features/tasks/components/TaskListControls');
+const { TaskListControls } = await import('../../src/shared/features/entries/components/TaskListControls');
 cssHook.deregister();
 
 const options = [{ id: 'all', label: 'All' }, { id: 'pending', label: 'Pending' }, { id: 'done', label: 'Completed', isDisabled: true }];

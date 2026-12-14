@@ -4,9 +4,9 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { Plus } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
-import type { TaskEditorState } from '../../tasks/components/TaskEditor';
-import { TaskListResults } from '../../tasks/components/TaskListResults';
-import { useTaskControls } from '../../tasks/useTaskControls';
+import type { TaskEditorState } from '../../entries/components/TaskEditor';
+import { TaskListResults } from '../../entries/components/TaskListResults';
+import { useTaskControls } from '../../entries/useTaskControls';
 import styles from './ModuleView.module.css';
 
 export type ModulePageEntries = {

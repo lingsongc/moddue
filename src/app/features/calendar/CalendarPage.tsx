@@ -3,8 +3,8 @@ import type { RefObject } from 'react';
 import type { CalendarDate } from '@internationalized/date';
 import type { CalendarPlace } from '../../../shared/features/calendar/calendarLayout';
 import { CalendarMonthView } from '../../../shared/features/calendar/components/CalendarMonthView';
-import type { SavedEntry } from '../../../shared/features/tasks/taskActions';
-import type { TaskEditorState } from '../../../shared/features/tasks/components/TaskEditor';
+import type { SavedEntry } from '../../../shared/features/entries/taskActions';
+import type { TaskEditorState } from '../../../shared/features/entries/components/TaskEditor';
 import { useWideWindow } from '../../../shared/shell/useWideWindow';
 
 type CalendarPageProps = {

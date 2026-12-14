@@ -5,7 +5,7 @@ import { useNow } from '../../../time/useNow';
 import { DetailsDescription, DetailsFooter, DetailsFrame, liveItem, type DetailsBodyProps, type DetailsFooterProps } from '../../entries/components/EntryDetailsParts';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 import { moduleDetailLabel } from '../../tasks/taskDetails';
-import { useEventDetails } from '../../tasks/useTaskList';
+import { useEventDetails } from '../../entries/useTaskList';
 import { eventRangeText, eventStatus, eventStatusLabels } from '../eventDisplay';
 
 type EventDetailsBodyProps = DetailsBodyProps & { eventId: string };

@@ -53,7 +53,7 @@ export function ConnectHelperPage({ nonce }: { nonce: string }) {
 
   return (
     <main className={styles.page}>
-      <h1>Connect Google</h1>
+      <h1>Continue with Google</h1>
       <p>Moddue asks for your email and access to its own hidden folder in your Google Drive. It can’t see your other files.</p>
       {validSession
         ? <Button onPress={() => void continueWithGoogle()} isDisabled={!api || finished} isPending={busy}>Continue with Google</Button>

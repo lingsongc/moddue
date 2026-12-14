@@ -16,10 +16,13 @@ const cssHook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/DialogOrSheet.tsx')) return { format: 'module', shortCircuit: true,
     source: `import { createElement } from 'react'; export function DialogOrSheet({title, children, footer}) {
       return createElement('section', null, createElement('h2', null, title), children, footer); }` };
+  if (url.endsWith('/ActionMenu.tsx')) return { format: 'module', shortCircuit: true,
+    source: `import { createElement } from 'react'; export function ActionMenu({ triggerLabel, items }) {
+      return createElement('div', null, createElement('button', { 'aria-label': triggerLabel }),
+        items.map(item => createElement('span', { key: item.id, role: 'menuitem' }, item.label))); }` };
   return nextLoad(url, context);
 } });
 const { EventRow } = await import('../../src/shared/features/events/components/EventRow');
-const { eventActions } = await import('../../src/shared/features/events/components/EventActionMenu');
 const { EventDetails } = await import('../../src/shared/features/events/components/EventDetails');
 cssHook.deregister();
 
@@ -39,7 +42,10 @@ test('an event row gives its module, its kind and its dates with the status in w
 });
 
 test('an event can be edited or deleted but has no status to move to', () => {
-  assert.deepEqual(eventActions.map(action => action.label), ['Edit', 'Delete']);
+  const event: EventRecord = { schemaVersion: 1, appDataId: 'data', id: 'event', title: 'Camp', moduleId: null,
+    when: { allDay: true, startDate: '2026-06-12', endDate: '2026-06-12' } };
+  const html = renderToStaticMarkup(createElement(EventRow, { event, moduleLabel: 'General', moduleColour: null, now: new Date(), onOpen() {}, onAction() {} }));
+  assert.deepEqual([...html.matchAll(/role="menuitem">([^<]*)</g)].map(([, label]) => label), ['Edit', 'Delete']);
 });
 
 test('event details show the dates, the automatic status as text and the description', () => {

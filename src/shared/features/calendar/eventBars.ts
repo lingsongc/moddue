@@ -10,7 +10,6 @@ export type EventBar = {
   span: number;
   lane: number;
   continuesBefore: boolean;
-  continuesAfter: boolean;
 };
 
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
@@ -30,7 +29,7 @@ export function weekEventBars(week: readonly CalendarDate[], events: readonly Li
     const taken = new Set(bars.filter(bar => bar.start <= end && bar.start + bar.span > start).map(bar => bar.lane));
     let lane = 0;
     while (taken.has(lane)) lane += 1;
-    bars.push({ event, start, span: end - start + 1, lane, continuesBefore: first.compare(weekFirst) < 0, continuesAfter: last.compare(weekLast) > 0 });
+    bars.push({ event, start, span: end - start + 1, lane, continuesBefore: first.compare(weekFirst) < 0 });
   }
   return bars;
 }

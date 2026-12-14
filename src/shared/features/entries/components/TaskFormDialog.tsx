@@ -2,10 +2,10 @@
 import { useId, useState } from 'react';
 import type { CalendarDate } from '@internationalized/date';
 import { Dialog } from '../../../components/Dialog/Dialog';
-import { EntryForm } from '../../entries/components/EntryForm';
+import { EntryForm } from './EntryForm';
 import type { EditableEntry, EntryKind, SavedEntry } from '../taskActions';
-import { TaskFormActions } from './TaskFormActions';
-import styles from './TaskFormPresentation.module.css';
+import { TaskFormActions } from '../../tasks/components/TaskFormActions';
+import styles from '../../tasks/components/TaskFormPresentation.module.css';
 
 type TaskFormDialogProps = {
   isOpen: boolean;

@@ -15,8 +15,8 @@ const timeline = (change: Partial<HandbookRecord> = {}, today = '2027-01-01') =>
 
 test('teaching and special weeks take their share of the Handbook, counting their last day', () => {
   assert.deepEqual(timeline()?.parts, [
-    { kind: 'teaching', label: 'Teaching', from: 0, to: .8 },
-    { kind: 'special', label: 'Recess', from: .3, to: .5 },
+    { kind: 'teaching', from: 0, to: .8 },
+    { kind: 'special', from: .3, to: .5 },
   ]);
 });
 
@@ -29,7 +29,7 @@ test('a Handbook without both dates, or with its end first, has no timeline', ()
 test('dates outside the Handbook are cut to it, and missing ones are left out', () => {
   assert.deepEqual(timeline({ teachingPeriod: null, specialWeeks: [] })?.parts, []);
   assert.deepEqual(timeline({ teachingPeriod: { start: '2026-12-01', end: '2027-03-01' }, specialWeeks: [{ kind: 'recess', start: '2027-02-01', end: '2027-02-07' }] })?.parts,
-    [{ kind: 'teaching', label: 'Teaching', from: 0, to: 1 }]);
+    [{ kind: 'teaching', from: 0, to: 1 }]);
 });
 
 test('today is marked only during the Handbook, including its first and last days', () => {

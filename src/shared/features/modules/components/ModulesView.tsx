@@ -3,7 +3,9 @@
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { useSavedTimetable } from '../../academic/useSavedTimetable';
-import { useTaskControls } from '../../tasks/useTaskControls';
+import { useNow } from '../../../time/useNow';
+import { unfinishedCount } from '../../entries/taskList';
+import { useTaskList } from '../../entries/useTaskList';
 import { GeneralCard } from './GeneralCard';
 import { ModuleCard } from './ModuleCard';
 import styles from './ModulesView.module.css';
@@ -14,12 +16,16 @@ type ModulesViewProps = { onCreateHandbook: () => void; onOpenModule: (moduleId:
 export function ModulesView({ onCreateHandbook, onOpenModule, onOpenGeneral }: ModulesViewProps) {
   const academicText = useAcademicTerminology();
   const timetable = useSavedTimetable();
-  const { query, unfinished } = useTaskControls(null);
+  const { query } = useTaskList();
+  const now = useNow();
 
   if (timetable.status === 'loading') return <p role="status">{academicText('Loading your modules…')}</p>;
   if (timetable.status === 'failed') return <InlineNotice tone="error">{academicText('Couldn’t open your modules on this device. Reload to try again.')}</InlineNotice>;
 
-  const general = <GeneralCard unfinished={query.status === 'loaded' ? unfinished : null} onPress={onOpenGeneral} />;
+  const unfinished = query.status !== 'loaded' ? null : unfinishedCount({
+    tasks: query.value.tasks.filter(task => task.record.moduleId === null), events: query.value.events.filter(event => event.record.moduleId === null),
+  }, { now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  const general = <GeneralCard unfinished={unfinished} onPress={onOpenGeneral} />;
   if (!timetable.saved) return <div className={styles.prompt}>
     <InlineNotice tone="info">{academicText('Create a Handbook to add your modules.')}</InlineNotice>
     <div><Button onPress={onCreateHandbook}>Create Handbook</Button></div>

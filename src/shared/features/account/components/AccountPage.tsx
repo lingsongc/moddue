@@ -1,6 +1,6 @@
 // Account page shared by the web Account page and the app view's More: the account, optional feature tiles, settings and
 // sync.
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Calendar, LogOut, RefreshCw, SunMoon, User } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
@@ -34,7 +34,6 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
   const status = useSyncExternalStore(syncStatus.subscribe, syncStatus.getState);
   const theme = useThemeChoice();
   const weekStart = useWeekStart();
-  const [choosing, setChoosing] = useState<'theme' | 'week-start' | null>(null);
   const name = useRef<HTMLHeadingElement>(null);
   const acted = useRef(false);
   const linked = state.status === 'connected' || state.status === 'reconnect' ? state.account : null;
@@ -47,19 +46,6 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
     if (pending === null) acted.current = false;
   }, [state.status, pending]);
   const act = (action: () => Promise<void> | void) => () => { acted.current = true; void action(); };
-
-  const themeChooser = <RadioGroup label="Theme" options={themeOptions} value={theme} isRequired={false}
-    onChange={value => {
-      const choice = themeOptions.find(option => option.value === value);
-      if (choice) setThemeChoice(choice.value);
-      setChoosing(null);
-    }} />;
-  const weekStartChooser = <RadioGroup label="Week starts on" options={weekStartOptions} value={weekStart} isRequired={false}
-    onChange={value => {
-      const choice = weekStartOptions.find(option => option.value === value);
-      if (choice) setWeekStart(choice.value);
-      setChoosing(null);
-    }} />;
 
   return <div className={styles.page}><div className={styles.layout}>
     <div className={styles.account}>
@@ -86,19 +72,37 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
         <FeatureTiles features={features} />
       </section>}
       <ListGroup title="Settings">
-        <ListRow icon={<SunMoon size={20} />} label="Theme" value={themeOptions.find(option => option.value === theme)!.label} opens
-          onPress={() => setChoosing('theme')} />
-        <ListRow icon={<Calendar size={20} />} label="Week starts on" value={weekStartOptions.find(option => option.value === weekStart)!.label} opens
-          onPress={() => setChoosing('week-start')} />
+        <ChoiceRow icon={<SunMoon size={20} />} label="Theme" options={themeOptions} value={theme} onChange={setThemeChoice} presentation={presentation} />
+        <ChoiceRow icon={<Calendar size={20} />} label="Week starts on" options={weekStartOptions} value={weekStart} onChange={setWeekStart} presentation={presentation} />
       </ListGroup>
       {linked && <SyncRows canSync={state.status === 'connected'} disconnecting={pending === 'final-sync' || pending === 'disconnect'}
         connecting={pending === 'connect'} onDisconnect={act(account.disconnect)} />}
     </div>
-    <DialogOrSheet presentation={presentation} isOpen={choosing === 'theme'} onOpenChange={open => { if (!open) setChoosing(null); }} title="Theme">{themeChooser}</DialogOrSheet>
-    <DialogOrSheet presentation={presentation} isOpen={choosing === 'week-start'} onOpenChange={open => { if (!open) setChoosing(null); }} title="Week starts on">{weekStartChooser}</DialogOrSheet>
     <DisconnectDialog result={account.unsynced} onRetry={act(account.retry)} onCancel={account.cancelDisconnect}
       onDisconnect={act(account.disconnectAnyway)} />
   </div></div>;
+}
+
+// A setting's row, which opens its choices and closes them once one is picked.
+function ChoiceRow<T extends string>({ icon, label, options, value, onChange, presentation }: {
+  icon: ReactNode;
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange(value: T): void;
+  presentation: Presentation;
+}) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <ListRow icon={icon} label={label} value={options.find(option => option.value === value)?.label} opens onPress={() => setOpen(true)} />
+    <DialogOrSheet presentation={presentation} isOpen={open} onOpenChange={setOpen} title={label}>
+      <RadioGroup label={label} options={options} value={value} isRequired={false} onChange={chosen => {
+        const choice = options.find(option => option.value === chosen);
+        if (choice) onChange(choice.value);
+        setOpen(false);
+      }} />
+    </DialogOrSheet>
+  </>;
 }
 
 function SyncRows({ canSync, disconnecting, connecting, onDisconnect }: {

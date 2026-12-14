@@ -1,16 +1,15 @@
 // How many lines of tasks and events a calendar day can show, and which of a week's entries they hold.
 
-// The sizes match CalendarMonth.module.css: one line is a chip and the gap after it, and the space is the date row with
-// the cell's padding. A wide week can grow to its minimum, so its grid scrolls instead of showing less.
-const sizes = {
-  wide: { line: 22, space: 40, minimum: 3 },
-  narrow: { line: 20, space: 34, minimum: 1 },
-};
+// A wide week can grow to its minimum, so its grid scrolls instead of showing less.
+const minimumLines = { wide: 3, narrow: 1 };
 
-/** `gridHeight` is the height shared by the week rows. */
-export function dayCapacity(gridHeight: number, weeks: number, size: keyof typeof sizes): number {
-  const { line, space, minimum } = sizes[size];
-  return Math.max(minimum, Math.floor((gridHeight / weeks - space) / line));
+/**
+ * The sizes come from CalendarMonth.module.css: the height the week rows share, one chip line with its gap, and a day's
+ * date row with its padding. They are null until the grid is measured.
+ */
+export function dayCapacity(measured: { height: number; line: number; space: number } | null, weeks: number, size: keyof typeof minimumLines): number {
+  const lines = measured ? Math.floor((measured.height / weeks - measured.space) / measured.line) : 0;
+  return Math.max(minimumLines[size], lines);
 }
 
 /** A crowded day keeps its last line for "+N more". The lane limit is the week's, so an event is shown on all its days or none. */

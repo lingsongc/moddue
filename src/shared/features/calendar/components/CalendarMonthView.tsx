@@ -7,18 +7,18 @@ import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { useVerticalSwipe } from '../../../gestures/useVerticalSwipe';
 import { useWeekStart } from '../../../shell/weekStartPreference';
 import { useNow } from '../../../time/useNow';
-import { useTaskList } from '../../tasks/useTaskList';
-import { TaskFormDialog } from '../../tasks/components/TaskFormDialog';
+import { useTaskList } from '../../entries/useTaskList';
+import { TaskFormDialog } from '../../entries/components/TaskFormDialog';
 import { ReviewChanges } from '../../entries/components/ReviewChanges';
 import { EntryDetails } from '../../entries/components/EntryDetails';
-import { TaskActionNotices } from '../../tasks/components/TaskActionNotices';
-import { TaskEditor, type TaskEditorState } from '../../tasks/components/TaskEditor';
+import { TaskActionNotices } from '../../entries/components/TaskActionNotices';
+import { TaskEditor, type TaskEditorState } from '../../entries/components/TaskEditor';
 import type { TaskAction } from '../../tasks/components/TaskActionMenu';
-import type { EditableEntry, EntryRef, SavedEntry } from '../../tasks/taskActions';
-import type { EntryListData } from '../../tasks/taskList';
-import { useTaskActions } from '../../tasks/useTaskActions';
+import type { EditableEntry, EntryRef, SavedEntry } from '../../entries/taskActions';
+import type { EntryListData } from '../../entries/taskList';
+import { useTaskActions } from '../../entries/useTaskActions';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
-import { calendarMonthDays } from '../calendarMonth';
+import { calendarMonthDays, dayEntries } from '../calendarMonth';
 import { dayCapacity } from '../dayCapacity';
 import { CalendarMonthGrid } from './CalendarMonthGrid';
 import { CalendarDayView } from './CalendarDayView';
@@ -29,9 +29,6 @@ import styles from './CalendarMonth.module.css';
 const monthFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
 const noEntries: EntryListData = { tasks: [], events: [], modules: [] };
-
-// The weekday headings and outline above and around the week rows, and the toolbar above the narrow calendar's grid.
-const gridFrame = 34, toolbarSpace = 64;
 
 // How far a finger moves between two states, as a share of the calendar's height.
 const dragPerStage = 0.4;
@@ -65,12 +62,19 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
   const [day, setDay] = useState<CalendarDate | null>(null);
   const visibleDay = inlineDay ? selected : day;
   const calendar = useRef<HTMLElement>(null);
-  const [gridHeight, setGridHeight] = useState(0);
+  const [measured, setMeasured] = useState<Parameters<typeof dayCapacity>[0]>(null);
   // The narrow calendar always measures its Expanded month, so a swipe never changes which entries are shown.
   const measureGrid = useCallback((grid: HTMLDivElement | null) => {
     if (!grid) return;
     const area = narrow ? grid.parentElement! : grid;
-    const observer = new ResizeObserver(() => setGridHeight(area.clientHeight - gridFrame - (narrow ? toolbarSpace : 0)));
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(grid);
+      const size = (name: string) => parseFloat(style.getPropertyValue(name));
+      // The weekday headings and outline sit above and around the week rows, and the narrow calendar has its toolbar above.
+      const height = area.clientHeight - size('--schedule-header') - size('--outline-size') - (narrow ? size('--toolbar-space') : 0);
+      const next = { height, line: size('--day-line'), space: size('--day-space') };
+      setMeasured(last => last?.height === next.height && last.line === next.line && last.space === next.space ? last : next);
+    });
     observer.observe(area);
     return () => observer.disconnect();
   }, [narrow]);
@@ -103,11 +107,7 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
   const headingMeasure = monthFormat.format(month.set({ month: 9 }).toDate('UTC'));
   const data = query.status === 'loaded' ? query.value : noEntries;
   const weeks = calendarMonthDays(month, data, timeZone, { weekStart,
-    capacity: dayCapacity(gridHeight, getWeeksInMonth(month, 'en-GB', weekStart), wide ? 'wide' : 'narrow') });
-  const entriesOn = (date: CalendarDate) => {
-    const { tasks, events } = calendarMonthDays(date, data, timeZone).flat().find(item => item.date.compare(date) === 0)!;
-    return { tasks, events };
-  };
+    capacity: dayCapacity(measured, getWeeksInMonth(month, 'en-GB', weekStart), wide ? 'wide' : 'narrow') });
   const act = (entry: EditableEntry, action: TaskAction) => { void actions.act({ kind: entry.kind, id: entry.item.record.id }, action, entry); };
   const openEntry = (entry: EntryRef) => { triggerId.current = entry.id; actions.clearFailure(); setDetails(entry); };
   const addOn = onAdd ?? ((date: CalendarDate) => setCapture({ id: crypto.randomUUID(), date }));
@@ -191,10 +191,10 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
       onAdd={addOn}
       onOpenEntry={entry => { dayTrigger.current = null; openEntry(entry); }}
       onOpenDay={chooseDate} />
-    {narrow && !editing && <CalendarDayView {...dayProps} date={selected} {...entriesOn(selected)} inline isInert={!inlineDay}
+    {narrow && !editing && <CalendarDayView {...dayProps} date={selected} {...dayEntries(selected, data, timeZone)} inline isInert={!inlineDay}
       swipe={!swipeArea ? undefined : layout === 'week' || details ? 'scroll' : 'page'} details={inlineDay ? details : null}
       onAdd={() => addOn(selected)} onClose={() => setDetails(null)} notice={inlineDay && dayNotice} />}
-    {!inlineDay && day && !editing && !reviewing && <CalendarDayView {...dayProps} date={day} {...entriesOn(day)} details={details}
+    {!inlineDay && day && !editing && !reviewing && <CalendarDayView {...dayProps} date={day} {...dayEntries(day, data, timeZone)} details={details}
       onAdd={() => addOn(day)} onClose={closeDay} notice={dayNotice} />}
     {details && !visibleDay && !editing && !reviewing && <EntryDetails key={details.id} entry={details} modules={data.modules} presentation={presentation}
       busy={busy} failure={failure} onClose={closeDay} onAction={act} />}

@@ -4,7 +4,7 @@ import { DialogOrSheet, type Presentation } from '../../../components/Dialog/Dia
 import { DetailsDescription, DetailsFooter, DetailsFrame, liveItem, type DetailsBodyProps, type DetailsFooterProps } from '../../entries/components/EntryDetailsParts';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 import { taskDetailValues } from '../taskDetails';
-import { useTaskDetails } from '../useTaskList';
+import { useTaskDetails } from '../../entries/useTaskList';
 import { TaskStatusChips } from './TaskActionMenu';
 
 type TaskDetailsBodyProps = DetailsBodyProps & { taskId: string };

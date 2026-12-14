@@ -5,6 +5,7 @@ import { VisuallyHidden, type DateValue, type TimeValue } from 'react-aria-compo
 import { timeToClock } from '../../../time/clockTime';
 import { DatePicker } from '../../../components/Fields/DatePicker';
 import { FieldPair } from '../../../components/Fields/FieldPair';
+import { hasUnfinishedParts } from '../../../components/Fields/unfinishedParts';
 import { TimePicker } from '../../../components/Fields/TimePicker';
 import { Switch } from '../../../components/Switch/Switch';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
@@ -13,41 +14,51 @@ import styles from '../../entries/components/EntryForm.module.css';
 import { useEntrySave } from '../../entries/useEntrySave';
 import { taskRepository } from '../data-access/taskStore';
 import type { EditableTask, NewTask } from '../data-access/taskRepository';
-import type { EntryKind } from '../taskActions';
+import type { EntryKind } from '../../entries/taskActions';
 import { clockChangeErrors, createDeadline, defaultDeadlineTime, DeadlineTimeError, earliestYear, type TaskRecord } from '../domain/task';
 
 type TaskFormProps = { id?: string; fields: EntryFieldsState; typeField: EntryTypeState; onKindChange?(kind: EntryKind): void; editing?: EditableTask; initialDate?: CalendarDate; onSaved(task: TaskRecord): void; onSavingChange?(saving: boolean): void; children?: ReactNode };
 
 const defaultTime = parseTime(defaultDeadlineTime);
 const dateErrors = {
+  incomplete: 'Finish the deadline date.',
   required: 'Choose a deadline date.',
   invalid: `Enter a date from ${earliestYear} onwards.`,
 };
-const timeErrors = { required: 'Enter a deadline time.', ...clockChangeErrors };
+const timeErrors = { incomplete: 'Finish the deadline time.', required: 'Enter a deadline time.', ...clockChangeErrors };
 
 export function TaskForm({ id: formId, fields, typeField, onKindChange, editing, initialDate, onSaved, onSavingChange, children }: TaskFormProps) {
-  const initialDeadline = editing?.record.deadline ? fromDate(new Date(editing.record.deadline.instant), getLocalTimeZone()) : null;
+  const savedDeadline = editing?.record.deadline ?? null;
+  const initialDeadline = savedDeadline ? fromDate(new Date(savedDeadline.instant), getLocalTimeZone()) : null;
   const [hasDeadline, setHasDeadline] = useState(editing ? initialDeadline !== null : true);
   const [date, setDate] = useState<DateValue | null>(initialDeadline ? toCalendarDate(initialDeadline) : editing ? null : initialDate ?? null);
   const [time, setTime] = useState<TimeValue | null>(initialDeadline ? toTime(initialDeadline) : defaultTime);
   const [submitted, setSubmitted] = useState(false);
-  const [dateInvalid, setDateInvalid] = useState(false);
+  const [dateProblem, setDateProblem] = useState<'incomplete' | 'invalid' | null>(null);
   const [timeProblem, setTimeProblem] = useState<keyof typeof timeErrors | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const { failure, clearFailure, isSaving, save } = useEntrySave('task', onSavingChange);
 
-  const dateError = submitted && hasDeadline && !date ? 'required' : dateInvalid ? 'invalid' : null;
-  const timeError = submitted && hasDeadline && !time ? 'required' : timeProblem;
+  const dateError = dateProblem ?? (submitted && hasDeadline && !date ? 'required' : null);
+  const timeError = timeProblem ?? (submitted && hasDeadline && !time ? 'required' : null);
 
   async function saveTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSaving()) return;
     setSubmitted(true);
     clearFailure();
-    setDateInvalid(false);
+    setDateProblem(null);
     setTimeProblem(null);
     const { title, moduleId, description } = fields.values();
     if (!title) return focus('input[name="title"]');
+    if (hasDeadline && hasUnfinishedParts(form.current, 'task-deadline-date')) {
+      setDateProblem('incomplete');
+      return focus('#task-deadline-date [role="spinbutton"]');
+    }
+    if (hasDeadline && hasUnfinishedParts(form.current, 'task-deadline-time')) {
+      setTimeProblem('incomplete');
+      return focus('#task-deadline-time [role="spinbutton"]');
+    }
     if (hasDeadline && !date) return focus('#task-deadline-date [role="spinbutton"]');
     if (hasDeadline && !time) return focus('#task-deadline-time [role="spinbutton"]');
 
@@ -58,10 +69,10 @@ export function TaskForm({ id: formId, fields, typeField, onKindChange, editing,
         if (date.year < earliestYear) throw new RangeError('Deadline year is too early');
         const unchanged = initialDeadline && date.toString() === toCalendarDate(initialDeadline).toString()
           && time.toString() === toTime(initialDeadline).toString();
-        deadline = unchanged ? editing!.record.deadline : createDeadline(date.toString(), timeToClock(time), getLocalTimeZone());
+        deadline = unchanged ? savedDeadline : createDeadline(date.toString(), timeToClock(time), getLocalTimeZone());
       } catch (error) {
         if (!(error instanceof DeadlineTimeError)) {
-          setDateInvalid(true);
+          setDateProblem('invalid');
           return focus('#task-deadline-date [role="spinbutton"]');
         }
         setTimeProblem(error.reason);
@@ -69,9 +80,9 @@ export function TaskForm({ id: formId, fields, typeField, onKindChange, editing,
       }
     }
     const draft = { title, moduleId, category: fields.taskType, status: editing?.record.status ?? 'pending' as const, deadline, description };
-    const saved = await save(draft, editing?.record, {
+    const saved = await save(draft, editing, {
       create: (id, task) => taskRepository.save({ id, ...task }),
-      change: (changed, requestId) => taskRepository.change(editing!, { kind: 'patch', fields: changed }, requestId),
+      change: (current, changed, requestId) => taskRepository.change(current, { kind: 'patch', fields: changed }, requestId),
     });
     if (saved) onSaved(saved);
   }
@@ -104,7 +115,7 @@ export function TaskForm({ id: formId, fields, typeField, onKindChange, editing,
         </div>
         {hasDeadline && <FieldPair kind="date-time">
           <DatePicker id="task-deadline-date" label="Date" value={date}
-            onChange={edited(value => { setDate(value); setDateInvalid(false); setTimeProblem(null); })}
+            onChange={edited(value => { setDate(value); setDateProblem(null); setTimeProblem(null); })}
             validationBehavior="aria" isInvalid={dateError !== null} errorMessage={dateError ? dateErrors[dateError] : undefined} />
           <TimePicker id="task-deadline-time" label="Time" value={time} wheelDefault={defaultTime}
             onChange={edited(value => { setTime(value); setTimeProblem(null); })}

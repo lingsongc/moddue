@@ -8,7 +8,7 @@ const cssHook = registerHooks({ load(url, context, nextLoad) {
   return url.endsWith('.css') ? { format: 'module', source: 'export default {}', shortCircuit: true } : nextLoad(url, context);
 } });
 const { Tabs } = await import('../../src/shared/components/Tabs/Tabs');
-const { taskTabs } = await import('../../src/shared/features/tasks/components/TaskListResults');
+const { TaskListResults } = await import('../../src/shared/features/entries/components/TaskListResults');
 cssHook.deregister();
 
 test('equal-width tabs keep each name and the controlled selection', () => {
@@ -22,5 +22,9 @@ test('equal-width tabs keep each name and the controlled selection', () => {
 });
 
 test('the task tabs use the same names as task statuses', () => {
-  assert.deepEqual(taskTabs.map(tab => tab.label), ['All', 'Pending', 'Ongoing', 'Done']);
+  const controls = { query: { status: 'loading' as const }, data: { tasks: [], events: [], modules: [] }, entries: [], now: new Date(),
+    tab: 'all' as const, setTab() {}, retry() {} } as unknown as Parameters<typeof TaskListResults>[0]['controls'];
+  const html = renderToStaticMarkup(createElement(TaskListResults, { controls, presentation: 'dialog' }));
+  assert.deepEqual([...html.matchAll(/<div[^>]*role="tab"[^>]*>.*?<\/div>(?=<div[^>]*role="tab"|<\/div>)/gs)].map(([tab]) => tab.replace(/<[^>]*>/g, '')),
+    ['All', 'Pending', 'Ongoing', 'Done']);
 });

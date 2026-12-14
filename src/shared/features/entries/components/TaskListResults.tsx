@@ -4,23 +4,23 @@ import { Tabs } from '../../../components/Tabs/Tabs';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { Button } from '../../../components/Button/Button';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
-import { TaskRow } from './TaskRow/TaskRow';
-import type { TaskAction } from './TaskActionMenu';
+import { TaskRow } from '../../tasks/components/TaskRow/TaskRow';
+import type { TaskAction } from '../../tasks/components/TaskActionMenu';
 import { TaskActionNotices } from './TaskActionNotices';
 import { TaskEditor, type TaskEditorState } from './TaskEditor';
-import { ReviewChanges } from '../../entries/components/ReviewChanges';
-import { EntryDetails } from '../../entries/components/EntryDetails';
+import { ReviewChanges } from './ReviewChanges';
+import { EntryDetails } from './EntryDetails';
 import { EventRow } from '../../events/components/EventRow';
 import { moduleLabel, type TaskTab } from '../taskList';
-import { taskCategoryLabel } from '../domain/task';
-import { restoreTaskDetailsFocus } from '../taskDetails';
+import { taskCategoryLabel } from '../../tasks/domain/task';
+import { restoreTaskDetailsFocus } from '../../tasks/taskDetails';
 import type { EntryRef } from '../taskActions';
 import { useTaskActions } from '../useTaskActions';
 import type { useTaskControls } from '../useTaskControls';
-import styles from './TaskList.module.css';
+import styles from '../../tasks/components/TaskList.module.css';
 
 type TaskListResultsProps = { controls: ReturnType<typeof useTaskControls>; presentation: Presentation; onEditingChange?(editor: TaskEditorState | null): void };
-export const taskTabs: { id: TaskTab; label: string }[] = [
+const taskTabs: { id: TaskTab; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'pending', label: 'Pending' }, { id: 'ongoing', label: 'Ongoing' }, { id: 'done', label: 'Done' },
 ];
 

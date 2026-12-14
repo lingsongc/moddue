@@ -1,9 +1,9 @@
 // App Tasks page: touch-friendly list controls, with the long edit form replacing the list.
 import { useCallback, useState } from 'react';
-import { useTaskControls } from '../../../shared/features/tasks/useTaskControls';
-import { TaskListControls } from '../../../shared/features/tasks/components/TaskListControls';
-import type { TaskEditorState } from '../../../shared/features/tasks/components/TaskEditor';
-import { TaskListResults } from '../../../shared/features/tasks/components/TaskListResults';
+import { useTaskControls } from '../../../shared/features/entries/useTaskControls';
+import { TaskListControls } from '../../../shared/features/entries/components/TaskListControls';
+import type { TaskEditorState } from '../../../shared/features/entries/components/TaskEditor';
+import { TaskListResults } from '../../../shared/features/entries/components/TaskListResults';
 
 export function TasksPage({ onEditingChange }: { onEditingChange(editor: TaskEditorState | null): void }) {
   const controls = useTaskControls();

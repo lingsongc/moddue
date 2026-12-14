@@ -10,8 +10,8 @@ import { eventRangeText, eventStatus, eventStatusLabels, startClock } from '../.
 import type { ListedTask } from '../../tasks/data-access/taskRepository';
 import { deadlineDisplay } from '../../tasks/deadlineDisplay';
 import { formatShortMonth } from '../../../time/shortMonths';
-import type { EntryRef } from '../../tasks/taskActions';
-import { moduleLabel } from '../../tasks/taskList';
+import type { EntryRef } from '../../entries/taskActions';
+import { moduleLabel } from '../../entries/taskList';
 import { conflictNote } from '../../entries/conflicts';
 import type { CalendarMonthDay } from '../calendarMonth';
 import type { CalendarLayout } from '../calendarLayout';

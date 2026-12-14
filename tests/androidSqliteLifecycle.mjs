@@ -124,9 +124,10 @@ async function readSqlStores(cdp) {
 
 async function getStatus(cdp) {
   return cdp.evaluate(`(() => {
-    // The app has several live regions (sync status, save notices); read them all.
-    const status = [...document.querySelectorAll('[role="status"]')].map((region) => region.textContent.trim()).filter(Boolean).join(' ');
-    const error = document.querySelector('[role="alert"]')?.textContent?.trim() ?? '';
+    // Status regions and toasts carry confirmations. A toast's content is an alert, so only other alerts are errors.
+    const toast = '[role="alertdialog"] [role="alert"]';
+    const status = [...document.querySelectorAll('[role="status"], ' + toast)].map((region) => region.textContent.trim()).filter(Boolean).join(' ');
+    const error = [...document.querySelectorAll('[role="alert"]')].find((alert) => !alert.matches(toast))?.textContent?.trim() ?? '';
     return { status, error, ready: Boolean(document.querySelector('main')) };
   })()`);
 }

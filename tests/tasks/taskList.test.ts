@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEventWhen } from '../../src/shared/features/events/domain/event';
-import { selectTasks, type EntryListData, type TaskListRules } from '../../src/shared/features/tasks/taskList';
+import { selectTasks, unfinishedCount, type EntryListData, type TaskListRules } from '../../src/shared/features/entries/taskList';
 import type { ListedTask } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { createDeadline, type TaskStatus } from '../../src/shared/features/tasks/domain/task';
 
@@ -106,4 +106,11 @@ test('Event can be filtered alone or alongside task types, combined with module 
   assert.deepEqual(select({ categoryIds: ['event'], moduleIds: ['general'] }), ['Fair']);
   assert.deepEqual(select({ categoryIds: ['event'], tab: 'pending' }), ['Fair', 'Visit']);
   assert.deepEqual(select({ categoryIds: ['event'], tab: 'done' }), []);
+});
+
+test('the unfinished count is every task that isn’t done and every event that hasn’t ended', () => {
+  const event = (id: string, day: string) => ({ createdAt: 1, record: { schemaVersion: 1 as const, appDataId: 'data', id, title: id, moduleId: null,
+    when: createEventWhen({ startDate: day, endDate: day, startTime: null, endTime: null }, 'UTC') } });
+  assert.equal(unfinishedCount(data, clock), 3);
+  assert.equal(unfinishedCount({ ...data, events: [event('past', '2026-11-30'), event('now', '2026-12-01'), event('next', '2026-12-02')] }, clock), 5);
 });
