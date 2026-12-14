@@ -4,7 +4,7 @@ import type { ComponentType } from 'react';
 import { Book, Calendar, CalendarClock, CircleCheck, GridSquares, Home, LibraryBig, Notebook, User, type IconProps } from '@keyline-icons/react';
 import { Book as BookFill, Calendar as CalendarFill, CalendarClock as CalendarClockFill, CircleCheck as CircleCheckFill, GridSquares as GridSquaresFill, Home as HomeFill, LibraryBig as LibraryBigFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';
 
-export type PageId = 'home' | 'tasks' | 'calendar' | 'notes' | 'handbooks' | 'handbook-edit' | 'handbook-setup' | 'timetable' | 'manual-timetable' | 'modules' | 'module' | 'components' | 'account';
+export type PageId = 'home' | 'tasks' | 'calendar' | 'notes' | 'handbooks' | 'handbook-edit' | 'handbook-setup' | 'timetable' | 'manual-timetable' | 'modules' | 'module' | 'general' | 'components' | 'account';
 
 type PageIcon = ComponentType<IconProps>;
 
@@ -21,6 +21,7 @@ export const pages: { id: PageId; title: string; icon: PageIcon; filledIcon?: Pa
   { id: 'tasks', title: 'Tasks', icon: CircleCheck, filledIcon: CircleCheckFill },
   { id: 'modules', title: 'Modules', icon: LibraryBig, filledIcon: LibraryBigFill },
   { id: 'module', title: 'Module', icon: LibraryBig, filledIcon: LibraryBigFill, width: 'form', inSidebar: false, ownHeading: true },
+  { id: 'general', title: 'General', icon: LibraryBig, filledIcon: LibraryBigFill, width: 'form', inSidebar: false, ownHeading: true },
   { id: 'components', title: 'Components', icon: GridSquares, filledIcon: GridSquaresFill },
   { id: 'account', title: 'Account', icon: User, inSidebar: false },
 ];

@@ -456,13 +456,16 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 
 ### Modules page
 
-- A web sidebar destination after Timetable and an app view More shortcut. Without a Handbook it shows the usual Create Handbook prompt; while timetable setup is incomplete it shows only the setup warning.
+- A web sidebar destination after Timetable and an app view More shortcut. Without a Handbook it shows the usual Create Handbook prompt; while timetable setup is incomplete it shows the setup warning. General's card follows either one.
+- **General card:** a full-width button above the module cards, filled with the slate module colour, with 24px corners, 24px padding and a minimum height of 112px. General is in page type with "Anything without a module" below it in support type, and the unfinished count ("3 to do" or "Nothing to do") is at the end in heading type. There is no class count.
 - **Card:** a `--surface` card with a 2px `--border` outline and 20px corners, at least 100px wide so three fit across a phone, and at least a sixth of the content width in wider windows. A cap in the module's colour, with `--on-module` text, holds the code in heading type and the title on one line below it, cut off with an ellipsis; without codes it holds the title alone. Under the cap, the class count is centred in support type. The whole card is one button.
 
 ### Module page
 
-- A form-width page with no shell header; the web sidebar keeps Modules current. It starts with a band in the module's colour with 24px corners and 24px padding, holding the code as the page heading in page type and the title below it, and an Edit plain button at the end. Focus moves to the heading when the page opens.
-- **Classes:** a Classes heading, then each class's summary line as in the Manual timetable editor, or "No classes yet.", then a tonal Add class (`Plus`) or Edit classes (`SquarePen`) button.
+- A form-width page with no shell header; the web sidebar keeps Modules current. It starts with a band in the module's colour with 24px corners and 24px padding, holding the code as the page heading in page type, vertically centred beside an Edit plain button at the right. The title spans the full band content width below that row. The heading keeps its 24px top and left inset. Focus moves to the heading when the page opens.
+- **Classes:** a Classes heading with a tonal Add class (`Plus`) or Edit classes (`SquarePen`) button at the end of the same row, then each class's summary line as in the Manual timetable editor, or "No classes yet."
+- **Tasks:** a Tasks heading with a tonal Add (`Plus`) at the end, then the Tasks page's status tabs and [task rows](#task-row). In the app view, editing one replaces the whole page with the form.
+- **General:** the same page with a slate band reading General and "Anything without a module", without Edit or Classes.
 - **Edit module:** a dialog in the web view and a bottom sheet in the app view, with Module Code (where codes are used), Module Title and the colour swatches. Its footer has Cancel and Save; a duplicate code or title shows as an error at the top.
 
 ## Account page

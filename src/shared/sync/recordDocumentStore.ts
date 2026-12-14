@@ -10,6 +10,7 @@ import {
   createRecordDocument, loadRecordDocument, mergeRecordDocuments, prepareRecordChange, projectRecordDocument,
   saveRecordDocument, type RecordDocument, type RecordEdit, type RecordView,
 } from './recordDocument';
+import { RecordDeletedError } from './liveRecords';
 import type { RecordScope } from './localRecords';
 import { initializeTaskRuntime } from './taskRuntime';
 
@@ -103,7 +104,7 @@ export async function createRecordDocumentStore(db: Database, scope: RecordScope
       if (current) throw new Error('Record already exists');
     } else {
       if (!current || !currentView) throw new Error('Missing record');
-      if (command.edit?.kind === 'patch' && currentView.deleted) throw new Error('Record is deleted');
+      if (command.edit?.kind === 'patch' && currentView.deleted) throw new RecordDeletedError();
       const branch = prepareRecordChange(type, command.context, command.edit);
       checkIdentity(branch, id);
       next = mergeRecordDocuments(type, current, branch);

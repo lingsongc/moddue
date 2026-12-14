@@ -1,6 +1,6 @@
 // Saving a task or event form: stable IDs for retries, only the changed fields of an edit, and the failure to show.
 import { useRef, useState } from 'react';
-import { ModuleDeletedError } from '../../sync/liveRecords';
+import { ModuleDeletedError, RecordDeletedError } from '../../sync/liveRecords';
 import { useAcademicTerminology } from '../handbooks/academicTerminology';
 import type { EntryKind } from '../tasks/taskActions';
 
@@ -8,6 +8,13 @@ type EntryWrites<Draft, Saved> = {
   create(id: string, draft: Draft): Promise<Saved>;
   change(fields: Record<string, unknown>, requestId: string): Promise<Saved>;
 };
+
+/** What a form says when its save fails, while the draft stays open. */
+export function entrySaveFailure(error: unknown, kind: EntryKind): string {
+  if (error instanceof ModuleDeletedError) return 'This module was deleted. Choose another module.';
+  if (error instanceof RecordDeletedError) return `This ${kind} was deleted, so your changes can’t be saved. Copy anything you want to keep.`;
+  return `Couldn’t save on this device. Your ${kind} is still here. Check available storage and try again.`;
+}
 
 export function useEntrySave(kind: EntryKind, onSavingChange?: (saving: boolean) => void) {
   const academicText = useAcademicTerminology();
@@ -30,8 +37,7 @@ export function useEntrySave(kind: EntryKind, onSavingChange?: (saving: boolean)
         .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(edited[key as keyof Saved] ?? null)));
       return Object.keys(fields).length ? await writes.change(fields, id) : edited;
     } catch (error) {
-      setFailure(error instanceof ModuleDeletedError ? academicText('This module was deleted. Choose another module.')
-        : `Couldn’t save on this device. Your ${kind} is still here. Check available storage and try again.`);
+      setFailure(error instanceof ModuleDeletedError ? academicText(entrySaveFailure(error, kind)) : entrySaveFailure(error, kind));
       return null;
     } finally {
       saving.current = false;

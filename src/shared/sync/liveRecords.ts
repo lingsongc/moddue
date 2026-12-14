@@ -14,6 +14,14 @@ export class ModuleDeletedError extends Error {
   }
 }
 
+/** The record is in the bin, where an edit would go unseen. */
+export class RecordDeletedError extends Error {
+  constructor() {
+    super('The record is deleted.');
+    this.name = 'RecordDeletedError';
+  }
+}
+
 // Every live record in the dataset, ordered by kind and ID. A record whose module hasn't arrived yet counts as live.
 export async function readLiveRecords(executor: SqlExecutor, scope: RecordScope): Promise<LiveRecord[]> {
   const rows = await executor.query(`SELECT entity_type, entity_id, record_json, deleted FROM sync_record_views

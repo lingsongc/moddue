@@ -14,8 +14,8 @@ export function go(path: string, replace = false, state: unknown = null) {
   dispatchEvent(new PopStateEvent('popstate'));
 }
 
-// The module to show, asked for by Modules when opening a module's page or by the Timetable page and a module's page when
-// opening the Manual timetable editor, and the Handbook the Handbooks page asked Edit Handbook to edit, read from the
+// The module to show, asked for by Modules when opening a module's page, by the Timetable page and a module's page when
+// opening the Manual timetable editor, or by a module's page when opening Add task, and the Handbook the Handbooks page asked Edit Handbook to edit, read from the
 // history entry.
 export function requestedModuleId(): string | undefined {
   const moduleId: unknown = history.state?.moduleId;

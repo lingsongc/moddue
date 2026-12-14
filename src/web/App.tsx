@@ -28,6 +28,7 @@ const HandbooksView = lazy(() => import('../shared/features/handbooks/components
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
+const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
 const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
 const AccountPage = lazy(() => import('../shared/features/account/components/AccountPage').then(module => ({ default: module.AccountPage })));
 
@@ -38,8 +39,11 @@ export default function App() {
   // The dialog stays mounted while it exits. A new session key gives each opening a fresh form.
   const [taskMounted, setTaskMounted] = useState(false);
   const [taskSession, setTaskSession] = useState(0);
+  const [taskModule, setTaskModule] = useState<string>();
   const latestSession = useRef(0);
   const addTaskButton = useRef<HTMLButtonElement>(null);
+  // A module's page has its own Add, so closing the form returns focus to whichever button opened it.
+  const taskOpener = useRef<Element | null>(null);
   const wasAddingTask = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLElement>(null);
@@ -63,7 +67,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (wasAddingTask.current && !addingTask) addTaskButton.current?.focus();
+    if (wasAddingTask.current && !addingTask) {
+      const opener = taskOpener.current;
+      (opener instanceof HTMLElement && opener.isConnected && opener !== document.body ? opener : addTaskButton.current)?.focus();
+    }
     wasAddingTask.current = addingTask;
   }, [addingTask]);
 
@@ -74,7 +81,9 @@ export default function App() {
     (heading.current ?? page.current)?.focus();
   }, [currentPage]);
 
-  const openTask = () => {
+  const openTask = (moduleId?: string) => {
+    taskOpener.current = document.activeElement;
+    setTaskModule(moduleId);
     latestSession.current += 1;
     setTaskSession(latestSession.current);
     setTaskMounted(true);
@@ -111,7 +120,7 @@ export default function App() {
 
   return (
     <div ref={shell} className={styles.shell} data-layout={layout}>
-      <SidebarNavigation addTaskRef={addTaskButton} alwaysCompressed={layout === 'narrow-web'} currentPage={sidebarPage(currentPage)} onAddTask={openTask} onNavigate={navigate}
+      <SidebarNavigation addTaskRef={addTaskButton} alwaysCompressed={layout === 'narrow-web'} currentPage={sidebarPage(currentPage)} onAddTask={() => openTask()} onNavigate={navigate}
         renderStatus={({ compressed }) => <Suspense fallback={null}>
           <SidebarAccountButton compressed={compressed} current={currentPage === 'account'} onPress={() => navigate('account')} />
         </Suspense>} />
@@ -138,11 +147,14 @@ export default function App() {
             <HandbooksView detailsAs="dialog" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />
           </Suspense>}
           {currentPage === 'modules' && <Suspense fallback={<p role="status">{academicText('Loading modules…')}</p>}>
-            <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} />
+            <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} onOpenGeneral={() => navigate('general')} />
           </Suspense>}
           {currentPage === 'module' && <Suspense fallback={<p role="status">{academicText('Loading module…')}</p>}>
-            <ModuleView moduleId={requestedModuleId()} editAs="dialog" onOpenModules={() => navigate('modules')}
+            <ModuleView moduleId={requestedModuleId()} presentation="dialog" onAddEntry={openTask} onOpenModules={() => navigate('modules')}
               onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
+          </Suspense>}
+          {currentPage === 'general' && <Suspense fallback={<p role="status">Loading General…</p>}>
+            <GeneralView presentation="dialog" onAdd={() => openTask()} />
           </Suspense>}
           {currentPage === 'components' && <Suspense fallback={<p role="status">Loading components…</p>}>
             <ComponentPreview />
@@ -152,7 +164,7 @@ export default function App() {
           </Suspense>}
         </div>
         {taskMounted && <Suspense fallback={null}>
-          <TaskFormDialog key={taskSession} isOpen={addingTask}
+          <TaskFormDialog key={taskSession} isOpen={addingTask} initialModuleId={taskModule}
             onClose={closeTask} onExited={() => setTaskMounted(false)} onSaved={entrySaved} />
         </Suspense>}
       </main>
@@ -164,7 +176,7 @@ export default function App() {
 function sidebarPage(page: PageId): PageId {
   if (page === 'handbook-edit') return 'handbooks';
   if (page === 'manual-timetable') return 'timetable';
-  if (page === 'module') return 'modules';
+  if (page === 'module' || page === 'general') return 'modules';
   return page;
 }
 

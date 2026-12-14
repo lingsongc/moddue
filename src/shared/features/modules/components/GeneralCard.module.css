@@ -1,0 +1,21 @@
+.card {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 4px 16px;
+  inline-size: 100%;
+  min-block-size: 112px;
+  padding: 24px;
+  border: 0;
+  border-radius: 24px;
+  color: var(--on-module);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.card:hover { filter: brightness(1.06); }
+.card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.name { font: var(--type-page); }
+.description { grid-column: 1; font: var(--type-support); }
+.count { grid-area: 1 / 2 / span 2; align-self: center; font: var(--type-heading); }

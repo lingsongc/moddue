@@ -13,13 +13,14 @@ type EntryFormProps = {
   onKindChange?(kind: EntryKind): void;
   editing?: EditableEntry;
   initialDate?: CalendarDate;
+  initialModuleId?: string;
   onSaved(entry: SavedEntry): void;
   onSavingChange?(saving: boolean): void;
   children?: ReactNode;
 };
 
-export function EntryForm({ kind, onKindChange, editing, onSaved, onSavingChange, ...form }: EntryFormProps) {
-  const fields = useEntryFields(editing?.item.record);
+export function EntryForm({ kind, onKindChange, editing, initialModuleId, onSaved, onSavingChange, ...form }: EntryFormProps) {
+  const fields = useEntryFields(editing?.item.record ?? { title: '', moduleId: initialModuleId ?? null });
   const [saving, setSaving] = useState(false);
   // Changing the kind swaps the form, so the new one takes focus back to its Type field.
   const [kindChanged, setKindChanged] = useState(false);

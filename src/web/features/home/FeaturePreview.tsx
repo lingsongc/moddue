@@ -17,6 +17,7 @@ import type { EventRecord } from '../../../shared/features/events/domain/event';
 import { useAcademicTerminology } from '../../../shared/features/handbooks/academicTerminology';
 import { HandbookCard } from '../../../shared/features/handbooks/components/HandbookCard';
 import { SetupSteps } from '../../../shared/features/handbooks/components/SetupSteps';
+import { GeneralCard } from '../../../shared/features/modules/components/GeneralCard';
 import { ModuleCard } from '../../../shared/features/modules/components/ModuleCard';
 import { TaskCard } from '../../../shared/features/tasks/components/TaskCard/TaskCard';
 import { TaskRow } from '../../../shared/features/tasks/components/TaskRow/TaskRow';
@@ -136,6 +137,7 @@ export function FeaturePreview() {
     <PreviewRow label="Handbook card · no dates" target="button"><div>
       <HandbookCard handbook={emptyHandbook} modules={[]} current={false} today={sampleDay} onPress={ignore} />
     </div></PreviewRow>
+    <PreviewRow label="General card" target="button"><GeneralCard unfinished={3} onPress={ignore} /></PreviewRow>
     <PreviewRow label={academicText('Module card')} target="button"><div className={styles.moduleCard}>
       <ModuleCard module={moduleRecords[0]} classCount={3} onPress={ignore} />
     </div></PreviewRow>

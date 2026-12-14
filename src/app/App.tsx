@@ -20,6 +20,7 @@ import styles from './App.module.css';
 import { useAcademicTerminology } from '../shared/features/handbooks/academicTerminology';
 
 const addTaskPath = '/add-task';
+const pagesWithTaskEditing = new Set<PageId>(['tasks', 'calendar', 'module', 'general']);
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
 const CalendarPage = lazy(() => import('./features/calendar/CalendarPage').then(module => ({ default: module.CalendarPage })));
@@ -31,6 +32,7 @@ const HandbooksView = lazy(() => import('../shared/features/handbooks/components
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
 const ManualTimetableEditor = lazy(() => import('../shared/features/timetable/components/ManualTimetableEditor').then(module => ({ default: module.ManualTimetableEditor })));
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
+const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
 const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
 const MorePage = lazy(() => import('./features/account/MorePage').then(module => ({ default: module.MorePage })));
 
@@ -41,7 +43,7 @@ export default function App() {
   const [addingTask, setAddingTask] = useState(() => location.pathname === addTaskPath);
   const [addedKind, setAddedKind] = useState<EntryKind>('task');
   const [taskEditor, setTaskEditor] = useState<TaskEditorState | null>(null);
-  const editingTask = !addingTask && (currentPage === 'tasks' || currentPage === 'calendar') && taskEditor !== null;
+  const editingTask = !addingTask && pagesWithTaskEditing.has(currentPage) && taskEditor !== null;
   const [taskSession, setTaskSession] = useState(0);
   const latestSession = useRef(0);
   const closingTask = useRef(false);
@@ -105,6 +107,7 @@ export default function App() {
   };
   const openTask = () => go(addTaskPath, false, { openedInApp: true });
   const openTaskOn = (date: CalendarDate) => go(addTaskPath, false, { openedInApp: true, date: date.toString() });
+  const openTaskIn = (moduleId: string) => go(addTaskPath, false, { openedInApp: true, moduleId });
   const entrySaved = (entry: SavedEntry) => {
     notices.entrySaved(entry);
     // A save that finishes after its form was cancelled must not close a newer form.
@@ -169,11 +172,14 @@ export default function App() {
           <HandbooksView detailsAs="sheet" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />
         </Suspense>}
         {!addingTask && currentPage === 'modules' && <Suspense fallback={<p role="status">{academicText('Loading modules…')}</p>}>
-          <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} />
+          <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} onOpenGeneral={() => navigate('general')} />
         </Suspense>}
         {!addingTask && currentPage === 'module' && <Suspense fallback={<p role="status">{academicText('Loading module…')}</p>}>
-          <ModuleView moduleId={requestedModuleId()} editAs="sheet" onOpenModules={() => navigate('modules')}
+          <ModuleView moduleId={requestedModuleId()} presentation="sheet" onAddEntry={openTaskIn} onEditingChange={setTaskEditor} onOpenModules={() => navigate('modules')}
             onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
+        </Suspense>}
+        {!addingTask && currentPage === 'general' && <Suspense fallback={<p role="status">Loading General…</p>}>
+          <GeneralView presentation="sheet" onAdd={openTask} onEditingChange={setTaskEditor} />
         </Suspense>}
         {!addingTask && currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage onEditingChange={setTaskEditor} /></Suspense>}
         {!addingTask && currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage swipeArea={page} onEntrySaved={notices.entrySaved} onEditingChange={setTaskEditor}

@@ -1,5 +1,5 @@
 // Module page content: a band in the module's colour holding its code and title as the page heading, with Edit, then
-// its classes. Edit opens a dialog in the web view and a bottom sheet in the app view to change the code, title and
+// its classes and its tasks and events. Edit opens a dialog in the web view and a bottom sheet in the app view to change the code, title and
 // colour; classes are changed in the Manual timetable editor.
 import { useEffect, useId, useRef, useState } from 'react';
 import { Plus, SquarePen } from '@keyline-icons/react';
@@ -16,15 +16,16 @@ import { moduleColourValue, moduleError, usesModuleCodes, type ModuleDraft } fro
 import { recordToModule, slotToSession, withModuleDetails } from '../../timetable/timetableRecords';
 import styles from './ModuleView.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
+import { ModulePage, type ModulePageEntries } from './ModulePage';
 
-type ModuleViewProps = {
+type ModuleViewProps = Omit<ModulePageEntries, 'onAdd'> & {
   moduleId: string | undefined;
-  editAs: Presentation;
+  onAddEntry(moduleId: string): void;
   onEditClasses: (moduleId: string) => void;
   onOpenModules: () => void;
 };
 
-export function ModuleView({ moduleId, editAs, onEditClasses, onOpenModules }: ModuleViewProps) {
+export function ModuleView({ moduleId, presentation, onAddEntry, onEditingChange, onEditClasses, onOpenModules }: ModuleViewProps) {
   const academicText = useAcademicTerminology();
   const timetable = useSavedTimetable();
   const [editing, setEditing] = useState(false);
@@ -48,27 +49,25 @@ export function ModuleView({ moduleId, editAs, onEditClasses, onOpenModules }: M
 
   const { code, name, colour } = module.record;
   const classes = saved.slots.filter(slot => slot.record.moduleId === module.record.id).map(slot => slotToSession(slot.record));
-  return <div className={styles.page}>
-    <header className={styles.band} style={{ background: moduleColourValue(colour) }}>
-      <div className={styles.names}>
-        <h1 ref={heading} tabIndex={-1}>{code ?? name}</h1>
-        {code && name && <p>{name}</p>}
-      </div>
+  return <ModulePage moduleId={module.record.id} presentation={presentation} onAdd={() => onAddEntry(module.record.id)} onEditingChange={onEditingChange}
+    band={<header className={styles.band} style={{ background: moduleColourValue(colour) }}>
+      <h1 ref={heading} tabIndex={-1}>{code ?? name}</h1>
       <Button variant="plain" color="var(--on-module)" icon={<SquarePen />} onPress={() => { setEditSession(session => session + 1); setEditing(true); }}>Edit</Button>
-    </header>
+      {code && name && <p>{name}</p>}
+    </header>}>
     <section className={styles.section} aria-labelledby="module-classes">
-      <h2 id="module-classes">Classes</h2>
-      {classes.length ? <ClassSummary classes={classes} /> : <p className={styles.empty}>No classes yet.</p>}
-      <div>
+      <div className={styles.entriesHeading}>
+        <h2 id="module-classes">Classes</h2>
         <Button variant="tonal" icon={classes.length ? <SquarePen /> : <Plus />} onPress={() => onEditClasses(module.record.id)}>
           {classes.length ? 'Edit classes' : 'Add class'}
         </Button>
       </div>
+      {classes.length ? <ClassSummary classes={classes} /> : <p className={styles.empty}>No classes yet.</p>}
     </section>
-    <ModuleEditor key={editSession} isOpen={editing} presentation={editAs} module={module}
+    <ModuleEditor key={editSession} isOpen={editing} presentation={presentation} module={module}
       modules={saved.modules.map(item => recordToModule(item.record))} usesCodes={usesModuleCodes(saved.handbook.educationLevel)}
       onClose={() => setEditing(false)} />
-  </div>;
+  </ModulePage>;
 }
 
 function ModuleEditor({ isOpen, presentation, module, modules, usesCodes, onClose }: {

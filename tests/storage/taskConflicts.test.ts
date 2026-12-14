@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createDatabase } from '../../src/shared/data/sqlite/database';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { createTaskRepository, type EditableTask } from '../../src/shared/features/tasks/data-access/taskRepository';
+import { entrySaveFailure } from '../../src/shared/features/entries/useEntrySave';
 import { readLocalScope } from '../../src/shared/sync/localRecords';
 import { prepareRecordChange, saveRecordDocument } from '../../src/shared/sync/recordDocument';
 import { createRecordDocumentStore } from '../../src/shared/sync/recordDocumentStore';
@@ -97,5 +98,17 @@ test('every conflicting value is in some version after further changes by device
     for (const field of ['title', 'status']) {
       for (const value of conflicts![field]!) assert.ok(versions!.some(version => version.fields[field] === value), `${field}: ${value}`);
     }
+  } finally { await repo.close(); }
+});
+
+test('saving an edit to a task that was deleted meanwhile says so and leaves it deleted', async () => {
+  const { repo, edit, load } = await setup();
+  try {
+    const opened = await load();
+    await repo.change(opened, { kind: 'delete' }, 'delete');
+    const failure = await edit(opened, { title: 'Too late' }).then(() => null, (error: unknown) => error);
+    assert.match(entrySaveFailure(failure, 'task'), /This task was deleted/);
+    assert.doesNotMatch(entrySaveFailure(new Error('disk full'), 'task'), /deleted/);
+    assert.equal((await load()).deleted, true);
   } finally { await repo.close(); }
 });
