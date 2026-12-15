@@ -104,13 +104,17 @@ export async function parseTimetable(request: Request, deps: ParsingDeps): Promi
         responseJsonSchema: timetableOutputShape,
       },
     });
-  } catch {
+  } catch (error) {
     // No connection to Gemini, or no answer before the timeout.
+    console.warn(`Gemini request failed: ${error instanceof Error ? error.name : 'unknown'}`);
     return failure(503, 'parsing_unavailable');
   }
   // Gemini's own daily quota can run out before the service cap, since its day starts at midnight Pacific time.
   if (answer.status === 429) return failure(429, 'limit_reached', { limit: 'service' });
-  if (answer.status !== 200) return failure(503, 'parsing_unavailable');
+  if (answer.status !== 200) {
+    console.warn(`Gemini answered ${answer.status}: ${geminiError(answer.body)}`);
+    return failure(503, 'parsing_unavailable');
+  }
 
   const draft = readDraft(answer.body);
   return draft ? Response.json(draft) : failure(502, 'unreadable_result');
@@ -125,6 +129,13 @@ function readDraft(body: unknown): ParsingDraft | null {
   const modules = typeof output === 'object' && output !== null ? (output as { modules?: unknown }).modules : undefined;
   const result = v.safeParse(parsingDraftSchema, { draftVersion: 1, modules });
   return result.success ? result.output : null;
+}
+
+// Gemini's error code and message, such as an unsupported region or a rejected key, for the Worker's logs. It holds no
+// key, image or timetable text.
+function geminiError(body: unknown): string {
+  const error = typeof body === 'object' && body !== null ? (body as { error?: { status?: unknown; message?: unknown } }).error : undefined;
+  return `${String(error?.status ?? 'no status')} ${String(error?.message ?? '').slice(0, 200)}`.trim();
 }
 
 // Reads the body but stops as soon as it passes the limit, since Content-Length can be missing or wrong.
