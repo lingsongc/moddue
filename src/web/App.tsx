@@ -1,0 +1,185 @@
+// Web view shell: sidebar navigation, path-based pages, the Add task dialog and full-screen Handbook setup, which opens on
+// its own as first setup, after the welcome page, when the device has no Handbook.
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
+import { useWebLayout } from './layout/useWebLayout';
+import { pages, type PageId } from './pages';
+import { go, leaveHandbookEdit, pathFor, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
+import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
+import { useAutoSync } from '../shared/features/account/useAutoSync';
+import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
+import { useTaskSaveNotices } from '../shared/features/entries/useTaskSaveNotices';
+import type { SavedEntry } from '../shared/features/entries/taskActions';
+import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
+import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
+import { UpdateNotice } from './features/update/UpdateNotice';
+import styles from './App.module.css';
+import { useAcademicTerminology } from '../shared/features/handbooks/academicTerminology';
+
+const TaskFormDialog = lazy(() => import('../shared/features/entries/components/TaskFormDialog').then(module => ({ default: module.TaskFormDialog })));
+const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
+const CalendarPage = lazy(() => import('./features/calendar/CalendarPage').then(module => ({ default: module.CalendarPage })));
+const ComponentPreview = lazy(() => import('./features/home/ComponentPreview').then(module => ({ default: module.ComponentPreview })));
+const SidebarAccountButton = lazy(() => import('./features/account/SidebarAccountButton').then(module => ({ default: module.SidebarAccountButton })));
+const WelcomePage = lazy(() => import('../shared/features/handbooks/components/welcome/WelcomePage').then(module => ({ default: module.WelcomePage })));
+const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupPage').then(module => ({ default: module.HandbookSetupPage })));
+const HandbookEditForm = lazy(() => import('../shared/features/handbooks/components/HandbookEditForm').then(module => ({ default: module.HandbookEditForm })));
+const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
+const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
+const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
+const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
+const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
+const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
+const AccountPage = lazy(() => import('../shared/features/account/components/AccountPage').then(module => ({ default: module.AccountPage })));
+
+export default function App() {
+  const academicText = useAcademicTerminology();
+  const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
+  const [addingTask, setAddingTask] = useState(false);
+  // The dialog stays mounted while it exits. A new session key gives each opening a fresh form.
+  const [taskMounted, setTaskMounted] = useState(false);
+  const [taskSession, setTaskSession] = useState(0);
+  const [taskModule, setTaskModule] = useState<string>();
+  const latestSession = useRef(0);
+  const addTaskButton = useRef<HTMLButtonElement>(null);
+  // A module's page has its own Add, so closing the form returns focus to whichever button opened it.
+  const taskOpener = useRef<Element | null>(null);
+  const wasAddingTask = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const page = useRef<HTMLElement>(null);
+  const shownPage = useRef(currentPage);
+  const notices = useTaskSaveNotices();
+  const layout = useWebLayout();
+  const shell = useKeepFocusAcrossLayouts(layout, () => addTaskButton.current);
+  useAutoSync();
+  const firstSetup = useFirstSetup();
+
+  useEffect(() => {
+    const changePage = () => {
+      const nextPage = readPage();
+      if (!nextPage) { go('/', true); return; }
+      setAddingTask(false);
+      setCurrentPage(nextPage);
+    };
+    if (!readPage()) history.replaceState(null, '', '/');
+    window.addEventListener('popstate', changePage);
+    return () => window.removeEventListener('popstate', changePage);
+  }, []);
+
+  useEffect(() => {
+    if (wasAddingTask.current && !addingTask) {
+      const opener = taskOpener.current;
+      (opener instanceof HTMLElement && opener.isConnected && opener !== document.body ? opener : addTaskButton.current)?.focus();
+    }
+    wasAddingTask.current = addingTask;
+  }, [addingTask]);
+
+  // A new page moves focus to its heading, so screen readers announce it.
+  useEffect(() => {
+    if (shownPage.current === currentPage) return;
+    shownPage.current = currentPage;
+    (heading.current ?? page.current)?.focus();
+  }, [currentPage]);
+
+  const openTask = (moduleId?: string) => {
+    taskOpener.current = document.activeElement;
+    setTaskModule(moduleId);
+    latestSession.current += 1;
+    setTaskSession(latestSession.current);
+    setTaskMounted(true);
+    setAddingTask(true);
+  };
+  const closeTask = () => setAddingTask(false);
+  const entrySaved = (entry: SavedEntry) => {
+    notices.entrySaved(entry);
+    // A save that finishes after its form was cancelled must not close a newer form.
+    if (latestSession.current === taskSession) closeTask();
+  };
+  const navigate = (page: PageId, state?: object) => {
+    // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
+    go(pathFor(page), false, pages.find(({ id }) => id === page)!.fullScreen ? { openedInApp: true } : state ?? null);
+  };
+  const leaveFullScreen = () => {
+    if (history.state?.openedInApp) history.back();
+    else go('/', true);
+  };
+
+  const { title: pageTitle, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
+  const title = academicText(pageTitle);
+
+  // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
+  if (firstSetup.stage === 'checking') return null;
+  if (firstSetup.stage === 'welcome') return <Suspense fallback={null}><WelcomePage {...firstSetup.welcome} /></Suspense>;
+  if (fullScreen || firstSetup.stage === 'setup') return (
+    <main ref={shell} className={styles.fullScreen} data-layout={layout}>
+      <Suspense fallback={<p role="status">Loading Handbook setup…</p>}>
+        <HandbookSetupPage layout={layout} onCancel={firstSetup.stage === 'setup' ? undefined : leaveFullScreen} {...firstSetup.setupExits} />
+      </Suspense>
+    </main>
+  );
+
+  return (
+    <div ref={shell} className={styles.shell} data-layout={layout}>
+      <SidebarNavigation addTaskRef={addTaskButton} alwaysCompressed={layout === 'narrow-web'} currentPage={sidebarPage(currentPage)} onAddTask={() => openTask()} onNavigate={navigate}
+        renderStatus={({ compressed }) => <Suspense fallback={null}>
+          <SidebarAccountButton compressed={compressed} current={currentPage === 'account'} onPress={() => navigate('account')} />
+        </Suspense>} />
+      <main ref={page} tabIndex={-1} className={styles.page} data-calendar={currentPage === 'calendar' || undefined}>
+        <div className={styles.column} data-width={width}>
+          {!ownHeading && <header className={styles.header}><h1 ref={heading} tabIndex={-1}>{title}</h1>
+            {currentPage === 'timetable' && <EditTimetableButton className={styles.headerAction} onPress={() => navigate('manual-timetable')} />}
+          </header>}
+          <UpdateNotice className={styles.setupWarning} />
+          {currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
+          {currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage /></Suspense>}
+          {currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage onEntrySaved={notices.entrySaved} /></Suspense>}
+          {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
+            <TimetableView detailsAs="dialog" onCreateHandbook={() => navigate('handbook-setup')}
+              onEnterTimetable={moduleId => navigate('manual-timetable', moduleId ? { moduleId } : undefined)} />
+          </Suspense>}
+          {currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
+            <ManualTimetablePage onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />
+          </Suspense>}
+          {currentPage === 'handbook-edit' && <Suspense fallback={<p role="status">Loading Handbook…</p>}>
+            <HandbookEditForm handbookId={requestedHandbookId()} onDone={leaveHandbookEdit} />
+          </Suspense>}
+          {currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
+            <HandbooksView detailsAs="dialog" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />
+          </Suspense>}
+          {currentPage === 'modules' && <Suspense fallback={<p role="status">{academicText('Loading modules…')}</p>}>
+            <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} onOpenGeneral={() => navigate('general')} />
+          </Suspense>}
+          {currentPage === 'module' && <Suspense fallback={<p role="status">{academicText('Loading module…')}</p>}>
+            <ModuleView moduleId={requestedModuleId()} presentation="dialog" onAddEntry={openTask} onOpenModules={() => navigate('modules')}
+              onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
+          </Suspense>}
+          {currentPage === 'general' && <Suspense fallback={<p role="status">Loading General…</p>}>
+            <GeneralView presentation="dialog" onAdd={() => openTask()} />
+          </Suspense>}
+          {currentPage === 'components' && <Suspense fallback={<p role="status">Loading components…</p>}>
+            <ComponentPreview />
+          </Suspense>}
+          {currentPage === 'account' && <Suspense fallback={<p role="status">Loading…</p>}>
+            <AccountPage presentation="dialog" />
+          </Suspense>}
+        </div>
+        {taskMounted && <Suspense fallback={null}>
+          <TaskFormDialog key={taskSession} isOpen={addingTask} initialModuleId={taskModule}
+            onClose={closeTask} onExited={() => setTaskMounted(false)} onSaved={entrySaved} />
+        </Suspense>}
+      </main>
+    </div>
+  );
+}
+
+// Pages without a sidebar destination keep the destination they were opened from current.
+function sidebarPage(page: PageId): PageId {
+  if (page === 'handbook-edit') return 'handbooks';
+  if (page === 'manual-timetable') return 'timetable';
+  if (page === 'module' || page === 'general') return 'modules';
+  return page;
+}
+
+function readPage(): PageId | null {
+  return pages.find(({ id }) => location.pathname === pathFor(id))?.id ?? null;
+}

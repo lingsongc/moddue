@@ -1,0 +1,19 @@
+.account {
+  box-sizing: border-box; display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 56px; padding: 8px;
+  border: 0; border-radius: 15px; background: transparent; color: var(--text-primary); font: var(--type-body); text-align: start;
+  cursor: pointer; outline: none;
+}
+.account[data-hovered] { background: var(--primary-subtle); }
+.account[data-pressed], .account[aria-current='page'] { background: var(--primary-container); }
+.account[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.account[data-compressed='true'] { inline-size: 40px; min-block-size: 40px; padding: 0; }
+.avatar {
+  position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center;
+  inline-size: 40px; block-size: 40px; border-radius: 15px; background: var(--primary-container); color: var(--primary-foreground); font: var(--type-heading);
+}
+.account[data-hovered] .avatar, .account[aria-current='page'] .avatar { background: var(--surface); }
+.mark { position: absolute; inset-block-end: 0; inset-inline-end: 0; inline-size: 10px; block-size: 10px; border: 2px solid var(--surface); border-radius: 50%; background: var(--warning); }
+.text { display: grid; gap: 2px; min-inline-size: 0; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-button); }
+.status { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font: var(--type-support); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status svg { flex: none; }

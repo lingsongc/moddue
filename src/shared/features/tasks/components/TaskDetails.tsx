@@ -1,0 +1,42 @@
+// Live task details with edit and shared task actions: on their own in a web dialog or app bottom sheet, or as a body
+// and footer that the calendar's day view shows in place of the day.
+import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
+import { DetailsDescription, DetailsFooter, DetailsFrame, liveItem, type DetailsBodyProps, type DetailsFooterProps } from '../../entries/components/EntryDetailsParts';
+import { useAcademicTerminology } from '../../handbooks/academicTerminology';
+import { taskDetailValues } from '../taskDetails';
+import { useTaskDetails } from '../../entries/useTaskList';
+import { TaskStatusChips } from './TaskActionMenu';
+
+type TaskDetailsBodyProps = DetailsBodyProps & { taskId: string };
+type TaskDetailsFooterProps = DetailsFooterProps & { taskId: string };
+type TaskDetailsProps = TaskDetailsFooterProps & Omit<TaskDetailsBodyProps, 'onBack'> & { presentation: Presentation };
+
+export function TaskDetails({ presentation, ...props }: TaskDetailsProps) {
+  return <DialogOrSheet presentation={presentation} title="Task details" size="large" showCloseButton={false} isOpen
+    onOpenChange={open => { if (!open) props.onClose(); }} footer={<TaskDetailsFooter {...props} />}><TaskDetailsBody {...props} /></DialogOrSheet>;
+}
+
+export function TaskDetailsBody({ taskId, modules, busy, failure, onBack, onAction }: TaskDetailsBodyProps) {
+  const academicText = useAcademicTerminology();
+  const details = useTaskDetails(taskId);
+  return <DetailsFrame kind="task" details={details} busy={busy} failure={failure} onBack={onBack}
+    onReview={item => onAction({ kind: 'task', item }, 'review')}>{live => {
+    const values = taskDetailValues(live.record, modules.find(module => module.id === live.record.moduleId),
+      Intl.DateTimeFormat().resolvedOptions().timeZone, academicText('Module'));
+    return <>
+      <div><dt>Title</dt><dd>{values.title}</dd></div>
+      <div><dt>{academicText('Module')}</dt><dd>{values.module}</dd></div>
+      <div><dt>Type</dt><dd>{values.type}</dd></div>
+      <div><dt>Deadline</dt><dd>{values.deadline}</dd></div>
+      <div><dt>Status</dt><dd>
+        <TaskStatusChips status={live.record.status} isDisabled={busy} onAction={action => onAction({ kind: 'task', item: live }, action)} />
+      </dd></div>
+      <DetailsDescription text={values.description} />
+    </>;
+  }}</DetailsFrame>;
+}
+
+export function TaskDetailsFooter({ taskId, ...props }: TaskDetailsFooterProps) {
+  const live = liveItem(useTaskDetails(taskId).query);
+  return <DetailsFooter {...props} entry={live && { kind: 'task', item: live }} />;
+}

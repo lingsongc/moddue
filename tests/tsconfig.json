@@ -1,7 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
-  "include": ["../src", "storage"]
+  "include": ["../src", "storage", "tasks", "sync", "timetable", "handbooks", "components", "architecture", "hosting", "helpers"]
 }

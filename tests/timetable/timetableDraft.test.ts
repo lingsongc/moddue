@@ -1,0 +1,148 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import {
+  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel, usesModuleCodes, classTypesFor, classTypeOptions, moduleDeletionMessage,
+  type ModuleDraft, type SessionDraft,
+} from '../../src/shared/features/timetable/timetableDraft';
+
+const module: ModuleDraft = { id: 'module', code: 'CS1101S', title: '', colour: 'sky' };
+const session: SessionDraft = { id: 'session', moduleId: 'module', day: 'monday', start: 600, end: 660, location: '', type: '', group: '' };
+
+test('module code is required only in contexts that use codes', () => {
+  assert.ok(moduleError({ ...module, code: '' }, [], true));
+  assert.equal(moduleError(module, [], true), null);
+  assert.ok(moduleError({ ...module, code: '' }, [], false));
+  assert.equal(moduleError({ ...module, code: '', title: 'Mathematics' }, [], false), null);
+});
+
+test('module identifiers are unique ignoring case and surrounding whitespace, while edits keep their identity', () => {
+  assert.ok(moduleError({ ...module, id: 'other', code: ' cs1101s ' }, [module], true));
+  assert.equal(moduleError(module, [module], true), null);
+  const schoolModule = { ...module, code: '', title: 'Mathematics' };
+  assert.ok(moduleError({ ...schoolModule, id: 'other', title: ' mathematics ' }, [schoolModule], false));
+});
+
+test('sessions need a known module, weekday and valid same-day time range', () => {
+  assert.equal(sessionError(session, [], [module]), null);
+  for (const change of [{ moduleId: '' }, { day: '' }, { start: null }, { end: null }, { start: -1 }, { end: 1440 }, { end: 600 }, { end: 599 }]) {
+    assert.ok(sessionError({ ...session, ...change }, [], [module]));
+  }
+});
+
+test('weekend sessions are allowed and duplicates are rejected without rejecting edits', () => {
+  assert.equal(sessionError({ ...session, day: 'sunday' }, [], [module]), null);
+  assert.ok(sessionError({ ...session, id: 'other' }, [session], [module]));
+  assert.equal(sessionError(session, [session], [module]), null);
+});
+
+test('overlaps warn across modules but adjacent times and different weekdays do not overlap', () => {
+  const overlapping = { ...session, id: 'other', moduleId: 'other', start: 630, end: 700 };
+  assert.equal(sessionError(overlapping, [session], [module, { ...module, id: 'other' }]), null);
+  assert.equal(hasOverlaps([session, overlapping]), true);
+  assert.equal(hasOverlaps([session, { ...overlapping, start: 660 }]), false);
+  assert.equal(hasOverlaps([session, { ...overlapping, day: 'saturday' }]), false);
+});
+
+test('the same class in odd and even weeks is not a duplicate, and they never overlap each other', () => {
+  const odd = { ...session, weeks: { kind: 'odd' as const } };
+  const even = { ...session, id: 'other', weeks: { kind: 'even' as const } };
+  assert.equal(sessionError(even, [odd, even], [module]), null);
+  assert.ok(sessionError({ ...odd, id: 'copy' }, [odd, { ...odd, id: 'copy' }], [module]));
+  assert.equal(hasOverlaps([odd, even]), false);
+  assert.equal(hasOverlaps([odd, { ...even, weeks: { kind: 'all' } }]), true);
+  assert.equal(hasOverlaps([odd, { ...odd, id: 'other' }]), true);
+});
+
+test('a class’s weeks read as Odd Weeks, Even Weeks or its week numbers, and nothing for every week', () => {
+  assert.equal(weeksLabel(undefined), null);
+  assert.equal(weeksLabel({ kind: 'all' }), null);
+  assert.equal(weeksLabel({ kind: 'odd' }), 'Odd Weeks');
+  assert.equal(weeksLabel({ kind: 'even' }), 'Even Weeks');
+  assert.equal(weeksLabel({ kind: 'selected', weeks: [5, 2] }), 'Weeks 2, 5');
+  assert.equal(weeksLabel({ kind: 'selected', weeks: [3] }), 'Week 3');
+});
+
+test('classes without a complete time range never count as overlapping', () => {
+  assert.equal(hasOverlaps([session, { ...session, id: 'other', start: null }]), false);
+  assert.equal(hasOverlaps([session, { ...session, id: 'other', end: 590 }]), false);
+});
+
+test('automatic module colours normalise identifiers and repeat deterministically', () => {
+  assert.equal(assignModuleColour(' CS1101S ', []), assignModuleColour('cs1101s', []));
+  assert.equal(assignModuleColour('Mathematics', []), assignModuleColour('MATHEMATICS', []));
+});
+
+test('automatic module colours use unused colours before repeating and preserve earlier assignments', () => {
+  const modules: ModuleDraft[] = [];
+  for (let index = 0; index < moduleColours.length; index++) {
+    const previous = structuredClone(modules);
+    const colour = assignModuleColour(`CS${index}`, modules);
+    assert.ok(!modules.some(item => item.colour === colour));
+    assert.deepEqual(modules, previous);
+    modules.push({ ...module, id: String(index), code: `CS${index}`, colour });
+  }
+  assert.ok(modules.some(item => item.colour === assignModuleColour('CS9999', modules)));
+});
+
+test('a combined module draft validates its details and nested classes together', () => {
+  assert.equal(moduleSetupError(module, [module], [session], true), null);
+  assert.ok(moduleSetupError({ ...module, code: '' }, [module], [session], true));
+  assert.ok(moduleSetupError(module, [module], [{ ...session, end: session.start }], true));
+  assert.ok(moduleSetupError(module, [module], [session, { ...session, id: 'duplicate' }], true));
+});
+
+test('a combined module may have no classes and does not validate another module’s unfinished classes', () => {
+  assert.equal(moduleSetupError(module, [module], [], true), null);
+  assert.equal(moduleSetupError(module, [module], [{ ...session, moduleId: 'other', end: null }], true), null);
+});
+
+test('automatic module colours never use the app primary colour', () => {
+  for (const code of ['CS1101S', 'MA1521', 'GEA1000', 'Mathematics']) {
+    assert.notEqual(assignModuleColour(code, []), 'primary');
+  }
+});
+
+test('completing a module trims its text and assigns a colour only the first time', () => {
+  const draft: ModuleDraft = { id: 'draft', code: ' cs2030 ', title: ' Programming ', colour: null };
+  const first = completeModuleDraft('draft', [draft], [], true);
+  assert.equal(first.error, null);
+  assert.equal(first.module?.code, 'cs2030');
+  assert.equal(first.module?.title, 'Programming');
+  assert.ok(moduleColours.some(colour => colour.id === first.module?.colour));
+  const recoloured = { ...first.module!, colour: 'rose' };
+  assert.equal(completeModuleDraft('draft', [recoloured], [], true).module?.colour, 'rose');
+});
+
+test('completing a module avoids colours already used by other completed modules', () => {
+  const taken = moduleColours.slice(0, -1).map((colour, index) => ({ ...module, id: `m${index}`, code: `M${index}`, colour: colour.id }));
+  const draft: ModuleDraft = { id: 'draft', code: 'NEW1000', title: '', colour: null };
+  assert.equal(completeModuleDraft('draft', [...taken, draft], [], true).module?.colour, moduleColours.at(-1)!.id);
+});
+
+test('completing a module drops the code where codes are not used and reports validation errors', () => {
+  const draft: ModuleDraft = { id: 'draft', code: 'CS1101S', title: 'Maths', colour: null };
+  assert.equal(completeModuleDraft('draft', [draft], [], false).module?.code, '');
+  assert.ok(completeModuleDraft('draft', [{ ...draft, title: ' ' }], [], false).error);
+  assert.ok(completeModuleDraft('draft', [draft], [{ ...session, moduleId: 'draft', end: null }], true).error);
+  assert.ok(completeModuleDraft('missing', [draft], [], true).error);
+});
+
+test('module codes and class types follow the education level', () => {
+  assert.equal(usesModuleCodes('polytechnic'), true);
+  assert.equal(usesModuleCodes('jc'), false);
+  assert.deepEqual(classTypesFor('secondary'), ['Class', 'Lab']);
+  assert.deepEqual(classTypesFor('unknown'), []);
+});
+
+test('a class offers no type, its level’s types, and keeps a saved type the level doesn’t offer', () => {
+  assert.deepEqual(classTypeOptions(['Class', 'Lab'], ''), ['', 'Class', 'Lab']);
+  assert.deepEqual(classTypeOptions(['Class', 'Lab'], 'Lab'), ['', 'Class', 'Lab']);
+  assert.deepEqual(classTypeOptions(['Class', 'Lab'], 'Lecture'), ['', 'Class', 'Lab', 'Lecture']);
+});
+
+test('deleting a module says which contents go to the bin with it', () => {
+  assert.equal(moduleDeletionMessage({ classes: 3, tasks: 5, events: 0 }), '3 weekly classes and 5 tasks will move to the bin with it.');
+  assert.equal(moduleDeletionMessage({ classes: 0, tasks: 1, events: 0 }), '1 task will move to the bin with it.');
+  assert.equal(moduleDeletionMessage({ classes: 3, tasks: 5, events: 2 }), '3 weekly classes, 5 tasks and 2 events will move to the bin with it.');
+  assert.equal(moduleDeletionMessage({ classes: 0, tasks: 0, events: 0 }), 'It will move to the bin.');
+});

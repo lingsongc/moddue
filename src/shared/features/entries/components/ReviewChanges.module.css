@@ -1,0 +1,28 @@
+.review, .group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+/* Versions share field rows side by side and stack when the available width only fits one card. */
+.versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 8px; margin: -4px; padding: 4px; }
+.version {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: subgrid;
+  align-content: start;
+  row-gap: 16px;
+  min-inline-size: 0;
+  padding: 14px;
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.version[data-hovered] { border-color: var(--border-control); }
+.version[data-selected] { border-color: var(--primary); background: var(--primary-container); }
+.version[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.version[data-disabled] { opacity: .45; cursor: not-allowed; }
+.heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: start; gap: 4px 8px; }
+.name { font: var(--type-heading); overflow-wrap: anywhere; }
+.changed { grid-column: 1 / -1; color: var(--text-secondary); font: var(--type-support); }
+.field { display: grid; align-content: start; gap: 4px; min-inline-size: 0; }
+.label { color: var(--text-secondary); font: var(--type-label); }
+.value { overflow-wrap: anywhere; white-space: pre-wrap; }

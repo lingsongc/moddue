@@ -1,0 +1,72 @@
+.tabs { min-width: 0; color: var(--text-primary); font: var(--type-body); }
+.listViewport { composes: fadeInline from '../ScrollFade/ScrollFade.module.css'; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; }
+.frame { position: relative; width: max-content; min-width: 0; isolation: isolate; }
+.activeIndicator {
+  position: absolute; top: -2px; left: -2px; z-index: 1; width: calc(100% + 4px); height: calc(100% + 4px);
+  border-radius: inherit; background: var(--tab-fill); pointer-events: none;
+}
+.list { box-sizing: border-box; display: flex; width: max-content; min-width: 0; gap: 4px; padding: 0; border-radius: 12px; background: var(--background); }
+.listViewport[data-equal-width] { container: tab-list / inline-size; }
+.listViewport[data-equal-width] .list { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+/* Long labels keep their width here, so the spare space goes to the shorter tabs first. */
+@container tab-list (max-width: 480px) {
+  .listViewport[data-equal-width] .frame { width: 100%; min-width: min-content; }
+  .listViewport[data-equal-width] .list { width: 100%; }
+}
+.tab {
+  --tab-height: 40px;
+  --tab-fill: var(--primary);
+  --tab-on-color: var(--on-primary);
+  box-sizing: border-box;
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--tab-height);
+  min-width: 48px;
+  margin: 0;
+  padding: 4px 16px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-weight: 400;
+  font-variation-settings: 'GRAD' 0;
+  cursor: pointer;
+  outline: none;
+  line-height: var(--line-height-body);
+}
+.tab:first-child { border-start-start-radius: calc(var(--tab-height) * 3 / 8); border-end-start-radius: calc(var(--tab-height) * 3 / 8); }
+.tab:last-child { border-start-end-radius: calc(var(--tab-height) * 3 / 8); border-end-end-radius: calc(var(--tab-height) * 3 / 8); }
+.tab > span { position: relative; z-index: 2; }
+.tab[data-tone='error'] { --tab-fill: var(--error); }
+.tab[data-tone='info'] { --tab-fill: var(--info); }
+.tab[data-tone='success'] { --tab-fill: var(--success); }
+.tab[data-tone='error'], .tab[data-tone='info'], .tab[data-tone='success'] { --tab-on-color: light-dark(var(--on-primary), var(--background)); }
+.list[data-icon-only] { padding: 4px; border-radius: 19px; background: var(--surface); }
+.tab[data-icon-only] { width: 40px; min-width: 40px; height: 40px; margin: 0; padding: 0; border-radius: 15px; }
+.tab[data-icon-only]:not([data-selected]) { background: transparent; color: var(--text-secondary); }
+.icon { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; }
+.icon > svg { width: 100%; height: 100%; }
+.tab[data-hovered]:not([data-selected]) { background: var(--primary-subtle); }
+.tab[data-selected], .tab[data-selected][data-hovered] { background: transparent; color: var(--tab-on-color); font-variation-settings: 'GRAD' 100; }
+.tab[data-focus-visible] { z-index: 3; outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.tab[data-selected][data-focus-visible] { outline-color: var(--tab-on-color); box-shadow: inset 0 0 0 2px var(--tab-fill); }
+.tab[data-disabled] { opacity: .45; cursor: not-allowed; }
+.count { font-variant-numeric: tabular-nums; }
+.panel { padding-block: 16px; outline: none; }
+.panel[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .tab::before { position: absolute; inset-block: -4px; inset-inline: -2px; border-radius: inherit; background: transparent; content: ''; pointer-events: auto; }
+  .tab[data-icon-only] { margin: 4px; }
+  .tab[data-icon-only]::before { inset: -4px; }
+}
+:global(:root[data-touch-first]) .tab::before { position: absolute; inset-block: -4px; inset-inline: -2px; border-radius: inherit; background: transparent; content: ''; pointer-events: auto; }
+:global(:root[data-touch-first]) .tab[data-icon-only] { margin: 4px; }
+:global(:root[data-touch-first]) .tab[data-icon-only]::before { inset: -4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .activeIndicator { transition: translate 180ms cubic-bezier(.16, 1, .3, 1), width 180ms ease, height 180ms ease, border-radius 180ms ease, background-color 180ms ease; }
+  .tab { transition: color 180ms ease; }
+}

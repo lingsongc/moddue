@@ -1,0 +1,8 @@
+.surface::after {
+  content: ''; position: absolute; inset: 2px -8px; border-radius: 12px; background: currentColor; opacity: 0; pointer-events: none;
+}
+.surface:is([data-hovered], :has(> [data-row-trigger][data-hovered]))::after { opacity: .06; }
+@media (hover: hover) {
+  .surface:not([data-disabled]):hover::after { opacity: .06; }
+}
+.surface:is([data-pressed], :has(> [data-row-trigger][data-pressed]))::after { opacity: .12; }

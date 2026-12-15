@@ -1,0 +1,66 @@
+:root {
+  color-scheme: light dark;
+  --page-gutter: clamp(16px, 4vw, 24px);
+  --background: light-dark(#f7f7f8, #18181a);
+  --surface: light-dark(#ffffff, #222225);
+  --surface-raised: light-dark(#ffffff, #2b2b2f);
+  --surface-strong: light-dark(#e4e4e9, #34343a);
+  --neutral-container: light-dark(#d8d8dd, #46464c);
+  --schedule-band: light-dark(#efeff2, #222225);
+  --schedule-corner: 20px;
+  --schedule-item-corner: calc(var(--schedule-corner) - 6px);
+  --schedule-header: 30px;
+  --text-primary: light-dark(#18181a, #f7f7f8);
+  --text-secondary: light-dark(#52525a, #a3a3a9);
+  --text-placeholder: light-dark(#6b6b73, #a3a3a9);
+  --text-disabled: light-dark(#94949c, #76767d);
+  --primary: light-dark(#4f46e5, #5664f5);
+  --primary-foreground: light-dark(#4338ca, #9ca7ff);
+  --on-primary: #fff;
+  --primary-container: light-dark(color-mix(in srgb, var(--primary) 18%, var(--surface)), color-mix(in srgb, var(--primary) 24%, var(--surface)));
+  --primary-subtle: light-dark(color-mix(in srgb, var(--primary) 10%, transparent), color-mix(in srgb, var(--primary) 18%, transparent));
+  --border: light-dark(#e4e4e7, #3a3a3e);
+  --border-control: light-dark(#85858e, #76767d);
+  --secondary: light-dark(#0f766e, #6ccfc4);
+  --secondary-container: light-dark(#d1fae5, #153d3a);
+  --success: light-dark(#0b5850, #86ded4);
+  --success-container: light-dark(#a7ebd0, #1c524d);
+  --warning: light-dark(#8a3506, #fed470);
+  --warning-container: light-dark(#fbdc8c, #5c3f18);
+  --attention: light-dark(#c98500, #fed470);
+  --error: light-dark(#96190f, #ffbab4);
+  --on-error: light-dark(#ffffff, #18181a);
+  --error-container: light-dark(#fccac5, #74231a);
+  --info: light-dark(#1249ab, #a3d7ff);
+  --info-container: light-dark(#c3dafb, #1b4468);
+  --focus-ring: var(--primary-foreground);
+  --scrim: light-dark(rgb(24 24 26 / 10%), rgb(0 0 0 / 45%));
+  --shadow-color: light-dark(rgb(24 24 26 / 16%), rgb(0 0 0 / 16%));
+  --module-sky: light-dark(#1f6fae, #9cc5e8);
+  --module-teal: light-dark(#0f766e, #8ccfc8);
+  --module-green: light-dark(#3a7a2e, #a9d29c);
+  --module-olive: light-dark(#66701a, #cbd38f);
+  --module-ochre: light-dark(#985a0a, #e6c285);
+  --module-rust: light-dark(#b3461f, #efaf92);
+  --module-rose: light-dark(#be3455, #efa8b6);
+  --module-berry: light-dark(#a33a7e, #e2a9cf);
+  --module-violet: light-dark(#7444b0, #c3afe6);
+  --module-slate: light-dark(#516072, #b4bfcc);
+  --on-module: light-dark(#ffffff, #18181a);
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+html[data-theme='light'] { color-scheme: light; }
+
+/* The app view hides its scrollbars; see App.module.css there. */
+* { scrollbar-width: thin; scrollbar-color: var(--border-control) transparent; }
+
+html,
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text-primary);
+}

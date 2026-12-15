@@ -1,17 +1,17 @@
 # Moddue
 
-React + TypeScript application using Vite and React Aria Components, packaged for Android with Capacitor. The current shell has mobile bottom navigation, a desktop sidebar, a component preview on Home and a draft-only Add task form. The SQLite storage layer and its tests exist, but the form is not connected to it yet.
+React + TypeScript application using Vite and React Aria Components, packaged for Android with Capacitor.
 
 ## Development
 
-Use Node.js 24 LTS and npm.
+Use Node.js 26 LTS and npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Add task opens a page on mobile and a dialog on desktop.
+Open the URL printed by Vite to use the web view. `npm run dev:app` serves the app view the Android app bundles, for checking it in a browser.
 
 On web, SQLite runs in a worker using OPFS storage. This needs a cross-origin isolated page. The Vite dev and preview servers send these headers, and any web host must send them too:
 
@@ -20,11 +20,7 @@ Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: require-corp
 ```
 
-If storage can't start, the app shows an error; there is no in-memory fallback. Clearing browser or app storage removes local data. Android Auto Backup is disabled, so reinstalling the app does not restore an old database.
-
-## Icons
-
-Use Keyline Icons through the shared `src/components/Icon.tsx` wrapper. Personalised SVGs in `public/icons` replace the pack's Home, Calendar, Notes and More apps icons, in outlined and filled forms. See [icon usage](docs/DESIGN.md#icons).
+If storage can't start, the app shows an error; there is no in-memory fallback. Clearing browser or app storage removes local data.
 
 ## Validation
 
@@ -34,10 +30,20 @@ npm run typecheck
 npm run build
 ```
 
-- `npm test` runs the storage tests with Node's built-in test runner and real SQLite. Node 24 may print an experimental warning for its SQLite module. These tests do not replace browser OPFS or Android lifecycle checks.
-- `npm run typecheck` checks both `src` and `tests`, because the test launcher doesn't check types.
+- `npm run build` typechecks, then builds the web view into `dist/web/` and the app view into `dist/app/`. `npm run build:app` builds only the app view; `npm run preview` and `npm run preview:app` serve the builds. Only the built web view registers its service worker, which keeps the app on the device so it reopens offline ([ADL-014](docs/ADL.md#adl-014)).
+
+- `npm test` runs the storage, task and sync tests with Node's built-in test runner. They use real SQLite, and the Drive tests use a fake Drive. Node may print an experimental warning for its SQLite module. These tests don't replace the browser, Android or real Drive checks.
+- `npm run typecheck` checks `src`, `tests` and `worker`, because the test launcher doesn't check types.
+- A test checks the view boundary: `src/web` and `src/app` never import each other, and `src/shared` imports neither.
 - **Browser storage checks:** while Vite is running, open `/tests/taskRepository.browser.html` and click **Run browser storage checks**. Test databases start with `check-` and are removed at the end of each run.
 - **Two-tab check:** open the same page with `?two-tab=check&role=a` in one tab and `?two-tab=check&role=b` in another, then save from both.
+
+## Web hosting
+
+The web view is served at `app.moddue.com` by a Cloudflare Worker ([ADL-017](docs/ADL.md#adl-017)), configured in `wrangler.jsonc`. Its static assets serve `dist/web/`, send `index.html` for app paths, and apply the `_headers` file the web build writes, so the live site sends the same headers as the Vite servers. The Worker code in `worker/` only runs for `/api/*`.
+
+- `npm run preview:worker` serves the last build through the Worker locally at `http://localhost:8787`. Run `npm run build` first.
+- `npm run deploy` builds, then uploads to Cloudflare. It needs `npx wrangler login` once per machine.
 
 ## Android app
 
@@ -48,7 +54,7 @@ npm run android:sync
 npm run android:open
 ```
 
-`android:sync` builds the web app and copies it into the Android project; rerun it after web changes. `android:open` opens the project in Android Studio, where you pick an emulator and press **Run**. The APK contains the web assets, so it doesn't need Vite running.
+`android:sync` builds the app view into `dist/app/` and copies it into the Android project; rerun it after web changes. `android:open` opens the project in Android Studio, where you pick an emulator and press **Run**. The APK contains the web assets, so it doesn't need Vite running.
 
 To build from a terminal:
 
@@ -61,16 +67,19 @@ Set-Location android
 
 The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. It is a debug build, not a signed release.
 
-**Android storage checks** (these drove the earlier title-and-Save page and must be rewritten for the Add task form before they pass again):
+**Android storage checks** (both save an undated task through the Add task form):
 
 - With an emulator running, run `node tests/androidSqliteLifecycle.mjs --serial emulator-5554` from the project root. It checks storage across an offline force-stop and reboot. It saves one task, temporarily disables networking, then restores the previous network settings.
 - For the activity-relaunch check, run `.\gradlew.bat :app:connectedDebugAndroidTest` from `android/`.
 
 ## Documentation
 
-- [Product](docs/PRODUCT.md): features and workflows
+Each topic has one home; other documents link to it.
+
+- [Product](docs/PRODUCT.md): what the app does and how its workflows behave
 - [Design](docs/DESIGN.md): visual and interaction specifications
-- [Architecture decision log](docs/ADL.md): technical decisions and their reasons
-- [Architecture diagram](docs/diagrams/architecture.md)
-- [Storage schemas](docs/schemas/README.md) and [sync contracts](docs/schemas/sync-contracts.md)
-- [Class diagrams](docs/diagrams/README.md)
+- [Architecture](docs/ARCHITECTURE.md): how the app is built, and where the detailed contracts are
+- [Architecture decision log](docs/ADL.md): technology choices and why they were made
+- [Conflict and recovery rules](docs/CONFLICT.md): conflicts, deletion and restore, the bin, and account changes
+- [Schemas](docs/schemas/README.md): record formats and data model rules, plus the [sync contracts](docs/schemas/sync-contracts.md) and [Drive record transport](docs/schemas/drive-transport.md)
+- [Class diagrams](docs/diagrams/README.md): how records relate

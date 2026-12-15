@@ -1,0 +1,104 @@
+// Weekly timetable grid: one row per day, in alternating bands with today tinted, and hours across, scrolling sideways,
+// with module-coloured class blocks and a current-time line it scrolls to on opening. Clashing classes split the row and show their first line only.
+// The first line shows the module label, class type and, unless the class runs every week, its weeks. The bottom line
+// shows the location and then the class group, which is cut off first.
+// Blocks keep 4px inside the outline and 2px clear of the hour lines, which sit centred on the hour. With onSelectClass,
+// each block is a button that opens that class.
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { getLocalTimeZone } from '@internationalized/date';
+import { Button, VisuallyHidden } from 'react-aria-components';
+import { formatMinutes, moduleLabel, weekdayLabel, weeksLabel, type ModuleDraft, type SessionDraft } from '../../timetableDraft';
+import { timetableClock, timetableLayout, type TimetableBlock } from '../../timetableLayout';
+import styles from './TimetableGrid.module.css';
+
+type TimetableGridProps = {
+  modules: ModuleDraft[]; sessions: SessionDraft[]; timezone?: string; onSelectClass?: (sessionId: string) => void;
+};
+
+export function TimetableGrid({ modules, sessions, timezone = getLocalTimeZone(), onSelectClass }: TimetableGridProps) {
+  const { startHour, endHour, days } = timetableLayout(modules, sessions);
+  const { day: today, minutes: nowMinutes } = useTimetableClock(timezone);
+  const scroller = useRef<HTMLDivElement>(null);
+  const showsNow = nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60;
+  const hours = Array.from({ length: endHour - startHour }, (_, index) => startHour + index);
+  const position = (minutes: number) => `calc(${(minutes - startHour * 60) / 60} * var(--hour-width))`;
+
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    const line = element?.querySelector<HTMLElement>(`.${styles.now}`);
+    if (element && line) element.scrollLeft = line.offsetLeft - element.clientWidth / 2;
+  }, []);
+
+  return (
+    <div className={styles.timetable}>
+      <div className={styles.dayLetters} aria-hidden="true">
+        {days.map(({ day }) => <span key={day} data-today={day === today || undefined}>{weekdayLabel(day).slice(0, 3)}</span>)}
+      </div>
+      <div ref={scroller} className={styles.scroller} role="region" aria-label="Weekly timetable" tabIndex={0}>
+        <div className={styles.grid} style={{ '--hours': hours.length } as CSSProperties}>
+          <div className={styles.hours} aria-hidden="true">
+            {hours.map(hour => <span key={hour} style={{ insetInlineStart: position(hour * 60) }}>{formatMinutes(hour * 60)}</span>)}
+          </div>
+          <div className={styles.body}>
+            {hours.slice(1).map(hour => <div key={hour} className={styles.hourLine} style={{ insetInlineStart: position(hour * 60) }} aria-hidden="true" />)}
+            {days.map(({ day, blocks }) => (
+              <section key={day} className={styles.day} aria-label={weekdayLabel(day)} data-today={day === today || undefined}>
+                {blocks.length > 0 && <ul className={styles.blocks}>
+                  {blocks.map(block => {
+                    const { id, start, end } = block.session;
+                    const startInset = start === startHour * 60 ? 4 : 3;
+                    const endInset = end === endHour * 60 ? 4 : 3;
+                    return <ClassBlock key={id} block={block} onSelectClass={onSelectClass} style={{
+                      insetInlineStart: `calc(${position(start!)} + ${startInset}px)`,
+                      inlineSize: `calc(${(end! - start!) / 60} * var(--hour-width) - ${startInset + endInset}px)`,
+                    }} />;
+                  })}
+                </ul>}
+              </section>
+            ))}
+            {showsNow && <div className={styles.now} style={{ insetInlineStart: position(nowMinutes) }} aria-hidden="true" />}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type ClassBlockProps = { block: TimetableBlock; style?: CSSProperties; onSelectClass?: (sessionId: string) => void };
+
+// One class in its module's colour; the grid places it.
+export function ClassBlock({ block: { session, module, lane, lanes }, style, onSelectClass }: ClassBlockProps) {
+  // Narrow side-by-side blocks keep secondary lines for screen readers only.
+  const line = (className: string, children: ReactNode) => lanes > 1
+    ? <VisuallyHidden elementType="span">{children}</VisuallyHidden> : <span className={className}>{children}</span>;
+  const content = <>
+    <span className={styles.heading}>
+      <strong>{moduleLabel(module)}</strong>{session.type && ` · ${session.type}`}{weeksLabel(session.weeks) && ` · ${weeksLabel(session.weeks)}`}
+    </span>
+    {module.code && module.title && line(styles.line, module.title)}
+    <VisuallyHidden elementType="span">{formatMinutes(session.start)} to {formatMinutes(session.end)}</VisuallyHidden>
+    {(session.location || session.group) && line(`${styles.line} ${styles.where}`, <>
+      {session.location && <span className={styles.location}>{session.location}</span>}
+      {session.group && <span className={styles.group}>
+        {session.location && ' · '}<VisuallyHidden elementType="span">Group </VisuallyHidden>{session.group}
+      </span>}
+    </>)}
+  </>;
+  return <li className={styles.block} data-clashing={lanes > 1 || undefined} style={{
+    ...style, '--lane': lane, '--lanes': lanes,
+    '--module-colour': module.colour ? `var(--module-${module.colour})` : undefined,
+  } as CSSProperties}>
+    {onSelectClass
+      ? <Button className={styles.content} onPress={() => onSelectClass(session.id)}>{content}</Button>
+      : <div className={styles.content}>{content}</div>}
+  </li>;
+}
+
+function useTimetableClock(timezone: string): { day: string; minutes: number } {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  return timetableClock(timezone, now);
+}

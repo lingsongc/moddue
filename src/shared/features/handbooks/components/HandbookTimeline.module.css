@@ -1,0 +1,7 @@
+.timeline { display: grid; gap: 8px; }
+.track { position: relative; display: block; block-size: 8px; border-radius: 4px; background: var(--surface-strong); }
+.part { position: absolute; inset-block: 0; inset-inline-start: calc(var(--from) * 100%); inline-size: calc((var(--to) - var(--from)) * 100%); border-radius: 4px; background: var(--primary); }
+/* A card-coloured edge separates a special week from the teaching around it. */
+.part[data-kind='special'] { box-sizing: border-box; min-inline-size: 6px; background: var(--warning); box-shadow: 0 0 0 2px var(--surface); }
+.today { position: absolute; inset-block: -4px; inset-inline-start: calc(var(--at) * 100% - 2px); inline-size: 4px; border-radius: 2px; background: var(--text-primary); box-shadow: 0 0 0 2px var(--surface); }
+.dates { display: flex; justify-content: space-between; gap: 8px; font: var(--type-support); color: var(--text-secondary); }

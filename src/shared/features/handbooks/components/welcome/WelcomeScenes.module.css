@@ -1,0 +1,98 @@
+/* Each scene shares one entrance length and stagger, so every step arrives at the same pace. */
+.stage { --enter: 800ms; --stagger: 120ms; --pop: cubic-bezier(.34, 1.56, .64, 1); --settle: cubic-bezier(.22, 1, .36, 1);
+  position: relative; overflow: hidden; }
+.scene { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; pointer-events: none; }
+.scene[data-active] { opacity: 1; pointer-events: auto; }
+/* The background sits under a slight darker tint, so the scene in front stands out. */
+.background { position: absolute; inset: 0; overflow: hidden; }
+.background::after { content: ''; position: absolute; inset: 0; background: light-dark(rgb(24 24 26 / 5%), rgb(0 0 0 / 38%)); }
+.scene > :not(.background) { position: relative; }
+
+/* Welcome: the logo scales with the scene, with a smaller cap in narrow windows. */
+.heroScene { container-type: size; }
+.hero { display: grid; place-items: center; inline-size: min(560px, 100cqw, 100cqh); aspect-ratio: 1; }
+.logo { position: relative; inline-size: 52%; }
+[data-layout='narrow'] .logo { inline-size: min(clamp(140px, 30cqw, 220px), 60cqw, 60cqh); }
+
+/* Tasks: three fanned task cards and a tick. */
+.tasks { inline-size: min(360px, 78vw); block-size: 260px; }
+.task { position: absolute; inset-inline: 0; display: grid; grid-template-columns: 8px 1fr; overflow: hidden; border: 2px solid var(--border);
+  border-radius: 20px; background: var(--surface); box-shadow: 0 16px 40px var(--shadow-color); }
+.task::before { content: ''; background: var(--c); }
+.task:nth-child(1) { top: 0; rotate: -6deg; }
+.task:nth-child(2) { top: 80px; rotate: 3deg; z-index: 1; }
+.task:nth-child(3) { top: 160px; rotate: -2deg; z-index: 2; }
+.taskBody { display: grid; gap: 8px; padding: 14px 16px; }
+.taskTitle { font: var(--type-heading); }
+.taskMeta { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--text-secondary); font: var(--type-compact); }
+.badge { padding: 2px 8px; border-radius: 8px; font: var(--type-badge); }
+.badge[data-tone='warning'] { background: var(--warning-container); color: var(--warning); }
+.badge[data-tone='info'] { background: var(--info-container); color: var(--info); }
+.badge[data-tone='success'] { background: var(--success-container); color: var(--success); }
+.check { position: absolute; inset: -18px -18px auto auto; z-index: 3; display: grid; place-items: center; inline-size: 56px; block-size: 56px;
+  border-radius: 21px; background: var(--secondary); color: var(--on-primary); box-shadow: 0 12px 30px var(--shadow-color); }
+
+/* Timetable: a week grid with classes. Labels shrink with the grid so a code like CS2040S fits a narrow column. */
+.week { container-type: inline-size; inline-size: min(420px, 82vw); display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: auto repeat(6, 34px);
+  gap: 6px; padding: 16px; border: 2px solid var(--border); border-radius: 24px; background: var(--surface); box-shadow: 0 20px 50px var(--shadow-color); }
+.day { padding-bottom: 4px; color: var(--text-secondary); font: var(--type-badge); text-align: center; }
+.slot { border-radius: 10px; background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+.block { overflow: hidden; padding: 6px clamp(3px, 1.9cqi, 8px); border-radius: 12px; background: var(--c); color: var(--on-module);
+  font: 600 clamp(8px, 2.7cqi, 12px)/1.3 var(--font-body); white-space: nowrap; }
+
+/* Sync: a tablet, laptop and phone in a triangle around the sync icon, at the scene's centre. */
+.devices { inline-size: min(440px, 86vw); aspect-ratio: .9; }
+.orbit { position: absolute; inset: 0; }
+.device { position: absolute; border: 2px solid var(--text-primary); background: var(--surface); }
+.device[data-kind='tablet'] { left: 50%; top: 0; translate: -50% 0; inline-size: min(150px, 30vw); aspect-ratio: 3 / 4; border-radius: 22px; }
+.device[data-kind='laptop'] { left: 2%; bottom: 8%; inline-size: min(240px, 46vw); aspect-ratio: 16 / 10.5; border-radius: 16px 16px 6px 6px; }
+.device[data-kind='laptop']::after { content: ''; position: absolute; inset: auto -14% -14px; block-size: 10px; border-radius: 0 0 12px 12px; background: var(--text-primary); }
+.device[data-kind='phone'] { right: 4%; bottom: 4%; inline-size: min(96px, 20vw); aspect-ratio: 9 / 18; border-radius: 20px; }
+.screen { position: absolute; inset: 10%; display: grid; gap: 6px; align-content: start; }
+.device[data-kind='laptop'] .screen { inset: 8%; }
+.screen span { block-size: 10px; border-radius: 4px; background: var(--c); opacity: .85; }
+.sync { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; place-items: center; inline-size: 64px; block-size: 64px;
+  border-radius: 24px; background: var(--primary); color: var(--on-primary); }
+
+/* Start: a Handbook card like the Handbooks page's, with an older one behind it. */
+.handbook { isolation: isolate; inline-size: min(400px, 82vw); }
+.handbookCard { display: grid; gap: 6px; padding: 16px; border: 2px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: 0 20px 50px var(--shadow-color); }
+.handbookCard[data-behind] { position: absolute; inset: 0; z-index: -1; translate: 18px -22px; rotate: 4deg; box-shadow: none; opacity: .6; }
+.handbookTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-block-size: 28px; }
+.handbookName { font: var(--type-heading); }
+.handbookMeta { color: var(--text-secondary); font: var(--type-support); }
+.handbookDates { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0 0; font: var(--type-support); }
+.handbookDates div { display: contents; }
+.handbookDates dt { color: var(--text-secondary); }
+.handbookDates dd { margin: 0; }
+.handbookHeading { margin-top: 8px; color: var(--text-secondary); font: var(--type-badge); }
+.handbookModules { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.handbookModules span { padding: 4px 10px; border-radius: 10px; background: var(--c); color: var(--on-module); font: var(--type-badge); }
+
+/* Narrow: the illustrations shrink to leave room for the panel. */
+[data-layout='narrow'] :is(.tasks, .week, .devices, .handbook) { scale: .82; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene { transition: opacity 400ms ease; }
+  .scene[data-active] .logo { animation: zoom var(--enter) var(--pop) both; }
+  .scene[data-active] .task { animation: deal var(--enter) var(--pop) both; }
+  .scene[data-active] .task:nth-child(2) { animation-delay: var(--stagger); }
+  .scene[data-active] .task:nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+  .scene[data-active] .check { animation: zoom 500ms 600ms var(--pop) both; }
+  .scene[data-active] .block { animation: drop var(--enter) var(--pop) both; animation-delay: calc(var(--i) * var(--stagger) / 2); }
+  /* The devices orbit the sync icon together and settle; each turns the other way so it stays upright. */
+  .scene[data-active] .orbit { animation: orbit var(--enter) var(--settle) both; }
+  .scene[data-active] .device { animation: counter var(--enter) var(--settle) both; }
+  .scene[data-active] .sync { animation: zoom 500ms 600ms var(--pop) both; }
+  .scene[data-active] .sync svg { animation: turn 2.4s cubic-bezier(.65, 0, .35, 1) infinite; }
+  .scene[data-active] .handbookCard { animation: deal var(--enter) var(--pop) both; }
+  .scene[data-active] .handbookCard[data-behind] { animation: rise var(--enter) var(--stagger) var(--settle) both; }
+  .scene[data-active] .handbookModules span { animation: zoom 500ms var(--pop) both; animation-delay: calc(600ms + var(--i) * var(--stagger) / 2); }
+  @keyframes zoom { from { scale: .3; opacity: 0; } }
+  @keyframes deal { from { opacity: 0; translate: 0 60px; scale: .9; } }
+  @keyframes drop { from { opacity: 0; translate: 0 -40px; scale: .85; } }
+  @keyframes orbit { from { rotate: -90deg; scale: .6; opacity: 0; } }
+  @keyframes counter { from { rotate: 90deg; } }
+  @keyframes turn { to { rotate: 360deg; } }
+  @keyframes rise { from { opacity: 0; translate: 0 16px; } }
+}

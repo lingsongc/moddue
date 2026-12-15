@@ -1,0 +1,26 @@
+.card {
+  box-sizing: border-box;
+  display: grid;
+  gap: 12px;
+  inline-size: 100%;
+  block-size: 100%;
+  align-content: start;
+  padding: 16px;
+  border: 2px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.card:hover { border-color: var(--border-control); }
+.card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.cardTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-block-size: 28px; }
+.badge { flex: none; white-space: nowrap; }
+.name { flex: 0 1 auto; min-inline-size: 0; margin: 0; font: var(--type-heading); overflow-wrap: anywhere; }
+/* The school and year belong to the name above them. */
+.cardTop + .meta { margin-block-start: -10px; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-inline-size: 0; }
+.chip { box-sizing: border-box; max-inline-size: 100%; padding: 4px 8px; border-radius: 9px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: var(--module-colour, var(--module-slate)); color: var(--on-module); font: var(--type-badge); }
+.meta { font: var(--type-support); color: var(--text-secondary); }

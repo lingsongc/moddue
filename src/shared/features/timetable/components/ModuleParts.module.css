@@ -1,0 +1,5 @@
+.summary { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--text-secondary); font: var(--type-compact); overflow-wrap: anywhere; }
+.colourField { margin: 0; border: 0; padding: 0; }
+.colourField legend { padding: 0; margin-bottom: 12px; font: var(--type-label); color: var(--text-secondary); }
+.colours { display: flex; gap: 12px; flex-wrap: wrap; }
+.colours [aria-pressed='true'] { outline: 2px solid var(--text-primary); outline-offset: 3px; }

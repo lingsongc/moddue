@@ -1,6 +1,6 @@
 # Records and shared queries
 
-Rules and the legend are in [ADL-014](../ADL.md#adl-014).
+Rules are in the [data model rules](../schemas/README.md#data-model-rules); the legend is in the [diagrams README](README.md#diagram-legend).
 
 ```mermaid
 classDiagram
@@ -11,8 +11,18 @@ classDiagram
         moduleId optional
         title
         category
-        completed
+        status
         deadline optional
+        description optional
+    }
+    class EventRecord {
+        schemaVersion
+        id
+        appDataId
+        moduleId optional
+        title
+        when
+        description optional
     }
     class ModuleRecord {
         schemaVersion
@@ -31,6 +41,7 @@ classDiagram
         getDetails(taskId) TaskDetails
     }
     TaskRecord ..> ModuleRecord : references by moduleId
+    EventRecord ..> ModuleRecord : references by moduleId
     TaskDetails --> TaskRecord : task
     TaskDetails --> ModuleRecord : resolved module
     TaskQueries ..> TaskDetails : assembles

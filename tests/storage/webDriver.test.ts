@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { openWebDriver } from '../../src/data/sqlite/drivers/webDriver';
+import { openWebDriver } from '../../src/shared/data/sqlite/drivers/webDriver';
 
 type Request = { id: number; type: string; sql?: string };
 type Reply = { result?: unknown; error?: { name: string; message: string; code?: number } };
 
-// Installs a fake global Worker that reports ready and answers each request through respond().
 function installFakeWorker(context: TestContext, respond: (request: Request) => Reply) {
   const requests: Request[] = [];
   class FakeWorker {

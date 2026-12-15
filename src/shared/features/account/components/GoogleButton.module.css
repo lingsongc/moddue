@@ -1,0 +1,2 @@
+/* Google's sign-in button border, which replaces the shared button's own. */
+button.google { border: 2px solid #747775; }

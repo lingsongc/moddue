@@ -1,0 +1,55 @@
+.spinner {
+  display: inline-block;
+  flex: none;
+  inline-size: var(--spinner-size, 16px);
+  block-size: var(--spinner-size, 16px);
+  transform-origin: center;
+  vertical-align: middle;
+  animation: spin 1s linear infinite;
+}
+
+.spinnerArc {
+  stroke: currentColor;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-dasharray: 60 40;
+  animation: spinnerStroke 1.6s ease-in-out infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spinnerStroke {
+  0% { stroke-dasharray: 18 82; stroke-dashoffset: 0; }
+  50% { stroke-dasharray: 75 25; stroke-dashoffset: -20; }
+  100% { stroke-dasharray: 18 82; stroke-dashoffset: -100; }
+}
+
+.progress {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
+  color: var(--text-primary);
+  font: var(--type-compact);
+}
+
+.progressLabel { min-inline-size: 0; overflow-wrap: anywhere; }
+.progressTrack { block-size: 8px; overflow: hidden; border-radius: 4px; background: var(--primary-subtle); }
+.progressFill {
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: inline-size 120ms linear;
+}
+.progressFill[data-indeterminate] {
+  inline-size: 35%;
+  animation: progress 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes progress {
+  from { transform: translateX(-25%); }
+  to { transform: translateX(185%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .spinnerArc, .progressFill[data-indeterminate] { animation: none; }
+  .progressFill { transition: none; }
+}

@@ -1,0 +1,3 @@
+.prompt, .modules { display: grid; gap: 16px; }
+/* Three cards fit across a phone; in wider columns each card takes at least a sixth of the width, so titles have room. */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(100px, 16%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }

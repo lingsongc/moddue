@@ -1,0 +1,11 @@
+.page { display: grid; gap: 24px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.editAction { display: flex; margin-inline-end: auto; }
+.details { display: flex; flex-direction: column; gap: 20px; }
+.summary { margin: -8px 0 0; color: var(--text-secondary); }
+.section { display: grid; gap: 8px; }
+.heading { margin: 0; font: var(--type-heading); }
+.modules { margin: 0; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
+.facts dt { color: var(--text-secondary); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }

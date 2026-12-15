@@ -1,0 +1,20 @@
+.preview { container: component-preview / inline-size; display: flex; flex-direction: column; gap: 28px; }
+.row { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: center; gap: 24px; }
+.sample { min-width: 0; padding: 4px; }
+.sample:has(> article) { padding: 0; }
+.sample > button { margin: 4px; }
+.sample > svg { vertical-align: middle; }
+.label { margin: 0 0 2px; font: var(--type-heading); }
+.values { margin: 0; color: var(--text-secondary); font: var(--type-compact); overflow-wrap: anywhere; }
+.sample :is([role='tabpanel'], [data-exiting]):empty { padding: 0; }
+@container component-preview (max-width: 680px) { .row { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+
+.wide { display: grid; gap: 8px; min-width: 0; }
+.taskList { display: grid; }
+
+.swatches, .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { display: grid; place-items: center; inline-size: 56px; block-size: 40px; border-radius: 8px; color: var(--on-module); font: var(--type-badge); }
+.calendarWide { display: flex; flex-direction: column; block-size: 600px; }
+.calendarNarrow { display: flex; flex-direction: column; block-size: 600px; margin-block-start: 8px; }
+.classBlocks { inline-size: 240px; max-inline-size: 100%; margin: 0; padding: 0; list-style: none; }
+.moduleCard { inline-size: 160px; }

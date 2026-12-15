@@ -1,17 +1,22 @@
 # Academic structure and tasks
 
-Each slot references its timetable through `timetableId`; the timetable stores no slot list. Rules and the legend are in [ADL-014](../ADL.md#adl-014).
+Each slot references its timetable through `timetableId`; the timetable stores no slot list. Rules are in the [data model rules](../schemas/README.md#data-model-rules); the legend is in the [diagrams README](README.md#diagram-legend).
 
 ```mermaid
 classDiagram
     class Handbook {
         id
         name
+        educationLevel
+        studyYear
+        academicPeriod
         academicYear
         institution
         programmeOrLevel
         startDate
         endDate
+        teachingPeriod
+        specialWeeks
     }
     class Module {
         id
@@ -37,7 +42,14 @@ classDiagram
         id
         title
         category
-        completed
+        status
+        description optional
+    }
+    class Event {
+        id
+        title
+        when
+        description optional
     }
     class Deadline {
         instant
@@ -50,5 +62,6 @@ classDiagram
     Timetable "1" *-- "0..*" Slot : contains
     Module "1" -- "0..*" Slot : schedules
     Module "0..1" -- "0..*" Task : contextualises
+    Module "0..1" -- "0..*" Event : contextualises
     Task "1" *-- "0..1" Deadline : has
 ```

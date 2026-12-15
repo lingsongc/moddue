@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { notifyChange, subscribeToChanges } from '../../src/data/changeNotifications';
+import { notifyChange, subscribeToChanges } from '../../src/shared/data/changeNotifications';
 
 test('change notifications are local, scoped by database, and unsubscribe cleanly', () => {
   const events: string[] = [];
@@ -25,25 +25,16 @@ test('a throwing listener cannot block later listeners or fail committed notific
 });
 
 test('BroadcastChannel posting failure does not escape a change notification', () => {
-  const priorWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
-  const priorChannel = Object.getOwnPropertyDescriptor(globalThis, 'BroadcastChannel');
   class BrokenChannel {
     onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
     postMessage(): void { throw new Error('channel unavailable'); }
     close(): void {}
   }
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: {} });
-  Object.defineProperty(globalThis, 'BroadcastChannel', { configurable: true, value: BrokenChannel });
-  try {
+  withBrowserGlobals(BrokenChannel, () => {
     const unsubscribe = subscribeToChanges('db-broadcast-error', () => {});
     assert.doesNotThrow(() => notifyChange('db-broadcast-error', 'tasks'));
     unsubscribe();
-  } finally {
-    if (priorWindow) Object.defineProperty(globalThis, 'window', priorWindow);
-    else Reflect.deleteProperty(globalThis, 'window');
-    if (priorChannel) Object.defineProperty(globalThis, 'BroadcastChannel', priorChannel);
-    else Reflect.deleteProperty(globalThis, 'BroadcastChannel');
-  }
+  });
 });
 
 test('a stale unsubscribe leaves a newer subscriber for the same database working', () => {
@@ -57,18 +48,18 @@ test('a stale unsubscribe leaves a newer subscriber for the same database workin
   unsubscribeB();
 });
 
-// Installs a fake window and BroadcastChannel for the duration of fn.
 function withFakeBroadcastChannel(fn: (instances: FakeChannel[]) => void): void {
+  const instances: FakeChannel[] = [];
+  withBrowserGlobals(class extends FakeChannel { constructor(name: string) { super(name); instances.push(this); } }, () => fn(instances));
+}
+
+function withBrowserGlobals(channel: unknown, fn: () => void): void {
   const priorWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const priorChannel = Object.getOwnPropertyDescriptor(globalThis, 'BroadcastChannel');
-  const instances: FakeChannel[] = [];
   Object.defineProperty(globalThis, 'window', { configurable: true, value: {} });
-  Object.defineProperty(globalThis, 'BroadcastChannel', {
-    configurable: true,
-    value: class extends FakeChannel { constructor(name: string) { super(name); instances.push(this); } },
-  });
+  Object.defineProperty(globalThis, 'BroadcastChannel', { configurable: true, value: channel });
   try {
-    fn(instances);
+    fn();
   } finally {
     if (priorWindow) Object.defineProperty(globalThis, 'window', priorWindow);
     else Reflect.deleteProperty(globalThis, 'window');
@@ -113,5 +104,14 @@ test('cross-tab messages reach listeners of the matching database only', () => {
     assert.equal(channel.closeCalls, 0, 'the channel stays open while a listener remains');
     unsubscribeObserver();
     assert.equal(channel.closeCalls, 1);
+  });
+});
+
+test('notifying without a subscriber posts to other tabs and closes its channel', () => {
+  withFakeBroadcastChannel(instances => {
+    notifyChange('db-no-subscriber', 'tasks');
+    assert.equal(instances.length, 1);
+    assert.deepEqual(instances[0].posted, [{ databaseName: 'db-no-subscriber', topic: 'tasks' }]);
+    assert.equal(instances[0].closeCalls, 1);
   });
 });

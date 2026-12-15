@@ -1,0 +1,24 @@
+.bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  isolation: isolate;
+}
+
+/* Toasts at the bottom clear the bar and the Add button above it. */
+:global(html):has(.bar) { --toast-bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
+
+.bar::after {
+  content: '';
+  position: absolute;
+  inset: 64px 0 0;
+  z-index: -1;
+  background: var(--surface);
+}
+
+.surface { position: absolute; inset: 0 0 auto; width: 100%; height: 64px; z-index: -1; fill: var(--surface); pointer-events: none; }
+.items { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; }
+
+.destination { grid-row: 1; align-self: center; }
+.addTask { position: absolute; top: 0; left: 50%; translate: -50% -50%; }

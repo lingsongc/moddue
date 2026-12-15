@@ -1,0 +1,84 @@
+.group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 6px;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: var(--field-font-size, var(--font-size-body));
+  line-height: var(--line-height-body);
+}
+
+.label {
+  align-self: flex-start;
+  margin: 0;
+  color: var(--text-secondary);
+  font: var(--type-label);
+  font-variation-settings: 'GRAD' 100;
+  cursor: default;
+}
+
+.options { display: flex; flex-direction: column; gap: 4px; }
+.group[data-orientation='horizontal'] .options { flex-direction: row; flex-wrap: wrap; align-items: center; }
+
+.radio {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  gap: 8px;
+  color: var(--text-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.target {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.indicator {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--border-control);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.selectedMark {
+  width: 10px;
+  height: 10px;
+  border-radius: 3.75px;
+  background: var(--primary);
+  transform: scale(0);
+}
+
+.radio[data-selected] .indicator { border-color: var(--primary); }
+.radio[data-selected] .selectedMark { transform: scale(1); }
+.radio[data-hovered]:not([data-disabled]) .indicator { border-color: var(--primary); background: var(--primary-subtle); }
+.radio[data-focus-visible] .indicator { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.radio[data-disabled] { color: var(--text-secondary); cursor: not-allowed; opacity: .45; }
+.radio[data-disabled] .indicator { background: var(--background); }
+.optionLabel { min-width: 0; line-height: var(--line-height-body); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .selectedMark { transition: transform 120ms ease; }
+}
+
+@media (pointer: coarse) {
+  .radio { min-width: 48px; min-height: 48px; }
+  .target { width: 48px; height: 48px; }
+}
+:global(:root[data-touch-first]) .radio { min-width: 48px; min-height: 48px; }
+:global(:root[data-touch-first]) .target { width: 48px; height: 48px; }

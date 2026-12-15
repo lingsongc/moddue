@@ -1,0 +1,32 @@
+// App view Handbook setup page: full-screen title bar and step markers above the setup form, or a step list beside it in the
+// wide layout.
+import { HandbookSetupForm } from '../../../shared/features/handbooks/components/HandbookSetupForm';
+import { SetupSteps } from '../../../shared/features/handbooks/components/SetupSteps';
+import { SetupCancelButton } from '../../../shared/features/handbooks/components/SetupCancelButton';
+import { useSetupPage } from '../../../shared/features/handbooks/useSetupPage';
+import type { AppLayout } from '../../layout/useAppLayout';
+import styles from './HandbookSetupPage.module.css';
+
+type HandbookSetupPageProps = { layout: AppLayout; onCancel?: () => void; onEnterTimetableManually: () => void; onSkipTimetable: () => void };
+
+export function HandbookSetupPage({ layout, onCancel, onEnterTimetableManually, onSkipTimetable }: HandbookSetupPageProps) {
+  const { start, step, setStep, started, setStarted, title, titleRef } = useSetupPage(onCancel);
+  const wide = layout === 'wide-app';
+
+  return (
+    <div className={styles.setup} data-layout={layout}>
+      <header className={styles.topbar}>
+        <h1 ref={titleRef} tabIndex={-1}>{title}</h1>
+        {onCancel && <SetupCancelButton started={started} onCancel={onCancel} />}
+      </header>
+      <div className={wide ? styles.workspace : undefined}>
+        <aside className={wide ? styles.steps : undefined}><SetupSteps current={step} orientation={wide ? 'vertical' : 'horizontal'} /></aside>
+        <div className={wide ? styles.content : undefined}>
+          {start ? <HandbookSetupForm start={start} step={step} stickyActions={wide} onStepChange={setStep} onEnterTimetableManually={onEnterTimetableManually}
+            onSkipTimetable={onSkipTimetable} onStartedChange={setStarted} />
+            : <p role="status">Loading…</p>}
+        </div>
+      </div>
+    </div>
+  );
+}

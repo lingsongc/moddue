@@ -2,7 +2,7 @@
 
 Technical decisions for Moddue and the reasons behind them. Product behaviour is in [PRODUCT.md](PRODUCT.md); visual and interaction specifications are in [DESIGN.md](DESIGN.md). Record contracts are in [schemas](schemas/README.md) and [diagrams](diagrams/README.md).
 
-A selected technology is not necessarily installed yet. Installed today: the React UI shell and shared components, Capacitor for Android, SQLite storage with its tests, and the Google sign-in plugin. Not installed: Drive sync, the notes editor (Tiptap/Yjs) and the parsing service. The [architecture diagram](diagrams/architecture.md) shows how the layers fit together.
+A chosen technology may not be installed yet; check `package.json`. How the pieces fit together is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Index
 
@@ -16,21 +16,26 @@ A selected technology is not necessarily installed yet. Installed today: the Rea
 - [ADL-008: Google Drive for cloud sync](#adl-008)
 - [ADL-009: Sync and conflict rules](#adl-009)
 - [ADL-010: Tiptap, Markdown and Yjs for notes](#adl-010)
-- [ADL-011: Gemini for timetable parsing](#adl-011)
-- [ADL-012: Architecture boundaries](#adl-012)
-- [ADL-013: Code conventions](#adl-013)
-- [ADL-014: v1 data model and invariants](#adl-014)
-- [ADL-015: Testing](#adl-015)
-- [ADL-016: Security, privacy and cost](#adl-016)
+- [ADL-011: Timetable import and image parsing](#adl-011)
+- [ADL-012: Valibot for runtime validation](#adl-012)
+- [ADL-013: Separate web and app views](#adl-013)
+- [ADL-014: Service worker for the web view](#adl-014)
+- [ADL-015: Repository queries through TanStack Query](#adl-015)
+- [ADL-016: Study city rendering direction](#adl-016)
+- [ADL-017: Cloudflare Workers for hosting](#adl-017)
 - [Open decisions](#open-decisions)
 
 <a id="adl-001"></a>
 
 ## ADL-001: Shared web codebase
 
-**Decision:** Build one TypeScript + React application with Vite. The browser and the Android APK share it, with thin platform adapters where needed. Develop with Node.js 24 LTS and npm.
+**Decision:** Build one TypeScript + React codebase with Vite. The browser and the Android APK share its components, domain logic, storage and sync, with thin platform adapters where needed; each has its own view and build ([ADL-013](#adl-013)). Develop with Node.js 26 LTS and npm.
 
-**Why:** The initial targets are the browser and Android ([PRODUCT.md](PRODUCT.md#platforms-and-audience)). One web codebase serves both, and Vite's static `dist/` output is what the Android wrapper bundles ([ADL-005](#adl-005)).
+**Why:** The initial targets are the browser and Android ([PRODUCT.md](PRODUCT.md#platforms-and-audience)). One web codebase serves both, and the app view's static Vite output is what the Android wrapper bundles ([ADL-005](#adl-005)).
+
+**Web addresses:** the web app has its own origin, `app.moddue.com`, so its local storage, service worker and security headers stay apart from the public pages on `moddue.com`, such as the landing and login pages. The app origin is permanent, because local data stays with the origin it was saved on. Pages use path routes (`app.moddue.com/calendar`), with Home at the root. The web host must serve `index.html` for any app path that isn't a file; Capacitor's local server already does this on Android. Both builds and the Vite servers use the root base path, so the web build works on the web host and the app build at Capacitor's root.
+
+**Browser floor:** builds target Chrome and Edge 140, Firefox 133 and Safari 18.2, the first versions with native `Uint8Array` base64 and hex methods. The code uses current platform features directly, with no fallbacks for older engines.
 
 iOS and Windows are design considerations only. Supporting them needs a separate decision.
 
@@ -44,11 +49,15 @@ iOS and Windows are design considerations only. Supporting them needs a separate
 
 Date and time values use React Aria types with `@internationalized/date`.
 
+**Time wheels:** the time picker's popup uses `@ncdai/react-wheel-picker` (MIT), which React Aria has no equivalent for, pinned to an exact version. Moddue handles its mouse-wheel and arrow-key steps, because the library drops steps that arrive close together, and animates them through the library's `data-rwp` elements, so check both when upgrading. The library gives the wheels no ARIA semantics; the time field carries them.
+
+**Gestures:** swipes use `@use-gesture/react` (MIT), pinned to an exact version, behind Moddue's own hooks. Vertical swipes use `useVerticalSwipe`; task card swipes follow the same approach. The library sees touches before React Aria's buttons do, so a swipe can start on a date or a task card; React Aria's buttons stop those events, so a parent's `useMove` never receives them. Once a swipe starts, the hook takes over the touch, and React Aria cancels the press it had begun. Moddue owns the rules for how far or fast a swipe must go, and the animation. The library's last release was March 2024, so check it against each React and Android WebView upgrade; the hooks keep it replaceable. React Aria's `useMove`, react-swipeable (small and maintained) and motion (the largest download) were considered.
+
 <a id="adl-003"></a>
 
 ## ADL-003: CSS Modules and design tokens
 
-**Decision:** Each component has a colocated CSS Module. Colours, typography and other shared values are CSS custom properties in `src/theme.css` and `src/fonts.css`. Global CSS is limited to tokens, font declarations and document defaults.
+**Decision:** Each component has a colocated CSS Module. Colours, typography and other shared values are CSS custom properties in `src/shared/theme.css` and `src/shared/fonts.css`. Global CSS is limited to tokens, font declarations and document defaults.
 
 **Why:** CSS Modules scope class names without a runtime styling library. Custom properties defined on the root also reach overlays that React Aria portals into `document.body`, so popovers and dialogs share the same theme. Components refer to colours by role token, never by hex value.
 
@@ -56,15 +65,15 @@ Date and time values use React Aria types with `@internationalized/date`.
 
 ## ADL-004: Bundled icons and fonts
 
-**Decision:** Use Keyline icons (`@keyline-icons/react`) through the shared `src/components/Icon.tsx` wrapper, with personalised SVGs in `public/icons` for Home, Calendar, Notes and More apps. Bundle Google Sans and Urbanist through `@fontsource-variable/google-sans` and `@fontsource-variable/urbanist`.
+**Decision:** Use Keyline icons (`@keyline-icons/react`), imported directly where they are used, with its fill set (`@keyline-icons/react/fill`) for filled variants. Bundle Google Sans and Urbanist through `@fontsource-variable/google-sans` and `@fontsource-variable/urbanist`.
 
-**Why:** The app must work offline, so fonts load from the bundle rather than a CDN. Both font packages include their SIL Open Font Licence. `src/main.tsx` loads the fonts and theme before mounting the app. Icon usage and sizes are in [DESIGN.md](DESIGN.md#icons).
+**Why:** The app must work offline, so fonts load from the bundle rather than a CDN. Both font packages include their SIL Open Font Licence. Each view's `main.tsx` (`src/web`, `src/app`) loads the fonts and theme before mounting it. Icon usage and sizes are in [DESIGN.md](DESIGN.md#icons).
 
 <a id="adl-005"></a>
 
 ## ADL-005: Capacitor for Android
 
-**Decision:** Package the Android APK with Capacitor 8.6.2. The native project is generated under `android/` and bundles the Vite output from `dist/`.
+**Decision:** Package the Android APK with Capacitor 8.6.2. The native project is generated under `android/` and bundles the app view's Vite output from `dist/app/` ([ADL-013](#adl-013)).
 
 **Why:** Capacitor runs the same React/Vite web code inside a native shell. Native plugins (SQLite, Google sign-in) plug in through adapters, without a separate native UI codebase.
 
@@ -72,6 +81,7 @@ Date and time values use React Aria types with `@internationalized/date`.
 
 - The APK contains the web assets, so it starts offline and needs no dev server. Builds need Java 21 and Android SDK platform 36.
 - Native Google sign-in uses `@capgo/capacitor-social-login` 8.7.13, configured for Google only. `capacitor.config.ts` sets `loggingBehavior: 'none'` so OAuth responses are never copied into WebView logs.
+- The minimum is Android 7.0 (API 24) with an Android System WebView of version 140 or newer, matching the browser floor in [ADL-001](#adl-001). An older WebView gets Capacitor's prompt to update it instead of a blank screen.
 - Android Auto Backup is disabled. Reinstalling the app or moving to a new phone never restores an old database whose pending changes could conflict with the cloud.
 
 <a id="adl-006"></a>
@@ -89,17 +99,11 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Consequences:**
 
-- OPFS persistence requires the web app to be served cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). The Vite dev and preview servers send these headers, and the web host must too.
+- OPFS storage only works when the web app is served with cross-origin isolation headers (listed in the README). The Vite servers send them; the web host must too.
 - If storage can't start, the app shows an error. It never falls back to in-memory storage, which would silently lose work.
 - The local database is the normal data source for screens. Do not keep a second mutable global copy of every record without a demonstrated need.
-- There is no existing user data, so no importer for earlier formats is needed. Every schema change ships as a migration that preserves saved data, rolls back on failure and rejects unsupported newer schemas.
-
-**Implementation:**
-
-- A thin wrapper (`src/data/sqlite`) runs parameterised queries and scoped transactions, and serialises connection use across awaits. No ORM.
-- On web, a write transaction starts with `BEGIN IMMEDIATE` and retries while another tab holds the write lock. On Android, opening a connection reconciles the plugin's connection registry and rolls back any leftover transaction before running migrations.
-- After a commit, repositories notify subscribers, and a BroadcastChannel tells other tabs to refresh. Messages carry only database and topic names, never record contents.
-- A failed save never notifies, and listener errors never undo a committed write.
+- **Before the first public release**, the schema stays at version 1 and is edited in place. Reset local development databases after changing it; an old database at the same version is not upgraded or cleaned up. The local database is named `moddue`.
+- **From the first release on**, every schema change is a new numbered migration that preserves saved data and rolls back on failure. A database newer than the app supports is refused rather than overwritten.
 
 <a id="adl-007"></a>
 
@@ -128,11 +132,12 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 **Rules:**
 
 - Data lives in the hidden app-data folder (`drive.appdata` scope), so the app never reads the user's other Drive files. Sign-in also requests `openid` and `email`.
-- Each Google account has one active cloud dataset. Recovery snapshots are backups, not parallel workspaces.
-- Data is split across multiple Drive files, not one all-data JSON file ([sync contracts](schemas/sync-contracts.md#9-drive-publication-outline)). Splitting files alone does not make concurrent writes safe; validate the sync protocol before expanding features.
-- Keep accounts, their credentials and their pending edits isolated. A failed or unauthorised request never means the cloud is empty.
+- Data is split across multiple Drive files, not one all-data JSON file ([sync contracts](schemas/sync-contracts.md#7-drive-publication-outline)). Splitting files alone does not make concurrent writes safe; validate the sync protocol before expanding features.
+- Account separation, replacement and disconnect follow [CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards).
 - Remember the connected account across restarts. The app opens the local workspace without waiting for Google and does not ask for sign-in on every launch. Expired access pauses sync, not local use: pending work is kept and access is renewed when online, and the user is asked to reconnect only when they must act.
-- Never blindly retry a create after a timeout, because the write may have committed. Operations are deduplicated by ID instead.
+- A create may commit even when its reply is lost. Record snapshots are retried as new files, because a duplicate record version merges as a no-op; dataset claims and attachments are never retried blindly and reuse an ID chosen in advance instead, since a duplicate claim or file would matter.
+
+**Interim sign-in:** until the production renewal method is chosen, the app signs in with Google's browser token flow on the web and the installed sign-in plugin on Android. Access tokens are short-lived and are not renewed unattended. The connected account and its dataset binding are remembered locally; when access expires, sync pauses and the app offers Reconnect while local use continues. Tokens stay in memory and are never logged or stored in URLs. On Android, the app also asks Google for a fresh token silently, without showing any screen, when it opens and when access expires; it shows Reconnect only if that fails. Sign-in sits behind a credentials interface so the production method replaces only that implementation. On the web, sign-in runs in a helper page that is not cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin-allow-popups`, no COEP) and passes the token back to the app over a same-origin BroadcastChannel; hosting must serve that one page with those headers.
 
 **Feasibility:** a spike (kept locally in `spikes/drive/`) proved the basic transport: Google sign-in, app-data upload/download, listing and Changes discovery with pagination. On Android it also covered revoked access and isolation between two accounts. It does not prove the sync protocol itself.
 
@@ -142,18 +147,14 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Decision:**
 
-- **Atomic outbox:** a record change and its pending sync operation are written in one local transaction. Records have stable identities and operations are idempotent, so replays and retries never duplicate work.
-- **Structured fields:** changes to different fields merge. Competing values for the same field use last-write-wins, ordered by immutable edit-order metadata rather than upload or reconnect time. The losing value is preserved and shown through a small nonblocking warning.
-- **Note text:** merged automatically through the editor's CRDT ([ADL-010](#adl-010)), with recovery history. Never apply whole-document last-write-wins to a note body, and never use an untested custom text merge.
-- **Delete versus offline edit:** the record stays deleted, an edited copy is kept recoverably, and the user is warned. Restoring it is a deliberate action.
-- **Connecting existing local data to existing cloud data:** offer exactly three choices: merge and sync, replace local with cloud and sync, or replace cloud with local and sync. Cancel leaves local mode unchanged.
-- **Replacement and reset:** keep pre-change recovery data. Another device's stale pending changes must not undo a cloud replacement. Any undo must preserve later edits rather than blindly restoring an old snapshot. The reset/rebootstrap strategy needs explicit validation.
+- **Merging:** use Automerge for structured records, starting with one document per task. Automerge tracks the history of every change, merges edits from different devices and keeps conflicting values, so Moddue needs no merge logic, version counters or clocks of its own. Use its core API with the existing database wrapper; no paid adapter or extra framework.
+- **Storage and transport:** SQLite stays the local database and Drive's hidden app-data folder stays the optional transport. Save the Automerge document, its query row, the pending upload and the save receipt in one transaction. Never upload the whole database as routine sync.
+- **Conflict and recovery rules:** decided in [CONFLICT.md](CONFLICT.md), including the one small rule that makes deletion win. Device clock time is only shown to the user; it never decides which change wins.
+- **Versions:** keep data from unknown or unsupported versions instead of overwriting good data. The task record's version is separate from Automerge's file format. Decide supported versions and migration rules before release.
 
-**Why:** Students edit on several devices, often offline. These rules make sure no work is silently lost and that conflicts stay visible without interrupting the user.
+**Why:** Automerge replaces the hardest part, merging, with a tested library, while keeping SQLite and Drive. SQLite still gives transactions and queries. Drive still needs Moddue's own rules for uploading, finding new files and protecting accounts; a merge library doesn't provide those.
 
-**Protocol:** devices exchange immutable, bounded change batches through Drive, with checkpoints as disposable caches. Edit order uses hybrid logical clocks, and each structured field is a multi-value register whose losing heads are kept as alternatives. Child records own their membership (for example `Slot.timetableId`), so no shared list is overwritten. Each note has its own Yjs document. The full design is in [sync contracts](schemas/sync-contracts.md).
-
-**Why this protocol:** immutable batches never overwrite each other, so concurrent uploads from several devices are safe without multi-file transactions, which Drive doesn't offer. Hybrid logical clocks give every device the same order even when device clocks disagree.
+**Drive sync:** each record version (a task, event, Handbook, module, timetable or slot) is uploaded as a file that never changes afterwards, so devices can't overwrite each other's copies; new files are found through Drive's change list. Details are in the [sync contracts](schemas/sync-contracts.md) and the [record transport contract](schemas/drive-transport.md). Snapshot files and comparisons of sync values use RFC 8785 canonical JSON (`canonicalize` 5.1.0), so equal values always have identical bytes on every device and in any future export. Child records name their parent (for example `Slot.timetableId`). Note text follows ADL-010.
 
 <a id="adl-010"></a>
 
@@ -173,9 +174,9 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 **Constraints:**
 
 - Allow only formatting that survives the visual-to-Markdown round trip. Markdown follows CommonMark with GFM tables and task lists, plus `$…$`/`$$…$$` maths.
-- Keep note history around conversions. Source mode must not discard edits merged from another device.
-- Note bodies are stored separately from note metadata ([ADL-014](#adl-014)). Pasted images become attachments referenced as `attachment:<id>`, never inline base64.
-- History uses explicit revisions with Yjs garbage collection on: a revision is saved before a source-mode switch, before a restore, and at most hourly while editing.
+- Conversion and recovery safeguards follow the [note recovery contract](CONFLICT.md#7-notes-and-binary-versions).
+- Note bodies are stored separately from note metadata ([data model rules](schemas/README.md#content-references)). Pasted images become attachments referenced as `attachment:<id>`, never inline base64.
+- Revision triggers and garbage-collection policy are owned by the [note recovery contract](CONFLICT.md#7-notes-and-binary-versions).
 
 **Implementation notes from the spike:**
 
@@ -193,130 +194,110 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 <a id="adl-011"></a>
 
-## ADL-011: Gemini for timetable parsing
+## ADL-011: Timetable import and image parsing
 
-**Decision:** Use Gemini to parse timetable images through a small protected server that holds the API key, validates requests and enforces size and rate limits. No developer key is distributed in the app. The server is independent of Drive sync and never stores user data.
+**Decision:**
 
-**Why:** Gemini's free tier covers the initial small scale (personal use and friends) at no cost.
+- **NUS timetables:** import a NUSMods share link. The app reads each class's day, time, venue and teaching weeks from NUSMods' public API directly, with no AI and no Moddue server.
+- **Timetable images:** the app sends the image to the hosting Worker ([ADL-017](#adl-017)), which parses it with a vision model on Cloudflare Workers AI. The server validates requests, enforces size and usage limits, is independent of Drive sync and never stores user data.
+- **Backup model:** Claude Haiku 5.5, used if the Workers AI model doesn't read real timetable screenshots accurately enough. It is paid from prepaid credit with auto-reload off, and its API key is a Worker secret. No key is distributed in the app.
+
+**Why:** running costs must be free or capped, never open-ended per use. A share link gives exact data at no cost. Workers AI's free allowance stops at its daily limit instead of billing, needs no separate key, and Cloudflare does not train on the content. Haiku is cheap, and prepaid credit caps what it can spend. Gemini's free tier was rejected because Google may use and review what is sent and its terms bar apps likely to be used by under-18s. Hosting an own model needs a GPU server, which costs more or starts slowly.
 
 **Constraints:**
 
-- Parsing works without Google sign-in, but requires internet access.
-- Show actionable quota and error states. Manual entry always remains available.
-- Treat model output as untrusted. Validate it, and let the user review and correct it before saving.
-- Parsing results are review drafts, separate from canonical records. Accepting a draft has a stable import ID, so retries never duplicate modules, slots or tasks.
+- Treat model output and NUSMods responses as untrusted. Validate them, and let the user review and correct them before saving.
+- Imports and parsing results are review drafts, separate from canonical records. Accepting a draft has a stable import ID, so retries never duplicate modules, slots or tasks.
+- Before relying on either model, test it from the deployed Worker on real timetable screenshots. Providers refuse some regions, and a Worker's outbound calls can leave from one.
+- Anthropic requires extra safeguards for apps that serve under-18s. Meet them before offering Haiku parsing to secondary school or JC students.
 
 <a id="adl-012"></a>
 
-## ADL-012: Architecture boundaries
+## ADL-012: Valibot for runtime validation
 
-- Separate feature UI, domain rules, local repositories, the sync protocol, provider integrations and platform adapters.
-- UI components never call Drive directly or own reconciliation rules.
-- Keep storage and network boundaries explicit, so persistence and sync can be tested without rendering React or calling real services.
-- Keep externally derived data and indexes distinct from canonical user records. A failed refresh must not erase user changes.
-- Shared product-neutral UI lives in `src/components`. Feature-owned components live in `src/features/<feature>/components` with colocated styles. Reuse across screens does not by itself move a component into shared UI.
-- Keep files focused, but do not create a module for every trivial helper.
-- Add only dependencies with a concrete role, reviewed for licence, cost and maintenance.
+**Decision:** Validate untrusted data with Valibot 1.6.0 schemas written in TypeScript: user input, stored records read back, synced documents, Drive snapshot files and cross-tab messages. Record types such as `TaskRecord` are inferred from these schemas rather than declared separately.
+
+**Why:** One definition gives both the runtime check and the TypeScript type, so they can't drift apart. Valibot only bundles the checks a schema uses, needs no code generation and doesn't evaluate code at runtime, so it works under a strict content security policy. Rules that need domain logic, such as a deadline's instant matching its entered local time, run as checks inside the schema.
+
+**Consequences:** the JSON files in [schemas](schemas/README.md) document the record contracts; the Valibot schemas in `src` enforce them. A contract change updates both.
 
 <a id="adl-013"></a>
 
-## ADL-013: Code conventions
+## ADL-013: Separate web and app views
 
-- In a module with one primary export, put imports, types and static configuration above it. Private helpers may follow it.
-- Keep state- or ref-dependent callbacks near their use.
-- Use explicit domain types at persistence, sync, import and integration boundaries. Validate untrusted runtime input instead of trusting a type annotation.
-- Comment only where intent, ownership, conflict handling, failure recovery, platform behaviour or a non-obvious choice needs explaining. Do not narrate ordinary code.
-- Preserve existing names and formatting. Avoid broad renames or reformatting without a reason.
+**Decision:** The browser and the Android app have separate views from one codebase:
+
+- `src/web` is the web view, used by every browser at every width, phone browsers included.
+- `src/app` is the app view, the only one the Android app bundles.
+- `src/shared` holds everything that isn't a screen. That covers components that adapt to any width (form fields, buttons, dialogs, icons), the theme, the local storage and sync engines, and each feature's domain rules, data access and hooks.
+
+Pages, navigation shells and page-level layouts belong to one view and are never shared. `web` and `app` may import from `shared` but never from each other, and `shared` never imports either; an automated check enforces this. Each view has its own HTML entry and build output, `dist/web/` and `dist/app/`. The view is fixed by the build, not by window width: a narrow browser window uses the web view's own narrow layout, never the app view.
+
+**Why:** the two views differ widely. The app has touch navigation (a bottom bar, or a rail in wide windows) and a More page; the web has a sidebar with an Account page. Home shares one widget layout across both, but the app arranges it with long-press and widget menus while the web uses drag handles. Keeping both in one page tree made pages exist in one layout but not the other, and needed width-based routing between them. Separate trees keep each view's pages and addresses self-contained, while data, validation and sync stay in one place.
+
+**Consequences:** a feature used in both views has a page in each, and a page change applies to one view only. Shared code must not depend on which view renders it.
+
+**Layouts:** each view has a narrow and a wide layout ([DESIGN](DESIGN.md#layouts)), split at one window-width boundary held by a shared hook in `src/shared/shell`. Each shell names its layout (`web`, `narrow-web`, `app` or `wide-app`), sets it as `data-layout` on its root and passes it to its own pages. Shared components never receive a layout name; a page passes them view-neutral options instead, such as a stepper orientation. Columns inside a component use container queries on the component's own width. The app view marks its document `data-touch-first`, and shared controls read it to always enlarge touch targets; it names an input mode, not a view. No other CSS or code queries the window width. Shared media queries in every file were rejected because the boundary would be copied into each file and could not tell narrow web from app; container queries alone were rejected because navigation and how the Add form opens are view decisions, not space decisions.
 
 <a id="adl-014"></a>
 
-## ADL-014: v1 data model and invariants
+## ADL-014: Service worker for the web view
 
-The [JSON schemas](schemas/README.md) define the v1 record contracts; the [diagrams](diagrams/README.md) show the relationships.
+**Decision:** The web view registers a service worker built by `vite-plugin-pwa` 2.0.0 with Workbox 7.4.1 (both MIT). At build time it lists every file of `dist/web/` except the sign-in helper; after the first visit the browser keeps them and serves the app from that copy, online or offline, with page addresses falling back to `index.html`. The app view has none, because the Android app bundles its files ([ADL-005](#adl-005)).
 
-### Representation
+- **Updates:** a new version downloads in the background and waits. The page then shows "A new version is ready" with Reload ([DESIGN](DESIGN.md), beside the setup warning); otherwise it takes over once every tab of the app has closed. It never reloads a page by itself, so an unsaved form is never lost.
+- **SQLite's worker:** SQLite starts its OPFS worker with a `?vfs=` parameter that the worker reads from its own address, so that file is also kept under each address it is started with. Kept files keep their cross-origin isolation headers.
+- **Development:** the dev server registers no service worker; `npm run build` and `npm run preview` do.
 
-- AppData has `schemaVersion: 1` and an `id`. Every child record carries `appDataId`, which refers to the enclosing AppData: the complete local/account dataset across all handbooks, not a handbook or Google account ID.
-- Optional values are explicit `null`, and empty lists are `[]`. Every AppData collection is required, including the single general notebook.
-- AppData holds flat typed collections. Module tasks and general-inbox tasks share `tasks`; module notebooks and the general notebook share `notebooks`. Relationships use IDs, never nested duplicates, and resolved query results are not stored.
-- AppData is a collection model. It is not a load/upload unit, not a Drive file layout, not a database index plan and not a complete backup. It excludes separately stored note bodies and file bytes, as well as sync and recovery history.
-- Schemas reject unknown properties and unknown versions. Keep unsupported incoming payloads separately and ask for a compatible app version; never strip fields and overwrite newer data.
-- Schema validation does not fill defaults, check references or persist anything. Those checks belong at explicit domain/storage boundaries.
-- Register schemas locally by `$id`; the `modulo.example` identifiers are not download endpoints. Enable `date`/`date-time` format checking in the validator.
-
-### Cross-record rules
-
-- Every child record has `appDataId === AppData.id`. Reject duplicate record IDs, even on non-identical objects. IDs are opaque, generated offline and globally unique; module codes and names are editable labels.
-- A handbook is one semester. Each module belongs to one handbook; retaking a course creates a new module record. Switching handbooks changes the view and keeps older notes.
-- Each handbook has one timetable. Each slot names its timetable through `timetableId`, and its module belongs to that timetable's handbook. The timetable stores no slot list, so slots added on different devices never overwrite each other.
-- `Task.moduleId: null` means intentionally unassigned (general inbox). A non-null ID that is temporarily unresolved during partial sync is a different state and must not be cleared.
-- Each module has one notebook. Each dataset has one general notebook (`moduleId: null`), which is outside handbook filtering. Folders and their notes belong to the same notebook; reject folder cycles. `Note.folderId: null` places a note at the notebook root. Each note owns one note document.
-- Each attachment has at least one local version, which may still be waiting to upload. Versions are immutable. Verify byte size and SHA-256 against the actual bytes. Re-importing an annotated PDF creates a new version.
-- Content links connect modules, tasks, notes and attachments through typed `{ type, id }` references. Their endpoints must exist (or stay visibly unresolved during partial sync). Reject self-links and duplicate directed pairs. Links confer no ownership and no cascading deletion.
-
-### Tasks and deadlines
-
-- Task status is `pending`, `ongoing` or `done`. The v1 task schema still has `completed: boolean` and must be updated before tasks are persisted. No migration is needed because no user data exists.
-- The task type master list has the identifiers `assignment`, `quiz`, `exam`, `tutorial`, `homework`, `admin` and `event`. Each education level offers a subset ([PRODUCT.md](PRODUCT.md#tasks)). The list can grow.
-- A deadline is one atomic value. An omitted input time resolves to `23:59` before storage, and stored times have minute precision. The deadline stores the originating IANA timezone, the entered local date/time and the UTC instant, which must agree. Resolve ambiguous or nonexistent local times explicitly. Display uses the viewer's current timezone; changing it does not edit the deadline.
-
-### Timetable
-
-- Slots store local times for any of the seven weekdays. There are no weekday, time-of-day or institution-specific restrictions.
-- A class that crosses midnight is stored as two slots: one ending at the end of its start day, and one starting at 00:00 on the next day.
-- Week patterns are all, odd, even or an explicit list of positive teaching-week numbers. `weekPattern: null` means unknown and needs review; it never silently means all weeks. Validate week numbers against the academic calendar.
-- Breaks, reading/exam periods and single-day exceptions are academic-calendar rules that apply to every class. There are no per-class date cancellations or overrides.
-- Missing source details (venue, class type, group) stay `null`; never fabricate them.
-- Validate real dates, timezones and ordered ranges. Do not impose one institution's calendar rules globally.
-
-### Content references
-
-- `contentRef` on note documents and attachment versions identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
-- Sync operations, edit ordering, conflicts, tombstones and generations are designed in [sync contracts](schemas/sync-contracts.md) but have no JSON schemas yet. Parsing drafts, academic-calendar records and device caches have neither. Define them before implementing those behaviours.
-- An export/restore package needs referenced content and its own versioned manifest in addition to AppData.
-
-### Queries
-
-Shared queries assemble ID-linked records for screens, for example a task with its resolved module. Query results are never stored or synced. The selected handbook is a device preference.
-
-### Diagram legend
-
-Association diagrams show domain relationships, not object pointers. The record/query diagram shows storage IDs. Fields are partial. `0..1` is optional and `0..*` is any number. Composition means ownership, not immediate physical deletion of recovery data.
+**Why:** the web view must reopen offline after the first load ([ADL-007](#adl-007)). Workbox handles file lists, cache clean-up and update waiting, which a hand-written worker would have to repeat.
 
 <a id="adl-015"></a>
 
-## ADL-015: Testing
+## ADL-015: Repository queries through TanStack Query
 
-**Decision:** Domain and storage tests use Node's built-in test runner with `tsx` (`npm test`). Shared transaction and repository tests use real Node SQLite; native and worker driver tests mock only their platform boundary. `npm run typecheck` checks the tests too, because `tsx` doesn't check types.
+**Decision:** Repositories provide typed list and detail queries, including linked records, and stay the only way to the database. Screens read them through `@tanstack/react-query` (MIT), pinned to an exact version and wrapped in the shared `useLocalQuery` hook, which exposes loading, loaded and failed states with retry. Writes call the repositories directly. Task filtering and sorting run in memory over the loaded list.
 
-**Why:** Node's runner needs no extra framework. Running repositories against real SQLite catches transaction and migration bugs that mocks would hide.
+The data is on the device, so the client differs from TanStack Query's defaults:
 
-- Keep pure domain/sync tests separate from rendering, browser and native checks.
-- Real browser storage is checked with `tests/taskRepository.browser.html`, including two tabs.
-- Android storage is checked with an instrumentation test and `tests/androidSqliteLifecycle.mjs`, which covers an offline force-stop and reboot. Both drive the UI, so they must be updated when the Add task form is connected to storage.
-- Full-storage checks use a deterministic SQLite size limit rather than filling the disk.
-- Never use uninstall or clearing app data as an upgrade or retention test.
-- No rendering-test framework is selected; add one only for a concrete need.
+- `networkMode` is `'always'`; by default queries wait for a connection, which would leave the app empty offline.
+- Loaded data never expires by itself. Repository change notifications, from local saves, sync and other tabs, are the only thing that refreshes it, and each one refreshes every query on screen, because lists depend on other kinds of record.
+- A load still running when a change arrives starts again, so the change is never missed.
+- Failed loads aren't retried automatically; the screen offers Retry.
+
+**Why:** Screens showing the same data share one load, and returning to a page shows its data at once while keeping the repositories' database and validation boundaries. Local filtering makes tab and control changes immediate; database-side filtering and pagination can be added behind the same boundary if list sizes require them. TanStack DB would replace the repositories' own storage and sync, which Moddue doesn't need.
 
 <a id="adl-016"></a>
 
-## ADL-016: Security, privacy and cost
+## ADL-016: Study city rendering direction
 
-- Keep developer API keys and OAuth secrets out of distributed code, exports and logs. Use the platform's credential storage and the minimum necessary permissions.
-- Treat AI output, Markdown, imported documents and synced payloads as untrusted. Validate structures and render content safely.
-- Do not log note text, attachments or tokens in routine diagnostics.
-- A free library does not imply free hosting or public-scale operation. Check licences and paid-feature limits before adopting a dependency.
-- Define retention, restore and sign-out/clearing behaviour before implementing destructive recovery operations. App-visible recovery periods and sync-history retention are separate concerns.
+**Direction:** Plan around the existing React and TypeScript stack, with SVG for the city scene and HTML/CSS for its controls, without adding a game engine. Confirm this approach with a representative scene on Android before committing to the renderer during implementation.
+
+**Why:** The [study city](PRODUCT.md#study-city) is a modest interactive scene with building placement and light animation. SVG offers scalable graphics and element-level interaction, while ordinary app controls preserve visual consistency. The feature must remain lightweight.
+
+**Constraints:** Keep growth, placement and reward rules separate from rendering. Sync city records and progression, not rendered images or animation state. Automatic growth must converge across devices rather than independently generate different cities. The record format and concurrent offline rules require design before implementation; selecting a renderer does not settle them.
+
+<a id="adl-017"></a>
+
+## ADL-017: Cloudflare Workers for hosting
+
+**Decision:** One Cloudflare Worker on the Free plan serves the built web view at `app.moddue.com` ([ADL-001](#adl-001)) as static assets and handles the timetable parsing request ([ADL-011](#adl-011)). The domain is registered with Cloudflare.
+
+**Why:** it has no long spin-up after idle periods, static files are free, and the Free plan stops at its limits instead of billing, so the only fixed cost is the domain. Google Cloud Run needs a billing account, Vercel's free plan is for non-commercial use only, and free Render services sleep when idle.
+
+**Constraints:**
+
+- Send the cross-origin isolation headers SQLite needs ([ADL-006](#adl-006)), except on the sign-in helper, which needs its own headers ([ADL-008](#adl-008)).
+- Serve the sign-in helper at `/connect.html` itself. Workers redirect `.html` addresses by default.
+- The Android app calls the parsing request from another origin, so the Worker must allow it.
+- The Free plan allows 10 ms of CPU for each request, so the app shrinks images before sending them.
 
 ## Open decisions
 
-- **Web hosting:** which provider. It must serve COOP/COEP headers for SQLite OPFS and work with the Google sign-in flow.
-- **Parsing server:** where it runs (serverless function or small server), and how anonymous requests are admitted and rate-limited.
-- **Production Google credentials:** persistent sign-in and automatic renewal on web and Android. The browser token model used in the spike can't renew unattended; a server-assisted authorization-code flow is one candidate.
-- **Sync validation:** reset/rebootstrap with generations, and simulated multi-device convergence and replacement before building features on sync.
-- **Retention periods:** a proposal exists in [sync contracts §11](schemas/sync-contracts.md#11-retention).
-- **Note storage:** Yjs persistence and transport over Drive, how raw Markdown source mode merges with Yjs, and note recovery history.
-- **Retention:** recovery periods, restore, and sign-out/clearing behaviour.
-- **Export and restore:** package format, and attachment offline-content contracts.
-- **Query API:** refresh/subscription interface between repositories and screens.
+- **Parsing limits:** the largest image accepted, how many images one user and everyone together can parse each day, and how requests without sign-in are counted.
+- **Production Google credentials:** persistent sign-in and automatic renewal on web and Android, replacing the interim sign-in in ADL-008. Decide during release preparation. The browser token model can't renew unattended; a server-assisted authorization-code flow is one candidate.
+- **Generations and rebuilding:** how a device rebuilds its data from scratch, and how datasets switch generation during replacement, tested with several simulated devices. Decide together with the Replace choices; Merge stays within one generation.
+- **Recovery storage:** how bin expiry and Empty bin are coordinated across devices, when sync history can be trimmed safely, and how bin copies are stored. The user-facing rules are decided in [CONFLICT.md](CONFLICT.md).
+- **Note storage:** how Yjs note data is stored and sent over Drive, how Markdown source mode merges with Yjs, and how note history is kept.
+- **Backup format:** the file format, version label and checks for portable backups, and how attached files are included. What a backup contains is decided in [CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards).
 - **End-of-day encoding:** how the first slot of a split overnight class encodes its end time. `localTime` currently stops at 23:59.
+- **Study city:** confirm SVG performance on Android with representative artwork and scene size, and define the record and reward mechanics for convergent automatic growth and concurrent offline edits. Gameplay questions are in [PRODUCT](PRODUCT.md#study-city).

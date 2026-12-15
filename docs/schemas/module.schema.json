@@ -30,9 +30,16 @@
       ]
     },
     "name": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "\\S"
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "colour": {
       "anyOf": [
@@ -55,6 +62,22 @@
     "code",
     "name",
     "colour"
+  ],
+  "anyOf": [
+    {
+      "properties": {
+        "code": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      }
+    }
   ],
   "examples": [
     {

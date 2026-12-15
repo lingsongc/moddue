@@ -1,0 +1,10 @@
+.form { container: handbook-form / inline-size; display: flex; flex-direction: column; gap: 28px; }
+.sectionHeader h2 { font: var(--type-page); margin: 0 0 8px; letter-spacing: -.02em; }
+.sectionHeader h2:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.sectionHeader p { font: var(--type-body); color: var(--text-secondary); margin: 0; }
+.details .sectionHeader { margin-bottom: 8px; }
+.nameSection { padding-top: 28px; border-top: 2px solid var(--border); margin-top: 8px; }
+.actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 4px 4px; margin-top: 8px; }
+.actions.end { justify-content: flex-end; }
+.actions.sticky { position: sticky; bottom: 0; background: var(--background); padding-top: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); margin-bottom: 0; }
+.timetableOptions { display: flex; flex-wrap: wrap; gap: 16px; }
