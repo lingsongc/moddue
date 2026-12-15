@@ -3,6 +3,7 @@
 // origin and the Android app calls the hosted one.
 import * as v from 'valibot';
 import { parsingDraftSchema, type ParsingDraft } from './parsingDraft';
+import { mergeParsedModules } from './mergeParsedModules';
 import { deviceIdHeader, levelHeader, schoolHeader, type ParseLevel, type ParseSchool } from './parsingContract';
 
 export type ParseFailure =
@@ -49,7 +50,7 @@ export async function requestTimetableParse(
   if (response.status === 200) {
     const draft = v.safeParse(parsingDraftSchema, body);
     if (!draft.success) return { ok: false, failure: 'unreadable_result' };
-    return draft.output.modules.length ? { ok: true, draft: draft.output } : { ok: false, failure: 'no_timetable' };
+    return draft.output.modules.length ? { ok: true, draft: mergeParsedModules(draft.output) } : { ok: false, failure: 'no_timetable' };
   }
   if (response.status === 429) {
     const limit = typeof body === 'object' && body !== null ? (body as { limit?: unknown }).limit : undefined;

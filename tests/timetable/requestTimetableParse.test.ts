@@ -76,3 +76,12 @@ test('every failure has a message that points to manual entry', () => {
   const failures: ParseFailure[] = ['offline', 'device_limit', 'network_limit', 'service_limit', 'unavailable', 'unreadable_result', 'no_timetable', 'unexpected'];
   for (const failure of failures) assert.match(parseFailureMessage(failure), /manually/);
 });
+
+test('a module the service listed twice comes back as one', async () => {
+  const twice = { ...draft, modules: [draft.modules[0], { ...draft.modules[0], name: 'Programming Methodology II' }] };
+  const result = await requestTimetableParse(request, answering(200, twice));
+  assert.ok(result.ok);
+  assert.equal(result.draft.modules.length, 1);
+  assert.equal(result.draft.modules[0].name, 'Programming Methodology II');
+  assert.equal(result.draft.modules[0].slots.length, 1);
+});

@@ -20,8 +20,6 @@ import styles from './App.module.css';
 import { useAcademicTerminology } from '../shared/features/handbooks/academicTerminology';
 
 const addTaskPath = '/add-task';
-// The Android app has no server of its own, so it reads timetable images through the hosted site.
-const hostedSiteUrl = 'https://app.moddue.com';
 const pagesWithTaskEditing = new Set<PageId>(['tasks', 'calendar', 'module', 'general']);
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
@@ -32,7 +30,6 @@ const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupP
 const HandbookEditForm = lazy(() => import('../shared/features/handbooks/components/HandbookEditForm').then(module => ({ default: module.HandbookEditForm })));
 const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
-const UploadTimetablePanel = lazy(() => import('../shared/features/timetable/components/UploadTimetablePanel').then(module => ({ default: module.UploadTimetablePanel })));
 const ManualTimetableEditor = lazy(() => import('../shared/features/timetable/components/ManualTimetableEditor').then(module => ({ default: module.ManualTimetableEditor })));
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
 const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
@@ -160,15 +157,10 @@ export default function App() {
             </Suspense>}
           </span>
         </header>
-        {!addingTask && currentPage !== 'manual-timetable' && currentPage !== 'upload-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
+        {!addingTask && currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
         {!addingTask && currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
           <TimetableView detailsAs="sheet" onCreateHandbook={() => navigate('handbook-setup')}
             onEnterTimetable={moduleId => navigate('manual-timetable', moduleId ? { moduleId } : undefined)} />
-        </Suspense>}
-        {!addingTask && currentPage === 'upload-timetable' && <Suspense fallback={<p role="status">Loading upload…</p>}>
-          <UploadTimetablePanel serviceUrl={hostedSiteUrl} presentation="sheet" canDrop={false} onContinue={() => navigate('home')} onEditManually={() => navigate('manual-timetable')}
-            onEnterManually={() => navigate('manual-timetable')}
-            onCreateHandbook={() => navigate('handbook-setup')} />
         </Suspense>}
         {!addingTask && currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
           <ManualTimetableEditor onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />

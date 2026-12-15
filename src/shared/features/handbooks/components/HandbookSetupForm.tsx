@@ -17,6 +17,8 @@ import { academicPeriodsFor, institutionFor, isInstitutionLevel, schoolFor, scho
 import { estimateCalendar } from '../calendarEstimate';
 import { periodProblems, setupDatesFrom, sortedWeeks, weekProblems, type PeriodProblems, type SetupDates, type WeekProblems } from '../setupDates';
 import { academicRepository } from '../../academic/data-access/academicStore';
+import { UploadTimetablePanel } from '../../timetable/components/UploadTimetablePanel';
+import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { PeriodFields, SpecialWeekFields } from './HandbookDateFields';
 import { setupSteps } from './SetupSteps';
 import styles from './HandbookSetupForm.module.css';
@@ -29,12 +31,13 @@ type HandbookSetupFormProps = {
   stickyActions?: boolean;
   onStepChange: (step: number) => void;
   onEnterTimetableManually: () => void;
-  onUploadTimetable: () => void;
+  // How this view reads a timetable image: the parsing service's address, how its result is shown and whether images can be dropped.
+  timetableUpload: { serviceUrl: string; presentation: Presentation; canDrop: boolean };
   onSkipTimetable: () => void;
   onStartedChange?: (started: boolean) => void;
 };
 
-export function HandbookSetupForm({ start: { details: initial, draft, current, handbooks }, step, stickyActions = false, onStepChange, onEnterTimetableManually, onUploadTimetable, onSkipTimetable, onStartedChange }: HandbookSetupFormProps) {
+export function HandbookSetupForm({ start: { details: initial, draft, current, handbooks }, step, stickyActions = false, onStepChange, onEnterTimetableManually, timetableUpload, onSkipTimetable, onStartedChange }: HandbookSetupFormProps) {
   const [level, setLevel] = useState<EducationLevel>(draft?.level ?? initial.level);
   const [year, setYear] = useState(draft?.year ?? String(initial.startingYear));
   const [study, setStudy] = useState(draft?.study ?? String(initial.studyYear));
@@ -213,10 +216,7 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
         setDates(current => ({ ...current, specialWeeks: current.specialWeeks.map(item => item.kind === kind ? { ...item, ...range } : item) }));
         setWeekErrors(current => ({ ...current, [kind]: undefined }));
       }} />}
-      {step === 4 && <div className={styles.timetableOptions}>
-        <Button type="button" onPress={onUploadTimetable}>Upload timetable</Button>
-        <Button type="button" variant="tonal" onPress={onEnterTimetableManually}>Enter manually</Button>
-      </div>}
+      {step === 4 && <UploadTimetablePanel {...timetableUpload} onContinue={onSkipTimetable} onEditManually={onEnterTimetableManually} onEnterManually={onEnterTimetableManually} />}
       {step === 3 && problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
       <footer className={actionsClass}>
         <Button type="button" variant="tonal" icon={<ChevronLeft size={16} />}

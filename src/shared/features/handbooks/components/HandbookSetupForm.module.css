@@ -7,4 +7,3 @@
 .actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 4px 4px; margin-top: 8px; }
 .actions.end { justify-content: flex-end; }
 .actions.sticky { position: sticky; bottom: 0; background: var(--background); padding-top: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); margin-bottom: 0; }
-.timetableOptions { display: flex; flex-wrap: wrap; gap: 16px; }

@@ -27,7 +27,21 @@ export function weekdayLabel(day: string): string {
 export function weeksLabel(weeks: WeekPattern | undefined): string | null {
   if (!weeks) return null;
   if (weeks.kind !== 'selected') return weeks.kind === 'all' ? null : weeks.kind === 'odd' ? 'Odd Weeks' : 'Even Weeks';
-  return `${weeks.weeks.length === 1 ? 'Week' : 'Weeks'} ${[...weeks.weeks].sort((a, b) => a - b).join(', ')}`;
+  return `${weeks.weeks.length === 1 ? 'Week' : 'Weeks'} ${weekRuns(weeks.weeks)}`;
+}
+
+// Listed weeks with runs of three or more in a row shortened: 3, 4, 5, 6 and 9 become "3–6, 9".
+function weekRuns(weeks: number[]): string {
+  const sorted = [...weeks].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let start = 0; start < sorted.length;) {
+    let end = start;
+    while (sorted[end + 1] === sorted[end] + 1) end += 1;
+    if (end - start >= 2) parts.push(`${sorted[start]}–${sorted[end]}`);
+    else parts.push(...sorted.slice(start, end + 1).map(String));
+    start = end + 1;
+  }
+  return parts.join(', ');
 }
 
 export function formatMinutes(minutes: number | null): string {

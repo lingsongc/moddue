@@ -7,9 +7,12 @@ import { useSetupPage } from '../../../shared/features/handbooks/useSetupPage';
 import type { WebLayout } from '../../layout/useWebLayout';
 import styles from './HandbookSetupPage.module.css';
 
-type HandbookSetupPageProps = { layout: WebLayout; onCancel?: () => void; onEnterTimetableManually: () => void; onUploadTimetable: () => void; onSkipTimetable: () => void };
+// Where and how this view reads a timetable image.
+const timetableUpload = { serviceUrl: '', presentation: 'dialog', canDrop: true } as const;
 
-export function HandbookSetupPage({ layout, onCancel, onEnterTimetableManually, onUploadTimetable, onSkipTimetable }: HandbookSetupPageProps) {
+type HandbookSetupPageProps = { layout: WebLayout; onCancel?: () => void; onEnterTimetableManually: () => void; onSkipTimetable: () => void };
+
+export function HandbookSetupPage({ layout, onCancel, onEnterTimetableManually, onSkipTimetable }: HandbookSetupPageProps) {
   const { start, step, setStep, started, setStarted, title, titleRef } = useSetupPage(onCancel);
   const wide = layout === 'web';
 
@@ -23,7 +26,7 @@ export function HandbookSetupPage({ layout, onCancel, onEnterTimetableManually, 
         <aside className={wide ? styles.steps : undefined}><SetupSteps current={step} orientation={wide ? 'vertical' : 'horizontal'} /></aside>
         <div className={wide ? styles.content : undefined}>
           {start ? <HandbookSetupForm start={start} step={step} stickyActions={wide} onStepChange={setStep} onEnterTimetableManually={onEnterTimetableManually}
-            onUploadTimetable={onUploadTimetable} onSkipTimetable={onSkipTimetable} onStartedChange={setStarted} />
+            timetableUpload={timetableUpload} onSkipTimetable={onSkipTimetable} onStartedChange={setStarted} />
             : <p role="status">Loading…</p>}
         </div>
       </div>

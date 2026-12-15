@@ -146,3 +146,11 @@ test('deleting a module says which contents go to the bin with it', () => {
   assert.equal(moduleDeletionMessage({ classes: 3, tasks: 5, events: 2 }), '3 weekly classes, 5 tasks and 2 events will move to the bin with it.');
   assert.equal(moduleDeletionMessage({ classes: 0, tasks: 0, events: 0 }), 'It will move to the bin.');
 });
+
+test('selected weeks are listed, with runs of three or more shortened', () => {
+  assert.equal(weeksLabel({ kind: 'selected', weeks: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] }), 'Weeks 3–13');
+  assert.equal(weeksLabel({ kind: 'selected', weeks: [3, 5, 7] }), 'Weeks 3, 5, 7');
+  assert.equal(weeksLabel({ kind: 'selected', weeks: [9, 3, 4, 5, 6] }), 'Weeks 3–6, 9');
+  assert.equal(weeksLabel({ kind: 'selected', weeks: [4, 5] }), 'Weeks 4, 5');
+  assert.equal(weeksLabel({ kind: 'selected', weeks: [2] }), 'Week 2');
+});
