@@ -16,6 +16,7 @@ docs/plan/
 .env
 .env.*
 !.env.example
+.dev.vars*
 
 # Logs
 *.log

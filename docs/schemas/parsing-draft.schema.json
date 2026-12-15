@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modulo.example/schemas/v1/parsing-draft.schema.json",
+  "title": "ParsingDraft",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "draftVersion": {
+      "const": 1
+    },
+    "modules": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "$ref": "#/$defs/draftModule"
+      }
+    }
+  },
+  "required": [
+    "draftVersion",
+    "modules"
+  ],
+  "$defs": {
+    "draftModule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "module.schema.json#/properties/code"
+        },
+        "name": {
+          "$ref": "module.schema.json#/properties/name"
+        },
+        "slots": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "$ref": "#/$defs/draftSlot"
+          }
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "slots"
+      ],
+      "anyOf": [
+        {
+          "properties": {
+            "code": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "draftSlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "weekday": {
+          "$ref": "slot.schema.json#/properties/weekday"
+        },
+        "startTime": {
+          "$ref": "slot.schema.json#/properties/startTime"
+        },
+        "endTime": {
+          "$ref": "slot.schema.json#/properties/endTime"
+        },
+        "location": {
+          "$ref": "slot.schema.json#/properties/location"
+        },
+        "sessionType": {
+          "$ref": "slot.schema.json#/properties/sessionType"
+        },
+        "classNumber": {
+          "$ref": "slot.schema.json#/properties/classNumber"
+        },
+        "weekPattern": {
+          "$ref": "slot.schema.json#/properties/weekPattern"
+        }
+      },
+      "required": [
+        "weekday",
+        "startTime",
+        "endTime",
+        "location",
+        "sessionType",
+        "classNumber",
+        "weekPattern"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "draftVersion": 1,
+      "modules": [
+        {
+          "code": "CS2030S",
+          "name": "Programming Methodology II",
+          "slots": [
+            {
+              "weekday": "MON",
+              "startTime": "10:00",
+              "endTime": "12:00",
+              "location": "COM1-0208",
+              "sessionType": "tutorial",
+              "classNumber": "08",
+              "weekPattern": {
+                "kind": "odd"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

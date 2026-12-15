@@ -9,6 +9,7 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [Module](module.schema.json) | One course enrolment within a handbook. |
 | [Timetable](timetable.schema.json) | A handbook's timetable; slots reference it through timetableId. |
 | [Slot](slot.schema.json) | Recurring class pattern: module, day, time, venue and weeks. |
+| [ParsingDraft](parsing-draft.schema.json) | Modules and classes read from a timetable image, awaiting review; not a record. |
 | [Task](task.schema.json) | Completable work with an optional module and deadline. |
 | [Event](event.schema.json) | Something to attend, with an optional module and its dates. |
 | [Deadline](deadline.schema.json) | An instant with its original timezone and entered date/time; embedded in a task as its deadline and in a timed event as its start and end. |
@@ -71,12 +72,13 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 - A class that crosses midnight is stored as two slots: one ending at the end of its start day, and one starting at 00:00 on the next day.
 - Week patterns are all, odd, even or an explicit list of positive teaching-week numbers. `weekPattern: null` means unknown and needs review; it never silently means all weeks. Validate week numbers against the academic calendar.
 - Missing source details (venue, class type, group) stay `null`; never fabricate them.
+- A parsing draft holds the Module and Slot fields an image can show, in the same formats, with each module's classes inside it because the draft has no IDs. A class crossing midnight is already split in two. Accepting a draft adds the IDs, Handbook, timetable and timezone, and matches its modules to existing ones. Until then it is not a record and is never synced.
 - Validate real dates, timezones and ordered ranges.
 
 ### Content references
 
 - `contentRef` on note documents and attachment versions identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
-- Automerge record documents (tasks, events, Handbooks, modules, timetables and slots) use their record schema plus the `trashed` flag; they are separate from JSON exports. Note content, generation changes, backup packages, parsing drafts, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
+- Automerge record documents (tasks, events, Handbooks, modules, timetables and slots) use their record schema plus the `trashed` flag; they are separate from JSON exports. Note content, generation changes, backup packages, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
 - An export/restore package needs referenced content and its own versioned manifest in addition to AppData.
 
 ### Queries

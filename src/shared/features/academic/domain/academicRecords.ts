@@ -34,7 +34,7 @@ const handbookFields = v.strictObject({
     v.check(weeks => new Set(weeks.map(week => week.kind)).size === weeks.length, 'Repeated special week'),
     v.check(weeks => weeks.every((week, i) => i === 0 || weeks[i - 1].end < week.start), 'Special weeks overlap or are out of order')),
 });
-const moduleFields = v.strictObject({
+export const moduleFields = v.strictObject({
   code: optionalText('Invalid module code'),
   name: optionalText('Invalid module name'),
   colour: optionalText('Invalid module colour'),
@@ -44,7 +44,7 @@ const weekPattern = v.nullable(v.variant('kind', [
   v.strictObject({ kind: v.literal('selected'), weeks: v.pipe(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), v.minLength(1),
     v.check(weeks => new Set(weeks).size === weeks.length, 'Repeated week')) }),
 ], 'Invalid week pattern'));
-const slotFields = v.strictObject({
+export const slotFields = v.strictObject({
   moduleId: nonBlank('Invalid module ID'),
   weekday: v.picklist(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'], 'Invalid weekday'),
   startTime: localTime,
