@@ -1,31 +1,23 @@
-// Cloudflare Worker for app.moddue.com. Static assets serve the web view without running this code; it only answers
-// `/api/*` requests, where the timetable parsing request will live, and lets the Android app call them cross-origin.
+// Cloudflare Worker for app.moddue.com. Static assets serve the web view without running this code; it answers the
+// `/api/*` requests, including timetable parsing with Workers AI, and exports the Durable Object that counts usage.
+import { handleRequest } from './handler';
+import { readParsingConfig, type ParsingVars } from './parseTimetable';
+import { UsageCounter } from './usageCounter';
 
-// Capacitor serves the Android app from this origin.
-const allowedOrigins = new Set(['https://localhost']);
+export { UsageCounter };
 
-export default {
-  async fetch(request: Request): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    if (!pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
-    const cors = corsHeaders(request.headers.get('Origin'));
-    if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        status: 204,
-        headers: {
-          ...cors,
-          'Access-Control-Allow-Methods': 'POST',
-          'Access-Control-Allow-Headers': 'Content-Type',
-          'Access-Control-Max-Age': '86400',
-        },
-      });
-    }
-    return Response.json({ error: 'not_found' }, { status: 404, headers: cors });
-  },
+type Env = ParsingVars & {
+  AI: { run(model: string, input: object): Promise<unknown> };
+  USAGE: DurableObjectNamespace<UsageCounter>;
 };
 
-function corsHeaders(origin: string | null): Record<string, string> {
-  return origin && allowedOrigins.has(origin)
-    ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
-    : { Vary: 'Origin' };
-}
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    return handleRequest(request, () => ({
+      runModel: (model, input) => env.AI.run(model, input),
+      // One ledger for the whole service, so the limits hold across every Worker instance.
+      usage: env.USAGE.get(env.USAGE.idFromName('daily-usage')),
+      config: readParsingConfig(env),
+    }));
+  },
+};

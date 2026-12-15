@@ -29,11 +29,12 @@ type HandbookSetupFormProps = {
   stickyActions?: boolean;
   onStepChange: (step: number) => void;
   onEnterTimetableManually: () => void;
+  onUploadTimetable: () => void;
   onSkipTimetable: () => void;
   onStartedChange?: (started: boolean) => void;
 };
 
-export function HandbookSetupForm({ start: { details: initial, draft, current, handbooks }, step, stickyActions = false, onStepChange, onEnterTimetableManually, onSkipTimetable, onStartedChange }: HandbookSetupFormProps) {
+export function HandbookSetupForm({ start: { details: initial, draft, current, handbooks }, step, stickyActions = false, onStepChange, onEnterTimetableManually, onUploadTimetable, onSkipTimetable, onStartedChange }: HandbookSetupFormProps) {
   const [level, setLevel] = useState<EducationLevel>(draft?.level ?? initial.level);
   const [year, setYear] = useState(draft?.year ?? String(initial.startingYear));
   const [study, setStudy] = useState(draft?.study ?? String(initial.studyYear));
@@ -213,7 +214,8 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
         setWeekErrors(current => ({ ...current, [kind]: undefined }));
       }} />}
       {step === 4 && <div className={styles.timetableOptions}>
-        <Button type="button" onPress={onEnterTimetableManually}>Enter manually</Button>
+        <Button type="button" onPress={onUploadTimetable}>Upload timetable</Button>
+        <Button type="button" variant="tonal" onPress={onEnterTimetableManually}>Enter manually</Button>
       </div>}
       {step === 3 && problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
       <footer className={actionsClass}>

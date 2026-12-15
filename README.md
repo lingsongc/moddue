@@ -45,6 +45,14 @@ The web view is served at `app.moddue.com` by a Cloudflare Worker ([ADL-017](doc
 - `npm run preview:worker` serves the last build through the Worker locally at `http://localhost:8787`. Run `npm run build` first.
 - `npm run deploy` builds, then uploads to Cloudflare. It needs `npx wrangler login` once per machine.
 
+**Timetable parsing** is `POST /api/parse-timetable`: a JPEG body of at most 1 MB with a `Moddue-Device-Id` header. It answers with a [parsing draft](docs/schemas/parsing-draft.schema.json) or a JSON `error`. The model and the daily limits are `vars` in `wrangler.jsonc`; deleting `DAILY_NEURON_CAP` removes the service cap. Parsing stays off until the hash salt secret is set:
+
+```powershell
+npx wrangler secret put USAGE_HASH_SALT
+```
+
+For `npm run preview:worker`, put `USAGE_HASH_SALT=<any long random text>` in a `.dev.vars` file instead; Git ignores it. Local runs still call the real Workers AI, so they need `npx wrangler login` and use the day's free allowance.
+
 ## Android app
 
 The native project is in `android/`. The app name is Moddue and the development application ID is `com.moddue.app`. It needs Java 21 (Android Studio's bundled JDK) and Android SDK platform 36.

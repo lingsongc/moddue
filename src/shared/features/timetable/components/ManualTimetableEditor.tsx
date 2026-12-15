@@ -10,6 +10,10 @@ import { ModuleDeletedError } from '../../../sync/liveRecords';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { CurrentHandbook, Editable } from '../../academic/data-access/academicRepository';
 import type { ModuleRecord, SlotRecord } from '../../academic/domain/academicRecords';
+import { countLabel } from '../../../text/countLabel';
+import { importParsingDraft, withoutModules, type ImportSources } from '../importParsingDraft';
+import type { ParsingDraft } from '../parsingDraft';
+import { clearPendingParse, loadPendingParse, savePendingParse } from '../pendingParse';
 import { completeModuleDraft, sessionError, hasOverlaps, moduleDeletionMessage, moduleLabel, usesModuleCodes, classTypesFor, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
 import { ModuleSection } from './ModuleSection';
@@ -17,6 +21,8 @@ import styles from './ManualTimetableEditor.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 type EditorProps = { onCreateHandbook?: () => void; openModuleId?: string };
+// What the last image import added and is still waiting for the user to save.
+type Imported = { moduleIds: string[]; sessionIds: string[] };
 type Loaded = { status: 'loading' } | { status: 'failed' } | { status: 'no-handbook' } | { status: 'ready'; current: CurrentHandbook };
 
 const blankModule = (): ModuleDraft => ({ id: crypto.randomUUID(), code: '', title: '', colour: null });
@@ -33,6 +39,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const [savedModules, setSavedModules] = useState<Record<string, Editable<ModuleRecord>>>({});
   const [savedSlots, setSavedSlots] = useState<Record<string, Editable<SlotRecord>>>({});
   const [openId, setOpenId] = useState<string | null>(null);
+  const [imported, setImported] = useState<Imported | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ module: ModuleDraft; message: string } | null>(null);
   const [deleted, setDeleted] = useState<{ id: string; label: string; failed: boolean } | null>(null);
@@ -45,6 +52,8 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   // A module id to focus after the next render, or 'add' for the Add another module button.
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const toggles = useRef(new Map<string, HTMLButtonElement>());
+  // The stored draft still waiting for review, and which editor module each of its modules fed.
+  const pendingImport = useRef<{ handbookId: string; draft: ParsingDraft; sources: ImportSources } | null>(null);
   const addModuleButton = useRef<HTMLButtonElement>(null);
   const current = loaded.status === 'ready' ? loaded.current : null;
   const usesCodes = current ? usesModuleCodes(current.handbook.educationLevel) : false;
@@ -56,12 +65,21 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
       if (!active) return;
       if (!timetable) { setLoaded({ status: 'no-handbook' }); return; }
       const drafts = timetable.modules.map(({ record }) => recordToModule(record));
-      const first = drafts.length ? null : blankModule();
-      setModules(first ? [first] : drafts);
-      const requested = drafts.find(draft => draft.id === openModuleId)?.id ?? null;
+      const savedSessions = timetable.slots.map(({ record }) => slotToSession(record));
+      // An image read earlier and not yet saved comes back for review; one that adds nothing new was saved already.
+      const stored = loadPendingParse(timetable.handbook.id);
+      const result = stored ? importParsingDraft(stored, { level: timetable.handbook.educationLevel, modules: drafts, sessions: savedSessions }) : null;
+      const review = stored && result?.reviewIds.length ? result : null;
+      if (stored && !review) clearPendingParse();
+      pendingImport.current = stored && review ? { handbookId: timetable.handbook.id, draft: stored, sources: review.sources } : null;
+      const everyModule = review ? [...drafts, ...review.modules] : drafts;
+      const first = everyModule.length ? null : blankModule();
+      setModules(first ? [first] : everyModule);
+      const requested = drafts.find(draft => draft.id === openModuleId)?.id ?? review?.reviewIds[0] ?? null;
       setOpenId(first?.id ?? requested);
       setFocusTarget(requested);
-      setSessions(timetable.slots.map(({ record }) => slotToSession(record)));
+      setSessions(review ? [...savedSessions, ...review.sessions] : savedSessions);
+      setImported(review && { moduleIds: review.modules.map(item => item.id), sessionIds: review.sessions.map(item => item.id) });
       setSavedModules(Object.fromEntries(timetable.modules.map(item => [item.record.id, item])));
       setSavedSlots(Object.fromEntries(timetable.slots.map(item => [item.record.id, item])));
       if (timetable.slots[0]) setTimezone(timetable.slots[0].record.timezone);
@@ -86,6 +104,23 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const updateModule = (id: string, change: Partial<ModuleDraft>) => {
     setModules(items => items.map(item => item.id === id ? { ...item, ...change } : item));
     setError(null);
+  };
+
+  // A module that was saved or removed no longer needs its image draft, so a reload doesn't bring back what was corrected.
+  const settleImport = (id: string) => {
+    const pending = pendingImport.current;
+    const done = pending?.sources[id];
+    if (!pending || !done) return;
+    const { [id]: _, ...sources } = pending.sources;
+    if (!Object.keys(sources).length) {
+      pendingImport.current = null;
+      clearPendingParse();
+      setImported(null);
+      return;
+    }
+    const draft = withoutModules(pending.draft, done);
+    pendingImport.current = { ...pending, draft, sources };
+    savePendingParse(pending.handbookId, draft);
   };
 
   // Checks the module, then saves it with its classes; resolves to false when it couldn't, leaving the draft as it was.
@@ -120,6 +155,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
         ...Object.fromEntries(Object.entries(items).filter(([, slot]) => slot.record.moduleId !== id)),
         ...Object.fromEntries(saved.slots.map(slot => [slot.record.id, slot])),
       }));
+      settleImport(id);
       return true;
     } catch (failure) {
       const restorable = failure instanceof ModuleDeletedError;
@@ -147,6 +183,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     setFocusTarget(module.id);
   };
   const dropModule = (id: string) => {
+    settleImport(id);
     const index = modules.findIndex(item => item.id === id);
     const neighbour = modules[index + 1] ?? modules[index - 1];
     setModules(items => items.filter(item => item.id !== id));
@@ -155,6 +192,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     setError(null);
     setFocusTarget(neighbour?.id ?? 'add');
   };
+  const unspecifiedWeeks = imported ? sessions.filter(item => imported.sessionIds.includes(item.id) && !savedSlots[item.id] && !item.weeks).length : 0;
   const labelOf = (module: ModuleDraft) => moduleLabel(module) || academicText('this module');
   const confirmDeletion = async (module: ModuleDraft) => {
     try {
@@ -212,6 +250,21 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     setError(null);
     setFocusTarget(id);
   };
+  // Removes the imported modules and classes the user hasn't saved, keeping anything already saved.
+  const discardImport = () => {
+    if (!imported) return;
+    const keptModules = modules.filter(item => !imported.moduleIds.includes(item.id) || savedModules[item.id]);
+    const fallback = keptModules.length ? null : blankModule();
+    setModules(fallback ? [fallback] : keptModules);
+    setSessions(items => items.filter(item => !imported.sessionIds.includes(item.id) || savedSlots[item.id]));
+    setOpenId(fallback?.id ?? (keptModules.some(item => item.id === openId) ? openId : null));
+    setNewClassId(null);
+    setOpenClassId(null);
+    setError(null);
+    pendingImport.current = null;
+    clearPendingParse();
+    setImported(null);
+  };
   const addClass = (moduleId: string) => {
     const id = crypto.randomUUID();
     setSessions(items => [...items, { id, moduleId, day: 'monday', start: 540, end: 600, location: '', type: '', group: '' }]);
@@ -231,6 +284,10 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     {deleted && <InlineNotice tone={deleted.failed ? 'error' : 'info'} announcement={deleted.failed ? 'assertive' : 'polite'}
       action={<Button variant="plain" isDisabled={restoring} onPress={() => { void restoreModule(deleted.id); }}>Restore</Button>}>
       {deleted.failed ? `Couldn’t restore ${deleted.label}. Try again.` : `${deleted.label} moved to bin.`}
+    </InlineNotice>}
+    {imported && <InlineNotice tone="info" title="Check your imported timetable"
+      action={<Button variant="plain" onPress={discardImport}>Discard</Button>}>
+      {academicText('Open each module to check it, then press Done to save it.')}{unspecifiedWeeks > 0 && ` ${countLabel(unspecifiedWeeks, 'class', 'classes')} didn’t show which weeks ${unspecifiedWeeks === 1 ? 'it runs' : 'they run'}, so ${unspecifiedWeeks === 1 ? 'it is' : 'they are'} set to every week.`}
     </InlineNotice>}
     {hasOverlaps(sessions) && <InlineNotice tone="warning">Some classes overlap.</InlineNotice>}
     <div className={styles.moduleList}>

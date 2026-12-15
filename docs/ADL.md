@@ -199,7 +199,8 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 **Decision:**
 
 - **NUS timetables:** import a NUSMods share link. The app reads each class's day, time, venue and teaching weeks from NUSMods' public API directly, with no AI and no Moddue server.
-- **Timetable images:** the app sends the image to the hosting Worker ([ADL-017](#adl-017)), which parses it with a vision model on Cloudflare Workers AI. The server validates requests, enforces size and usage limits, is independent of Drive sync and never stores user data.
+- **Timetable images:** the app sends the image to the hosting Worker ([ADL-017](#adl-017)), which parses it with a vision model on Cloudflare Workers AI. The server validates requests, enforces size and usage limits ([ADL-017](#adl-017)), is independent of Drive sync and never stores images, results or account details. The model is a Worker setting; Llama 4 Scout is the first candidate until the screenshot test below picks one.
+- **Level-aware reading:** each request names the Handbook's education level and, for universities and polytechnics, its school, as values from fixed lists; the Worker refuses any other value and never puts free text into the model's instructions. The instructions differ by level: module codes at university and polytechnic, subject names at JC and secondary school, and each level's own class types. The app view calls the hosted site's address, because the Android app has no server of its own.
 - **Backup model:** Claude Haiku 5.5, used if the Workers AI model doesn't read real timetable screenshots accurately enough. It is paid from prepaid credit with auto-reload off, and its API key is a Worker secret. No key is distributed in the app.
 
 **Why:** running costs must be free or capped, never open-ended per use. A share link gives exact data at no cost. Workers AI's free allowance stops at its daily limit instead of billing, needs no separate key, and Cloudflare does not train on the content. Haiku is cheap, and prepaid credit caps what it can spend. Gemini's free tier was rejected because Google may use and review what is sent and its terms bar apps likely to be used by under-18s. Hosting an own model needs a GPU server, which costs more or starts slowly.
@@ -207,7 +208,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 **Constraints:**
 
 - Treat model output and NUSMods responses as untrusted. Validate them, and let the user review and correct them before saving.
-- Imports and parsing results are review drafts, separate from canonical records. Accepting a draft has a stable import ID, so retries never duplicate modules, slots or tasks.
+- Imports and parsing results are review drafts, separate from canonical records. Importing a parsed image matches modules to the Handbook's own by code (or by title at secondary school and JC) and skips classes already there, so retries never duplicate modules or classes. The device keeps a parsed image's result until it is saved or discarded.
 - Before relying on either model, test it from the deployed Worker on real timetable screenshots. Providers refuse some regions, and a Worker's outbound calls can leave from one.
 - Anthropic requires extra safeguards for apps that serve under-18s. Meet them before offering Haiku parsing to secondary school or JC students.
 
@@ -291,9 +292,16 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 - The Android app calls the parsing request from another origin, so the Worker must allow it.
 - The Free plan allows 10 ms of CPU for each request, so the app shrinks images before sending them.
 
-## Open decisions
+**Parsing limits:**
 
-- **Parsing limits:** the largest image accepted, how many images one user and everyone together can parse each day, and how requests without sign-in are counted.
+- **Image:** the app sends one JPEG with its long edge at most 1,600 px. The Worker refuses anything that isn't a JPEG or is over 1 MB.
+- **Per person:** without sign-in, a person is counted by a random device ID the app keeps and by IP address: 5 parses per device and 20 per IP each UTC day. Both are needed: shared school and campus networks put many students behind one IP, and a device ID alone is easy to replace.
+- **Service cap:** parsing stops for everyone once the day's model use reaches a cap, set to 80% of the free Workers AI allowance so some is left for testing. It is a Worker setting and can be removed.
+- **What counts:** every request that reaches the model, including ones whose output fails validation. Requests refused beforehand don't count.
+- **Storage:** one Durable Object keeps the day's counts under salted hashes of the device ID and IP, which change each day, and deletes them at 00:00 UTC. The salt is a Worker secret.
+- **Why:** the Free plan already caps total cost, so these limits share the free allowance fairly rather than protect spending. A Durable Object gives one consistent count across Worker instances on the Free plan, where KV's daily write limit and delayed consistency don't fit.
+
+## Open decisions
 - **Production Google credentials:** persistent sign-in and automatic renewal on web and Android, replacing the interim sign-in in ADL-008. Decide during release preparation. The browser token model can't renew unattended; a server-assisted authorization-code flow is one candidate.
 - **Generations and rebuilding:** how a device rebuilds its data from scratch, and how datasets switch generation during replacement, tested with several simulated devices. Decide together with the Replace choices; Merge stays within one generation.
 - **Recovery storage:** how bin expiry and Empty bin are coordinated across devices, when sync history can be trimmed safely, and how bin copies are stored. The user-facing rules are decided in [CONFLICT.md](CONFLICT.md).

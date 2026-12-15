@@ -4,7 +4,7 @@ import type { ComponentType } from 'react';
 import { Book, Calendar, CalendarClock, CircleCheck, GridSquares, Home, LibraryBig, Notebook, User, type IconProps } from '@keyline-icons/react';
 import { Book as BookFill, Calendar as CalendarFill, CalendarClock as CalendarClockFill, CircleCheck as CircleCheckFill, GridSquares as GridSquaresFill, Home as HomeFill, LibraryBig as LibraryBigFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';
 
-export type PageId = 'home' | 'tasks' | 'calendar' | 'notes' | 'handbooks' | 'handbook-edit' | 'handbook-setup' | 'timetable' | 'manual-timetable' | 'modules' | 'module' | 'general' | 'components' | 'account';
+export type PageId = 'home' | 'tasks' | 'calendar' | 'notes' | 'handbooks' | 'handbook-edit' | 'handbook-setup' | 'timetable' | 'manual-timetable' | 'upload-timetable' | 'modules' | 'module' | 'general' | 'components' | 'account';
 
 type PageIcon = ComponentType<IconProps>;
 
@@ -17,6 +17,7 @@ export const pages: { id: PageId; title: string; icon: PageIcon; filledIcon?: Pa
   { id: 'handbook-edit', title: 'Edit Handbook', icon: Book, filledIcon: BookFill, width: 'form', inSidebar: false },
   { id: 'handbook-setup', title: 'New Handbook', icon: Book, filledIcon: BookFill, fullScreen: true, inSidebar: false },
   { id: 'timetable', title: 'Timetable', icon: CalendarClock, filledIcon: CalendarClockFill },
+  { id: 'upload-timetable', title: 'Upload timetable', icon: CalendarClock, filledIcon: CalendarClockFill, width: 'form', inSidebar: false },
   { id: 'manual-timetable', title: 'Manual timetable', icon: CalendarClock, filledIcon: CalendarClockFill, width: 'wide-form', inSidebar: false },
   { id: 'tasks', title: 'Tasks', icon: CircleCheck, filledIcon: CircleCheckFill },
   { id: 'modules', title: 'Modules', icon: LibraryBig, filledIcon: LibraryBigFill },
