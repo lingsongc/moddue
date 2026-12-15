@@ -12,18 +12,16 @@
     "run_worker_first": ["/api/*"]
   },
   "routes": [{ "pattern": "app.moddue.com", "custom_domain": true }],
-  // Workers AI always runs on Cloudflare, even in `wrangler dev`, and uses the day's free allowance.
-  "ai": { "binding": "AI", "remote": true },
   "durable_objects": {
     "bindings": [{ "name": "USAGE", "class_name": "UsageCounter" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UsageCounter"] }],
   "vars": {
-    "PARSE_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct",
+    "PARSE_MODEL": "gemini-3.5-flash",
     "DEVICE_DAILY_LIMIT": "5",
     "NETWORK_DAILY_LIMIT": "20",
-    // 80% of the 10,000 neurons Workers AI gives free each day. Delete this line to remove the cap.
-    "DAILY_NEURON_CAP": "8000"
+    // Parses a day for the whole service, kept under the Gemini free tier's 20 requests a day. Delete this line to remove the cap.
+    "DAILY_PARSE_CAP": "18"
   }
-  // USAGE_HASH_SALT is a secret: set it with `npx wrangler secret put USAGE_HASH_SALT`, and locally in `.dev.vars`.
+  // GEMINI_API_KEY and USAGE_HASH_SALT are secrets: set each with `npx wrangler secret put <name>`, and locally in `.dev.vars`.
 }

@@ -7,7 +7,8 @@ import { mergeParsedModules } from './mergeParsedModules';
 import { deviceIdHeader, levelHeader, schoolHeader, type ParseLevel, type ParseSchool } from './parsingContract';
 
 export type ParseFailure =
-  | 'offline' | 'device_limit' | 'network_limit' | 'service_limit' | 'unavailable' | 'unreadable_result' | 'no_timetable' | 'unexpected';
+  | 'offline' | 'device_limit' | 'network_limit' | 'service_limit' | 'unavailable' | 'unreadable_result' | 'no_timetable' | 'not_offered'
+  | 'unexpected';
 export type ParseOutcome = { ok: true; draft: ParsingDraft } | { ok: false; failure: ParseFailure };
 export type ParseRequest = { jpeg: Blob; level: ParseLevel; school: ParseSchool | null; deviceId: string; baseUrl: string };
 
@@ -20,6 +21,7 @@ const failureMessages: Record<ParseFailure, string> = {
   unavailable: `Timetable reading isn't available right now. Try again later, ${manually}`,
   unreadable_result: `The timetable couldn't be read from this image. Try a clearer image, ${manually}`,
   no_timetable: `No timetable was found in this image. Use an image that shows the days and clock times, ${manually}`,
+  not_offered: 'Reading a timetable from an image is only available for university Handbooks. Enter your timetable manually.',
   unexpected: `Something went wrong while reading the timetable. Try again, ${manually}`,
 };
 
@@ -57,6 +59,7 @@ export async function requestTimetableParse(
     return { ok: false, failure: typeof limit === 'string' && limit in limitFailures ? limitFailures[limit as keyof typeof limitFailures] : 'service_limit' };
   }
   if (response.status === 502) return { ok: false, failure: 'unreadable_result' };
+  if (response.status === 403) return { ok: false, failure: 'not_offered' };
   if (response.status === 503 || response.status === 500) return { ok: false, failure: 'unavailable' };
   return { ok: false, failure: 'unexpected' };
 }

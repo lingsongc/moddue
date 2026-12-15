@@ -16,5 +16,10 @@ export const parseSchools = ['nus', 'ntu', 'smu', 'sutd', 'sit', 'suss', 'sp', '
 export type ParseLevel = (typeof parseLevels)[number];
 export type ParseSchool = (typeof parseSchools)[number];
 
+// The levels whose timetables are read from images. The model's terms exclude services likely to be used by under-18s, so
+// only university is offered; the other levels keep their instructions but are refused.
+export const offeredParseLevels = ['university'] as const satisfies readonly ParseLevel[];
+
 export const isParseLevel = (value: string): value is ParseLevel => (parseLevels as readonly string[]).includes(value);
+export const isOfferedParseLevel = (value: string): boolean => (offeredParseLevels as readonly string[]).includes(value);
 export const isParseSchool = (value: string): value is ParseSchool => (parseSchools as readonly string[]).includes(value);

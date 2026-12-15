@@ -59,7 +59,7 @@ flowchart TB
     end
 
     subgraph aiProvider ["AI provider"]
-        visionModel["Workers AI vision model, Claude Haiku as backup"]
+        visionModel["Gemini vision model, Claude Haiku as backup"]
     end
 
     subgraph nusmodsService ["NUSMods"]

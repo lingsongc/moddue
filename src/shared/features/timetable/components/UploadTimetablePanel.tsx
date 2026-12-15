@@ -1,7 +1,8 @@
 // Upload timetable: a large box to choose (or, on the web, drop) a timetable image with a preview, and a Parse button that
 // shrinks the image on this device and has the parsing service read it for the open Handbook's education level. The result
 // is summarised in a dialog or sheet; Continue and Edit manually save it to the Handbook, Upload another discards it.
-import { useEffect, useState } from 'react';
+// Reading is offered for university Handbooks only, after the user confirms once on this device that they are 18 or older.
+import { useEffect, useRef, useState } from 'react';
 import { Button as AriaButton, DropZone, FileTrigger } from 'react-aria-components';
 import { ImagePlus } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
@@ -11,7 +12,8 @@ import { academicRepository } from '../../academic/data-access/academicStore';
 import type { SavedTimetable } from '../../academic/data-access/academicRepository';
 import { isInstitutionLevel, schoolOf } from '../../handbooks/schools';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
-import { isParseLevel, isParseSchool, type ParseSchool } from '../parsingContract';
+import { isOfferedParseLevel, isParseLevel, isParseSchool, type ParseSchool } from '../parsingContract';
+import { loadParsingAge, saveParsingAge, type ParsingAge } from '../parsingAge';
 import { parsingDeviceId } from '../parsingDeviceId';
 import type { ParsingDraft } from '../parsingDraft';
 import { clearPendingParse, loadPendingParse, savePendingParse } from '../pendingParse';
@@ -39,6 +41,8 @@ const imageErrors = {
 } as const;
 const loadError = 'Couldn’t open your Handbook on this device. Reload to try again.';
 const saveError = 'Couldn’t save on this device. Check available storage and try again.';
+const notOffered = 'Reading a timetable from an image is only available for university Handbooks. Enter your timetable manually.';
+const under18 = 'Reading a timetable from an image is for people aged 18 and over. Enter your timetable manually.';
 
 export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onContinue, onEditManually, onEnterManually, onCreateHandbook }: UploadTimetablePanelProps) {
   const academicText = useAcademicTerminology();
@@ -49,6 +53,10 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsingDraft | null>(null);
+  const [age, setAge] = useState<ParsingAge | null>(loadParsingAge);
+  // Set once the age question is answered here, so focus moves to what replaces the answer buttons.
+  const [answered, setAnswered] = useState(false);
+  const afterAnswer = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -64,6 +72,10 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     );
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (answered) afterAnswer.current?.focus();
+  }, [answered]);
 
   useEffect(() => {
     if (!file) { setPreviewUrl(null); return; }
@@ -83,6 +95,26 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
   const { handbook } = timetable;
   const level = handbook.educationLevel;
   const busy = reading || saving;
+
+  if (!isOfferedParseLevel(level) || age === 'under18') return <div className={styles.panel}>
+    <InlineNotice tone="info">{isOfferedParseLevel(level) ? under18 : notOffered}</InlineNotice>
+    <div className={styles.actions}><Button ref={afterAnswer} onPress={onEnterManually}>Enter manually</Button></div>
+  </div>;
+  if (age === null) {
+    const answer = (value: ParsingAge) => {
+      saveParsingAge(value);
+      setAge(value);
+      setAnswered(true);
+    };
+    return <div className={styles.panel}>
+      <p className={styles.intro}>Reading a timetable from an image uses Google Gemini, which is for people aged 18 and over. Are you 18 or older? You’re only asked once on this device.</p>
+      <div className={styles.actions}>
+        <Button onPress={() => answer('adult')}>I’m 18 or older</Button>
+        <Button variant="tonal" onPress={() => answer('under18')}>I’m under 18</Button>
+        <Button variant="plain" onPress={onEnterManually}>Enter manually instead</Button>
+      </div>
+    </div>;
+  }
 
   const choose = (chosen: File | null | undefined) => {
     if (!chosen) return;
@@ -143,7 +175,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     <Button isPending={saving} onPress={() => { void accept(onContinue); }}>Continue</Button>
   </>;
   const zone = <FileTrigger acceptedFileTypes={['image/*']} onSelect={files => choose(files?.[0])}>
-    <AriaButton className={styles.zoneButton} isDisabled={busy}>
+    <AriaButton ref={afterAnswer} className={styles.zoneButton} isDisabled={busy}>
       {previewUrl
         ? <>
           <img className={styles.preview} src={previewUrl} alt="Preview of your timetable" />
@@ -159,8 +191,8 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
 
   return <div className={styles.panel}>
     <p className={styles.intro}>
-      Choose a screenshot or photo of your timetable, then press Parse. It is shrunk on this device and sent to be read; you can
-      check what it found before anything is saved. The image isn’t stored.
+      Choose a screenshot or photo of your timetable, then press Parse. It is shrunk on this device and read by Google Gemini, and
+      Google may use it to improve its services. You can check what it found before anything is saved. Moddue doesn’t store the image.
     </p>
     {problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
     {canDrop

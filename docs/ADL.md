@@ -199,18 +199,20 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 **Decision:**
 
 - **NUS timetables:** import a NUSMods share link. The app reads each class's day, time, venue and teaching weeks from NUSMods' public API directly, with no AI and no Moddue server.
-- **Timetable images:** the app sends the image to the hosting Worker ([ADL-017](#adl-017)), which parses it with a vision model on Cloudflare Workers AI. The server validates requests, enforces size and usage limits ([ADL-017](#adl-017)), is independent of Drive sync and never stores images, results or account details. The model is a Worker setting; Llama 4 Scout is the first candidate until the screenshot test below picks one.
+- **Timetable images:** the app sends the image to the hosting Worker ([ADL-017](#adl-017)), which parses it with Gemini 3.5 Flash on the Gemini API's free tier, using a key from a Google AI Studio project owned by the Moddue Google account and kept apart from the Drive sign-in project. The server validates requests, enforces size and usage limits ([ADL-017](#adl-017)), is independent of Drive sync and never stores images, results or account details. The model is a Worker setting.
+- **University only:** Gemini's terms bar services likely to be used by under-18s, so image parsing is offered for university Handbooks only, after a once-per-device confirmation that the user is 18 or older. Polytechnic is excluded because its students include 17-year-olds. The Worker refuses other levels; their instructions stay in the code.
 - **Level-aware reading:** each request names the Handbook's education level and, for universities and polytechnics, its school, as values from fixed lists; the Worker refuses any other value and never puts free text into the model's instructions. The instructions differ by level: module codes at university and polytechnic, subject names at JC and secondary school, and each level's own class types. The app view calls the hosted site's address, because the Android app has no server of its own.
-- **Backup model:** Claude Haiku 5.5, used if the Workers AI model doesn't read real timetable screenshots accurately enough. It is paid from prepaid credit with auto-reload off, and its API key is a Worker secret. No key is distributed in the app.
+- **Backup model:** Claude Haiku 5.5, used if Gemini's free tier stops being enough or acceptable. It is paid from prepaid credit with auto-reload off, and its API key is a Worker secret. No key is distributed in the app. Paid parsing goes to Haiku rather than paid Gemini, because paying does not lift Gemini's under-18 rule.
 
-**Why:** running costs must be free or capped, never open-ended per use. A share link gives exact data at no cost. Workers AI's free allowance stops at its daily limit instead of billing, needs no separate key, and Cloudflare does not train on the content. Haiku is cheap, and prepaid credit caps what it can spend. Gemini's free tier was rejected because Google may use and review what is sent and its terms bar apps likely to be used by under-18s. Hosting an own model needs a GPU server, which costs more or starts slowly.
+**Why:** running costs must be free or capped, never open-ended per use. A share link gives exact data at no cost. On five real timetable screenshots, Gemini 3.5 Flash read 71 of 96 classes fully right and every university case well; the Workers AI models tested (Llama 4 Scout, Gemma 4 26B, Qwen 3.8 27B) read at most 16, often timed out on Cloudflare's side, and the free plan does not offer stronger ones. The free tier costs nothing and stops at its daily limit instead of billing. In exchange, Google may use and review what is sent, which the upload tells the user. Haiku is cheap, and prepaid credit caps what it can spend. Hosting an own model needs a GPU server, which costs more or starts slowly.
 
 **Constraints:**
 
 - Treat model output and NUSMods responses as untrusted. Validate them, and let the user review and correct them before saving.
 - Imports and parsing results are review drafts, separate from canonical records. Importing a parsed image matches modules to the Handbook's own by code (or by title at secondary school and JC) and skips classes already there, so retries never duplicate modules or classes. The device keeps a parsed image's result until it is saved or discarded.
 - Before relying on either model, test it from the deployed Worker on real timetable screenshots. Providers refuse some regions, and a Worker's outbound calls can leave from one.
-- Anthropic requires extra safeguards for apps that serve under-18s. Meet them before offering Haiku parsing to secondary school or JC students.
+- Anthropic requires extra safeguards for apps that serve under-18s. Meet them before offering Haiku parsing to secondary school, JC or polytechnic students.
+- Gemini's free tier allows 20 requests a day per project, counted from midnight Pacific time. Evals and local testing use a key from a different project, so they don't use production's requests.
 
 <a id="adl-012"></a>
 
@@ -296,10 +298,10 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 
 - **Image:** the app sends one JPEG with its long edge at most 1,600 px. The Worker refuses anything that isn't a JPEG or is over 1 MB.
 - **Per person:** without sign-in, a person is counted by a random device ID the app keeps and by IP address: 5 parses per device and 20 per IP each UTC day. Both are needed: shared school and campus networks put many students behind one IP, and a device ID alone is easy to replace.
-- **Service cap:** parsing stops for everyone once the day's model use reaches a cap, set to 80% of the free Workers AI allowance so some is left for testing. It is a Worker setting and can be removed.
+- **Service cap:** parsing stops for everyone after a set number of parses in the day, kept just under the Gemini free tier's 20 requests a day so users see the limit message rather than a failure. It is a Worker setting and can be removed. Gemini's own day starts at midnight Pacific time, not UTC, so its quota can still run out first; the Worker then reports the same limit.
 - **What counts:** every request that reaches the model, including ones whose output fails validation. Requests refused beforehand don't count.
 - **Storage:** one Durable Object keeps the day's counts under salted hashes of the device ID and IP, which change each day, and deletes them at 00:00 UTC. The salt is a Worker secret.
-- **Why:** the Free plan already caps total cost, so these limits share the free allowance fairly rather than protect spending. A Durable Object gives one consistent count across Worker instances on the Free plan, where KV's daily write limit and delayed consistency don't fit.
+- **Why:** Gemini's free tier already caps total cost, so these limits share its daily requests fairly rather than protect spending. A Durable Object gives one consistent count across Worker instances on the Free plan, where KV's daily write limit and delayed consistency don't fit.
 
 ## Open decisions
 - **Production Google credentials:** persistent sign-in and automatic renewal on web and Android, replacing the interim sign-in in ADL-008. Decide during release preparation. The browser token model can't renew unattended; a server-assisted authorization-code flow is one candidate.
