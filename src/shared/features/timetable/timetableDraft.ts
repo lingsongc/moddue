@@ -34,17 +34,7 @@ export function formatMinutes(minutes: number | null): string {
   return minutes === null ? '—' : minutesToClock(minutes);
 }
 
-// The class types each education level offers.
-const classTypesByLevel: Record<string, string[]> = {
-  university: ['Lecture', 'Tutorial', 'Lab', 'Recitation', 'Sectional'],
-  polytechnic: ['Lecture', 'Tutorial', 'Lab'],
-  jc: ['Lecture', 'Tutorial', 'Lab'],
-  secondary: ['Class', 'Lab'],
-};
-
-export function classTypesFor(educationLevel: string): string[] {
-  return classTypesByLevel[educationLevel] ?? [];
-}
+export { classTypesFor } from './classTypes';
 
 // A class's type choices: none, the level's types, then a saved type the level doesn't offer, such as one from an import,
 // so it isn't lost.
@@ -102,13 +92,15 @@ export function sessionError(candidate: SessionDraft, sessions: SessionDraft[], 
   if (!modules.some(item => item.id === candidate.moduleId)) return 'Choose a module.';
   if (!weekdays.includes(candidate.day)) return 'Choose a weekday.';
   if (!hasValidTimes(candidate)) return 'End time must be after start time on the same day.';
-  if (sessions.some(item => item.id !== candidate.id && item.moduleId === candidate.moduleId &&
-    item.day === candidate.day && item.start === candidate.start && item.end === candidate.end &&
-    item.location.trim() === candidate.location.trim() && item.type === candidate.type && item.group.trim() === candidate.group.trim() &&
-    JSON.stringify(item.weeks ?? { kind: 'all' }) === JSON.stringify(candidate.weeks ?? { kind: 'all' }))) {
-    return 'This class is already in the timetable.';
-  }
+  if (sessions.some(item => item.id !== candidate.id && isSameClass(item, candidate))) return 'This class is already in the timetable.';
   return null;
+}
+
+// Whether two classes are the same module, day, time, place, type, group and weeks, whatever their IDs.
+export function isSameClass(a: SessionDraft, b: SessionDraft): boolean {
+  return a.moduleId === b.moduleId && a.day === b.day && a.start === b.start && a.end === b.end &&
+    a.location.trim() === b.location.trim() && a.type === b.type && a.group.trim() === b.group.trim() &&
+    JSON.stringify(a.weeks ?? { kind: 'all' }) === JSON.stringify(b.weeks ?? { kind: 'all' });
 }
 
 // Sessions without a valid time range are left out, since they cannot overlap anything yet. Odd-week and even-week

@@ -32,6 +32,10 @@ export function useFirstSetup() {
   return {
     stage,
     welcome: { onGetStarted: () => setWelcomed(true), onRestored: () => finish('/') },
-    setupExits: { onEnterTimetableManually: () => finish(pathFor('manual-timetable')), onSkipTimetable: () => finish('/') },
+    setupExits: {
+      onEnterTimetableManually: () => finish(pathFor('manual-timetable')),
+      onUploadTimetable: () => finish(pathFor('upload-timetable')),
+      onSkipTimetable: () => finish('/'),
+    },
   };
 }

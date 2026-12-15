@@ -1,6 +1,7 @@
 // Routes the Worker's `/api/*` requests and adds the CORS headers that let the Android app call them cross-origin.
 // Static assets serve every other path without reaching this code.
-import { deviceIdHeader, parseTimetable, type ParsingDeps } from './parseTimetable';
+import { deviceIdHeader, levelHeader, schoolHeader } from '../src/shared/features/timetable/parsingContract';
+import { parseTimetable, type ParsingDeps } from './parseTimetable';
 
 // Capacitor serves the Android app from this origin.
 const allowedOrigins = new Set(['https://localhost']);
@@ -15,7 +16,7 @@ export async function handleRequest(request: Request, parsingDeps: () => Parsing
       headers: {
         ...cors,
         'Access-Control-Allow-Methods': 'POST',
-        'Access-Control-Allow-Headers': `Content-Type, ${deviceIdHeader}`,
+        'Access-Control-Allow-Headers': `Content-Type, ${deviceIdHeader}, ${levelHeader}, ${schoolHeader}`,
         'Access-Control-Max-Age': '86400',
       },
     });

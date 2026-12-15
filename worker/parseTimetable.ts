@@ -2,6 +2,9 @@
 // returns a validated parsing draft. Images and results are never stored.
 import * as v from 'valibot';
 import { parsingDraftSchema, type ParsingDraft } from '../src/shared/features/timetable/parsingDraft';
+import {
+  deviceIdHeader, isParseLevel, isParseSchool, levelHeader, maxImageBytes, schoolHeader, type ParseSchool,
+} from '../src/shared/features/timetable/parsingContract';
 import { timetableInstructions, timetableOutputShape } from './timetablePrompt';
 import type { Reservation, UsageRequest } from './usageLedger';
 
@@ -19,9 +22,6 @@ export type ParsingDeps = {
   config: ParsingConfig | null;
   now?: () => Date;
 };
-
-export const deviceIdHeader = 'Moddue-Device-Id';
-export const maxImageBytes = 1024 * 1024;
 
 const maxOutputTokens = 4096;
 const deviceIdPattern = /^[A-Za-z0-9_-]{16,128}$/;
@@ -71,6 +71,12 @@ export async function parseTimetable(request: Request, deps: ParsingDeps): Promi
 
   const deviceId = request.headers.get(deviceIdHeader) ?? '';
   if (!deviceIdPattern.test(deviceId)) return failure(400, 'missing_device_id');
+  const level = request.headers.get(levelHeader);
+  if (!level) return failure(400, 'missing_level');
+  if (!isParseLevel(level)) return failure(400, 'invalid_level');
+  const schoolText = request.headers.get(schoolHeader);
+  if (schoolText !== null && !isParseSchool(schoolText)) return failure(400, 'invalid_school');
+  const school = schoolText as ParseSchool | null;
   if (request.headers.get('Content-Type')?.split(';')[0].trim() !== 'image/jpeg') return failure(415, 'unsupported_image');
   if (Number(request.headers.get('Content-Length') ?? 0) > maxImageBytes) return failure(413, 'image_too_large');
   const image = await readLimited(request.body, maxImageBytes);
@@ -91,7 +97,7 @@ export async function parseTimetable(request: Request, deps: ParsingDeps): Promi
   try {
     answer = await deps.runModel(config.model, {
       messages: [
-        { role: 'system', content: timetableInstructions },
+        { role: 'system', content: timetableInstructions(level, school) },
         { role: 'user', content: [
           { type: 'text', text: 'Read this timetable.' },
           { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image.toBase64()}` } },

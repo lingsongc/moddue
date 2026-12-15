@@ -19,6 +19,8 @@ test('the Android app may send a cross-origin POST with its device ID after pref
   assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'https://localhost');
   assert.match(response.headers.get('Access-Control-Allow-Methods') ?? '', /POST/);
   assert.match(response.headers.get('Access-Control-Allow-Headers') ?? '', /Moddue-Device-Id/);
+  assert.match(response.headers.get('Access-Control-Allow-Headers') ?? '', /Moddue-Education-Level/);
+  assert.match(response.headers.get('Access-Control-Allow-Headers') ?? '', /Moddue-School/);
 });
 
 test('other origins are not allowed to call the API', async () => {

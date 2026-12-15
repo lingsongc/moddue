@@ -200,6 +200,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 - **NUS timetables:** import a NUSMods share link. The app reads each class's day, time, venue and teaching weeks from NUSMods' public API directly, with no AI and no Moddue server.
 - **Timetable images:** the app sends the image to the hosting Worker ([ADL-017](#adl-017)), which parses it with a vision model on Cloudflare Workers AI. The server validates requests, enforces size and usage limits ([ADL-017](#adl-017)), is independent of Drive sync and never stores images, results or account details. The model is a Worker setting; Llama 4 Scout is the first candidate until the screenshot test below picks one.
+- **Level-aware reading:** each request names the Handbook's education level and, for universities and polytechnics, its school, as values from fixed lists; the Worker refuses any other value and never puts free text into the model's instructions. The instructions differ by level: module codes at university and polytechnic, subject names at JC and secondary school, and each level's own class types. The app view calls the hosted site's address, because the Android app has no server of its own.
 - **Backup model:** Claude Haiku 5.5, used if the Workers AI model doesn't read real timetable screenshots accurately enough. It is paid from prepaid credit with auto-reload off, and its API key is a Worker secret. No key is distributed in the app.
 
 **Why:** running costs must be free or capped, never open-ended per use. A share link gives exact data at no cost. Workers AI's free allowance stops at its daily limit instead of billing, needs no separate key, and Cloudflare does not train on the content. Haiku is cheap, and prepaid credit caps what it can spend. Gemini's free tier was rejected because Google may use and review what is sent and its terms bar apps likely to be used by under-18s. Hosting an own model needs a GPU server, which costs more or starts slowly.
@@ -207,7 +208,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 **Constraints:**
 
 - Treat model output and NUSMods responses as untrusted. Validate them, and let the user review and correct them before saving.
-- Imports and parsing results are review drafts, separate from canonical records. Accepting a draft has a stable import ID, so retries never duplicate modules, slots or tasks.
+- Imports and parsing results are review drafts, separate from canonical records. Importing a parsed image matches modules to the Handbook's own by code (or by title at secondary school and JC) and skips classes already there, so retries never duplicate modules or classes. The device keeps a parsed image's result until it is saved or discarded.
 - Before relying on either model, test it from the deployed Worker on real timetable screenshots. Providers refuse some regions, and a Worker's outbound calls can leave from one.
 - Anthropic requires extra safeguards for apps that serve under-18s. Meet them before offering Haiku parsing to secondary school or JC students.
 

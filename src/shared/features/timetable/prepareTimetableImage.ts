@@ -1,8 +1,8 @@
 // Turns a timetable image the user chose into the JPEG the parsing service accepts: at most 1 MB with a long edge of at
 // most 1,600 px. The image is always redrawn, which applies its rotation, flattens transparency to white and drops its
 // metadata, such as the place it was taken.
-const maxBytes = 1024 * 1024;
-const maxEdge = 1600;
+import { maxImageBytes as maxBytes, maxImageEdge as maxEdge } from './parsingContract';
+
 // Smaller sizes and lower qualities are tried only when the one before is still too big, so text stays as sharp as it can.
 const sizeSteps = [1, 0.75, 0.55];
 const qualitySteps = [0.85, 0.7, 0.55];
