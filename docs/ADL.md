@@ -16,12 +16,13 @@ A chosen technology may not be installed yet; check `package.json`. How the piec
 - [ADL-008: Google Drive for cloud sync](#adl-008)
 - [ADL-009: Sync and conflict rules](#adl-009)
 - [ADL-010: Tiptap, Markdown and Yjs for notes](#adl-010)
-- [ADL-011: Gemini for timetable parsing](#adl-011)
+- [ADL-011: Timetable import and image parsing](#adl-011)
 - [ADL-012: Valibot for runtime validation](#adl-012)
 - [ADL-013: Separate web and app views](#adl-013)
 - [ADL-014: Service worker for the web view](#adl-014)
 - [ADL-015: Repository queries through TanStack Query](#adl-015)
 - [ADL-016: Study city rendering direction](#adl-016)
+- [ADL-017: Cloudflare Workers for hosting](#adl-017)
 - [Open decisions](#open-decisions)
 
 <a id="adl-001"></a>
@@ -193,16 +194,22 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 <a id="adl-011"></a>
 
-## ADL-011: Gemini for timetable parsing
+## ADL-011: Timetable import and image parsing
 
-**Decision:** Use Gemini to parse timetable images through a small protected server that holds the API key, validates requests and enforces size and rate limits. No developer key is distributed in the app. The server is independent of Drive sync and never stores user data.
+**Decision:**
 
-**Why:** Gemini's free tier covers the initial small scale (personal use and friends) at no cost.
+- **NUS timetables:** import a NUSMods share link. The app reads each class's day, time, venue and teaching weeks from NUSMods' public API directly, with no AI and no Moddue server.
+- **Timetable images:** the app sends the image to the hosting Worker ([ADL-017](#adl-017)), which parses it with a vision model on Cloudflare Workers AI. The server validates requests, enforces size and usage limits, is independent of Drive sync and never stores user data.
+- **Backup model:** Claude Haiku 5.5, used if the Workers AI model doesn't read real timetable screenshots accurately enough. It is paid from prepaid credit with auto-reload off, and its API key is a Worker secret. No key is distributed in the app.
+
+**Why:** running costs must be free or capped, never open-ended per use. A share link gives exact data at no cost. Workers AI's free allowance stops at its daily limit instead of billing, needs no separate key, and Cloudflare does not train on the content. Haiku is cheap, and prepaid credit caps what it can spend. Gemini's free tier was rejected because Google may use and review what is sent and its terms bar apps likely to be used by under-18s. Hosting an own model needs a GPU server, which costs more or starts slowly.
 
 **Constraints:**
 
-- Treat model output as untrusted. Validate it, and let the user review and correct it before saving.
-- Parsing results are review drafts, separate from canonical records. Accepting a draft has a stable import ID, so retries never duplicate modules, slots or tasks.
+- Treat model output and NUSMods responses as untrusted. Validate them, and let the user review and correct them before saving.
+- Imports and parsing results are review drafts, separate from canonical records. Accepting a draft has a stable import ID, so retries never duplicate modules, slots or tasks.
+- Before relying on either model, test it from the deployed Worker on real timetable screenshots. Providers refuse some regions, and a Worker's outbound calls can leave from one.
+- Anthropic requires extra safeguards for apps that serve under-18s. Meet them before offering Haiku parsing to secondary school or JC students.
 
 <a id="adl-012"></a>
 
@@ -269,10 +276,24 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 
 **Constraints:** Keep growth, placement and reward rules separate from rendering. Sync city records and progression, not rendered images or animation state. Automatic growth must converge across devices rather than independently generate different cities. The record format and concurrent offline rules require design before implementation; selecting a renderer does not settle them.
 
+<a id="adl-017"></a>
+
+## ADL-017: Cloudflare Workers for hosting
+
+**Decision:** One Cloudflare Worker on the Free plan serves the built web view at `app.moddue.com` ([ADL-001](#adl-001)) as static assets and handles the timetable parsing request ([ADL-011](#adl-011)). The domain is registered with Cloudflare.
+
+**Why:** it has no long spin-up after idle periods, static files are free, and the Free plan stops at its limits instead of billing, so the only fixed cost is the domain. Google Cloud Run needs a billing account, Vercel's free plan is for non-commercial use only, and free Render services sleep when idle.
+
+**Constraints:**
+
+- Send the cross-origin isolation headers SQLite needs ([ADL-006](#adl-006)), except on the sign-in helper, which needs its own headers ([ADL-008](#adl-008)).
+- Serve the sign-in helper at `/connect.html` itself. Workers redirect `.html` addresses by default.
+- The Android app calls the parsing request from another origin, so the Worker must allow it.
+- The Free plan allows 10 ms of CPU for each request, so the app shrinks images before sending them.
+
 ## Open decisions
 
-- **Web hosting:** which provider. It must serve COOP/COEP headers for SQLite OPFS and work with the Google sign-in flow.
-- **Parsing server:** where it runs (serverless function or small server), and how anonymous requests are admitted and rate-limited.
+- **Parsing limits:** the largest image accepted, how many images one user and everyone together can parse each day, and how requests without sign-in are counted.
 - **Production Google credentials:** persistent sign-in and automatic renewal on web and Android, replacing the interim sign-in in ADL-008. Decide during release preparation. The browser token model can't renew unattended; a server-assisted authorization-code flow is one candidate.
 - **Generations and rebuilding:** how a device rebuilds its data from scratch, and how datasets switch generation during replacement, tested with several simulated devices. Decide together with the Replace choices; Merge stays within one generation.
 - **Recovery storage:** how bin expiry and Empty bin are coordinated across devices, when sync history can be trimmed safely, and how bin copies are stored. The user-facing rules are decided in [CONFLICT.md](CONFLICT.md).

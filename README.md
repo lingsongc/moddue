@@ -33,10 +33,17 @@ npm run build
 - `npm run build` typechecks, then builds the web view into `dist/web/` and the app view into `dist/app/`. `npm run build:app` builds only the app view; `npm run preview` and `npm run preview:app` serve the builds. Only the built web view registers its service worker, which keeps the app on the device so it reopens offline ([ADL-014](docs/ADL.md#adl-014)).
 
 - `npm test` runs the storage, task and sync tests with Node's built-in test runner. They use real SQLite, and the Drive tests use a fake Drive. Node may print an experimental warning for its SQLite module. These tests don't replace the browser, Android or real Drive checks.
-- `npm run typecheck` checks both `src` and `tests`, because the test launcher doesn't check types.
+- `npm run typecheck` checks `src`, `tests` and `worker`, because the test launcher doesn't check types.
 - A test checks the view boundary: `src/web` and `src/app` never import each other, and `src/shared` imports neither.
 - **Browser storage checks:** while Vite is running, open `/tests/taskRepository.browser.html` and click **Run browser storage checks**. Test databases start with `check-` and are removed at the end of each run.
 - **Two-tab check:** open the same page with `?two-tab=check&role=a` in one tab and `?two-tab=check&role=b` in another, then save from both.
+
+## Web hosting
+
+The web view is served at `app.moddue.com` by a Cloudflare Worker ([ADL-017](docs/ADL.md#adl-017)), configured in `wrangler.jsonc`. Its static assets serve `dist/web/`, send `index.html` for app paths, and apply the `_headers` file the web build writes, so the live site sends the same headers as the Vite servers. The Worker code in `worker/` only runs for `/api/*`.
+
+- `npm run preview:worker` serves the last build through the Worker locally at `http://localhost:8787`. Run `npm run build` first.
+- `npm run deploy` builds, then uploads to Cloudflare. It needs `npx wrangler login` once per machine.
 
 ## Android app
 

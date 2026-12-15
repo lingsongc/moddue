@@ -25,7 +25,7 @@ flowchart TB
 
         subgraph logicLayer ["2. Application and domain logic"]
             workflows["Feature workflows and domain rules"]
-            review["Parsing draft validation and user review"]
+            review["Import draft validation and user review"]
             sync["Sync engine - Automerge, retries and recovery"]
         end
 
@@ -46,6 +46,7 @@ flowchart TB
         subgraph integrationLayer ["5. Online integration adapters"]
             googleAdapter["Google OAuth and Drive transport"]
             parsingAdapter["Parsing API client"]
+            nusmodsAdapter["NUSMods import client"]
         end
     end
 
@@ -53,12 +54,16 @@ flowchart TB
         drive[("Drive - change batches, checkpoints and attachments")]
     end
 
-    subgraph parsingBackend ["Protected parsing server"]
-        parsingServer["Request validation, service limits and protected Gemini key"]
+    subgraph parsingBackend ["Cloudflare Worker"]
+        parsingServer["Request validation and usage limits"]
     end
 
     subgraph aiProvider ["AI provider"]
-        gemini["Gemini image and document parsing"]
+        visionModel["Workers AI vision model, Claude Haiku as backup"]
+    end
+
+    subgraph nusmodsService ["NUSMods"]
+        nusmods["Public module timetable API"]
     end
 
     ui --> workflows
@@ -82,7 +87,9 @@ flowchart TB
     workflows --> review
     review -.-> parsingAdapter
     parsingAdapter -.->|"HTTPS request and draft response"| parsingServer
-    parsingServer -.->|"Server-side API call and result"| gemini
+    parsingServer -.->|"Server-side model call and result"| visionModel
+    review -.-> nusmodsAdapter
+    nusmodsAdapter -.->|"Module timetable requests"| nusmods
     review -->|"User accepts validated draft"| workflows
 ```
 
@@ -110,13 +117,13 @@ Both view roots mount `AcademicTerminologyProvider` from `academicTerminology.ts
 | Layer | Owns | Keeps outside this layer |
 |---|---|---|
 | UI | Rendering, input, accessibility, local interaction state and review decisions | SQL, Drive calls and reconciliation rules |
-| Application/domain logic | Use cases, validation, relationships, deadline rules and acceptance of parsing drafts | Driver-specific database APIs and provider credentials |
+| Application/domain logic | Use cases, validation, relationships, deadline rules and acceptance of import drafts | Driver-specific database APIs and provider credentials |
 | Repositories | Shared SQL, local read models, record mapping and atomic mutation/outbox operations | UI components and network requests inside save transactions |
 | Thin SQL wrapper | Parameterised execution, queries, connection lifecycle and scoped transactions; shared migration runner over drivers | A custom ORM, domain decisions and sync protocol |
 | Platform adapters | Browser WebAssembly/persistence or native SQLite connections; attachment byte storage | Duplicate feature implementations |
 | Sync engine | Durable outbox processing, native document merging, publication progress, deletion recovery and retry state | Blocking ordinary local saves on cloud success |
-| Online adapters | OAuth/token boundaries, Drive transport and parsing API requests | UI ownership and final decisions about accepted user data |
-| Parsing server | Validate/limit requests, hold the developer API key and call Gemini | Becoming the canonical workspace database or a required intermediary for Drive sync |
+| Online adapters | OAuth/token boundaries, Drive transport, parsing API requests and NUSMods requests | UI ownership and final decisions about accepted user data |
+| Parsing server | Validate/limit requests, hold any provider API key and call the vision model | Becoming the canonical workspace database or a required intermediary for Drive sync |
 
 After a save, repositories notify listeners on the page, and a BroadcastChannel tells other tabs to refresh. Messages carry only database and topic names, never record contents. The SQL wrapper runs one operation at a time per connection, so transactions never interleave. Screens read from the local database; there is no second in-memory copy of every record.
 
@@ -126,6 +133,7 @@ Notes use Tiptap for editing and Yjs for merging text; SQLite only stores the Yj
 
 1. **Local save:** UI → validation → repository → one SQL transaction → local SQLite. The transaction saves the record, its query row, the pending upload and the save receipt together. Success is reported, and screens refresh, only after it is saved. No network is involved.
 2. **Drive sync:** the sync engine reads pending uploads, uploads them to Drive as files that never change, downloads other devices' files, checks and merges them, and saves the result locally. It runs while the app is open, when it returns to the foreground, on reconnect and on manual retry. Without a connected Google account nothing is sent. The whole database is never uploaded.
-3. **Image parsing:** the user starts parsing → parsing client → protected server → Gemini → draft → checks and user review → the normal local save once accepted. A rejected or unconfirmed draft never becomes a record.
+3. **Image parsing:** the user starts parsing → parsing client → Worker → vision model → draft → checks and user review → the normal local save once accepted. A rejected or unconfirmed draft never becomes a record.
+4. **NUSMods import:** the user pastes a share link → NUSMods client → NUSMods API → draft → the same checks, review and save.
 
-Drive sync and parsing are independent: sync never goes through the parsing server, and local saves and reads work without either.
+Drive sync and timetable import are independent: sync never goes through the parsing server, and local saves and reads work without either.

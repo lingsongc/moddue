@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "moddue-app",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-15",
+  "assets": {
+    "directory": "./dist/web",
+    // App paths such as /calendar get index.html.
+    "not_found_handling": "single-page-application",
+    // Serve /connect.html at that address instead of redirecting it to /connect.
+    "html_handling": "none",
+    "run_worker_first": ["/api/*"]
+  },
+  "routes": [{ "pattern": "app.moddue.com", "custom_domain": true }]
+}
