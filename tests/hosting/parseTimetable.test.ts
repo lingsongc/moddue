@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { parseTimetable, readParsingConfig, type ParsingConfig, type ParsingDeps } from '../../worker/parseTimetable';
 import { timetableInstructions } from '../../worker/timetablePrompt';
 import { maxImageBytes, parseLevels, parseSchools } from '../../src/shared/features/timetable/parsingContract';
-import { classTypesFor } from '../../src/shared/features/timetable/classTypes';
 import { educationLevels } from '../../src/shared/features/handbooks/educationLevels';
 import { schools } from '../../src/shared/features/handbooks/schools';
 import type { UsageRequest } from '../../worker/usageLedger';
@@ -223,16 +222,6 @@ test('a missing or invalid setting disables parsing instead of lifting a limit',
   }
 });
 
-test('each education level\'s instructions ask for that level\'s own class types', () => {
-  for (const level of parseLevels) {
-    const instructions = timetableInstructions(level, null);
-    for (const type of classTypesFor(level)) assert.ok(instructions.includes(`"${type}"`), `${level} asks for ${type}`);
-    for (const type of classTypesFor('university').filter(type => !classTypesFor(level).includes(type))) {
-      assert.ok(!instructions.includes(`"${type}"`), `${level} does not ask for ${type}`);
-    }
-  }
-});
-
 test('a university or polytechnic school is named to the model, and Others or a school level is not', async () => {
   const { deps, calls } = setup();
   await parseTimetable(upload(jpeg, { 'Moddue-School': 'nus' }), deps);
@@ -240,6 +229,11 @@ test('a university or polytechnic school is named to the model, and Others or a 
   assert.match(timetableInstructions('polytechnic', 'tp'), /attends Temasek Polytechnic/);
   assert.doesNotMatch(timetableInstructions('university', 'others'), /attends/);
   assert.doesNotMatch(timetableInstructions('jc', 'nus'), /attends/);
+});
+
+test('SMU instructions say to leave the venue empty, and other schools\' do not', () => {
+  assert.match(timetableInstructions('university', 'smu'), /leave location null/);
+  assert.doesNotMatch(timetableInstructions('university', 'nus'), /leave location null/);
 });
 
 test('a level whose timetables are not read is refused before the limits or the model', async () => {

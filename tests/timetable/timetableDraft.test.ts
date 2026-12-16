@@ -130,8 +130,19 @@ test('completing a module drops the code where codes are not used and reports va
 test('module codes and class types follow the education level', () => {
   assert.equal(usesModuleCodes('polytechnic'), true);
   assert.equal(usesModuleCodes('jc'), false);
-  assert.deepEqual(classTypesFor('secondary'), ['Class', 'Lab']);
+  assert.deepEqual(classTypesFor('secondary'), ['Class', 'Lab', 'CCA']);
   assert.deepEqual(classTypesFor('unknown'), []);
+});
+
+test('a university with its own class types offers them, and any other university offers the level\'s', () => {
+  assert.deepEqual(classTypesFor('university', 'nus'), ['Lecture', 'Tutorial', 'Lab', 'Recitation', 'Sectional', 'Seminar', 'Workshop', 'CCA']);
+  assert.deepEqual(classTypesFor('university', 'ntu'), ['Lecture', 'Tutorial', 'Lab', 'Seminar', 'Design', 'Project', 'CCA']);
+  assert.deepEqual(classTypesFor('university', 'smu'), ['Seminar', 'Workshop', 'CCA']);
+  assert.deepEqual(classTypesFor('university', 'sutd'), ['Lecture', 'Classroom', 'Studio', 'Lab', 'Remedial', 'CCA']);
+  assert.deepEqual(classTypesFor('university', 'sit'), ['Lecture', 'Tutorial', 'Lab', 'Workshop', 'Practical', 'Project', 'Seminar', 'CCA']);
+  assert.deepEqual(classTypesFor('university', 'suss'), ['Seminar', 'Lab', 'CCA']);
+  assert.deepEqual(classTypesFor('university', 'others'), ['Lecture', 'Tutorial', 'Lab', 'CCA']);
+  assert.deepEqual(classTypesFor('polytechnic', 'sp'), ['Lecture', 'Tutorial', 'Lab', 'CCA']);
 });
 
 test('a class offers no type, its level’s types, and keeps a saved type the level doesn’t offer', () => {

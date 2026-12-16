@@ -3,7 +3,7 @@
 // class whose details changed is added beside the old one rather than replacing it. A module that can't be saved as read,
 // such as a university module with no code, is returned for review in the Manual timetable editor instead.
 import type { ModuleSave, SavedTimetable } from '../academic/data-access/academicRepository';
-import { classTypesFor } from './classTypes';
+import { classTypeOf } from './classTypes';
 import { importParsingDraft, withoutModules, type ImportedTimetable } from './importParsingDraft';
 import type { ParsingDraft } from './parsingDraft';
 import { completeModuleDraft, usesModuleCodes, type ModuleDraft } from './timetableDraft';
@@ -20,14 +20,12 @@ function moduleTitle({ code, name }: DraftModule): string {
   return code && name ? `${code} · ${name}` : code ?? name ?? 'Unnamed module';
 }
 
-// "2 Lectures, 1 Tutorial": the module's classes counted by type, using the level's own type names where they match.
-function classCounts(module: DraftModule, level: string): string {
+// "2 Lectures, 1 Tutorial": the module's classes counted by type, using the school's own type names where they match.
+function classCounts(module: DraftModule, level: string, institution: string | null): string {
   if (!module.slots.length) return 'No classes';
-  const known = classTypesFor(level);
   const counts = new Map<string, number>();
   for (const slot of module.slots) {
-    const text = slot.sessionType?.trim() ?? '';
-    const type = known.find(item => item.toLowerCase() === text.toLowerCase()) ?? (text || 'Class');
+    const type = classTypeOf(slot.sessionType ?? '', level, institution) || 'Class';
     counts.set(type, (counts.get(type) ?? 0) + 1);
   }
   return [...counts].map(([type, count]) => `${count} ${count === 1 ? type : pluralOf(type)}`).join(', ');
@@ -48,10 +46,11 @@ function noteFor(module: DraftModule, result: ImportedTimetable): string {
 
 export function describeImport(timetable: SavedTimetable, draft: ParsingDraft): ImportRow[] {
   const level = timetable.handbook.educationLevel;
-  const result = importParsingDraft(draft, { level, ...drafts(timetable) });
+  const institution = timetable.handbook.institution ?? null;
+  const result = importParsingDraft(draft, { level, institution, ...drafts(timetable) });
   const needsCode = (module: DraftModule) => usesModuleCodes(level) && !module.code?.trim();
   return draft.modules.map(module => ({
-    title: moduleTitle(module), counts: classCounts(module, level), note: needsCode(module) ? 'Needs a code' : noteFor(module, result),
+    title: moduleTitle(module), counts: classCounts(module, level, institution), note: needsCode(module) ? 'Needs a code' : noteFor(module, result),
   }));
 }
 
@@ -61,7 +60,7 @@ export async function saveParsedTimetable(
 ): Promise<{ left: ParsingDraft | null }> {
   const level = timetable.handbook.educationLevel;
   const existing = drafts(timetable);
-  const result = importParsingDraft(draft, { level, ...existing });
+  const result = importParsingDraft(draft, { level, institution: timetable.handbook.institution ?? null, ...existing });
   const usesCodes = usesModuleCodes(level);
   let modules: ModuleDraft[] = [...existing.modules, ...result.modules];
   const sessions = [...existing.sessions, ...result.sessions];

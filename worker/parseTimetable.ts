@@ -90,6 +90,9 @@ export async function parseTimetable(request: Request, deps: ParsingDeps): Promi
   if (!reservation.ok) return failure(429, 'limit_reached', { limit: reservation.limit });
 
   let answer;
+  const started = Date.now();
+  // How long Gemini takes, for the Worker's logs, so the timeout can be checked against real parses.
+  const took = () => `${((Date.now() - started) / 1000).toFixed(1)}s`;
   try {
     answer = await deps.runModel(config.model, {
       systemInstruction: { parts: [{ text: timetableInstructions(level, school) }] },
@@ -106,13 +109,14 @@ export async function parseTimetable(request: Request, deps: ParsingDeps): Promi
     });
   } catch (error) {
     // No connection to Gemini, or no answer before the timeout.
-    console.warn(`Gemini request failed: ${error instanceof Error ? error.name : 'unknown'}`);
+    console.warn(`Gemini request failed after ${took()}: ${error instanceof Error ? error.name : 'unknown'}`);
     return failure(503, 'parsing_unavailable');
   }
+  console.log(`Gemini answered ${answer.status} in ${took()}`);
   // Gemini's own daily quota can run out before the service cap, since its day starts at midnight Pacific time.
   if (answer.status === 429) return failure(429, 'limit_reached', { limit: 'service' });
   if (answer.status !== 200) {
-    console.warn(`Gemini answered ${answer.status}: ${geminiError(answer.body)}`);
+    console.warn(`Gemini error: ${geminiError(answer.body)}`);
     return failure(503, 'parsing_unavailable');
   }
 

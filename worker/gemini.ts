@@ -4,8 +4,9 @@ export type ModelAnswer = { status: number; body: unknown };
 export type RunModel = (model: string, request: object) => Promise<ModelAnswer>;
 
 const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models';
-// A busy timetable took Gemini about 40 seconds in testing; past this the request is abandoned as unavailable.
-const timeoutMs = 120_000;
+// A busy timetable took Gemini about 40 seconds in testing, and when overloaded it often never answers; past this the
+// request is abandoned as unavailable.
+const timeoutMs = 90_000;
 
 export function geminiModel(apiKey: string, send: typeof fetch = fetch): RunModel {
   return async (model, request) => {

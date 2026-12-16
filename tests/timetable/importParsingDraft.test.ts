@@ -9,7 +9,7 @@ const slot = (change: Partial<Slot> = {}): Slot => ({
   weekday: 'MON', startTime: '10:00', endTime: '12:00', location: 'COM1-0208', sessionType: 'lecture', classNumber: '08', weekPattern: { kind: 'odd' }, ...change,
 });
 const draftOf = (...modules: ParsingDraft['modules']): ParsingDraft => ({ draftVersion: 1, modules });
-const university = { level: 'university', modules: [] as ModuleDraft[], sessions: [] as SessionDraft[] };
+const university = { level: 'university', institution: 'nus' as string | null, modules: [] as ModuleDraft[], sessions: [] as SessionDraft[] };
 
 test('a module and its classes become editor drafts with the editor\'s own formats', () => {
   const result = importParsingDraft(draftOf({ code: 'CS2030S', name: 'Programming Methodology II', slots: [slot()] }), university);
@@ -28,8 +28,36 @@ test('a class type the level offers is matched ignoring case, and any other type
   assert.deepEqual(result.sessions.map(session => session.type), ['Tutorial', 'Seminar', '']);
 });
 
+test('a school\'s abbreviations become its own class types, and another school keeps them as shown', () => {
+  const types = ['SEM', 'LEC/STU', 'des', 'PRJ', 'TUT', 'REC'];
+  const slots = types.map((sessionType, i) => slot({ sessionType, startTime: `${10 + i}:00`, endTime: `${10 + i}:30` }));
+  const ntu = importParsingDraft(draftOf({ code: 'SC2002', name: null, slots }), { ...university, institution: 'ntu' });
+  assert.deepEqual(ntu.sessions.map(session => session.type), ['Seminar', 'Lecture', 'Design', 'Project', 'Tutorial', 'REC']);
+  const other = importParsingDraft(draftOf({ code: 'CS2030S', name: null, slots }), { ...university, institution: 'others' });
+  assert.deepEqual(other.sessions.map(session => session.type), ['SEM', 'LEC/STU', 'des', 'PRJ', 'Tutorial', 'REC']);
+});
+
+test('each school converts its own abbreviations', () => {
+  const typesAt = (institution: string, types: string[]) => importParsingDraft(draftOf({ code: 'X1001', name: null, slots: types.map((sessionType, i) =>
+    slot({ sessionType, startTime: `${10 + i}:00`, endTime: `${10 + i}:30` })) }), { ...university, institution }).sessions.map(session => session.type);
+  assert.deepEqual(typesAt('nus', ['DLEC', 'PTUT', 'PLAB', 'WS', 'SEM', 'REC']), ['Lecture', 'Tutorial', 'Lab', 'Workshop', 'Seminar', 'Recitation']);
+  assert.deepEqual(typesAt('sutd', ['LE', 'SC', 'studio', 'LA', 'RM']), ['Lecture', 'Classroom', 'Studio', 'Lab', 'Remedial']);
+  assert.deepEqual(typesAt('sit', ['WRK', 'PRC', 'PRJ', 'SEM']), ['Workshop', 'Practical', 'Project', 'Seminar']);
+  assert.deepEqual(typesAt('others', ['cca', 'LE']), ['CCA', 'LE']);
+});
+
+test('an NTU or SMU class fills the whole half-hour or hour blocks it is in, and other schools keep the times as read', () => {
+  const times = [['09:30', '10:20'], ['08:15', '11:30'], ['12:00', '13:00'], ['22:45', '23:50']];
+  const slots = times.map(([startTime, endTime], i) => slot({ weekday: (['MON', 'TUE', 'WED', 'THU'] as const)[i], startTime, endTime }));
+  const timesAt = (institution: string) => importParsingDraft(draftOf({ code: 'X1001', name: null, slots }), { ...university, institution })
+    .sessions.map(({ start, end }) => [start, end]);
+  assert.deepEqual(timesAt('ntu'), [[570, 630], [480, 690], [720, 780], [1350, 1439]]);
+  assert.deepEqual(timesAt('smu'), [[540, 660], [480, 720], [720, 780], [1320, 1439]]);
+  assert.deepEqual(timesAt('nus'), [[570, 620], [495, 690], [720, 780], [1365, 1430]]);
+});
+
 test('school levels identify a subject by its title, even when only a code was read', () => {
-  const school = { level: 'secondary', modules: [] as ModuleDraft[], sessions: [] as SessionDraft[] };
+  const school = { level: 'secondary', institution: null, modules: [] as ModuleDraft[], sessions: [] as SessionDraft[] };
   const result = importParsingDraft(draftOf({ code: null, name: 'Mathematics', slots: [] }, { code: 'ENG', name: null, slots: [] }), school);
   assert.deepEqual(result.modules.map(({ code, title }) => ({ code, title })), [{ code: '', title: 'Mathematics' }, { code: '', title: 'ENG' }]);
 });
@@ -46,7 +74,7 @@ test('classes go into the existing module with the same code, and other modules 
 test('importing the same image again adds nothing', () => {
   const draft = draftOf({ code: 'CS2030S', name: null, slots: [slot(), slot({ weekday: 'WED' })] });
   const first = importParsingDraft(draft, university);
-  const again = importParsingDraft(draft, { level: 'university', modules: first.modules, sessions: first.sessions });
+  const again = importParsingDraft(draft, { level: 'university', institution: null, modules: first.modules, sessions: first.sessions });
   assert.equal(again.modules.length + again.sessions.length, 0);
   assert.deepEqual(again.reviewIds, []);
 });
@@ -90,12 +118,12 @@ test('a corrected module that was saved stays saved after a reload, and only the
   const savedModule = imported.modules[0];
   const savedSessions = imported.sessions.filter(item => item.moduleId === savedModule.id).map(item => item.day === 'wednesday' ? { ...item, start: 900, end: 960 } : item);
   const remaining = withoutModules(draft, imported.sources[savedModule.id]);
-  const reloaded = importParsingDraft(remaining, { level: 'university', modules: [savedModule], sessions: savedSessions });
+  const reloaded = importParsingDraft(remaining, { level: 'university', institution: null, modules: [savedModule], sessions: savedSessions });
   assert.deepEqual(reloaded.modules.map(item => item.code), ['MA1521']);
   assert.equal(reloaded.sessions.length, 1);
   assert.deepEqual(reloaded.sessions.map(item => item.moduleId), [reloaded.modules[0].id]);
   // Without shrinking the draft, the uncorrected Wednesday class would come back as a duplicate.
-  const unshrunk = importParsingDraft(draft, { level: 'university', modules: [savedModule], sessions: savedSessions });
+  const unshrunk = importParsingDraft(draft, { level: 'university', institution: null, modules: [savedModule], sessions: savedSessions });
   assert.ok(unshrunk.sessions.some(item => item.day === 'wednesday'));
 });
 

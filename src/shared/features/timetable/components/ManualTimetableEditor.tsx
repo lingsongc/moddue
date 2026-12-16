@@ -57,7 +57,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const addModuleButton = useRef<HTMLButtonElement>(null);
   const current = loaded.status === 'ready' ? loaded.current : null;
   const usesCodes = current ? usesModuleCodes(current.handbook.educationLevel) : false;
-  const classTypes = current ? classTypesFor(current.handbook.educationLevel) : [];
+  const classTypes = current ? classTypesFor(current.handbook.educationLevel, current.handbook.institution ?? null) : [];
 
   useEffect(() => {
     let active = true;
@@ -68,7 +68,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
       const savedSessions = timetable.slots.map(({ record }) => slotToSession(record));
       // An image read earlier and not yet saved comes back for review; one that adds nothing new was saved already.
       const stored = loadPendingParse(timetable.handbook.id);
-      const result = stored ? importParsingDraft(stored, { level: timetable.handbook.educationLevel, modules: drafts, sessions: savedSessions }) : null;
+      const result = stored ? importParsingDraft(stored, { level: timetable.handbook.educationLevel, institution: timetable.handbook.institution ?? null, modules: drafts, sessions: savedSessions }) : null;
       const review = stored && result?.reviewIds.length ? result : null;
       if (stored && !review) clearPendingParse();
       pendingImport.current = stored && review ? { handbookId: timetable.handbook.id, draft: stored, sources: review.sources } : null;

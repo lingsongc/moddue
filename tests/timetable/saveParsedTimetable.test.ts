@@ -9,8 +9,8 @@ const slot = (change: Partial<Slot> = {}): Slot => ({
   weekday: 'MON', startTime: '10:00', endTime: '12:00', location: null, sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' }, ...change,
 });
 const draftOf = (...modules: ParsingDraft['modules']): ParsingDraft => ({ draftVersion: 1, modules });
-const timetable = (educationLevel = 'university'): SavedTimetable => ({
-  handbook: { appDataId: 'app', id: 'handbook', educationLevel }, timetable: { id: 'timetable' }, modules: [], slots: [],
+const timetable = (educationLevel = 'university', institution: string | null = 'nus'): SavedTimetable => ({
+  handbook: { appDataId: 'app', id: 'handbook', educationLevel, institution }, timetable: { id: 'timetable' }, modules: [], slots: [],
 } as unknown as SavedTimetable);
 const recorder = () => {
   const saved: ModuleSave[] = [];
@@ -27,6 +27,13 @@ test('modules are described by code and name with their classes counted by type'
     { title: 'MA1521 · Calculus', counts: 'No classes' },
   ]);
   assert.deepEqual(rows.map(row => row.note), ['New', 'New']);
+});
+
+test('classes are counted by the school\'s own type names', () => {
+  const rows = describeImport(timetable('university', 'ntu'), draftOf({ code: 'SC2002', name: null, slots: [
+    slot({ sessionType: 'LEC/STU' }), slot({ sessionType: 'SEM', weekday: 'TUE' }), slot({ sessionType: 'SEM', weekday: 'WED' }),
+  ] }));
+  assert.equal(rows[0].counts, '1 Lecture, 2 Seminars');
 });
 
 test('every module that can be saved is saved with its classes, and nothing is left', async () => {
