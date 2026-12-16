@@ -102,3 +102,33 @@ test('no connection, a NUSMods error or an answer of the wrong shape each give t
   const odd = nusmods({ CS2102: { semesterData: [{ semester: 1, timetable: [{ classNo: '1' }] }] } });
   assert.deepEqual(await importNusmodsLink(link, handbook, odd.send), { ok: false, failure: 'unreadable' });
 });
+
+test('a module with an exam in the Handbook\'s semester gives its date and times in Singapore', async () => {
+  const withExams = { CS2102: { ...modules.CS2102 as object, semesterData: [
+    { semester: 1, timetable: [lesson('1', 'Lecture', 'Monday', '1200', '1400')], examDate: '2026-11-27T05:00:00.000Z', examDuration: 120 },
+    { semester: 2, timetable: [], examDate: '2027-04-25T05:00:00.000Z', examDuration: 90 },
+  ] }, CS2100: { title: 'Computer Organisation', semesterData: [{ semester: 1, timetable: [lesson('1', 'Lecture', 'Monday', '1000', '1200')] }] } };
+  const outcome = await importNusmodsLink('https://nusmods.com/timetable/sem-1/share?CS2102=LEC:1&CS2100=LEC:1', handbook, nusmods(withExams).send);
+  assert.ok(outcome.ok);
+  assert.deepEqual(outcome.exams, [{ code: 'CS2102', date: '2026-11-27', startTime: '13:00', endTime: '15:00' }], 'no exam is listed for the module without one');
+});
+
+test('an exam with no length lasts two hours, and one never runs past midnight', async () => {
+  const exams = (examDate: string, examDuration?: number | null) => ({ CS2102: { title: 'Database Systems', semesterData: [
+    { semester: 1, timetable: [lesson('1', 'Lecture', 'Monday', '1200', '1400')], examDate, examDuration }] } });
+  const link = 'https://nusmods.com/timetable/sem-1/share?CS2102=LEC:1';
+  const noLength = await importNusmodsLink(link, handbook, nusmods(exams('2026-11-27T01:00:00.000Z', null)).send);
+  assert.ok(noLength.ok);
+  assert.equal(noLength.exams[0].endTime, '11:00');
+  const late = await importNusmodsLink(link, handbook, nusmods(exams('2026-11-27T14:00:00.000Z', 180)).send);
+  assert.ok(late.ok);
+  assert.deepEqual([late.exams[0].startTime, late.exams[0].endTime], ['22:00', '23:59']);
+});
+
+test('a TA module and an unreadable exam date give no exam', async () => {
+  const exams = { CS2102: { title: 'Database Systems', semesterData: [{ semester: 1, timetable: [lesson('1', 'Lecture', 'Monday', '1200', '1400')], examDate: '2026-11-27T05:00:00.000Z', examDuration: 120 }] },
+    CS2100: { title: 'Computer Organisation', semesterData: [{ semester: 1, timetable: [lesson('1', 'Lecture', 'Monday', '1000', '1200')], examDate: 'soon' }] } };
+  const outcome = await importNusmodsLink('https://nusmods.com/timetable/sem-1/share?CS2102=LEC:1&CS2100=LEC:1&ta=CS2102', handbook, nusmods(exams).send);
+  assert.ok(outcome.ok);
+  assert.deepEqual(outcome.exams, []);
+});

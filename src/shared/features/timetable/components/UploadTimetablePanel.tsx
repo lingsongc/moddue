@@ -16,7 +16,9 @@ import type { SavedTimetable } from '../../academic/data-access/academicReposito
 import { isInstitutionLevel, schoolOf } from '../../handbooks/schools';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 import { isOfferedParseLevel, isParseLevel, isParseSchool, type ParseSchool } from '../parsingContract';
-import { importNusmodsLink, nusmodsFailureMessage } from '../nusmodsImport';
+import { importNusmodsLink, nusmodsFailureMessage, type NusmodsExam } from '../nusmodsImport';
+import { examSummary, saveNusmodsExams } from '../saveNusmodsExams';
+import { taskRepository } from '../../tasks/data-access/taskStore';
 import { loadAdultConfirmed, saveAdultConfirmed } from '../parsingAge';
 import { parsingDeviceId } from '../parsingDeviceId';
 import type { ParsingDraft } from '../parsingDraft';
@@ -62,6 +64,8 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
   const [importing, setImporting] = useState(false);
   // Whether the open result came from a NUSMods link rather than an image, so discarding it reads Try again.
   const [fromLink, setFromLink] = useState(false);
+  // Final exams read from the link; kept only while its result is open.
+  const [exams, setExams] = useState<NusmodsExam[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -132,6 +136,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     // Kept so a reload doesn't lose the result; if storage refuses, the dialog still works this time.
     savePendingParse(handbook.id, outcome.draft);
     setFromLink(false);
+    setExams([]);
     setParsed(outcome.draft);
   };
 
@@ -145,6 +150,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     if (!outcome.ok) { setLinkProblem(nusmodsFailureMessage(outcome.failure, outcome.module, handbook)); return; }
     savePendingParse(handbook.id, outcome.draft);
     setFromLink(true);
+    setExams(outcome.exams);
     setParsed(outcome.draft);
   };
 
@@ -152,6 +158,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     if (saving) return;
     clearPendingParse();
     setParsed(null);
+    setExams([]);
   };
   // Saves what can be saved as read. Anything that can't (a university module with no code) is left for review in
   // Manual timetable, so the user ends up there whichever button they pressed.
@@ -160,6 +167,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     setSaving(true);
     try {
       const { left } = await saveParsedTimetable(timetable, parsed, input => academicRepository.saveModule(input));
+      if (exams.length) await saveNusmodsExams(exams, (await academicRepository.loadTimetable())?.modules ?? [], taskRepository);
       if (left) savePendingParse(handbook.id, left);
       else clearPendingParse();
       leaveTo = left ? onEditManually : leaveTo;
@@ -170,6 +178,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     }
     setSaving(false);
     setParsed(null);
+    setExams([]);
     leaveTo();
   };
 
@@ -228,6 +237,11 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
           <span className={styles.resultNote}>{row.note}</span>
         </li>)}
       </ul>
+      {exams.length > 0 && <section aria-labelledby="exams-found-heading">
+        <h3 id="exams-found-heading" className={styles.nusmodsHeading}>Final exams found</h3>
+        <ul className={styles.results}>{exams.map(exam => <li key={exam.code} className={styles.result}>
+          <span className={styles.resultTitle}>{examSummary(exam)}</span></li>)}</ul>
+      </section>}
     </DialogOrSheet>
   </div>;
 }

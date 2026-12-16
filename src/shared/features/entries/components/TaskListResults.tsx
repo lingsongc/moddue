@@ -57,7 +57,7 @@ export function TaskListResults({ controls, presentation, onEditingChange }: Tas
               onAction: (action: TaskAction) => { void actions.act(ref, action); },
               onOpen: () => { detailsTriggerId.current = record.id; actions.clearFailure(); setDetails(ref); } };
             return <li key={`${entry.kind}:${record.id}`} data-task-id={record.id}>{entry.kind === 'event' ? <EventRow {...row} event={entry.record} />
-              : <TaskRow {...row} title={record.title} typeLabel={taskCategoryLabel(entry.record.category)} status={entry.record.status} deadline={entry.record.deadline} />}</li>;
+              : <TaskRow {...row} title={record.title} typeLabel={taskCategoryLabel(entry.record.category)} status={entry.record.status} deadline={entry.record.deadline} start={entry.record.start} />}</li>;
           })}
         </ul>;
 

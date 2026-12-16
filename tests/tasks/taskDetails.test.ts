@@ -66,3 +66,11 @@ test('closing details focuses the selected tab when its task is filtered out or 
   assert.equal(focused, true);
   assert.doesNotThrow(() => restoreTaskDetailsFocus(null, 'missing'));
 });
+
+test('an exam with a start shows its date with the start and end time', () => {
+  const exam: TaskRecord = { ...task, category: 'exam', start: createDeadline('2026-11-25', '09:00', 'Asia/Singapore'), deadline: createDeadline('2026-11-25', '11:00', 'Asia/Singapore') };
+  const values = taskDetailValues(exam, module, 'Asia/Singapore');
+  assert.match(values.deadline, /25 Nov 2026, 09:00.11:00/);
+  assert.equal(values.deadlineLabel, 'Time');
+  assert.equal(taskDetailValues(task, module, 'Asia/Singapore').deadlineLabel, 'Deadline');
+});

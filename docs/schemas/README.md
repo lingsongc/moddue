@@ -59,6 +59,7 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 - Task status is `pending`, `ongoing` or `done`. Turning the Ongoing setting off never rewrites stored values.
 - The task type is stored in `Task.category` as one of `assignment`, `quiz`, `exam`, `tutorial`, `homework` or `admin`. The list can grow, and a saved value outside it stays valid.
 - A deadline is one atomic value. An omitted input time resolves to `23:59` before storage, and stored times have minute precision. The deadline stores the originating IANA timezone, the entered local date/time and the UTC instant, which must agree. Resolve ambiguous or nonexistent local times explicitly. Changing the viewer's timezone never edits a stored deadline.
+- `Task.start` is optional and holds an exam's start in the deadline format; the deadline is then the exam's end. The form keeps the start earlier than the end, and a task without a start is a plain deadline.
 
 ### Events
 

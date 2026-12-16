@@ -90,7 +90,7 @@ export function CalendarDayView({ date, tasks, events, modules, now, presentatio
           const module = modules.find(item => item.id === record.moduleId), entry: EntryRef = { kind: 'task', id: record.id };
           return <li key={`task:${record.id}`}><TaskCard title={record.title} moduleLabel={moduleLabel(module)} moduleColour={module?.colour ?? null}
             typeLabel={taskCategoryLabel(record.category)}
-            hasConflicts={Boolean(conflicts)} status={record.status} deadline={record.deadline} deadlineFormat="time" now={now} isDisabled={busy}
+            hasConflicts={Boolean(conflicts)} status={record.status} deadline={record.deadline} start={record.start} deadlineFormat="time" now={now} isDisabled={busy}
             onOpen={() => onOpenEntry(entry)} onAction={action => onAction(entry, action)} /></li>;
         })}
       </ul> : <p>Nothing on this day.</p>}

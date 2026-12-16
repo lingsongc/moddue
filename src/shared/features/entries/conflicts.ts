@@ -36,7 +36,7 @@ export function entryMenu<T extends { id: string; label: string }>(title: string
  */
 export function conflictVersions({ item }: EditableEntry, context: ChoiceContext): ConflictVersion[] {
   const { versions = [] } = item, record: Record<string, unknown> = item.record;
-  const names = { title: 'Title', moduleId: context.moduleTerm, category: 'Type', deadline: 'Deadline', when: 'When', status: 'Status', description: 'Description' };
+  const names = { title: 'Title', moduleId: context.moduleTerm, category: 'Type', start: 'Start', deadline: 'Deadline', when: 'When', status: 'Status', description: 'Description' };
   const fields = Object.entries(names).filter(([field]) => item.conflicts?.[field]);
   const shown = Object.fromEntries(fields.map(([field]) => [field, record[field]]));
   const isShown = (version: Record<string, unknown>) => canonicalJson(version) === canonicalJson(shown);
@@ -62,6 +62,7 @@ function valueLabel(field: string, value: unknown, { modules, now, timeZone, mod
   switch (field) {
     case 'moduleId': return moduleDetailLabel(value as string | null, modules.find(module => module.id === value), moduleTerm);
     case 'category': return taskCategoryLabel(value as string);
+    case 'start':
     case 'deadline': return deadlineText(value as Deadline | null, timeZone);
     case 'when': return eventRangeText(value as EventWhen, { now, timeZone });
     case 'status': return taskStatusLabels[value as TaskStatus];
@@ -71,7 +72,7 @@ function valueLabel(field: string, value: unknown, { modules, now, timeZone, mod
 }
 
 function enteredTimezone(field: string, value: unknown): string {
-  if (field === 'deadline' && value) return ` (${(value as Deadline).originalTimezone})`;
+  if ((field === 'deadline' || field === 'start') && value) return ` (${(value as Deadline).originalTimezone})`;
   const when = field === 'when' ? value as EventWhen : null;
   return when && !when.allDay ? ` (${[...new Set([when.start.originalTimezone, when.end.originalTimezone])].join(', ')})` : '';
 }

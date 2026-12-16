@@ -159,7 +159,7 @@ export default function App() {
         </header>
         {!addingTask && currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
         {!addingTask && currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
-          <TimetableView detailsAs="sheet" onCreateHandbook={() => navigate('handbook-setup')}
+          <TimetableView detailsAs="sheet" onCreateHandbook={() => navigate('handbook-setup')} onEditingChange={setTaskEditor}
             onEnterTimetable={moduleId => navigate('manual-timetable', moduleId ? { moduleId } : undefined)} />
         </Suspense>}
         {!addingTask && currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>

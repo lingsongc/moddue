@@ -103,7 +103,7 @@ function Chip({ entry, details, icon, title, time, onOpenEntry }: ChipProps) {
 type TaskItemProps = { task: ListedTask; module: ModuleRecord | undefined; now: Date; timeZone: string; onOpenEntry?(entry: EntryRef): void };
 
 export function TaskItem({ task: { record, conflicts }, module, now, timeZone, onOpenEntry }: TaskItemProps) {
-  const deadline = deadlineDisplay(record.deadline, record.status, { now, timeZone, format: 'time' })!;
+  const deadline = deadlineDisplay(record.deadline, record.status, { now, timeZone, format: 'time', start: record.start })!;
   const details = `${moduleLabel(module)}, ${deadline.stateLabel}, ${deadline.text}${conflicts ? conflictNote : ''}`;
   const Icon = deadline.state === 'done' ? CircleCheck : deadline.state === 'overdue' ? CircleAlert : Circle;
   return <li data-task-id={record.id} style={moduleColour(module)}>

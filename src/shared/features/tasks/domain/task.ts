@@ -20,6 +20,8 @@ export const taskFieldsSchema = v.strictObject({
   category: nonBlank('Invalid task type'),
   status: taskStatusSchema,
   deadline: v.nullable(deadlineSchema),
+  /** An exam's start; the deadline is its end. Absent and null mean no start. */
+  start: v.optional(v.nullable(deadlineSchema)),
   description: descriptionSchema,
 });
 

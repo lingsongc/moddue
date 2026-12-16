@@ -1,12 +1,19 @@
 // NUSMods import: reads a NUSMods share link, fetches each module's classes from NUSMods' public API for the Handbook's
 // academic year and semester, and returns them as a parsing draft, so they go through the same review and save as a read
 // image. A module the user teaches as a TA keeps only the classes the link names and gets " (TA)" after its code.
+// The semester's final exam of each module, when NUSMods lists one, comes back beside the draft.
 // The link and NUSMods' answers are untrusted: the result is checked against the parsing draft contract.
+import { fromDate } from '@internationalized/date';
 import * as v from 'valibot';
+import { defaultExamEnd } from '../tasks/domain/examTimes';
+import { clockToMinutes, minutesToClock } from '../../time/clockTime';
 import { parsingDraftSchema, type ParsingDraft } from './parsingDraft';
 
 export type NusmodsFailure = 'not_a_link' | 'wrong_semester' | 'not_offered' | 'offline' | 'unavailable' | 'unreadable';
-export type NusmodsOutcome = { ok: true; draft: ParsingDraft } | { ok: false; failure: NusmodsFailure; module?: string };
+/** A module's final exam as NUSMods lists it: its date and times in Singapore, where NUS sits its exams. */
+export type NusmodsExam = { code: string; date: string; startTime: string; endTime: string };
+export const nusmodsTimezone = 'Asia/Singapore';
+export type NusmodsOutcome = { ok: true; draft: ParsingDraft; exams: NusmodsExam[] } | { ok: false; failure: NusmodsFailure; module?: string };
 type Handbook = { academicYear: string | null; academicPeriod: string | null };
 
 // One choice of classes for a lesson type: a class number, a lesson's place in the module's timetable, or a lesson's details.
@@ -39,7 +46,10 @@ const lessonSchema = v.object({
 });
 const moduleSchema = v.object({
   title: v.optional(v.string()),
-  semesterData: v.array(v.object({ semester: v.number(), timetable: v.optional(v.array(lessonSchema), []) })),
+  semesterData: v.array(v.object({
+    semester: v.number(), timetable: v.optional(v.array(lessonSchema), []),
+    examDate: v.optional(v.nullable(v.string())), examDuration: v.optional(v.nullable(v.number())),
+  })),
 });
 type Lesson = v.InferOutput<typeof lessonSchema>;
 
@@ -52,6 +62,7 @@ export async function importNusmodsLink(text: string, handbook: Handbook, send: 
   if (link.semester !== semester) return { ok: false, failure: 'wrong_semester' };
 
   const modules: ParsingDraft['modules'] = [];
+  const exams: NusmodsExam[] = [];
   for (const item of link.modules) {
     let response: Response;
     try {
@@ -63,8 +74,11 @@ export async function importNusmodsLink(text: string, handbook: Handbook, send: 
     if (!response.ok) return { ok: false, failure: 'unavailable' };
     const parsed = v.safeParse(moduleSchema, await response.json().catch(() => null));
     if (!parsed.success) return { ok: false, failure: 'unreadable' };
-    const timetable = parsed.output.semesterData.find(entry => entry.semester === semester)?.timetable;
+    const entry = parsed.output.semesterData.find(candidate => candidate.semester === semester);
+    const timetable = entry?.timetable;
     if (!timetable) return { ok: false, failure: 'not_offered', module: item.code };
+    const exam = item.ta ? null : examOf(item.code, entry);
+    if (exam) exams.push(exam);
     modules.push({
       code: item.ta ? `${item.code} (TA)` : item.code,
       name: parsed.output.title?.trim() || null,
@@ -72,7 +86,20 @@ export async function importNusmodsLink(text: string, handbook: Handbook, send: 
     });
   }
   const draft = v.safeParse(parsingDraftSchema, { draftVersion: 1, modules });
-  return draft.success ? { ok: true, draft: draft.output } : { ok: false, failure: 'unreadable' };
+  return draft.success ? { ok: true, draft: draft.output, exams } : { ok: false, failure: 'unreadable' };
+}
+
+// NUSMods gives an exam as a UTC instant and a length in minutes. A missing or unreadable length is two hours, and an exam
+// never runs past the end of its day.
+function examOf(code: string, entry: { examDate?: string | null; examDuration?: number | null } | undefined): NusmodsExam | null {
+  const instant = entry?.examDate ? new Date(entry.examDate) : null;
+  if (!instant || Number.isNaN(instant.getTime())) return null;
+  const local = fromDate(instant, nusmodsTimezone);
+  const startTime = minutesToClock(local.hour * 60 + local.minute);
+  const duration = entry?.examDuration;
+  const endTime = duration && Number.isInteger(duration) && duration > 0
+    ? minutesToClock(Math.min(clockToMinutes(startTime) + duration, 23 * 60 + 59)) : defaultExamEnd(startTime);
+  return startTime < endTime ? { code, date: `${local.year}-${String(local.month).padStart(2, '0')}-${String(local.day).padStart(2, '0')}`, startTime, endTime } : null;
 }
 
 // The semester and each module's chosen classes from a share link such as

@@ -75,3 +75,12 @@ test('compact row dates always show a two-digit day, month and time', () => {
   const enteredInLondon = createDeadline('2026-12-07', '20:00', 'Europe/London');
   assert.equal(deadlineDisplay(enteredInLondon, 'pending', options)?.text, '08 Dec, 04:00');
 });
+
+test('a task with a start shows the time as a range', () => {
+  const start = createDeadline('2026-11-25', '09:00', 'Asia/Singapore');
+  const end = createDeadline('2026-11-25', '11:00', 'Asia/Singapore');
+  const options = { now: new Date('2026-11-01T00:00:00Z'), timeZone: 'Asia/Singapore', start };
+  assert.equal(deadlineDisplay(end, 'pending', { ...options, format: 'time' })?.text, '09:00–11:00');
+  assert.equal(deadlineDisplay(end, 'pending', { ...options, format: 'compact' })?.text, '25 Nov, 09:00–11:00');
+  assert.match(deadlineDisplay(end, 'pending', options)?.text ?? '', /Wed 25 Nov, 09:00–11:00/);
+});
