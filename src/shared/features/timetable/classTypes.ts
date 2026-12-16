@@ -21,9 +21,12 @@ const classTypesByLevel: Record<string, ClassType[]> = {
 // Schools with their own list, by education level and then by school ID.
 const classTypesBySchool: Record<string, Record<string, ClassType[]>> = {
   university: {
+    // NUSMods' full lesson type names are listed with the abbreviations, so its imports use the same types.
     nus: [
-      type('Lecture', 'LEC', 'DLEC'), type('Tutorial', 'TUT', 'PTUT'), type('Lab', 'LAB', 'PLAB'), type('Recitation', 'REC'),
-      type('Sectional', 'SEC'), seminar, type('Workshop', 'WS'), cca,
+      type('Lecture', 'LEC', 'DLEC', 'PLEC', 'Design Lecture', 'Packaged Lecture'),
+      type('Tutorial', 'TUT', 'PTUT', 'TUT2', 'TUT3', 'Packaged Tutorial', 'Tutorial Type 2', 'Tutorial Type 3'),
+      type('Lab', 'LAB', 'PLAB', 'Laboratory', 'Packaged Laboratory'), type('Recitation', 'REC'),
+      type('Sectional', 'SEC', 'Sectional Teaching'), type('Seminar', 'SEM', 'Seminar-Style Module Class'), type('Workshop', 'WS'), cca,
     ],
     ntu: [type('Lecture', 'LEC', 'LEC/STU'), tutorial, lab, seminar, type('Design', 'DES'), project, cca],
     smu: [seminar, type('Workshop'), cca],

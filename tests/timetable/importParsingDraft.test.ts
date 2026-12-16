@@ -41,6 +41,8 @@ test('each school converts its own abbreviations', () => {
   const typesAt = (institution: string, types: string[]) => importParsingDraft(draftOf({ code: 'X1001', name: null, slots: types.map((sessionType, i) =>
     slot({ sessionType, startTime: `${10 + i}:00`, endTime: `${10 + i}:30` })) }), { ...university, institution }).sessions.map(session => session.type);
   assert.deepEqual(typesAt('nus', ['DLEC', 'PTUT', 'PLAB', 'WS', 'SEM', 'REC']), ['Lecture', 'Tutorial', 'Lab', 'Workshop', 'Seminar', 'Recitation']);
+  assert.deepEqual(typesAt('nus', ['Laboratory', 'Sectional Teaching', 'Seminar-Style Module Class', 'Tutorial Type 2', 'Packaged Lecture']),
+    ['Lab', 'Sectional', 'Seminar', 'Tutorial', 'Lecture']);
   assert.deepEqual(typesAt('sutd', ['LE', 'SC', 'studio', 'LA', 'RM']), ['Lecture', 'Classroom', 'Studio', 'Lab', 'Remedial']);
   assert.deepEqual(typesAt('sit', ['WRK', 'PRC', 'PRJ', 'SEM']), ['Workshop', 'Practical', 'Project', 'Seminar']);
   assert.deepEqual(typesAt('others', ['cca', 'LE']), ['CCA', 'LE']);

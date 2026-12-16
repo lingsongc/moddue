@@ -13,30 +13,31 @@ function stubStorage(store = new Map<string, string>(), refuse = false) {
 // Each test imports a fresh copy, so an answer kept for one page doesn't leak into the next.
 const freshModule = () => import(`../../src/shared/features/timetable/parsingAge?case=${Math.random()}`) as Promise<typeof import('../../src/shared/features/timetable/parsingAge')>;
 
-test('the age question is unanswered on a new device', async () => {
+test('nobody is confirmed as 18 or older on a new device', async () => {
   stubStorage();
-  const { loadParsingAge } = await freshModule();
-  assert.equal(loadParsingAge(), null);
+  const { loadAdultConfirmed } = await freshModule();
+  assert.equal(loadAdultConfirmed(), false);
 });
 
-test('an answer is remembered on this device, including under 18', async () => {
+test('a confirmation is remembered on this device, and unticking forgets it', async () => {
   const store = stubStorage();
-  const first = await freshModule();
-  first.saveParsingAge('under18');
-  const later = await freshModule();
-  assert.equal(later.loadParsingAge(), 'under18');
-  assert.equal(store.size, 1);
+  (await freshModule()).saveAdultConfirmed(true);
+  assert.equal((await freshModule()).loadAdultConfirmed(), true);
+  (await freshModule()).saveAdultConfirmed(false);
+  assert.equal((await freshModule()).loadAdultConfirmed(), false);
+  assert.equal(store.size, 0);
 });
 
-test('an answer storage refuses still holds while the page is open', async () => {
+test('a confirmation storage refuses still holds while the page is open', async () => {
   stubStorage(new Map(), true);
-  const { loadParsingAge, saveParsingAge } = await freshModule();
-  saveParsingAge('adult');
-  assert.equal(loadParsingAge(), 'adult');
+  const { loadAdultConfirmed, saveAdultConfirmed } = await freshModule();
+  saveAdultConfirmed(true);
+  assert.equal(loadAdultConfirmed(), true);
 });
 
-test('a stored value that is not an answer counts as unanswered', async () => {
-  stubStorage(new Map([['moddue-parsing-age', 'maybe']]));
-  const { loadParsingAge } = await freshModule();
-  assert.equal(loadParsingAge(), null);
+test('an earlier under-18 answer or any other stored value is not a confirmation', async () => {
+  for (const value of ['under18', 'maybe']) {
+    stubStorage(new Map([['moddue-parsing-age', value]]));
+    assert.equal((await freshModule()).loadAdultConfirmed(), false, value);
+  }
 });
