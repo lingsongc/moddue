@@ -1,0 +1,71 @@
+// The Handbook's teaching period as Monday-to-Sunday weeks: each is a numbered teaching week or an unnumbered recess,
+// reading, exam or holiday week, and decides which weekly classes run in it.
+import { CalendarDate, parseDate } from '@internationalized/date';
+import type { HandbookRecord } from '../academic/domain/academicRecords';
+import type { WeekPattern } from './timetableDraft';
+
+type SpecialKind = HandbookRecord['specialWeeks'][number]['kind'];
+export type WeekKind = 'teaching' | 'recess' | 'reading' | 'exam' | 'holiday';
+export type AcademicWeek = { kind: WeekKind; number: number | null; special: SpecialKind | null; start: string; end: string };
+type HandbookCalendar = Pick<HandbookRecord, 'teachingPeriod' | 'specialWeeks'>;
+
+const kinds: Record<SpecialKind, WeekKind> = {
+  recess: 'recess', reading: 'reading', finals: 'exam',
+  'march-holidays': 'holiday', 'june-holidays': 'holiday', 'september-holidays': 'holiday',
+};
+const holidayNames: Partial<Record<SpecialKind, string>> = {
+  'march-holidays': 'March holidays', 'june-holidays': 'June holidays', 'september-holidays': 'September holidays',
+};
+const kindNames: Record<Exclude<WeekKind, 'teaching' | 'holiday'>, string> = { recess: 'Recess', reading: 'Reading', exam: 'Exam' };
+
+// A week takes the kind that covers most of its days, so exams starting on a Saturday stay inside the Reading week
+// before them. Only teaching weeks take a number.
+export function academicWeeks({ teachingPeriod, specialWeeks }: HandbookCalendar): AcademicWeek[] {
+  if (!teachingPeriod) return [];
+  const last = parseDate(teachingPeriod.end);
+  const weeks: AcademicWeek[] = [];
+  let teachingNumber = 0;
+  for (let monday = mondayOf(parseDate(teachingPeriod.start)); monday.compare(last) <= 0; monday = monday.add({ weeks: 1 })) {
+    const sunday = monday.add({ days: 6 });
+    const days = Array.from({ length: 7 }, (_, index) => monday.add({ days: index }).toString());
+    const counts = new Map<SpecialKind | null, number>();
+    for (const day of days) {
+      const special = specialWeeks.find(week => week.start <= day && day <= week.end)?.kind ?? null;
+      counts.set(special, (counts.get(special) ?? 0) + 1);
+    }
+    const [special] = [...counts].sort(([a, countA], [b, countB]) => countB - countA || Number(b !== null) - Number(a !== null))[0];
+    const kind = special ? kinds[special] : 'teaching';
+    weeks.push({ kind, number: kind === 'teaching' ? ++teachingNumber : null, special, start: monday.toString(), end: sunday.toString() });
+  }
+  return weeks;
+}
+
+// "Week 3", "Recess", "Exam" or "March holidays".
+export function weekLabel(week: AcademicWeek): string {
+  if (week.kind === 'teaching') return `Week ${week.number}`;
+  if (week.kind === 'holiday') return holidayNames[week.special!] ?? 'Holiday';
+  return kindNames[week.kind];
+}
+
+// How many week numbers a class can choose from: the Handbook's teaching weeks, or 13 when it has no dates.
+export function teachingWeekCount(calendar: HandbookCalendar): number {
+  return academicWeeks(calendar).filter(week => week.kind === 'teaching').length || 13;
+}
+
+// The index of the week containing a date (YYYY-MM-DD), or -1 when it falls outside the weeks.
+export function weekIndexOn(weeks: AcademicWeek[], date: string): number {
+  return weeks.findIndex(week => week.start <= date && date <= week.end);
+}
+
+// Whether a weekly class runs in a week. Classes run only in teaching weeks; without a stored pattern, in all of them.
+export function runsInWeek(pattern: WeekPattern | null | undefined, week: AcademicWeek): boolean {
+  if (week.kind !== 'teaching' || week.number === null) return false;
+  if (!pattern || pattern.kind === 'all') return true;
+  if (pattern.kind === 'selected') return pattern.weeks.includes(week.number);
+  return pattern.kind === 'odd' ? week.number % 2 === 1 : week.number % 2 === 0;
+}
+
+function mondayOf(date: CalendarDate): CalendarDate {
+  const weekday = date.toDate('UTC').getUTCDay();
+  return date.subtract({ days: (weekday + 6) % 7 });
+}

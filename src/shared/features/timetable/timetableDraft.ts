@@ -106,6 +106,7 @@ export function sessionError(candidate: SessionDraft, sessions: SessionDraft[], 
   if (!modules.some(item => item.id === candidate.moduleId)) return 'Choose a module.';
   if (!weekdays.includes(candidate.day)) return 'Choose a weekday.';
   if (!hasValidTimes(candidate)) return 'End time must be after start time on the same day.';
+  if (candidate.weeks?.kind === 'selected' && !candidate.weeks.weeks.length) return 'Choose at least one week.';
   if (sessions.some(item => item.id !== candidate.id && isSameClass(item, candidate))) return 'This class is already in the timetable.';
   return null;
 }
@@ -117,16 +118,21 @@ export function isSameClass(a: SessionDraft, b: SessionDraft): boolean {
     JSON.stringify(a.weeks ?? { kind: 'all' }) === JSON.stringify(b.weeks ?? { kind: 'all' });
 }
 
-// Sessions without a valid time range are left out, since they cannot overlap anything yet. Odd-week and even-week
-// classes never meet, so they don't overlap each other.
+// Sessions without a valid time range are left out, since they cannot overlap anything yet. Classes whose weeks never
+// coincide, such as odd-week and even-week classes, don't overlap each other.
 export function hasOverlaps(sessions: SessionDraft[]): boolean {
   const timed = sessions.filter(hasValidTimes);
   return timed.some((item, index) => timed.slice(index + 1).some(other =>
-    item.day === other.day && item.start! < other.end! && other.start! < item.end! && !alternateWeeks(item.weeks, other.weeks)));
+    item.day === other.day && item.start! < other.end! && other.start! < item.end! && weeksCoincide(item.weeks, other.weeks)));
 }
 
-function alternateWeeks(a: WeekPattern | undefined, b: WeekPattern | undefined): boolean {
-  return (a?.kind === 'odd' && b?.kind === 'even') || (a?.kind === 'even' && b?.kind === 'odd');
+function weeksCoincide(a: WeekPattern | undefined, b: WeekPattern | undefined): boolean {
+  const [first, second] = [a ?? { kind: 'all' as const }, b ?? { kind: 'all' as const }];
+  const fits = (kind: WeekPattern['kind']) => (week: number) => (kind !== 'odd' && kind !== 'even') || week % 2 === (kind === 'odd' ? 1 : 0);
+  if (first.kind === 'selected' && second.kind === 'selected') return first.weeks.some(week => second.weeks.includes(week));
+  if (first.kind === 'selected') return first.weeks.some(fits(second.kind));
+  if (second.kind === 'selected') return second.weeks.some(fits(first.kind));
+  return first.kind === 'all' || second.kind === 'all' || first.kind === second.kind;
 }
 
 export function moduleSetupError(candidate: ModuleDraft, modules: ModuleDraft[], sessions: SessionDraft[], usesCodes: boolean): string | null {

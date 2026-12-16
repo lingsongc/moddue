@@ -70,7 +70,7 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 
 - Slots store local times for any of the seven weekdays. There are no weekday, time-of-day or institution-specific restrictions.
 - A class that crosses midnight is stored as two slots: one ending at the end of its start day, and one starting at 00:00 on the next day.
-- Week patterns are all, odd, even or an explicit list of positive teaching-week numbers. `weekPattern: null` means unknown and needs review; it never silently means all weeks. Validate week numbers against the academic calendar.
+- Week patterns are all, odd, even or an explicit list of positive teaching-week numbers. `weekPattern: null` (unknown, for example an imported class that runs on date ranges) runs in every teaching week, like all. Validate week numbers against the academic calendar.
 - Missing source details (venue, class type, group) stay `null`; never fabricate them.
 - A parsing draft holds the Module and Slot fields an image can show, in the same formats, with each module's classes inside it because the draft has no IDs. A class crossing midnight is already split in two. Accepting a draft adds the IDs, Handbook, timetable and timezone, and matches its modules to existing ones. Until then it is not a record and is never synced.
 - Validate real dates, timezones and ordered ranges.

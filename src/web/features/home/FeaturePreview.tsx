@@ -189,7 +189,7 @@ function ManualModulePreview() {
   const label = useAcademicTerminology()('Manual timetable module');
   return <section className={styles.wide} aria-label={label}>
     <p className={styles.label}>{label}</p>
-    <ModuleSection module={module} index={0} classes={classes} expanded={expanded} usesCodes classTypes={['Lecture', 'Tutorial', 'Lab']} error={null}
+    <ModuleSection module={module} index={0} classes={classes} expanded={expanded} usesCodes classTypes={['Lecture', 'Tutorial', 'Lab']} weekCount={13} error={null}
       newClassId={null} openClassId={openClassId} onToggleClass={id => setOpenClassId(current => current === id ? null : id)} saving={false} toggleRef={null}
       onToggle={() => setExpanded(value => !value)} onRemove={ignore} onChange={change => setModule(current => ({ ...current, ...change }))} onDone={() => setExpanded(false)}
       onAddClass={() => {

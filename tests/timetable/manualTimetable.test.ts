@@ -14,8 +14,8 @@ const classes = [
   { id: 'a', moduleId: 'm', day: 'monday', start: 600, end: 720, location: 'COM1', type: 'Lecture', group: '1' },
   { id: 'b', moduleId: 'm', day: 'wednesday', start: 840, end: 900, location: '', type: 'Tutorial', group: '' },
 ];
-const render = (expanded: boolean, openClassId: string | null = null) => renderToStaticMarkup(createElement(ModuleSection, {
-  module: { id: 'm', code: 'CS2030S', title: 'Programming Methodology II', colour: 'sky' }, index: 0, classes, expanded, usesCodes: true, classTypes: ['Lecture', 'Tutorial'],
+const render = (expanded: boolean, openClassId: string | null = null, classList = classes) => renderToStaticMarkup(createElement(ModuleSection, {
+  module: { id: 'm', code: 'CS2030S', title: 'Programming Methodology II', colour: 'sky' }, index: 0, classes: classList, expanded, usesCodes: true, classTypes: ['Lecture', 'Tutorial'], weekCount: 13,
   error: null, newClassId: null, openClassId, onToggleClass() {}, saving: false, toggleRef: null, onToggle() {}, onRemove() {}, onChange() {}, onDone() {},
   onAddClass() {}, onChangeClass() {}, onRemoveClass() {},
 }));
@@ -44,4 +44,14 @@ test('modules and classes can be removed only while open, by a button that names
   assert.deepEqual(removals(render(false)), []);
   assert.deepEqual(removals(render(true)), ['Delete class CS2030S']);
   assert.deepEqual(removals(render(true, 'b')), ['Remove class 2', 'Delete class CS2030S']);
+});
+
+test('a class in selected weeks offers the Handbook\'s weeks to choose from, with its chosen weeks pressed', () => {
+  const selected = [{ ...classes[0], weeks: { kind: 'selected' as const, weeks: [3, 5] } }];
+  const html = render(true, 'a', selected);
+  const group = html.slice(html.indexOf('aria-label="Weeks"'));
+  const weeks = [...group.matchAll(/<button\b[^>]*aria-pressed="(\w+)"[^>]*>(.*?)<\/button>/gs)].map(([, pressed, content]) => [content.replace(/<[^>]*>/g, ''), pressed]);
+  assert.equal(weeks.length, 13);
+  assert.deepEqual(weeks.filter(([, pressed]) => pressed === 'true').map(([week]) => week), ['3', '5']);
+  assert.ok(!render(true, 'a').includes('aria-label="Weeks"'));
 });

@@ -1,4 +1,4 @@
-// Timetable page content: the open Handbook's saved classes in the weekly grid, refreshed whenever academic records
+// Timetable page content: the open Handbook's saved classes in the Current and Overall weekly grids, refreshed whenever academic records
 // change, with prompts to create a Handbook or enter classes when there is nothing to show. While timetable setup is incomplete
 // it shows nothing, below the shell's setup warning. Pressing a class opens its details.
 import { useState } from 'react';
@@ -9,7 +9,7 @@ import { academicRepository } from '../../academic/data-access/academicStore';
 import { useSavedTimetable } from '../../academic/useSavedTimetable';
 import { timetableContent } from '../timetableRecords';
 import { ClassDetails } from './ClassDetails';
-import { TimetableGrid } from './TimetableGrid/TimetableGrid';
+import { TimetableViews } from './TimetableViews';
 import styles from './TimetableView.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
@@ -43,8 +43,8 @@ export function TimetableView({ detailsAs, onCreateHandbook, onEnterTimetable }:
   const module = loaded.modules.find(item => item.id === session?.moduleId);
   const selected = slot && session && module ? { slot, session, module, timezone: slot.record.timezone } : null;
   return <>
-    <TimetableGrid modules={loaded.modules} sessions={loaded.sessions} timezone={saved?.slots[0]?.record.timezone}
-      onSelectClass={setSelectedId} />
+    <TimetableViews calendar={saved!.handbook} modules={loaded.modules} sessions={loaded.sessions}
+      timezone={saved?.slots[0]?.record.timezone} onSelectClass={setSelectedId} />
     <ClassDetails selected={selected} presentation={detailsAs} onClose={() => setSelectedId(null)}
       onEdit={onEnterTimetable} onDelete={item => academicRepository.deleteClass(item)} />
   </>;

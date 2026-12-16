@@ -1,4 +1,7 @@
-.timetable { --day-height: 88px; --header-height: var(--schedule-header); display: flex; min-inline-size: 0; }
+.timetable { --day-height: 88px; --header-height: var(--schedule-header); position: relative; display: flex; min-inline-size: 0; }
+
+.timetable[data-muted] > :not(.mutedMessage) { opacity: .4; }
+.mutedMessage { position: absolute; z-index: 4; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; text-align: center; font: var(--type-support); font-weight: 600; color: var(--text-primary); pointer-events: none; }
 
 .dayLetters { flex: none; display: grid; grid-auto-rows: var(--day-height); inline-size: 36px; padding-block-start: calc(var(--header-height) + 2px); }
 .dayLetters span { display: flex; align-items: center; justify-content: center; font: var(--type-badge); color: var(--text-secondary); }

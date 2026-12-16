@@ -165,3 +165,17 @@ test('selected weeks are listed, with runs of three or more shortened', () => {
   assert.equal(weeksLabel({ kind: 'selected', weeks: [4, 5] }), 'Weeks 4, 5');
   assert.equal(weeksLabel({ kind: 'selected', weeks: [2] }), 'Week 2');
 });
+
+test('a class in selected weeks needs at least one week', () => {
+  assert.ok(sessionError({ ...session, weeks: { kind: 'selected', weeks: [] } }, [], [module]));
+  assert.equal(sessionError({ ...session, weeks: { kind: 'selected', weeks: [3] } }, [], [module]), null);
+});
+
+test('classes in weeks that never coincide do not overlap', () => {
+  const selected = (id: string, weeks: number[]) => ({ ...session, id, weeks: { kind: 'selected' as const, weeks } });
+  assert.equal(hasOverlaps([selected('a', [1, 3]), selected('b', [2, 4])]), false);
+  assert.equal(hasOverlaps([selected('a', [1, 3]), selected('b', [3, 4])]), true);
+  assert.equal(hasOverlaps([selected('a', [1, 3]), { ...session, id: 'b', weeks: { kind: 'even' } }]), false);
+  assert.equal(hasOverlaps([selected('a', [1, 2]), { ...session, id: 'b', weeks: { kind: 'even' } }]), true);
+  assert.equal(hasOverlaps([selected('a', [1, 3]), { ...session, id: 'b', weeks: { kind: 'all' } }]), true);
+});

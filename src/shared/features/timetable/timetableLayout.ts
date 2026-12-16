@@ -1,6 +1,6 @@
 // Weekly timetable layout: which days and hours the grid shows, and each class's place in its day row, with
 // clashing classes split into side-by-side lanes; also the current day and time in the timetable's timezone.
-import { fromDate } from '@internationalized/date';
+import { fromDate, toCalendarDate } from '@internationalized/date';
 import { weekdays, type ModuleDraft, type SessionDraft } from './timetableDraft';
 
 export type TimetableBlock = { session: SessionDraft; module: ModuleDraft; lane: number; lanes: number };
@@ -11,19 +11,28 @@ const minimumStartHour = 10;
 const minimumEndHour = 16;
 const weekendDays = ['saturday', 'sunday'];
 
-export function timetableLayout(modules: ModuleDraft[], sessions: SessionDraft[]): TimetableLayout {
-  const timed = sessions.flatMap(session => {
+// The hours and weekend days come from every session, so the frame stays the same from week to week; only the shown
+// sessions are placed.
+export function timetableLayout(modules: ModuleDraft[], sessions: SessionDraft[], shown: SessionDraft[] = sessions): TimetableLayout {
+  const timeSessions = (list: SessionDraft[]) => list.flatMap(session => {
     const module = modules.find(item => item.id === session.moduleId);
     const { start, end } = session;
     return module && weekdays.includes(session.day) && start !== null && end !== null && start < end
       ? [{ session, module, start, end }] : [];
   });
+  const timed = timeSessions(sessions);
+  const placed = shown === sessions ? timed : timeSessions(shown);
   const startHour = Math.min(minimumStartHour, ...timed.map(item => Math.floor(item.start / 60)));
   const endHour = Math.max(minimumEndHour, ...timed.map(item => Math.ceil(item.end / 60)));
   const days = weekdays
     .filter(day => !weekendDays.includes(day) || timed.some(item => item.session.day === day))
-    .map(day => ({ day, blocks: assignLanes(timed.filter(item => item.session.day === day)) }));
+    .map(day => ({ day, blocks: assignLanes(placed.filter(item => item.session.day === day)) }));
   return { startHour, endHour, days };
+}
+
+// Today's date (YYYY-MM-DD) in the timetable's timezone.
+export function timetableDate(timezone: string, at: Date): string {
+  return toCalendarDate(fromDate(at, timezone)).toString();
 }
 
 // Today and the minute of the day at this instant in the timetable's timezone, where its classes are scheduled.

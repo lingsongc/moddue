@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { timetableClock, timetableLayout } from '../../src/shared/features/timetable/timetableLayout';
+import { timetableClock, timetableDate, timetableLayout } from '../../src/shared/features/timetable/timetableLayout';
 import type { ModuleDraft, SessionDraft } from '../../src/shared/features/timetable/timetableDraft';
 
 const module: ModuleDraft = { id: 'module', code: 'CS2040S', title: '', colour: 'sky' };
@@ -52,4 +52,19 @@ test('classes are ordered by start time and clashing classes share lanes side by
 test('a class that starts when another ends does not clash with it', () => {
   const layout = timetableLayout([module], [session('a', 'tuesday', 600, 660), session('b', 'tuesday', 660, 720)]);
   assert.deepEqual(placement(layout.days[1]), [['a', 0, 1], ['b', 0, 1]]);
+});
+
+test('hours and weekend days come from every class while only the shown classes are placed', () => {
+  const early = session('early', 'saturday', 8 * 60, 9 * 60);
+  const shown = session('shown', 'monday', 11 * 60, 12 * 60);
+  const layout = timetableLayout([module], [early, shown], [shown]);
+  assert.equal(layout.startHour, 8);
+  assert.deepEqual(layout.days.map(day => day.day), ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']);
+  assert.deepEqual(layout.days.flatMap(day => day.blocks.map(block => block.session.id)), ['shown']);
+});
+
+test('the timetable date is the calendar date in its timezone', () => {
+  const instant = new Date('2026-12-07T23:30:00Z');
+  assert.equal(timetableDate('Asia/Singapore', instant), '2026-12-08');
+  assert.equal(timetableDate('Europe/London', instant), '2026-12-07');
 });

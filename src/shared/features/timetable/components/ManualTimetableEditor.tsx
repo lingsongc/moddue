@@ -16,6 +16,7 @@ import type { ParsingDraft } from '../parsingDraft';
 import { clearPendingParse, loadPendingParse, savePendingParse } from '../pendingParse';
 import { completeModuleDraft, sessionError, hasOverlaps, moduleDeletionMessage, moduleLabel, usesModuleCodes, classTypesFor, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
+import { teachingWeekCount } from '../academicWeeks';
 import { ModuleSection } from './ModuleSection';
 import styles from './ManualTimetableEditor.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
@@ -58,6 +59,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const current = loaded.status === 'ready' ? loaded.current : null;
   const usesCodes = current ? usesModuleCodes(current.handbook.educationLevel) : false;
   const classTypes = current ? classTypesFor(current.handbook.educationLevel, current.handbook.institution ?? null) : [];
+  const weekCount = current ? teachingWeekCount(current.handbook) : 13;
 
   useEffect(() => {
     let active = true;
@@ -292,7 +294,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     {hasOverlaps(sessions) && <InlineNotice tone="warning">Some classes overlap.</InlineNotice>}
     <div className={styles.moduleList}>
       {modules.map((module, index) => <ModuleSection key={module.id} module={module} index={index}
-        classes={sessions.filter(item => item.moduleId === module.id)} expanded={openId === module.id} usesCodes={usesCodes} classTypes={classTypes}
+        classes={sessions.filter(item => item.moduleId === module.id)} expanded={openId === module.id} usesCodes={usesCodes} classTypes={classTypes} weekCount={weekCount}
         error={error?.moduleId === module.id ? error : null}
         onRestore={error?.moduleId === module.id && error.restorable ? () => { void restoreAndSave(module.id); } : undefined} newClassId={newClassId} openClassId={openClassId}
         onToggleClass={id => setOpenClassId(current => current === id ? null : id)} saving={savingId === module.id}

@@ -18,6 +18,7 @@ type ModuleSectionProps = {
   expanded: boolean;
   usesCodes: boolean;
   classTypes: string[];
+  weekCount: number;
   error: { message: string; classId?: string } | null;
   /** Offered with the error when the module was deleted elsewhere. */
   onRestore?(): void;
@@ -36,7 +37,7 @@ type ModuleSectionProps = {
 };
 
 export function ModuleSection({
-  module, index, classes, expanded, usesCodes, classTypes, error, onRestore, newClassId, openClassId, onToggleClass, saving, toggleRef,
+  module, index, classes, expanded, usesCodes, classTypes, weekCount, error, onRestore, newClassId, openClassId, onToggleClass, saving, toggleRef,
   onToggle, onRemove, onChange, onDone, onAddClass, onChangeClass, onRemoveClass,
 }: ModuleSectionProps) {
   const academicText = useAcademicTerminology();
@@ -73,7 +74,7 @@ export function ModuleSection({
         <div className={styles.classList}>
           <h4>Classes</h4>
           <div className={styles.rail}>
-            {classes.map((session, classIndex) => <ManualClassFields key={session.id} value={session} index={classIndex} classTypes={classTypes}
+            {classes.map((session, classIndex) => <ManualClassFields key={session.id} value={session} index={classIndex} classTypes={classTypes} weekCount={weekCount}
               autoFocus={session.id === newClassId} expanded={session.id === openClassId}
               onToggle={() => onToggleClass(session.id)}
               toggleRef={element => {

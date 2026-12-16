@@ -1,0 +1,4 @@
+.header { display: flex; align-items: center; gap: 8px; margin-block-end: 12px; }
+.week { display: flex; flex: 1; flex-direction: column; align-items: center; min-inline-size: 0; text-align: center; }
+.week strong { font: var(--type-support); font-weight: 700; }
+.week span { font: var(--type-badge); color: var(--text-secondary); }
