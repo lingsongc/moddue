@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { academicWeeks, runsInWeek, teachingWeekCount, weekIndexOn, weekLabel } from '../../src/shared/features/timetable/academicWeeks';
+import { academicWeeks, runsInWeek, teachingWeekCount, weekCode, weekIndexOn, weekLabel } from '../../src/shared/features/timetable/academicWeeks';
 
 // A NUS-style semester: 6 teaching weeks, recess, 6 more, reading week, then exams starting on a Saturday.
 const handbook = {
@@ -75,4 +75,25 @@ test('a Handbook offers as many week numbers as it has teaching weeks, and 13 wh
   assert.equal(teachingWeekCount(handbook), 13);
   assert.equal(teachingWeekCount({ teachingPeriod: { start: '2026-08-10', end: '2026-09-06' }, specialWeeks: [] }), 4);
   assert.equal(teachingWeekCount({ teachingPeriod: null, specialWeeks: [] }), 13);
+});
+
+test('each kind of week has a short code for the Today button', () => {
+  const weeks = academicWeeks({ teachingPeriod: { start: '2026-08-10', end: '2026-12-05' }, specialWeeks: [
+    { kind: 'recess', start: '2026-09-21', end: '2026-09-27' }, { kind: 'reading', start: '2026-11-21', end: '2026-11-27' }, { kind: 'finals', start: '2026-11-28', end: '2026-12-05' }] });
+  assert.deepEqual([weeks[0], weeks.find(w => w.kind === 'recess')!, weeks.find(w => w.kind === 'reading')!, weeks.find(w => w.kind === 'exam')!].map(weekCode), ['W1', 'RC', 'RW', 'EX']);
+});
+
+test('weeks outside the teaching period but inside the Handbook period are vacation weeks', () => {
+  const weeks = academicWeeks({ ...handbook, startDate: '2026-08-03', endDate: '2027-01-10' });
+  assert.deepEqual(weeks.slice(0, 2).map(weekLabel), ['Vacation', 'Week 1']);
+  assert.deepEqual(weeks.slice(-7).map(weekLabel), ['Exam', 'Exam', 'Vacation', 'Vacation', 'Vacation', 'Vacation', 'Vacation']);
+  assert.equal(weekCode(weeks[weeks.length - 1]), 'V');
+  assert.equal(weeks[weeks.length - 1].end, '2027-01-10');
+  assert.equal(runsInWeek({ kind: 'all' }, weeks[weeks.length - 1]), false);
+  assert.equal(teachingWeekCount({ ...handbook, startDate: '2026-08-03', endDate: '2027-01-10' }), 13);
+});
+
+test('an exam week keeps its kind when its Sunday falls after the teaching period', () => {
+  const weeks = academicWeeks({ ...handbook, endDate: '2027-01-10' });
+  assert.equal(weekLabel(weeks.find(week => week.start === '2026-11-30')!), 'Exam');
 });

@@ -3,7 +3,7 @@
 // The first line shows the module label, class type and, unless the class runs every week, its weeks. The bottom line
 // shows the location and then the class group, which is cut off first.
 // Blocks keep 4px inside the outline and 2px clear of the hour lines, which sit centred on the hour. With onSelectClass,
-// each block is a button that opens that class. With shown, only those classes are placed in the frame the full list sets;
+// each block is a button that opens that class. With shown, only those classes are placed, in the days the full list sets and the hours of hoursFrom (all by default, at least minimumHours);
 // with mutedMessage the grid is dimmed under that message; without showToday there is no today tint or time line.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { getLocalTimeZone } from '@internationalized/date';
@@ -13,12 +13,12 @@ import { timetableClock, timetableLayout, type TimetableBlock } from '../../time
 import styles from './TimetableGrid.module.css';
 
 type TimetableGridProps = {
-  modules: ModuleDraft[]; sessions: SessionDraft[]; shown?: SessionDraft[]; timezone?: string; mutedMessage?: string;
+  modules: ModuleDraft[]; sessions: SessionDraft[]; shown?: SessionDraft[]; hoursFrom?: SessionDraft[]; minimumHours?: number; timezone?: string; mutedMessage?: string;
   showToday?: boolean; onSelectClass?: (sessionId: string) => void;
 };
 
-export function TimetableGrid({ modules, sessions, shown, timezone = getLocalTimeZone(), mutedMessage, showToday = true, onSelectClass }: TimetableGridProps) {
-  const { startHour, endHour, days } = timetableLayout(modules, sessions, shown);
+export function TimetableGrid({ modules, sessions, shown, hoursFrom, minimumHours, timezone = getLocalTimeZone(), mutedMessage, showToday = true, onSelectClass }: TimetableGridProps) {
+  const { startHour, endHour, days } = timetableLayout(modules, sessions, { shown, hoursFrom, minimumHours });
   const { day: clockDay, minutes: nowMinutes } = useTimetableClock(timezone);
   const today = showToday ? clockDay : null;
   const scroller = useRef<HTMLDivElement>(null);

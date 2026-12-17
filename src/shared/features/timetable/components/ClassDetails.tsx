@@ -63,7 +63,7 @@ export function ClassDetails({ selected, presentation, onClose, onEdit, onDelete
     {error && <InlineNotice tone="error" announcement="assertive">{deleteError}</InlineNotice>}
   </div>;
   const footer = <>
-    <Button variant="outline" color="var(--error)" isPending={deleting} onPress={() => setConfirming(true)}>Delete</Button>
+    <Button variant="plain" color="var(--error)" isPending={deleting} onPress={() => setConfirming(true)}>Delete</Button>
     <Button onPress={() => onEdit(module.id)}>Edit</Button>
   </>;
   const open = selected !== null;

@@ -5,9 +5,9 @@ import type { HandbookRecord } from '../academic/domain/academicRecords';
 import type { WeekPattern } from './timetableDraft';
 
 type SpecialKind = HandbookRecord['specialWeeks'][number]['kind'];
-export type WeekKind = 'teaching' | 'recess' | 'reading' | 'exam' | 'holiday';
+export type WeekKind = 'teaching' | 'recess' | 'reading' | 'exam' | 'holiday' | 'vacation';
 export type AcademicWeek = { kind: WeekKind; number: number | null; special: SpecialKind | null; start: string; end: string };
-type HandbookCalendar = Pick<HandbookRecord, 'teachingPeriod' | 'specialWeeks'>;
+type HandbookCalendar = Pick<HandbookRecord, 'teachingPeriod' | 'specialWeeks'> & Partial<Pick<HandbookRecord, 'startDate' | 'endDate'>>;
 
 const kinds: Record<SpecialKind, WeekKind> = {
   recess: 'recess', reading: 'reading', finals: 'exam',
@@ -16,25 +16,29 @@ const kinds: Record<SpecialKind, WeekKind> = {
 const holidayNames: Partial<Record<SpecialKind, string>> = {
   'march-holidays': 'March holidays', 'june-holidays': 'June holidays', 'september-holidays': 'September holidays',
 };
-const kindNames: Record<Exclude<WeekKind, 'teaching' | 'holiday'>, string> = { recess: 'Recess', reading: 'Reading', exam: 'Exam' };
+const kindNames: Record<Exclude<WeekKind, 'teaching' | 'holiday'>, string> = { recess: 'Recess', reading: 'Reading', exam: 'Exam', vacation: 'Vacation' };
 
 // A week takes the kind that covers most of its days, so exams starting on a Saturday stay inside the Reading week
-// before them. Only teaching weeks take a number.
-export function academicWeeks({ teachingPeriod, specialWeeks }: HandbookCalendar): AcademicWeek[] {
+// before them. Only teaching weeks take a number. The weeks run across the whole Handbook period, so the days before
+// and after the teaching period make vacation weeks.
+export function academicWeeks({ teachingPeriod, specialWeeks, startDate, endDate }: HandbookCalendar): AcademicWeek[] {
   if (!teachingPeriod) return [];
-  const last = parseDate(teachingPeriod.end);
+  const first = startDate && startDate < teachingPeriod.start ? startDate : teachingPeriod.start;
+  const last = parseDate(endDate && endDate > teachingPeriod.end ? endDate : teachingPeriod.end);
   const weeks: AcademicWeek[] = [];
   let teachingNumber = 0;
-  for (let monday = mondayOf(parseDate(teachingPeriod.start)); monday.compare(last) <= 0; monday = monday.add({ weeks: 1 })) {
+  for (let monday = mondayOf(parseDate(first)); monday.compare(last) <= 0; monday = monday.add({ weeks: 1 })) {
     const sunday = monday.add({ days: 6 });
     const days = Array.from({ length: 7 }, (_, index) => monday.add({ days: index }).toString());
-    const counts = new Map<SpecialKind | null, number>();
+    const counts = new Map<SpecialKind | 'vacation' | null, number>();
     for (const day of days) {
-      const special = specialWeeks.find(week => week.start <= day && day <= week.end)?.kind ?? null;
+      const inTeaching = teachingPeriod.start <= day && day <= teachingPeriod.end;
+      const special = specialWeeks.find(week => week.start <= day && day <= week.end)?.kind ?? (inTeaching ? null : 'vacation');
       counts.set(special, (counts.get(special) ?? 0) + 1);
     }
-    const [special] = [...counts].sort(([a, countA], [b, countB]) => countB - countA || Number(b !== null) - Number(a !== null))[0];
-    const kind = special ? kinds[special] : 'teaching';
+    const [label] = [...counts].sort(([a, countA], [b, countB]) => countB - countA || Number(b !== null) - Number(a !== null))[0];
+    const special = label === 'vacation' ? null : label;
+    const kind = label === 'vacation' ? 'vacation' : special ? kinds[special] : 'teaching';
     weeks.push({ kind, number: kind === 'teaching' ? ++teachingNumber : null, special, start: monday.toString(), end: sunday.toString() });
   }
   return weeks;
@@ -45,6 +49,11 @@ export function weekLabel(week: AcademicWeek): string {
   if (week.kind === 'teaching') return `Week ${week.number}`;
   if (week.kind === 'holiday') return holidayNames[week.special!] ?? 'Holiday';
   return kindNames[week.kind];
+}
+
+// The short code on the Today button: W3, RC (recess), RW (reading week), EX (exams), HO (a school holiday) or V (vacation).
+export function weekCode(week: AcademicWeek): string {
+  return { teaching: `W${week.number}`, recess: 'RC', reading: 'RW', exam: 'EX', holiday: 'HO', vacation: 'V' }[week.kind];
 }
 
 // How many week numbers a class can choose from: the Handbook's teaching weeks, or 13 when it has no dates.
