@@ -1,7 +1,7 @@
 // Shared bottom sheet built on React Aria's Sheet: a modal that slides up from the bottom, dismissed by the scrim, Escape or a
 // downward swipe. The owner can refuse dismissal, for example while there are unsaved changes. The app view uses it where
 // the web view uses a dialog.
-import type { ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import { Heading, Sheet, SheetBackdrop, SheetContent, SheetOverlay } from 'react-aria-components';
 import styles from './BottomSheet.module.css';
 
@@ -16,6 +16,7 @@ type BottomSheetProps = {
 };
 
 export function BottomSheet({ isOpen, onOpenChange, title, children, footer, headerActions, preventDismissal = false }: BottomSheetProps) {
+  useBlurOnClose(isOpen);
   return (
     <SheetOverlay isOpen={isOpen} onOpenChange={onOpenChange} preventDismissal={preventDismissal} className={styles.overlay}>
       <SheetBackdrop className={styles.backdrop} swipeAnimation={styles.fade} />
@@ -34,4 +35,14 @@ export function BottomSheet({ isOpen, onOpenChange, title, children, footer, hea
       </Sheet>
     </SheetOverlay>
   );
+}
+
+// A field still focused when the sheet starts closing keeps the on-screen keyboard up on touch devices, and the viewport
+// resizing under the exit animation leaves the sheet stuck on screen.
+function useBlurOnClose(isOpen: boolean) {
+  useLayoutEffect(() => {
+    if (isOpen) return;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused.closest('[data-sheet-content]')) focused.blur();
+  }, [isOpen]);
 }
