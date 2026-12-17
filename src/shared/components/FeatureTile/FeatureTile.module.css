@@ -9,3 +9,7 @@
   border: 2px solid var(--border); border-radius: 20px; color: var(--primary); background: var(--surface);
 }
 .tile:hover .icon { border-color: var(--border-control); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .icon { transition: border-color 160ms ease; }
+}

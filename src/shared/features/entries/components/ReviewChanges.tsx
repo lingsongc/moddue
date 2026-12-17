@@ -35,7 +35,7 @@ export function ReviewChanges({ actions: { busy, failure, resolve, cancelReview 
   const [chosen, setChosen] = useState<number | null>(null);
   const selected = chosen ?? versions.findIndex(version => version.isCurrent);
 
-  return <DialogOrSheet presentation={presentation} title="Review changes" size="large" showCloseButton={false} isOpen
+  return <DialogOrSheet presentation={presentation} title="Review changes" size="large" isOpen
     onOpenChange={open => { if (!open) cancelReview(); }}
     footer={<>
       <Button variant="plain" onPress={cancelReview}>Cancel</Button>

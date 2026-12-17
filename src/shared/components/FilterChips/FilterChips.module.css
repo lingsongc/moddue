@@ -35,3 +35,8 @@
 }
 :global(:root[data-touch-first]) .group { row-gap: 16px; padding-block: 8px; }
 :global(:root[data-touch-first]) .chip::before { content: ''; position: absolute; inset: -8px 0; border-radius: inherit; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .chip { transition: background-color 160ms ease, color 160ms ease; }
+  .chip::after { background: currentColor; opacity: 0; transition: opacity 120ms ease; }
+}

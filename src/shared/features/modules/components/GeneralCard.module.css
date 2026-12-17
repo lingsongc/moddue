@@ -19,3 +19,7 @@
 .name { font: var(--type-page); }
 .description { grid-column: 1; font: var(--type-support); }
 .count { grid-area: 1 / 2 / span 2; align-self: center; font: var(--type-heading); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .card { transition: filter 160ms ease; }
+}

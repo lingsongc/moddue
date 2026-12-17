@@ -19,7 +19,7 @@
   cursor: default;
 }
 
-.options { display: flex; flex-direction: column; gap: 4px; }
+.options { display: flex; flex-direction: column; gap: 12px; }
 .group[data-orientation='horizontal'] .options { flex-direction: row; flex-wrap: wrap; align-items: center; }
 
 .radio {
@@ -79,6 +79,8 @@
 @media (pointer: coarse) {
   .radio { min-width: 48px; min-height: 48px; }
   .target { width: 48px; height: 48px; }
+  .options { gap: 4px; }
 }
 :global(:root[data-touch-first]) .radio { min-width: 48px; min-height: 48px; }
 :global(:root[data-touch-first]) .target { width: 48px; height: 48px; }
+:global(:root[data-touch-first]) .options { gap: 4px; }

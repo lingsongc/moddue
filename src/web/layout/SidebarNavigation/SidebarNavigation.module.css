@@ -5,7 +5,7 @@
   flex: 0 0 240px;
   width: 240px;
   height: 100dvh;
-  overflow-y: auto;
+  overflow: hidden auto;
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -14,34 +14,47 @@
   background: var(--surface);
 }
 .sidebar[data-compressed='true'] { flex-basis: 56px; width: 56px; }
-.header { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 116px; padding-bottom: 68px; margin: -4px 0 12px; }
+.header { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 116px; padding-bottom: 68px; margin: -4px 0 12px; }
 .logo { display: flex; align-items: center; gap: 8px; height: 48px; font: var(--type-title); color: var(--text-primary); }
 .mark { flex: none; inline-size: 32px; block-size: auto; margin-inline-start: 4px; }
-.sidebar[data-compressed='true'] .mark { margin-inline-start: 0; }
 .toggle { width: 40px; height: 40px; padding: 0; flex: none; }
 .toggle[data-variant] { background: transparent; color: var(--primary-foreground); }
 .toggle[data-hovered] { background: var(--primary-subtle); }
-.sidebar[data-compressed='true'] .header { flex-direction: column; justify-content: flex-start; gap: 0; padding-bottom: 0; }
+/* The toggle sits at the end of the logo row, and drops below the logo when compressed; its start edge follows the header's width. */
+.header > .toggle { position: absolute; inset-inline-start: calc(100% - 40px); inset-block-start: 4px; }
+.sidebar[data-compressed='true'] .header > .toggle { inset-block-start: 48px; }
 .actions { margin-bottom: 4px; }
 .navigation { display: flex; flex-direction: column; gap: 4px; }
 .groupStart { margin-block-start: 40px; }
 .status { margin-top: auto; }
 .action, .destination { width: 100%; padding-inline: 8px; }
+/* Labelled buttons keep their icon at the start while the sidebar narrows around them. */
+.action:not([data-icon-only]), .destination:not([data-icon-only]) { justify-content: flex-start; }
 .action > span:first-child, .destination > span:first-child { flex: 0 0 28px; }
 .action > span:nth-child(2), .destination > span:nth-child(2) { flex: 1; text-align: left; }
 .destination[data-variant] { background: transparent; color: var(--text-secondary); }
 .destination[data-hovered] { background: var(--primary-subtle); color: var(--primary-foreground); }
 .destination[data-pressed], .destination[aria-current='page'] { background: var(--primary-container); color: var(--primary-foreground); }
-.sidebar[data-compressed='true'] .action, .sidebar[data-compressed='true'] .destination { width: 40px; padding: 0; }
-.sidebar[data-compressed='true'] .action > span, .sidebar[data-compressed='true'] .destination > span { flex: none; }
+.action[data-icon-only], .destination[data-icon-only] { width: 40px; padding: 0; }
+.action[data-icon-only] > span, .destination[data-icon-only] > span { flex: none; }
 .menuOverlay { position: fixed; z-index: 1000; inset: 0; background: var(--scrim); }
-.menu { position: fixed; inset: 0 auto 0 0; outline: none; }
+.menu { position: fixed; inset: 0 auto 0 0; outline: none; clip-path: inset(0 0 0 0 round 0 23px 23px 0); }
 .menuPanel { position: static; outline: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .menuOverlay { transition: opacity 160ms cubic-bezier(.16, 1, .3, 1); }
-  .menu { transition: translate 160ms cubic-bezier(.16, 1, .3, 1); }
+  /* The collapse button blinks out and back in at its new spot while the sidebar resizes; the two names restart it on each change. */
+  .sidebar:not([data-compressed='true']) .header > .toggle { animation: toggleBlinkOut 240ms linear; }
+  .sidebar[data-compressed='true'] .header > .toggle { animation: toggleBlinkIn 240ms linear; }
+  .logoText, .action > span:nth-child(2), .destination > span:nth-child(2) { animation: labelIn 200ms ease 60ms backwards; }
+  .sidebar[data-compressed='true'] :is(.logoText, .action > span:nth-child(2), .destination > span:nth-child(2)) { opacity: 0; transition: opacity 120ms ease; }
+  .sidebar:not(.menuPanel) { transition: flex-basis 200ms cubic-bezier(.16, 1, .3, 1), width 200ms cubic-bezier(.16, 1, .3, 1); }
+  .menuOverlay { transition: opacity 200ms cubic-bezier(.16, 1, .3, 1); }
+  /* The menu grows out of the collapsed sidebar beneath it instead of sliding in from the screen edge. */
+  .menu { transition: clip-path 200ms cubic-bezier(.16, 1, .3, 1); }
   .menuOverlay[data-entering], .menuOverlay[data-exiting] { opacity: 0; }
-  .menu[data-entering], .menu[data-exiting] { translate: -100% 0; }
+  .menu[data-entering], .menu[data-exiting] { clip-path: inset(0 calc(100% - 56px) 0 0 round 0 23px 23px 0); }
   .menuOverlay[data-exiting], .menu[data-exiting] { transition-timing-function: cubic-bezier(.7, 0, .84, 0); pointer-events: none; }
 }
+@keyframes labelIn { from { opacity: 0; } }
+@keyframes toggleBlinkOut { 0%, 80% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes toggleBlinkIn { 0%, 80% { opacity: 0; } 100% { opacity: 1; } }

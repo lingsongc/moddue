@@ -2,7 +2,7 @@
 // It edits the open Handbook's timetable: Done, or moving to another module, saves the module and its classes on this
 // device, and deleting a saved module moves it to the bin with its contents after confirmation, and offers Restore.
 import { useEffect, useRef, useState } from 'react';
-import { Plus } from '@keyline-icons/react';
+import { ImagePlus, Plus } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { ConfirmationDialog } from '../../../components/Dialog/Dialog';
@@ -21,7 +21,7 @@ import { ModuleSection } from './ModuleSection';
 import styles from './ManualTimetableEditor.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
-type EditorProps = { onCreateHandbook?: () => void; openModuleId?: string };
+type EditorProps = { onCreateHandbook?: () => void; onUploadOrImport?: () => void; openModuleId?: string };
 // What the last image import added and is still waiting for the user to save.
 type Imported = { moduleIds: string[]; sessionIds: string[] };
 type Loaded = { status: 'loading' } | { status: 'failed' } | { status: 'no-handbook' } | { status: 'ready'; current: CurrentHandbook };
@@ -31,7 +31,7 @@ const loadError = 'Couldn’t open your timetable on this device. Reload to try 
 const deletedError = 'This module was deleted. Restore it to save your changes.';
 const saveError = 'Couldn’t save on this device. Your changes are still here. Check available storage and try again.';
 
-export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: EditorProps) {
+export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, openModuleId }: EditorProps) {
   const academicText = useAcademicTerminology();
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [modules, setModules] = useState<ModuleDraft[]>([]);
@@ -50,7 +50,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const [error, setError] = useState<{ moduleId: string; message: string; classId?: string; restorable?: boolean } | null>(null);
   const [openClassId, setOpenClassId] = useState<string | null>(null);
   const [newClassId, setNewClassId] = useState<string | null>(null);
-  // A module id to focus after the next render, or 'add' for the Add another module button.
+  // A module id to focus after the next render, or 'add' for the Add module button.
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const toggles = useRef(new Map<string, HTMLButtonElement>());
   // The stored draft still waiting for review, and which editor module each of its modules fed.
@@ -320,7 +320,10 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
         onChangeClass={(id, change) => { setSessions(items => items.map(item => item.id === id ? { ...item, ...change } : item)); setError(null); }}
         onRemoveClass={id => { setSessions(items => items.filter(item => item.id !== id)); setError(null); }} />)}
     </div>
-    <div><Button ref={addModuleButton} variant="tonal" icon={<Plus size={16} />} onPress={addModule}>{academicText('Add another module')}</Button></div>
+    <div className={styles.addRow}>
+      <Button ref={addModuleButton} variant="tonal" icon={<Plus size={16} />} onPress={addModule}>{academicText('Add module')}</Button>
+      {onUploadOrImport && <Button variant="plain" icon={<ImagePlus size={16} />} onPress={onUploadOrImport}>Upload or import</Button>}
+    </div>
     <ConfirmationDialog isOpen={deleting !== null} onOpenChange={open => { if (!open) setDeleting(null); }} isDestructive
       title={`Delete ${deleting ? labelOf(deleting.module) : academicText('module')}?`} confirmLabel="Delete"
       onConfirm={() => { if (deleting) void deleteSavedModule(deleting.module); }}>

@@ -6,3 +6,7 @@
   .surface:not([data-disabled]):hover::after { opacity: .06; }
 }
 .surface:is([data-pressed], :has(> [data-row-trigger][data-pressed]))::after { opacity: .12; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .surface::after { transition: opacity 120ms ease; }
+}

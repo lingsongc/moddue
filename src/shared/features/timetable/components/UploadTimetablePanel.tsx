@@ -185,7 +185,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
   const rows = parsed ? describeImport(timetable, parsed) : [];
   const footer = <>
     <Button variant="plain" isDisabled={saving} onPress={uploadAnother}>{fromLink ? 'Try again' : 'Upload another'}</Button>
-    <Button variant="tonal" isDisabled={saving} onPress={() => { void accept(onEditManually); }}>Edit manually</Button>
+    <Button variant="plain" isDisabled={saving} onPress={() => { void accept(onEditManually); }}>Edit manually</Button>
     <Button isPending={saving} onPress={() => { void accept(onContinue); }}>Continue</Button>
   </>;
   const zone = <FileTrigger acceptedFileTypes={['image/*']} onSelect={files => choose(files?.[0])}>
@@ -237,8 +237,8 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
           <span className={styles.resultNote}>{row.note}</span>
         </li>)}
       </ul>
-      {exams.length > 0 && <section aria-labelledby="exams-found-heading">
-        <h3 id="exams-found-heading" className={styles.nusmodsHeading}>Final exams found</h3>
+      {exams.length > 0 && <section aria-labelledby="exams-found-heading" className={styles.examsFound}>
+        <h3 id="exams-found-heading" className={styles.examsFoundTitle}>Final exams found</h3>
         <ul className={styles.results}>{exams.map(exam => <li key={exam.code} className={styles.result}>
           <span className={styles.resultTitle}>{examSummary(exam)}</span></li>)}</ul>
       </section>}

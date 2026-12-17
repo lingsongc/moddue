@@ -13,7 +13,7 @@ type EventDetailsFooterProps = DetailsFooterProps & { eventId: string };
 type EventDetailsProps = EventDetailsFooterProps & Omit<EventDetailsBodyProps, 'onBack'> & { presentation: Presentation };
 
 export function EventDetails({ presentation, ...props }: EventDetailsProps) {
-  return <DialogOrSheet presentation={presentation} title="Event details" size="large" showCloseButton={false} isOpen
+  return <DialogOrSheet presentation={presentation} title="Event details" size="large" isOpen
     onOpenChange={open => { if (!open) props.onClose(); }} footer={<EventDetailsFooter {...props} />}><EventDetailsBody {...props} /></DialogOrSheet>;
 }
 

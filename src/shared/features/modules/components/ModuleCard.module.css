@@ -21,3 +21,7 @@
 .code { font: var(--type-heading); overflow-wrap: anywhere; }
 .title { overflow: hidden; font: var(--type-badge); text-overflow: ellipsis; white-space: nowrap; }
 .count { padding: 6px 12px 8px; color: var(--text-secondary); font: var(--type-support); text-align: center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .card { transition: border-color 160ms ease; }
+}

@@ -9,9 +9,10 @@ import { syncStatus } from '../../../shared/features/account/syncStatusStore';
 import { useAccountConnection } from '../../../shared/features/account/useAccountConnection';
 import styles from './SidebarAccountButton.module.css';
 
-type SidebarAccountButtonProps = { compressed: boolean; current: boolean; onPress: () => void };
+// `compressed` follows the sidebar's width; `labelsHidden` waits until it has finished shrinking, so the text isn't removed mid-animation.
+type SidebarAccountButtonProps = { compressed: boolean; labelsHidden: boolean; current: boolean; onPress: () => void };
 
-export function SidebarAccountButton({ compressed, current, onPress }: SidebarAccountButtonProps) {
+export function SidebarAccountButton({ compressed, labelsHidden, current, onPress }: SidebarAccountButtonProps) {
   const { state } = useAccountConnection();
   const status = useSyncExternalStore(syncStatus.subscribe, syncStatus.getState);
   const liveRegion = useSyncAnnouncement(status);
@@ -23,13 +24,13 @@ export function SidebarAccountButton({ compressed, current, onPress }: SidebarAc
   const label = presentation ? `Account: ${name}. Sync: ${presentation.label}` : `Account: ${name}`;
 
   return <>
-    <Tooltip label={presentation ? `${name} · ${presentation.label}` : name} placement="right" offset={12} isDisabled={!compressed}>
+    <Tooltip label={presentation ? `${name} · ${presentation.label}` : name} placement="right" offset={12} isDisabled={!labelsHidden}>
       <Button className={styles.account} data-compressed={compressed} aria-label={label} aria-current={current ? 'page' : undefined} onPress={onPress}>
         <span className={styles.avatar} aria-hidden="true">
           {email ? email.charAt(0).toUpperCase() : <User size={20} />}
-          {compressed && attention && <span className={styles.mark} />}
+          {labelsHidden && attention && <span className={styles.mark} />}
         </span>
-        {!compressed && <span className={styles.text} aria-hidden="true">
+        {!labelsHidden && <span className={styles.text} aria-hidden="true">
           <span className={styles.name}>{name}</span>
           {presentation && StatusIcon && <span className={styles.status}><StatusIcon size={16} />{presentation.label}</span>}
         </span>}

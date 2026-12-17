@@ -1,6 +1,6 @@
 // One module in the manual timetable editor: a header in its colour, over its class summary or its edit form.
 import { useEffect, useRef, type CSSProperties, type FormEvent, type Ref } from 'react';
-import { Plus, ChevronDown, ChevronUp, Check } from '@keyline-icons/react';
+import { Plus, ChevronDown, ChevronUp, Check, Bin } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
@@ -87,7 +87,7 @@ export function ModuleSection({
         </div>
       </div>
       <div className={styles.formActions}>
-        <Button type="button" variant="plain" color="var(--error)" isDisabled={saving}
+        <Button type="button" variant="plain" color="var(--error)" icon={<Bin size={16} />} isDisabled={saving}
           aria-label={`${academicText('Delete module')} ${moduleLabel(module) || index + 1}`} onPress={onRemove}>{academicText('Delete module')}</Button>
         <Button type="submit" icon={<Check size={16} />} isPending={saving}>Done</Button>
       </div>

@@ -107,7 +107,7 @@ function ModuleEditor({ isOpen, presentation, module, modules, usesCodes, onClos
     {draft.colour !== null && <ModuleColourField value={draft.colour} onChange={colour => change({ colour })} />}
   </form>;
   const footer = <>
-    <Button variant="tonal" onPress={onClose}>Cancel</Button>
+    <Button variant="plain" onPress={onClose}>Cancel</Button>
     <Button type="submit" form={formId} isPending={saving}>Save</Button>
   </>;
   const openChange = (open: boolean) => { if (!open) onClose(); };

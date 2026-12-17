@@ -110,7 +110,7 @@ export function CalendarDayView({ date, tasks, events, modules, now, presentatio
   </section>;
   return <DialogOrSheet presentation={presentation} title={detailsTitle ?? formatShortMonth(shortDateFormat, date.toDate('UTC'))}
     headerActions={details ? undefined : navigation}
-    size="large" showCloseButton={false} isOpen onOpenChange={open => { if (!open) onClose(); }} footer={footer}>
+    size="large" isOpen onOpenChange={open => { if (!open) onClose(); }} footer={footer}>
     <div ref={body} tabIndex={-1} className={styles.body}>{content}</div>
   </DialogOrSheet>;
 }
