@@ -59,6 +59,16 @@
         }
       ]
     },
+    "start": {
+      "anyOf": [
+        {
+          "$ref": "deadline.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "description": {
       "type": [
         "string",

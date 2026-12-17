@@ -1,29 +1,56 @@
 // Weekly timetable layout: which days and hours the grid shows, and each class's place in its day row, with
 // clashing classes split into side-by-side lanes; also the current day and time in the timetable's timezone.
-import { fromDate } from '@internationalized/date';
+import { fromDate, toCalendarDate } from '@internationalized/date';
 import { weekdays, type ModuleDraft, type SessionDraft } from './timetableDraft';
 
 export type TimetableBlock = { session: SessionDraft; module: ModuleDraft; lane: number; lanes: number };
 export type TimetableDay = { day: string; blocks: TimetableBlock[] };
 export type TimetableLayout = { startHour: number; endHour: number; days: TimetableDay[] };
 
-const minimumStartHour = 10;
-const minimumEndHour = 16;
+const defaultStartHour = 9;
+const defaultHours = 8;
 const weekendDays = ['saturday', 'sunday'];
 
-export function timetableLayout(modules: ModuleDraft[], sessions: SessionDraft[]): TimetableLayout {
-  const timed = sessions.flatMap(session => {
+type LayoutOptions = {
+  /** The sessions placed; every session by default. */
+  shown?: SessionDraft[];
+  /** The sessions the hours are read from; every session by default. */
+  hoursFrom?: SessionDraft[];
+  /** The fewest hours to show, widening the day toward the morning when it is late; no minimum by default. */
+  minimumHours?: number;
+};
+
+// Saturday and Sunday appear only when a shown session falls on them. The hours are the whole hours around
+// the sessions in `hoursFrom`; with none they are 09:00 to 17:00. With a minimum, a shorter day is widened to it with
+// the window kept as near 09:00 as the sessions allow, so a late exam leaves its empty hours in the morning.
+export function timetableLayout(modules: ModuleDraft[], sessions: SessionDraft[], { shown = sessions, hoursFrom = sessions, minimumHours = 0 }: LayoutOptions = {}): TimetableLayout {
+  const timeSessions = (list: SessionDraft[]) => list.flatMap(session => {
     const module = modules.find(item => item.id === session.moduleId);
     const { start, end } = session;
     return module && weekdays.includes(session.day) && start !== null && end !== null && start < end
       ? [{ session, module, start, end }] : [];
   });
-  const startHour = Math.min(minimumStartHour, ...timed.map(item => Math.floor(item.start / 60)));
-  const endHour = Math.max(minimumEndHour, ...timed.map(item => Math.ceil(item.end / 60)));
+  const timed = timeSessions(sessions);
+  const placed = shown === sessions ? timed : timeSessions(shown);
+  const { startHour, endHour } = hoursAround(hoursFrom === sessions ? timed : timeSessions(hoursFrom), minimumHours);
   const days = weekdays
-    .filter(day => !weekendDays.includes(day) || timed.some(item => item.session.day === day))
-    .map(day => ({ day, blocks: assignLanes(timed.filter(item => item.session.day === day)) }));
+    .filter(day => !weekendDays.includes(day) || placed.some(item => item.session.day === day))
+    .map(day => ({ day, blocks: assignLanes(placed.filter(item => item.session.day === day)) }));
   return { startHour, endHour, days };
+}
+
+function hoursAround(items: { start: number; end: number }[], minimumHours: number): { startHour: number; endHour: number } {
+  if (!items.length) return { startHour: defaultStartHour, endHour: defaultStartHour + Math.max(minimumHours, defaultHours) };
+  const first = Math.floor(Math.min(...items.map(item => item.start)) / 60);
+  const last = Math.ceil(Math.max(...items.map(item => item.end)) / 60);
+  if (last - first >= minimumHours) return { startHour: first, endHour: last };
+  const startHour = Math.max(0, Math.min(Math.max(defaultStartHour, last - minimumHours), first, 24 - minimumHours));
+  return { startHour, endHour: startHour + minimumHours };
+}
+
+// Today's date (YYYY-MM-DD) in the timetable's timezone.
+export function timetableDate(timezone: string, at: Date): string {
+  return toCalendarDate(fromDate(at, timezone)).toString();
 }
 
 // Today and the minute of the day at this instant in the timetable's timezone, where its classes are scheduled.

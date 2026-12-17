@@ -6,7 +6,7 @@ import { StatusBadge, type StatusTone } from '../../../components/StatusBadge/St
 import { deadlineDisplay, type DeadlineFormat, type DeadlineState } from '../deadlineDisplay';
 import type { Deadline, TaskStatus } from '../domain/task';
 
-type DeadlineBadgeProps = { deadline: Deadline | null; status: TaskStatus; now: Date; format?: DeadlineFormat };
+type DeadlineBadgeProps = { deadline: Deadline | null; start?: Deadline | null; status: TaskStatus; now: Date; format?: DeadlineFormat };
 
 const badges: Record<DeadlineState, { tone: StatusTone; icon: ComponentType<IconProps> }> = {
   upcoming: { tone: 'neutral', icon: Calendar },
@@ -15,8 +15,8 @@ const badges: Record<DeadlineState, { tone: StatusTone; icon: ComponentType<Icon
   done: { tone: 'success', icon: CircleCheck },
 };
 
-export function DeadlineBadge({ deadline, status, now, format }: DeadlineBadgeProps) {
-  const shown = deadlineDisplay(deadline, status, { now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, format });
+export function DeadlineBadge({ deadline, start, status, now, format }: DeadlineBadgeProps) {
+  const shown = deadlineDisplay(deadline, status, { now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, format, start });
   if (!shown) return null;
   const { tone, icon: Icon } = badges[shown.state];
   return <StatusBadge tone={tone} icon={<Icon size={16} />}>

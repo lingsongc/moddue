@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { registerHooks } from 'node:module';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { setOngoingStatus, useOngoingStatus } from '../../src/shared/shell/ongoingPreference';
+import { setOngoingStatus, useOngoingStatus } from '../../src/shared/shell/devicePreferences';
 
 const cssHook = registerHooks({ load(url, context, nextLoad) {
   return url.endsWith('.css') ? { format: 'module', source: 'export default {}', shortCircuit: true } : nextLoad(url, context);

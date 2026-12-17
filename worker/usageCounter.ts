@@ -12,10 +12,6 @@ export class UsageCounter extends DurableObject {
     return reservation;
   }
 
-  async recordNeurons(day: string, neurons: number): Promise<void> {
-    await this.ledger.recordNeurons(day, neurons);
-  }
-
   async alarm(): Promise<void> {
     await this.ctx.storage.deleteAll();
   }

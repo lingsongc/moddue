@@ -15,8 +15,8 @@ export function DisconnectDialog({ result, onRetry, onCancel, onDisconnect }: Di
   return (
     <Dialog isOpen={result !== null} onOpenChange={open => { if (!open) onCancel(); }} title="Disconnect without syncing?"
       footer={<>
-        <Button variant="tonal" onPress={onCancel}>Cancel</Button>
-        <Button variant="outline" color="var(--error)" onPress={onDisconnect}>Disconnect anyway</Button>
+        <Button variant="plain" color="var(--error)" onPress={onDisconnect}>Disconnect anyway</Button>
+        <Button variant="plain" onPress={onCancel}>Cancel</Button>
         <Button onPress={onRetry}>{result?.reason === 'reconnect' ? 'Reconnect' : 'Try again'}</Button>
       </>}>
       {result && (result.pending > 0

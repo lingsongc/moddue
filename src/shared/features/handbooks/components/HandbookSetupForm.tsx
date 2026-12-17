@@ -14,7 +14,8 @@ import type { SetupDraft } from '../setupDraft';
 import { duplicateHandbook, handoverFrom, type Handover } from '../setupWarnings';
 import { handbookNameError } from '../handbookName';
 import { academicPeriodsFor, institutionFor, isInstitutionLevel, schoolFor, schools, specialWeekName, type AcademicPeriod, type SchoolId } from '../schools';
-import { estimateCalendar } from '../calendarEstimate';
+import { estimateCalendar, type CalendarAnchors } from '../calendarEstimate';
+import { nusmodsAnchors } from '../nusmodsCalendar';
 import { periodProblems, setupDatesFrom, sortedWeeks, weekProblems, type PeriodProblems, type SetupDates, type WeekProblems } from '../setupDates';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import { UploadTimetablePanel } from '../../timetable/components/UploadTimetablePanel';
@@ -48,9 +49,12 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
   const school = schoolFor(level, schoolId);
   const estimateInput = { level, school: schoolId, period: institutional ? semester : null, startingYear: Number(year) };
   const estimateKey = JSON.stringify(estimateInput);
-  const estimatedDates = () => setupDatesFrom(estimateCalendar(estimateInput), kind => specialWeekName(kind, school));
+  const estimatedDates = (anchors?: CalendarAnchors | null) => setupDatesFrom(estimateCalendar(estimateInput, anchors ?? {}), kind => specialWeekName(kind, school));
   // Remembers which details the dates were estimated for, so going Back without changing them keeps the user's edits.
   const [dates, setDates] = useState<SetupDates & { key: string }>(() => draft?.dates ?? { key: estimateKey, ...estimatedDates() });
+  // The details NUSMods was last asked about, so dates are looked up once per set of details and never replaced afterwards.
+  const lookedUp = useRef(draft ? estimateKey : '');
+  const [looking, setLooking] = useState(false);
   const [periodErrors, setPeriodErrors] = useState<PeriodProblems>({});
   const [weekErrors, setWeekErrors] = useState<WeekProblems>({});
   const [saving, setSaving] = useState(false);
@@ -107,8 +111,12 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
   const showProblems = () => requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
   const next = async (event: FormEvent) => {
     event.preventDefault();
-    if (step === 1 && dates.key !== estimateKey) {
-      setDates({ key: estimateKey, ...estimatedDates() });
+    if (step === 1 && lookedUp.current !== estimateKey) {
+      setLooking(true);
+      const anchors = await nusmodsAnchors(estimateInput);
+      setLooking(false);
+      lookedUp.current = estimateKey;
+      setDates({ key: estimateKey, ...estimatedDates(anchors) });
       setPeriodErrors({});
       setWeekErrors({});
     }
@@ -189,7 +197,7 @@ export function HandbookSetupForm({ start: { details: initial, draft, current, h
         <TextField label="Handbook Name" value={name} onChange={setCustomName} validate={handbookNameError} />
       </div>
       <footer className={`${styles.actions} ${styles.end}`}>
-        <Button type="submit" icon={<ChevronRight size={16} />} iconPosition="right">Next</Button>
+        <Button type="submit" icon={<ChevronRight size={16} />} iconPosition="right" isPending={looking}>Next</Button>
       </footer>
     </form>
   ) : (

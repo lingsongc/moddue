@@ -24,3 +24,7 @@
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-inline-size: 0; }
 .chip { box-sizing: border-box; max-inline-size: 100%; padding: 4px 8px; border-radius: 9px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: var(--module-colour, var(--module-slate)); color: var(--on-module); font: var(--type-badge); }
 .meta { font: var(--type-support); color: var(--text-secondary); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .card { transition: border-color 160ms ease; }
+}

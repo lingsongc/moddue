@@ -1,20 +1,22 @@
-// Upload timetable: a large box to choose (or, on the web, drop) a timetable image with a preview, and a Parse button that
-// shrinks the image on this device and has the parsing service read it for the open Handbook's education level. The result
-// is summarised in a dialog or sheet; Continue and Edit manually save it to the Handbook, Upload another discards it.
+// Upload timetable: choose or drop a timetable image, and Parse shrinks it and has the parsing service read it. The
+// result opens in a dialog or sheet that only its buttons close. Offered for university Handbooks after an 18-or-older
+// tick; NUS Handbooks can also import a NUSMods link.
 import { useEffect, useState } from 'react';
 import { Button as AriaButton, DropZone, FileTrigger } from 'react-aria-components';
-import { ImagePlus } from '@keyline-icons/react';
+import { ImagePlus, Link, Sparkles } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
+import { Checkbox } from '../../../components/Checkbox/Checkbox';
+import { TextField } from '../../../components/Fields/TextField';
 import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { academicRepository } from '../../academic/data-access/academicStore';
 import type { SavedTimetable } from '../../academic/data-access/academicRepository';
 import { isInstitutionLevel, schoolOf } from '../../handbooks/schools';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
-import { isParseLevel, isParseSchool, type ParseSchool } from '../parsingContract';
-import { parsingDeviceId } from '../parsingDeviceId';
-import type { ParsingDraft } from '../parsingDraft';
-import { clearPendingParse, loadPendingParse, savePendingParse } from '../pendingParse';
+import { isOfferedParseLevel, isParseLevel, isParseSchool, type ParseSchool, type ParsingDraft } from '../parsingContract';
+import { examSummary, importNusmodsLink, nusmodsFailureMessage, saveNusmodsExams, type NusmodsExam } from '../nusmodsImport';
+import { taskRepository } from '../../tasks/data-access/taskStore';
+import { clearPendingParse, loadAdultConfirmed, loadPendingParse, parsingDeviceId, saveAdultConfirmed, savePendingParse } from '../parsingStorage';
 import { prepareTimetableImage } from '../prepareTimetableImage';
 import { parseFailureMessage, requestTimetableParse } from '../requestTimetableParse';
 import { describeImport, saveParsedTimetable } from '../saveParsedTimetable';
@@ -49,6 +51,14 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsingDraft | null>(null);
+  const [adult, setAdult] = useState(loadAdultConfirmed);
+  const [link, setLink] = useState('');
+  const [linkProblem, setLinkProblem] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  // Whether the open result came from a NUSMods link rather than an image, so discarding it reads Try again.
+  const [fromLink, setFromLink] = useState(false);
+  // Final exams read from the link; kept only while its result is open.
+  const [exams, setExams] = useState<NusmodsExam[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -82,7 +92,13 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
   const { timetable } = loaded;
   const { handbook } = timetable;
   const level = handbook.educationLevel;
-  const busy = reading || saving;
+  const busy = reading || saving || importing;
+  const offersNusmods = level === 'university' && handbook.institution === 'nus';
+
+  if (!isOfferedParseLevel(level)) return <div className={styles.panel}>
+    <InlineNotice tone="info">{parseFailureMessage('not_offered')}</InlineNotice>
+    <div className={styles.actions}><Button onPress={onEnterManually}>Enter manually</Button></div>
+  </div>;
 
   const choose = (chosen: File | null | undefined) => {
     if (!chosen) return;
@@ -95,8 +111,12 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     choose(item?.getFile ? await item.getFile() : null);
   };
 
+  const confirmAdult = (confirmed: boolean) => {
+    saveAdultConfirmed(confirmed);
+    setAdult(confirmed);
+  };
   const parse = async () => {
-    if (!file || busy || !isParseLevel(level)) return;
+    if (!file || !adult || busy || !isParseLevel(level)) return;
     setReading(true);
     setProblem(null);
     const prepared = await prepareTimetableImage(file);
@@ -106,8 +126,24 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     const outcome = await requestTimetableParse({ jpeg: prepared.jpeg, level, school, deviceId: parsingDeviceId(), baseUrl: serviceUrl });
     setReading(false);
     if (!outcome.ok) { setProblem(parseFailureMessage(outcome.failure)); return; }
-    // Kept so a reload doesn't lose the result; if storage refuses, the dialog still works this time.
+    // Kept so a reload brings the result back.
     savePendingParse(handbook.id, outcome.draft);
+    setFromLink(false);
+    setExams([]);
+    setParsed(outcome.draft);
+  };
+
+  const importLink = async () => {
+    if (busy) return;
+    if (!link.trim()) { setLinkProblem('Paste your NUSMods link.'); return; }
+    setImporting(true);
+    setLinkProblem(null);
+    const outcome = await importNusmodsLink(link, handbook);
+    setImporting(false);
+    if (!outcome.ok) { setLinkProblem(nusmodsFailureMessage(outcome.failure, outcome.module, handbook)); return; }
+    savePendingParse(handbook.id, outcome.draft);
+    setFromLink(true);
+    setExams(outcome.exams);
     setParsed(outcome.draft);
   };
 
@@ -115,6 +151,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     if (saving) return;
     clearPendingParse();
     setParsed(null);
+    setExams([]);
   };
   // Saves what can be saved as read. Anything that can't (a university module with no code) is left for review in
   // Manual timetable, so the user ends up there whichever button they pressed.
@@ -123,6 +160,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     setSaving(true);
     try {
       const { left } = await saveParsedTimetable(timetable, parsed, input => academicRepository.saveModule(input));
+      if (exams.length) await saveNusmodsExams(exams, (await academicRepository.loadTimetable())?.modules ?? [], taskRepository);
       if (left) savePendingParse(handbook.id, left);
       else clearPendingParse();
       leaveTo = left ? onEditManually : leaveTo;
@@ -133,13 +171,14 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     }
     setSaving(false);
     setParsed(null);
+    setExams([]);
     leaveTo();
   };
 
   const rows = parsed ? describeImport(timetable, parsed) : [];
   const footer = <>
-    <Button variant="plain" isDisabled={saving} onPress={uploadAnother}>Upload another</Button>
-    <Button variant="tonal" isDisabled={saving} onPress={() => { void accept(onEditManually); }}>Edit manually</Button>
+    <Button variant="plain" isDisabled={saving} onPress={uploadAnother}>{fromLink ? 'Try again' : 'Upload another'}</Button>
+    <Button variant="plain" isDisabled={saving} onPress={() => { void accept(onEditManually); }}>Edit manually</Button>
     <Button isPending={saving} onPress={() => { void accept(onContinue); }}>Continue</Button>
   </>;
   const zone = <FileTrigger acceptedFileTypes={['image/*']} onSelect={files => choose(files?.[0])}>
@@ -159,18 +198,29 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
 
   return <div className={styles.panel}>
     <p className={styles.intro}>
-      Choose a screenshot or photo of your timetable, then press Parse. It is shrunk on this device and sent to be read; you can
-      check what it found before anything is saved. The image isn’t stored.
+      Upload a screenshot of your timetable. Google Gemini may use it to improve Google’s services.
     </p>
     {problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
     {canDrop
       ? <DropZone className={styles.zone} aria-label="Drop a timetable image" isDisabled={busy} onDrop={event => { void drop(event.items); }}>{zone}</DropZone>
       : <div className={styles.zone}>{zone}</div>}
-    <div className={styles.actions}>
-      <Button isDisabled={!file} isPending={reading} onPress={() => { void parse(); }}>Parse</Button>
+    <Checkbox isSelected={adult} isDisabled={busy} onChange={confirmAdult}>I’m 18 or older (Google Gemini requires it)</Checkbox>
+    <div className={`${styles.actions} ${styles.end}`}>
       <Button variant="plain" isDisabled={busy} onPress={onEnterManually}>Enter manually instead</Button>
+      <Button icon={<Sparkles />} isDisabled={!file || !adult || importing} isPending={reading} onPress={() => { void parse(); }}>Parse</Button>
     </div>
-    <DialogOrSheet presentation={presentation} isOpen={parsed !== null} onOpenChange={open => { if (!open) uploadAnother(); }}
+    {offersNusmods && <section className={styles.nusmods} aria-labelledby="nusmods-heading">
+      <h3 id="nusmods-heading" className={styles.nusmodsHeading}>Use a NUSMods link?</h3>
+      <div className={styles.nusmodsRow}>
+        {/* Checked on Import only, so an empty field never blocks the surrounding form. */}
+        <TextField label="NUSMods link" validationBehavior="aria" type="url" value={link} isDisabled={busy}
+          isInvalid={linkProblem !== null} errorMessage={linkProblem ?? undefined}
+          onChange={value => { setLink(value); setLinkProblem(null); }}
+          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void importLink(); } }} />
+        <Button icon={<Link />} isPending={importing} isDisabled={reading || saving} onPress={() => { void importLink(); }}>Import</Button>
+      </div>
+    </section>}
+    <DialogOrSheet presentation={presentation} isOpen={parsed !== null} onOpenChange={() => {}} preventDismissal
       size="large" title={academicText('Modules found')} footer={footer}>
       {problem && parsed && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
       <ul className={styles.results}>
@@ -180,6 +230,11 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
           <span className={styles.resultNote}>{row.note}</span>
         </li>)}
       </ul>
+      {exams.length > 0 && <section aria-labelledby="exams-found-heading" className={styles.examsFound}>
+        <h3 id="exams-found-heading" className={styles.examsFoundTitle}>Final exams found</h3>
+        <ul className={styles.results}>{exams.map(exam => <li key={exam.code} className={styles.result}>
+          <span className={styles.resultTitle}>{examSummary(exam)}</span></li>)}</ul>
+      </section>}
     </DialogOrSheet>
   </div>;
 }

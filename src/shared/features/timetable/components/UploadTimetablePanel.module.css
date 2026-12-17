@@ -8,7 +8,19 @@
 .prompt { font: var(--type-heading); }
 .hint { color: var(--text-secondary); }
 .preview { max-inline-size: 100%; max-block-size: 360px; object-fit: contain; border-radius: 12px; }
+/* With a preview, the box starts at the image, and the hint keeps to the bottom when the image is short. */
+.zoneButton:has(.preview) { justify-content: flex-start; }
+.zoneButton:has(.preview) .hint { margin-block-start: auto; }
 .actions { display: flex; flex-wrap: wrap; gap: 16px; }
+.end { justify-content: flex-end; }
+.nusmods { display: flex; flex-direction: column; gap: 12px; padding-block-start: 20px; border-block-start: 1px solid var(--border); }
+.nusmodsHeading { margin: 0; font: var(--type-heading); }
+.examsFound { display: flex; flex-direction: column; gap: 12px; margin-block-start: 24px; }
+.examsFoundTitle { margin: 0; font: var(--type-title); }
+.nusmodsRow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.nusmodsRow > :first-child { flex: 1 1 280px; }
+/* Centres the button on the field's box, below its floating label. */
+.nusmodsRow > button { margin-block-start: 14px; }
 .results { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .result { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
 .resultTitle { font-weight: 600; overflow-wrap: anywhere; }

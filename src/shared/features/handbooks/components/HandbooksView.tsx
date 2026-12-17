@@ -96,7 +96,7 @@ function HandbookDetails({ selected, current, presentation, onClose, onEdit }: {
     ? <>{edit}<Button onPress={onClose}>Close</Button></>
     : <>
       {edit}
-      <Button variant="tonal" onPress={onClose}>Cancel</Button>
+      <Button variant="plain" onPress={onClose}>Cancel</Button>
       <Button isPending={switching} onPress={() => void switchTo()}>Switch</Button>
     </>;
   const open = selected !== null;

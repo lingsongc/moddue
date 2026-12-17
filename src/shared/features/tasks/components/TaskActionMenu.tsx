@@ -3,7 +3,7 @@ import { entryMenu } from '../../entries/conflicts';
 import { ActionMenu } from '../../../components/ActionMenu/ActionMenu';
 import { FilterChips } from '../../../components/FilterChips/FilterChips';
 import { taskStatusLabels, type TaskStatus } from '../domain/task';
-import { useOngoingStatus } from '../../../shell/ongoingPreference';
+import { useOngoingStatus } from '../../../shell/devicePreferences';
 
 export type TaskAction = 'edit' | 'delete' | 'review' | { moveTo: TaskStatus };
 type TaskActionMenuProps = {

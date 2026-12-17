@@ -5,16 +5,18 @@ import type { Deadline, TaskStatus } from './domain/task';
 export type DeadlineState = 'upcoming' | 'soon' | 'overdue' | 'done';
 export type DeadlineDisplay = { state: DeadlineState; stateLabel: string; text: string };
 export type DeadlineFormat = 'time' | 'compact';
-type DisplayOptions = { now: Date; timeZone: string; format?: DeadlineFormat };
+/** An exam's start shows the time as a range up to the deadline. */
+type DisplayOptions = { now: Date; timeZone: string; format?: DeadlineFormat; start?: Deadline | null };
 
 const soonWindow = 3 * 24 * 60 * 60 * 1000;
 const stateLabels: Record<DeadlineState, string> = { upcoming: 'Due', soon: 'Due soon', overdue: 'Overdue', done: 'Done' };
+const rangeStateLabels: Record<DeadlineState, string> = { upcoming: 'Scheduled', soon: 'Soon', overdue: 'Ended', done: 'Done' };
 
 export function deadlineDisplay(deadline: Deadline | null, status: TaskStatus, options: DisplayOptions): DeadlineDisplay | null {
   if (!deadline) return null;
   const due = new Date(deadline.instant);
   const state = deadlineState(due, status, options.now);
-  return { state, stateLabel: stateLabels[state], text: formatDeadline(due, options) };
+  return { state, stateLabel: (options.start ? rangeStateLabels : stateLabels)[state], text: formatDeadline(due, options) };
 }
 
 function deadlineState(due: Date, status: TaskStatus, now: Date): DeadlineState {
@@ -24,9 +26,11 @@ function deadlineState(due: Date, status: TaskStatus, now: Date): DeadlineState 
   return remaining <= soonWindow ? 'soon' : 'upcoming';
 }
 
-function formatDeadline(due: Date, { now, timeZone, format }: DisplayOptions): string {
+function formatDeadline(due: Date, { now, timeZone, format, start }: DisplayOptions): string {
   const part = partsIn(due, timeZone);
-  const time = `${part.hour}:${part.minute}`;
+  const endTime = `${part.hour}:${part.minute}`;
+  const startPart = start ? partsIn(new Date(start.instant), timeZone) : null;
+  const time = startPart ? `${startPart.hour}:${startPart.minute}–${endTime}` : endTime;
   // The calendar puts a midnight deadline on the day before, where it is that day's 24:00.
   if (format === 'time') return time === '00:00' ? '24:00' : time;
   if (format === 'compact') return `${part.day.padStart(2, '0')} ${part.month}, ${time}`;

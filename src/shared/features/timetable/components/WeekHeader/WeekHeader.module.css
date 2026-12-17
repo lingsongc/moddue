@@ -1,0 +1,21 @@
+.bar { container-type: inline-size; margin-block-end: 24px; }
+.header { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px; grid-template-areas: 'controls tabs today'; align-items: center; gap: 8px; min-block-size: 48px; }
+.header[data-single] { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'controls'; }
+/* On a narrow page the view tabs sit above, and the week and Today stay in one line below them. */
+@container (max-width: 420px) {
+  .header { grid-template-columns: minmax(0, 1fr) 40px; grid-template-areas: 'tabs tabs' 'controls today'; row-gap: 12px; }
+}
+.controls { grid-area: controls; display: flex; align-items: center; gap: 4px; max-inline-size: 100%; }
+.title { display: grid; min-inline-size: 0; }
+.shown, .sizer { grid-area: 1 / 1; display: flex; flex-direction: column; min-inline-size: 0; }
+/* Takes up room without showing, so the arrows beside the title never move. */
+.sizer { visibility: hidden; pointer-events: none; }
+.title span { font: var(--type-badge); color: var(--text-secondary); white-space: nowrap; }
+.heading { margin: 0; min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--type-title); font-variant-numeric: tabular-nums; }
+.arrows { display: flex; flex: none; gap: 4px; color: var(--text-secondary); }
+.viewTabs { grid-area: tabs; justify-self: end; }
+/* The tabs only choose the view; the grid below is the content, so their empty panels take no room. */
+.viewTabs [role='tabpanel'] { display: none; }
+.today { grid-area: today; }
+/* Today looks normal but does nothing outside Current. */
+.todayStatic { cursor: default; pointer-events: none; }

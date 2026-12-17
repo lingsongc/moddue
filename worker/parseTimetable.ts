@@ -1,10 +1,11 @@
-// The timetable parsing request: checks the image and the daily limits, asks the vision model to read the image and
-// returns a validated parsing draft. Images and results are never stored.
+// The timetable parsing request: checks the image and the daily limits, asks Gemini to read the image and returns a
+// validated parsing draft. Images and results are never stored here.
 import * as v from 'valibot';
-import { parsingDraftSchema, type ParsingDraft } from '../src/shared/features/timetable/parsingDraft';
 import {
-  deviceIdHeader, isParseLevel, isParseSchool, levelHeader, maxImageBytes, schoolHeader, type ParseSchool,
+  deviceIdHeader, isOfferedParseLevel, isParseLevel, isParseSchool, levelHeader, maxImageBytes, parsingDraftSchema, schoolHeader,
+  type ParseSchool, type ParsingDraft,
 } from '../src/shared/features/timetable/parsingContract';
+import type { RunModel } from './gemini';
 import { timetableInstructions, timetableOutputShape } from './timetablePrompt';
 import type { Reservation, UsageRequest } from './usageLedger';
 
@@ -12,68 +13,63 @@ export type ParsingConfig = {
   model: string;
   perDevice: number;
   perNetwork: number;
-  neuronCap: number | null;
+  perService: number | null;
   hashSalt: string;
 };
 
 export type ParsingDeps = {
-  runModel(model: string, input: object): Promise<unknown>;
-  usage: { reserve(request: UsageRequest): Promise<Reservation>; recordNeurons(day: string, neurons: number): Promise<void> };
+  runModel: RunModel;
+  usage: { reserve(request: UsageRequest): Promise<Reservation> };
   config: ParsingConfig | null;
   now?: () => Date;
 };
 
-const maxOutputTokens = 4096;
+// Gemini's thinking counts against this limit and used up to about 6,500 tokens on a busy timetable in testing.
+const maxOutputTokens = 16384;
 const deviceIdPattern = /^[A-Za-z0-9_-]{16,128}$/;
-
-// Workers AI neurons per million tokens, from Cloudflare's published prices. Only models listed here can be used, so
-// every parse is counted against the daily cap.
-const neuronRates: Record<string, { input: number; output: number }> = {
-  '@cf/meta/llama-4-scout-17b-16e-instruct': { input: 24545, output: 77273 },
-  '@cf/google/gemma-3-12b-it': { input: 31371, output: 50560 },
-  '@cf/mistralai/mistral-small-3.1-24b-instruct': { input: 31876, output: 50488 },
-};
-
-// Charged when the model reports no usage: a large image's input plus the longest answer allowed.
-const unreportedUsage = { prompt_tokens: 4000, completion_tokens: maxOutputTokens };
+// The model name goes into the request's address, so only Gemini model names are accepted.
+const modelPattern = /^gemini-[a-z0-9.-]+$/;
 
 const modelAnswer = v.object({
-  response: v.unknown(),
-  usage: v.optional(v.object({ prompt_tokens: v.number(), completion_tokens: v.number() })),
+  candidates: v.pipe(v.array(v.object({
+    content: v.object({ parts: v.array(v.object({ text: v.optional(v.string()) })) }),
+    finishReason: v.literal('STOP'),
+  })), v.minLength(1)),
 });
 
 export type ParsingVars = {
   PARSE_MODEL?: string;
+  GEMINI_API_KEY?: string;
   DEVICE_DAILY_LIMIT?: string;
   NETWORK_DAILY_LIMIT?: string;
-  DAILY_NEURON_CAP?: string;
+  DAILY_PARSE_CAP?: string;
   USAGE_HASH_SALT?: string;
 };
 
 // Reads the limits from the Worker's settings. A missing or invalid setting disables parsing instead of removing a
-// limit, except the neuron cap, whose absence means no cap.
+// limit, except the service cap, whose absence means no cap. The API key is checked here but stays out of the config.
 export function readParsingConfig(vars: ParsingVars): ParsingConfig | null {
   const count = (text: string | undefined) => text !== undefined && /^\d+$/.test(text.trim()) ? Number(text) : null;
   const perDevice = count(vars.DEVICE_DAILY_LIMIT);
   const perNetwork = count(vars.NETWORK_DAILY_LIMIT);
-  const capText = vars.DAILY_NEURON_CAP?.trim() ?? '';
-  const neuronCap = capText === '' ? null : count(capText);
-  if (!vars.PARSE_MODEL || !vars.USAGE_HASH_SALT || perDevice === null || perNetwork === null) return null;
-  if (capText !== '' && neuronCap === null) return null;
-  return { model: vars.PARSE_MODEL, perDevice, perNetwork, neuronCap, hashSalt: vars.USAGE_HASH_SALT };
+  const capText = vars.DAILY_PARSE_CAP?.trim() ?? '';
+  const perService = capText === '' ? null : count(capText);
+  if (!vars.PARSE_MODEL || !modelPattern.test(vars.PARSE_MODEL) || !vars.GEMINI_API_KEY || !vars.USAGE_HASH_SALT) return null;
+  if (perDevice === null || perNetwork === null || (capText !== '' && perService === null)) return null;
+  return { model: vars.PARSE_MODEL, perDevice, perNetwork, perService, hashSalt: vars.USAGE_HASH_SALT };
 }
 
 export async function parseTimetable(request: Request, deps: ParsingDeps): Promise<Response> {
   if (request.method !== 'POST') return failure(405, 'method_not_allowed');
   const config = deps.config;
-  const rates = config && neuronRates[config.model];
-  if (!config || !rates) return failure(500, 'not_configured');
+  if (!config) return failure(500, 'not_configured');
 
   const deviceId = request.headers.get(deviceIdHeader) ?? '';
   if (!deviceIdPattern.test(deviceId)) return failure(400, 'missing_device_id');
   const level = request.headers.get(levelHeader);
   if (!level) return failure(400, 'missing_level');
   if (!isParseLevel(level)) return failure(400, 'invalid_level');
+  if (!isOfferedParseLevel(level)) return failure(403, 'level_not_offered');
   const schoolText = request.headers.get(schoolHeader);
   if (schoolText !== null && !isParseSchool(schoolText)) return failure(400, 'invalid_school');
   const school = schoolText as ParseSchool | null;
@@ -89,45 +85,61 @@ export async function parseTimetable(request: Request, deps: ParsingDeps): Promi
     day,
     deviceKey: await hash(config.hashSalt, day, 'device', deviceId),
     networkKey: await hash(config.hashSalt, day, 'network', network),
-    limits: { perDevice: config.perDevice, perNetwork: config.perNetwork, neuronCap: config.neuronCap },
+    limits: { perDevice: config.perDevice, perNetwork: config.perNetwork, perService: config.perService },
   });
   if (!reservation.ok) return failure(429, 'limit_reached', { limit: reservation.limit });
 
-  let answer: unknown;
+  let answer;
+  const started = Date.now();
+  // How long Gemini takes, for the Worker's logs, so the timeout can be checked against real parses.
+  const took = () => `${((Date.now() - started) / 1000).toFixed(1)}s`;
   try {
     answer = await deps.runModel(config.model, {
-      messages: [
-        { role: 'system', content: timetableInstructions(level, school) },
-        { role: 'user', content: [
-          { type: 'text', text: 'Read this timetable.' },
-          { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image.toBase64()}` } },
-        ] },
-      ],
-      response_format: { type: 'json_schema', json_schema: timetableOutputShape },
-      max_tokens: maxOutputTokens,
-      temperature: 0,
+      systemInstruction: { parts: [{ text: timetableInstructions(level, school) }] },
+      contents: [{ role: 'user', parts: [
+        { inlineData: { mimeType: 'image/jpeg', data: image.toBase64() } },
+        { text: 'Read this timetable.' },
+      ] }],
+      generationConfig: {
+        temperature: 0,
+        maxOutputTokens,
+        responseMimeType: 'application/json',
+        responseJsonSchema: timetableOutputShape,
+      },
     });
-  } catch {
-    // Workers AI also fails this way once the account's free daily allowance is used up.
+  } catch (error) {
+    // No connection to Gemini, or no answer before the timeout.
+    console.warn(`Gemini request failed after ${took()}: ${error instanceof Error ? error.name : 'unknown'}`);
+    return failure(503, 'parsing_unavailable');
+  }
+  console.log(`Gemini answered ${answer.status} in ${took()}`);
+  // Gemini's own daily quota can run out before the service cap, since its day starts at midnight Pacific time.
+  if (answer.status === 429) return failure(429, 'limit_reached', { limit: 'service' });
+  if (answer.status !== 200) {
+    console.warn(`Gemini error: ${geminiError(answer.body)}`);
     return failure(503, 'parsing_unavailable');
   }
 
-  const parsedAnswer = v.safeParse(modelAnswer, answer);
-  const usage = (parsedAnswer.success && parsedAnswer.output.usage) || unreportedUsage;
-  await deps.usage.recordNeurons(day, Math.ceil((usage.prompt_tokens * rates.input + usage.completion_tokens * rates.output) / 1e6));
-
-  const draft = parsedAnswer.success ? readDraft(parsedAnswer.output.response) : null;
+  const draft = readDraft(answer.body);
   return draft ? Response.json(draft) : failure(502, 'unreadable_result');
 }
 
-function readDraft(response: unknown): ParsingDraft | null {
-  let output = response;
-  if (typeof output === 'string') {
-    try { output = JSON.parse(output); } catch { return null; }
-  }
+// An answer cut short, blocked or not valid JSON is unreadable, as is JSON that breaks the draft contract.
+function readDraft(body: unknown): ParsingDraft | null {
+  const answer = v.safeParse(modelAnswer, body);
+  if (!answer.success) return null;
+  let output: unknown;
+  try { output = JSON.parse(answer.output.candidates[0].content.parts.map(part => part.text ?? '').join('')); } catch { return null; }
   const modules = typeof output === 'object' && output !== null ? (output as { modules?: unknown }).modules : undefined;
   const result = v.safeParse(parsingDraftSchema, { draftVersion: 1, modules });
   return result.success ? result.output : null;
+}
+
+// Gemini's error code and message, such as an unsupported region or a rejected key, for the Worker's logs. It holds no
+// key, image or timetable text.
+function geminiError(body: unknown): string {
+  const error = typeof body === 'object' && body !== null ? (body as { error?: { status?: unknown; message?: unknown } }).error : undefined;
+  return `${String(error?.status ?? 'no status')} ${String(error?.message ?? '').slice(0, 200)}`.trim();
 }
 
 // Reads the body but stops as soon as it passes the limit, since Content-Length can be missing or wrong.

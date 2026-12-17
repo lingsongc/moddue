@@ -44,3 +44,13 @@ test('a new task is accepted only with a deadline whose instant matches its loca
   assert.equal(accepts({ ...deadline, originalTimezone: 'Europe/London' }), false);
   assert.equal(accepts({ ...deadline, extra: true }), false);
 });
+
+test('an exam may store a start beside its end, and tasks saved without a start stay valid', () => {
+  const start = createDeadline('2026-11-25', '09:00', 'Asia/Singapore');
+  const end = createDeadline('2026-11-25', '11:00', 'Asia/Singapore');
+  const accepts = (fields: object) => v.is(newTaskSchema, { id: 't1', title: 'CS2040S Final', moduleId: null, category: 'exam', status: 'pending', ...fields });
+  assert.equal(accepts({ start, deadline: end }), true);
+  assert.equal(accepts({ deadline: end }), true, 'an exam saved before exam times existed');
+  assert.equal(accepts({ start: null, deadline: end }), true);
+  assert.equal(accepts({ start: { ...start, instant: '2026-11-25T09:00:00Z' }, deadline: end }), false, 'the start must be a valid deadline value');
+});

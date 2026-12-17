@@ -3,7 +3,9 @@
 // The first line shows the module label, class type and, unless the class runs every week, its weeks. The bottom line
 // shows the location and then the class group, which is cut off first.
 // Blocks keep 4px inside the outline and 2px clear of the hour lines, which sit centred on the hour. With onSelectClass,
-// each block is a button that opens that class.
+// each block is a button that opens that class. With shown, only those classes are placed, Saturday and Sunday appear
+// only when one of them falls there, and the hours follow hoursFrom (all by default, at least minimumHours). With
+// mutedMessage the grid is dimmed under that message; without showToday there is no today tint or time line.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { getLocalTimeZone } from '@internationalized/date';
 import { Button, VisuallyHidden } from 'react-aria-components';
@@ -12,14 +14,16 @@ import { timetableClock, timetableLayout, type TimetableBlock } from '../../time
 import styles from './TimetableGrid.module.css';
 
 type TimetableGridProps = {
-  modules: ModuleDraft[]; sessions: SessionDraft[]; timezone?: string; onSelectClass?: (sessionId: string) => void;
+  modules: ModuleDraft[]; sessions: SessionDraft[]; shown?: SessionDraft[]; hoursFrom?: SessionDraft[]; minimumHours?: number; timezone?: string; mutedMessage?: string;
+  showToday?: boolean; onSelectClass?: (sessionId: string) => void;
 };
 
-export function TimetableGrid({ modules, sessions, timezone = getLocalTimeZone(), onSelectClass }: TimetableGridProps) {
-  const { startHour, endHour, days } = timetableLayout(modules, sessions);
-  const { day: today, minutes: nowMinutes } = useTimetableClock(timezone);
+export function TimetableGrid({ modules, sessions, shown, hoursFrom, minimumHours, timezone = getLocalTimeZone(), mutedMessage, showToday = true, onSelectClass }: TimetableGridProps) {
+  const { startHour, endHour, days } = timetableLayout(modules, sessions, { shown, hoursFrom, minimumHours });
+  const { day: clockDay, minutes: nowMinutes } = useTimetableClock(timezone);
+  const today = showToday ? clockDay : null;
   const scroller = useRef<HTMLDivElement>(null);
-  const showsNow = nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60;
+  const showsNow = showToday && nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60;
   const hours = Array.from({ length: endHour - startHour }, (_, index) => startHour + index);
   const position = (minutes: number) => `calc(${(minutes - startHour * 60) / 60} * var(--hour-width))`;
 
@@ -30,7 +34,8 @@ export function TimetableGrid({ modules, sessions, timezone = getLocalTimeZone()
   }, []);
 
   return (
-    <div className={styles.timetable}>
+    <div className={styles.timetable} data-muted={mutedMessage ? true : undefined}>
+      {mutedMessage && <p className={styles.mutedMessage} role="status">{mutedMessage}</p>}
       <div className={styles.dayLetters} aria-hidden="true">
         {days.map(({ day }) => <span key={day} data-today={day === today || undefined}>{weekdayLabel(day).slice(0, 3)}</span>)}
       </div>

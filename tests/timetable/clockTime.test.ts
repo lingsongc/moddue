@@ -21,3 +21,8 @@ test('only well-formed, real dates are read', () => {
   assert.equal(parseRealDate('2028-02-29')?.toString(), '2028-02-29');
   for (const text of ['2026-02-30', '2026-13-01', '2026-2-03', '03/02/2026', '']) assert.equal(parseRealDate(text), null, text);
 });
+
+test('24:00 is the end of the day', () => {
+  assert.equal(minutesToClock(24 * 60), '24:00');
+  assert.equal(clockToMinutes('24:00'), 24 * 60);
+});

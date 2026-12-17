@@ -22,7 +22,7 @@ export function TaskFormDialog({ isOpen, editing, initialDate, initialModuleId, 
   const [saving, setSaving] = useState(false);
   const [kind, setKind] = useState<EntryKind>(editing?.kind ?? 'task');
   return <Dialog isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }} onExited={onExited}
-    title={`${editing ? 'Edit' : 'Add'} ${kind}`} size="large" showCloseButton={false}
+    title={`${editing ? 'Edit' : 'Add'} ${kind}`} size="large"
     footer={<TaskFormActions label={`${editing ? 'Save' : 'Add'} ${kind}`} formId={formId} saving={saving} onCancel={onClose} />}>
     <div className={styles.dialogSurface}><EntryForm id={formId} kind={kind} onKindChange={setKind} editing={editing} initialDate={initialDate} initialModuleId={initialModuleId} onSaved={onSaved} onSavingChange={setSaving} /></div>
   </Dialog>;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { UsageLedger, type UsageLimits, type UsageStorage } from '../../worker/usageLedger';
 
-const limits: UsageLimits = { perDevice: 5, perNetwork: 20, neuronCap: 8000 };
+const limits: UsageLimits = { perDevice: 5, perNetwork: 20, perService: 18 };
 
 function memoryStorage(): UsageStorage & { keys(): string[] } {
   const values = new Map<string, unknown>();
@@ -25,6 +25,7 @@ test('a device gets five parses a day', async () => {
 
 test('one network gets twenty parses a day across its devices', async () => {
   const ledger = new UsageLedger(memoryStorage());
+  const limits: UsageLimits = { perDevice: 5, perNetwork: 20, perService: null };
   for (let i = 0; i < 20; i++) {
     assert.equal((await ledger.reserve({ day: '2026-12-15', deviceKey: `d${i}`, networkKey: 'n1', limits })).ok, true);
   }
@@ -40,23 +41,34 @@ test('a refused parse does not use up the device or network allowance', async ()
   assert.equal((await ledger.reserve({ day: '2026-12-15', deviceKey: 'd2', networkKey: 'n2', limits: small })).ok, true);
 });
 
-test('parsing stops for everyone once the day reaches the neuron cap', async () => {
+test('parsing stops for everyone once the day reaches the service cap', async () => {
   const ledger = new UsageLedger(memoryStorage());
-  await ledger.recordNeurons('2026-12-15', 8000);
-  assert.deepEqual(await ledger.reserve({ day: '2026-12-15', deviceKey: 'd1', networkKey: 'n1', limits }), { ok: false, limit: 'service' });
+  for (let i = 0; i < 18; i++) {
+    assert.equal((await ledger.reserve({ day: '2026-12-15', deviceKey: `d${i}`, networkKey: `n${i}`, limits })).ok, true);
+  }
+  assert.deepEqual(await ledger.reserve({ day: '2026-12-15', deviceKey: 'new', networkKey: 'new', limits }), { ok: false, limit: 'service' });
 });
 
-test('without a neuron cap, usage does not stop parsing', async () => {
+test('without a service cap, the total does not stop parsing', async () => {
   const ledger = new UsageLedger(memoryStorage());
-  await ledger.recordNeurons('2026-12-15', 50_000);
-  assert.equal((await ledger.reserve({ day: '2026-12-15', deviceKey: 'd1', networkKey: 'n1', limits: { ...limits, neuronCap: null } })).ok, true);
+  const uncapped = { ...limits, perService: null };
+  for (let i = 0; i < 30; i++) {
+    assert.equal((await ledger.reserve({ day: '2026-12-15', deviceKey: `d${i}`, networkKey: `n${i}`, limits: uncapped })).ok, true);
+  }
 });
 
-test('a new day forgets the previous day\'s devices, networks and neurons', async () => {
+test('a parse refused by the device or network limit does not use up the service cap', async () => {
+  const ledger = new UsageLedger(memoryStorage());
+  const tight = { perDevice: 1, perNetwork: 20, perService: 2 };
+  await ledger.reserve({ day: '2026-12-15', deviceKey: 'd1', networkKey: 'n1', limits: tight });
+  assert.equal((await ledger.reserve({ day: '2026-12-15', deviceKey: 'd1', networkKey: 'n1', limits: tight })).ok, false);
+  assert.equal((await ledger.reserve({ day: '2026-12-15', deviceKey: 'd2', networkKey: 'n2', limits: tight })).ok, true);
+});
+
+test('a new day forgets the previous day\'s devices, networks and total', async () => {
   const storage = memoryStorage();
   const ledger = new UsageLedger(storage);
-  for (let i = 0; i < 5; i++) await ledger.reserve({ day: '2026-12-15', deviceKey: 'd1', networkKey: 'n1', limits });
-  await ledger.recordNeurons('2026-12-15', 8000);
+  for (let i = 0; i < 18; i++) await ledger.reserve({ day: '2026-12-15', deviceKey: 'd1', networkKey: `n${i}`, limits: { ...limits, perDevice: 50 } });
   assert.equal((await ledger.reserve({ day: '2026-12-16', deviceKey: 'd1', networkKey: 'n1', limits })).ok, true);
-  assert.deepEqual(storage.keys().sort(), ['day', 'device:d1', 'network:n1']);
+  assert.deepEqual(storage.keys().sort(), ['day', 'device:d1', 'network:n1', 'service']);
 });

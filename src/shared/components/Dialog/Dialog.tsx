@@ -6,7 +6,6 @@ import {
   Modal,
   ModalOverlay,
 } from 'react-aria-components';
-import { X } from '@keyline-icons/react';
 import { Button } from '../Button/Button';
 import styles from './Dialog.module.css';
 
@@ -20,33 +19,25 @@ type DialogProps = {
   footer?: ReactNode;
   headerActions?: ReactNode;
   size?: 'small' | 'large';
-  showCloseButton?: boolean;
+  /** Keeps the dialog open on Escape and backdrop clicks, so only its own actions close it. */
+  preventDismissal?: boolean;
 };
-export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer, headerActions, size = 'small', showCloseButton = true }: DialogProps) {
+export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer, headerActions, size = 'small', preventDismissal = false }: DialogProps) {
   return (
-    <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={styles.overlay}
+    <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable={!preventDismissal} isKeyboardDismissDisabled={preventDismissal}
+      className={styles.overlay}
       onExit={overlay => {
         // Reopening cancels the animations, which rejects these promises and skips onExited.
         if (onExited) Promise.all(overlay.getAnimations().map(animation => animation.finished)).then(onExited, () => {});
       }}>
       <Modal className={styles.modal} data-size={size}>
         <AriaDialog className={styles.dialog}>
-          {({ close }) => <>
-            <header className={styles.header}>
-              <Heading slot="title" className={styles.title}>{title}</Heading>
-              {headerActions}
-              {showCloseButton && <Button
-                type="button"
-                iconOnly
-                aria-label="Close dialog"
-                expandTouchTarget
-                className={styles.close}
-                onPress={close}
-              ><X size={16} /></Button>}
-            </header>
-            <div className={styles.content}>{children}</div>
-            {footer && <footer className={styles.footer}>{footer}</footer>}
-          </>}
+          <header className={styles.header}>
+            <Heading slot="title" className={styles.title}>{title}</Heading>
+            {headerActions}
+          </header>
+          <div className={styles.content}>{children}</div>
+          {footer && <footer className={styles.footer}>{footer}</footer>}
         </AriaDialog>
       </Modal>
     </ModalOverlay>
@@ -60,7 +51,7 @@ type ConfirmationDialogProps = Omit<DialogProps, 'footer' | 'onExited'> & {
   isDestructive?: boolean;
 };
 export function ConfirmationDialog({
-  isOpen, onOpenChange, title, children, size, showCloseButton, confirmLabel, onConfirm,
+  isOpen, onOpenChange, title, children, size, confirmLabel, onConfirm,
   cancelLabel = 'Cancel', isDestructive = false,
 }: ConfirmationDialogProps) {
   return (
@@ -69,14 +60,12 @@ export function ConfirmationDialog({
       onOpenChange={onOpenChange}
       title={title}
       size={size}
-      showCloseButton={showCloseButton}
-      footer={<>
-        <Button variant="tonal" onPress={() => onOpenChange(false)}>{cancelLabel}</Button>
-        <Button
-          variant={isDestructive ? 'outline' : 'primary'}
-          color={isDestructive ? 'var(--error)' : undefined}
-          onPress={() => { onConfirm(); onOpenChange(false); }}
-        >{confirmLabel}</Button>
+      footer={isDestructive ? <>
+        <Button variant="plain" color="var(--error)" onPress={() => { onConfirm(); onOpenChange(false); }}>{confirmLabel}</Button>
+        <Button onPress={() => onOpenChange(false)}>{cancelLabel}</Button>
+      </> : <>
+        <Button variant="plain" onPress={() => onOpenChange(false)}>{cancelLabel}</Button>
+        <Button onPress={() => { onConfirm(); onOpenChange(false); }}>{confirmLabel}</Button>
       </>}
     >{children}</Dialog>
   );

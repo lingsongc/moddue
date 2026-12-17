@@ -85,3 +85,7 @@
   .button[data-touch-target]::before { position: absolute; inset: calc(min(0px, (var(--button-height) - 48px) / 2) - 2px); border-radius: inherit; content: ''; }
 }
 :global(:root[data-touch-first]) .button[data-touch-target]::before { position: absolute; inset: calc(min(0px, (var(--button-height) - 48px) / 2) - 2px); border-radius: inherit; content: ''; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .button::after { background: currentColor; opacity: 0; transition: opacity 120ms ease; }
+}

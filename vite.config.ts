@@ -1,12 +1,40 @@
 // Vite build and dev-server settings for the web view (default mode) and the app view (`--mode app`), including the
-// cross-origin isolation headers SQLite OPFS needs and the web view's service worker, which keeps the built app on the
-// device so it opens offline.
+// cross-origin isolation headers SQLite OPFS needs (also written to the `_headers` file the Cloudflare Worker's static
+// assets apply) and the web view's service worker, which keeps the built app on the device so it opens offline.
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { helperHeaders, helperPath, isolationHeaders, staticAssetHeaders } from './worker/headers';
+
+// SQLite's OPFS storage only works on a cross-origin isolated page.
+const isolationHeaders = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+};
+
+// The Google sign-in helper must not be cross-origin isolated, or Google's popup cannot report back to it.
+const helperHeaders = {
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'Cross-Origin-Embedder-Policy': 'unsafe-none',
+  'Cache-Control': 'no-store',
+};
+
+const helperPath = '/connect.html';
+
+// Rules apply in order, so the helper's rule first detaches what the catch-all rule and the defaults added.
+function staticAssetHeaders(): string {
+  const lines = (headers: Record<string, string>) => Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
+  return [
+    '/*',
+    ...lines(isolationHeaders),
+    '',
+    helperPath,
+    ...Object.keys(helperHeaders).map(name => `  ! ${name}`),
+    ...lines(helperHeaders),
+    '',
+  ].join('\n');
+}
 
 const helperResponseHeaders = { 'Content-Type': 'text/html; charset=utf-8', ...helperHeaders };
 const isHelperRequest = (url = '') => url.split(/[?#]/)[0].endsWith(helperPath);

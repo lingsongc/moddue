@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { useVerticalSwipe } from '../../../gestures/useVerticalSwipe';
-import { useWeekStart } from '../../../shell/weekStartPreference';
+import { useWeekStart } from '../../../shell/devicePreferences';
 import { useNow } from '../../../time/useNow';
 import { useTaskList } from '../../entries/useTaskList';
 import { TaskFormDialog } from '../../entries/components/TaskFormDialog';

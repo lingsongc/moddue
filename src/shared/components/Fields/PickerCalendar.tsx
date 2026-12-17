@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Calendar, RangeCalendar, Heading, CalendarGrid, CalendarGridHeader, CalendarHeaderCell, CalendarGridBody, CalendarCell, Button } from 'react-aria-components';
 import { ChevronLeft, ChevronRight } from '@keyline-icons/react';
-import { useWeekStart } from '../../shell/weekStartPreference';
+import { useWeekStart } from '../../shell/devicePreferences';
 import styles from './Fields.module.css';
 
 type CalendarCursor = { x: number; y: number; width: number; height: number };

@@ -47,6 +47,7 @@ test('each way the service can say no becomes its own failure', async () => {
     [503, { error: 'parsing_unavailable' }, 'unavailable'],
     [500, { error: 'not_configured' }, 'unavailable'],
     [502, { error: 'unreadable_result' }, 'unreadable_result'],
+    [403, { error: 'level_not_offered' }, 'not_offered'],
     [413, { error: 'image_too_large' }, 'unexpected'],
     [400, { error: 'invalid_level' }, 'unexpected'],
   ];
@@ -73,7 +74,7 @@ test('an image with no timetable in it is reported instead of opening an empty r
 });
 
 test('every failure has a message that points to manual entry', () => {
-  const failures: ParseFailure[] = ['offline', 'device_limit', 'network_limit', 'service_limit', 'unavailable', 'unreadable_result', 'no_timetable', 'unexpected'];
+  const failures: ParseFailure[] = ['offline', 'device_limit', 'network_limit', 'service_limit', 'unavailable', 'unreadable_result', 'no_timetable', 'not_offered', 'unexpected'];
   for (const failure of failures) assert.match(parseFailureMessage(failure), /manually/);
 });
 

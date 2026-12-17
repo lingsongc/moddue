@@ -45,13 +45,17 @@ The web view is served at `app.moddue.com` by a Cloudflare Worker ([ADL-017](doc
 - `npm run preview:worker` serves the last build through the Worker locally at `http://localhost:8787`. Run `npm run build` first.
 - `npm run deploy` builds, then uploads to Cloudflare. It needs `npx wrangler login` once per machine.
 
-**Timetable parsing** is `POST /api/parse-timetable`: a JPEG body of at most 1 MB with a `Moddue-Device-Id` header. It answers with a [parsing draft](docs/schemas/parsing-draft.schema.json) or a JSON `error`. The model and the daily limits are `vars` in `wrangler.jsonc`; deleting `DAILY_NEURON_CAP` removes the service cap. Parsing stays off until the hash salt secret is set:
+**Timetable parsing** is `POST /api/parse-timetable`: a JPEG body of at most 1 MB with a `Moddue-Device-Id` header. It answers with a [parsing draft](docs/schemas/parsing-draft.schema.json) or a JSON `error`. The Gemini model and the daily limits are `vars` in `wrangler.jsonc`; deleting `DAILY_PARSE_CAP` removes the service cap. Parsing stays off until both secrets are set: the Gemini API key from the Moddue Google account's AI Studio project, and the hash salt:
+
+```powershell
+npx wrangler secret put GEMINI_API_KEY
+```
 
 ```powershell
 npx wrangler secret put USAGE_HASH_SALT
 ```
 
-For `npm run preview:worker`, put `USAGE_HASH_SALT=<any long random text>` in a `.dev.vars` file instead; Git ignores it. Local runs still call the real Workers AI, so they need `npx wrangler login` and use the day's free allowance.
+For `npm run preview:worker`, put `GEMINI_API_KEY=<key>` and `USAGE_HASH_SALT=<any long random text>` in a `.dev.vars` file instead; Git ignores it. Local runs call the real Gemini API and use that key's daily requests, so use a key from a different project than production for testing.
 
 ## Android app
 

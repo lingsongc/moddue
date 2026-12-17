@@ -16,11 +16,16 @@ import type { EntryKind, SavedEntry } from '../shared/features/entries/taskActio
 import type { TaskEditorState } from '../shared/features/entries/components/TaskEditor';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
+import { useTimetableUploadTitle } from '../shared/features/timetable/useTimetableUploadTitle';
+import { hostedSiteUrl } from './hostedSite';
 import styles from './App.module.css';
 import { useAcademicTerminology } from '../shared/features/handbooks/academicTerminology';
 
 const addTaskPath = '/add-task';
 const pagesWithTaskEditing = new Set<PageId>(['tasks', 'calendar', 'module', 'general']);
+// Where and how this view reads a timetable image.
+const timetableUpload = { serviceUrl: hostedSiteUrl, presentation: 'sheet', canDrop: false } as const;
+
 const AddTaskPage = lazy(() => import('./features/tasks/AddTaskPage').then(module => ({ default: module.AddTaskPage })));
 const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
 const CalendarPage = lazy(() => import('./features/calendar/CalendarPage').then(module => ({ default: module.CalendarPage })));
@@ -30,6 +35,7 @@ const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupP
 const HandbookEditForm = lazy(() => import('../shared/features/handbooks/components/HandbookEditForm').then(module => ({ default: module.HandbookEditForm })));
 const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
+const TimetableUploadPage = lazy(() => import('../shared/features/timetable/components/TimetableUploadPage').then(module => ({ default: module.TimetableUploadPage })));
 const ManualTimetableEditor = lazy(() => import('../shared/features/timetable/components/ManualTimetableEditor').then(module => ({ default: module.ManualTimetableEditor })));
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
 const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
@@ -38,6 +44,7 @@ const MorePage = lazy(() => import('./features/account/MorePage').then(module =>
 
 export default function App() {
   const academicText = useAcademicTerminology();
+  const uploadTitle = useTimetableUploadTitle();
   // While Add task is open, this stays on the page that opened it.
   const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
   const [addingTask, setAddingTask] = useState(() => location.pathname === addTaskPath);
@@ -124,7 +131,7 @@ export default function App() {
   };
 
   const { title: pageTitle, fullScreen, width, ownHeading, inNavigation } = pages.find(({ id }) => id === currentPage)!;
-  const title = addingTask ? `Add ${addedKind}` : editingTask ? `Edit ${taskEditor.kind}` : ownHeading ? null : academicText(pageTitle);
+  const title = addingTask ? `Add ${addedKind}` : editingTask ? `Edit ${taskEditor.kind}` : ownHeading ? null : currentPage === 'timetable-setup' ? uploadTitle : academicText(pageTitle);
   // The navigation already names its current page, so the page's own title is for screen readers only.
   const titleHidden = Boolean(inNavigation) && !addingTask && !editingTask;
   const showsSyncStatus = layout === 'app' && currentPage === 'home' && !addingTask;
@@ -151,19 +158,22 @@ export default function App() {
         <header className={styles.header} data-empty={titleHidden && !showsSyncStatus || undefined}>
           {title && <h1 ref={heading} tabIndex={-1} data-hidden={titleHidden || undefined}>{title}</h1>}
           <span className={styles.headerStatus}>
-            {!addingTask && currentPage === 'timetable' && <EditTimetableButton onPress={() => navigate('manual-timetable')} />}
+            {!addingTask && currentPage === 'timetable' && <EditTimetableButton onPress={() => navigate('timetable-setup')} />}
             {showsSyncStatus && <Suspense fallback={null}>
               <SyncStatusIndicator className={styles.syncStatus} />
             </Suspense>}
           </span>
         </header>
-        {!addingTask && currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
+        {!addingTask && currentPage !== 'manual-timetable' && currentPage !== 'timetable-setup' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('timetable-setup')} />}
         {!addingTask && currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
-          <TimetableView detailsAs="sheet" onCreateHandbook={() => navigate('handbook-setup')}
+          <TimetableView detailsAs="sheet" onCreateHandbook={() => navigate('handbook-setup')} onEditingChange={setTaskEditor}
             onEnterTimetable={moduleId => navigate('manual-timetable', moduleId ? { moduleId } : undefined)} />
         </Suspense>}
+        {!addingTask && currentPage === 'timetable-setup' && <Suspense fallback={<p role="status">Loading…</p>}>
+          <TimetableUploadPage upload={timetableUpload} onDone={() => navigate('timetable')} onEnterManually={() => navigate('manual-timetable')} onCreateHandbook={() => navigate('handbook-setup')} />
+        </Suspense>}
         {!addingTask && currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
-          <ManualTimetableEditor onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />
+          <ManualTimetableEditor onCreateHandbook={() => navigate('handbook-setup')} onUploadOrImport={() => navigate('timetable-setup')} openModuleId={requestedModuleId()} />
         </Suspense>}
         {!addingTask && currentPage === 'handbook-edit' && <Suspense fallback={<p role="status">Loading Handbook…</p>}>
           <HandbookEditForm handbookId={requestedHandbookId()} onDone={leaveHandbookEdit} />

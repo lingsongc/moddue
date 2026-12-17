@@ -1,6 +1,6 @@
 // One module in the manual timetable editor: a header in its colour, over its class summary or its edit form.
 import { useEffect, useRef, type CSSProperties, type FormEvent, type Ref } from 'react';
-import { Plus, ChevronDown, ChevronUp, Check } from '@keyline-icons/react';
+import { Plus, ChevronDown, ChevronUp, Check, Bin } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
@@ -18,6 +18,7 @@ type ModuleSectionProps = {
   expanded: boolean;
   usesCodes: boolean;
   classTypes: string[];
+  weekCount: number;
   error: { message: string; classId?: string } | null;
   /** Offered with the error when the module was deleted elsewhere. */
   onRestore?(): void;
@@ -36,7 +37,7 @@ type ModuleSectionProps = {
 };
 
 export function ModuleSection({
-  module, index, classes, expanded, usesCodes, classTypes, error, onRestore, newClassId, openClassId, onToggleClass, saving, toggleRef,
+  module, index, classes, expanded, usesCodes, classTypes, weekCount, error, onRestore, newClassId, openClassId, onToggleClass, saving, toggleRef,
   onToggle, onRemove, onChange, onDone, onAddClass, onChangeClass, onRemoveClass,
 }: ModuleSectionProps) {
   const academicText = useAcademicTerminology();
@@ -73,7 +74,7 @@ export function ModuleSection({
         <div className={styles.classList}>
           <h4>Classes</h4>
           <div className={styles.rail}>
-            {classes.map((session, classIndex) => <ManualClassFields key={session.id} value={session} index={classIndex} classTypes={classTypes}
+            {classes.map((session, classIndex) => <ManualClassFields key={session.id} value={session} index={classIndex} classTypes={classTypes} weekCount={weekCount}
               autoFocus={session.id === newClassId} expanded={session.id === openClassId}
               onToggle={() => onToggleClass(session.id)}
               toggleRef={element => {
@@ -86,7 +87,7 @@ export function ModuleSection({
         </div>
       </div>
       <div className={styles.formActions}>
-        <Button type="button" variant="plain" color="var(--error)" isDisabled={saving}
+        <Button type="button" variant="plain" color="var(--error)" icon={<Bin size={16} />} isDisabled={saving}
           aria-label={`${academicText('Delete module')} ${moduleLabel(module) || index + 1}`} onPress={onRemove}>{academicText('Delete module')}</Button>
         <Button type="submit" icon={<Check size={16} />} isPending={saving}>Done</Button>
       </div>

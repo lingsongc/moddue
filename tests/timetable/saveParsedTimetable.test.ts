@@ -2,15 +2,15 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import type { ModuleSave, SavedTimetable } from '../../src/shared/features/academic/data-access/academicRepository';
 import { describeImport, saveParsedTimetable } from '../../src/shared/features/timetable/saveParsedTimetable';
-import type { ParsingDraft } from '../../src/shared/features/timetable/parsingDraft';
+import type { ParsingDraft } from '../../src/shared/features/timetable/parsingContract';
 
 type Slot = ParsingDraft['modules'][number]['slots'][number];
 const slot = (change: Partial<Slot> = {}): Slot => ({
   weekday: 'MON', startTime: '10:00', endTime: '12:00', location: null, sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' }, ...change,
 });
 const draftOf = (...modules: ParsingDraft['modules']): ParsingDraft => ({ draftVersion: 1, modules });
-const timetable = (educationLevel = 'university'): SavedTimetable => ({
-  handbook: { appDataId: 'app', id: 'handbook', educationLevel }, timetable: { id: 'timetable' }, modules: [], slots: [],
+const timetable = (educationLevel = 'university', institution: string | null = 'nus'): SavedTimetable => ({
+  handbook: { appDataId: 'app', id: 'handbook', educationLevel, institution }, timetable: { id: 'timetable' }, modules: [], slots: [],
 } as unknown as SavedTimetable);
 const recorder = () => {
   const saved: ModuleSave[] = [];
@@ -27,6 +27,13 @@ test('modules are described by code and name with their classes counted by type'
     { title: 'MA1521 · Calculus', counts: 'No classes' },
   ]);
   assert.deepEqual(rows.map(row => row.note), ['New', 'New']);
+});
+
+test('classes are counted by the school\'s own type names', () => {
+  const rows = describeImport(timetable('university', 'ntu'), draftOf({ code: 'SC2002', name: null, slots: [
+    slot({ sessionType: 'LEC/STU' }), slot({ sessionType: 'SEM', weekday: 'TUE' }), slot({ sessionType: 'SEM', weekday: 'WED' }),
+  ] }));
+  assert.equal(rows[0].counts, '1 Lecture, 2 Seminars');
 });
 
 test('every module that can be saved is saved with its classes, and nothing is left', async () => {
@@ -51,6 +58,22 @@ test('school levels save a subject by its title', async () => {
   const outcome = await saveParsedTimetable(timetable('secondary'), draftOf({ code: null, name: 'Mathematics', slots: [slot({ sessionType: 'Class' })] }), save);
   assert.equal(outcome.left, null);
   assert.equal(recordOf(saved[0]).name, 'Mathematics');
+});
+
+test('a module that is already saved gets only its new classes, leaving its saved classes as they are', async () => {
+  const { saved, save } = recorder();
+  const savedSlot = {
+    schemaVersion: 1, id: 'slot-1', appDataId: 'app', timetableId: 'timetable', moduleId: 'module-1', weekday: 'MON', startTime: '10:00', endTime: '12:00',
+    timezone: 'Europe/London', location: null, sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
+  };
+  const existing = {
+    ...timetable(),
+    modules: [{ record: { schemaVersion: 1, id: 'module-1', appDataId: 'app', handbookId: 'handbook', code: 'CS2030S', name: null, colour: null } }],
+    slots: [{ record: { ...savedSlot, id: 'slot-0', moduleId: 'other', timezone: 'Asia/Singapore' } }, { record: savedSlot }],
+  } as unknown as SavedTimetable;
+  await saveParsedTimetable(existing, draftOf({ code: 'CS2030S', name: null, slots: [slot(), slot({ weekday: 'TUE' })] }), save);
+  assert.equal(saved.length, 1);
+  assert.deepEqual(saved[0].slots.map(item => ('record' in item ? item.record : item).weekday), ['TUE']);
 });
 
 test('a save that fails stops there and reports the failure', async () => {

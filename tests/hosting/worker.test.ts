@@ -6,7 +6,7 @@ import type { ParsingDeps } from '../../worker/parseTimetable';
 const api = 'https://app.moddue.com/api/parse-timetable';
 const noParsing = (): ParsingDeps => ({
   runModel: async () => { throw new Error('not used'); },
-  usage: { reserve: async () => ({ ok: true }), recordNeurons: async () => {} },
+  usage: { reserve: async () => ({ ok: true }) },
   config: null,
 });
 

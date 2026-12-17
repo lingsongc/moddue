@@ -3,7 +3,8 @@
 @property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
 .fadeInline, .fadeBlock {
-  --fade-mask: transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent;
+  /* Each edge ramps in along a smoothstep curve, which hides where the fade starts and ends better than a straight line. */
+  --fade-mask: rgb(0 0 0 / 0) calc(var(--fade-start) * 0), rgb(0 0 0 / 0.104) calc(var(--fade-start) * 0.2), rgb(0 0 0 / 0.352) calc(var(--fade-start) * 0.4), rgb(0 0 0 / 0.648) calc(var(--fade-start) * 0.6), rgb(0 0 0 / 0.896) calc(var(--fade-start) * 0.8), rgb(0 0 0 / 1) calc(var(--fade-start) * 1), rgb(0 0 0 / 1) calc(100% - var(--fade-end) * 1), rgb(0 0 0 / 0.896) calc(100% - var(--fade-end) * 0.8), rgb(0 0 0 / 0.648) calc(100% - var(--fade-end) * 0.6), rgb(0 0 0 / 0.352) calc(100% - var(--fade-end) * 0.4), rgb(0 0 0 / 0.104) calc(100% - var(--fade-end) * 0.2), rgb(0 0 0 / 0) calc(100% - var(--fade-end) * 0);
   /* Keeps a focus ring around the scrolling area itself. */
   mask-clip: no-clip;
   animation: fadeStart linear both, fadeEnd linear both;

@@ -1,5 +1,5 @@
 // Details of one timetable class, opened from the grid: a dialog in the web view and a bottom sheet in the app view.
-// Edit opens the class's module in the Manual timetable editor; Delete asks first, then removes the class.
+// Edit opens the class's edit dialog; Delete asks first, then removes the class.
 import { useState } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { ConfirmationDialog } from '../../../components/Dialog/Dialog';
@@ -15,7 +15,7 @@ type ClassDetailsProps = {
   selected: SelectedClass | null;
   presentation: Presentation;
   onClose(): void;
-  onEdit(moduleId: string): void;
+  onEdit(): void;
   onDelete(slot: Editable<SlotRecord>): Promise<void>;
 };
 
@@ -63,8 +63,8 @@ export function ClassDetails({ selected, presentation, onClose, onEdit, onDelete
     {error && <InlineNotice tone="error" announcement="assertive">{deleteError}</InlineNotice>}
   </div>;
   const footer = <>
-    <Button variant="outline" color="var(--error)" isPending={deleting} onPress={() => setConfirming(true)}>Delete</Button>
-    <Button onPress={() => onEdit(module.id)}>Edit</Button>
+    <Button variant="plain" color="var(--error)" isPending={deleting} onPress={() => setConfirming(true)}>Delete</Button>
+    <Button onPress={onEdit}>Edit</Button>
   </>;
   const open = selected !== null;
   const openChange = (next: boolean) => { if (!next) onClose(); };

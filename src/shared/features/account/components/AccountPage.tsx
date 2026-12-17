@@ -1,16 +1,15 @@
 // Account page shared by the web Account page and the app view's More: the account, optional feature tiles, settings and
 // sync.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Calendar, Clock, LogOut, RefreshCw, SunMoon, User } from '@keyline-icons/react';
+import { Calendar, Clock, LogOut, RefreshCw, SunMoon, User, X } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { FeatureTiles, type Feature } from '../../../components/FeatureTile/FeatureTile';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { ListGroup, ListRow } from '../../../components/ListRow/ListRow';
 import { RadioGroup } from '../../../components/RadioGroup/RadioGroup';
-import { setOngoingStatus, useOngoingStatus } from '../../../shell/ongoingPreference';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '../../../shell/themePreference';
-import { setWeekStart, useWeekStart, type WeekStart } from '../../../shell/weekStartPreference';
+import { setOngoingStatus, setWeekStart, useOngoingStatus, useWeekStart, type WeekStart } from '../../../shell/devicePreferences';
 import type { RecordCounts } from '../../../sync/drive/syncNow';
 import { countLabel, joinLabels } from '../../../text/countLabel';
 import type { SyncStatus } from '../syncStatus';
@@ -101,7 +100,8 @@ function ChoiceRow<T extends string>({ icon, label, options, value, onChange, pr
   const [open, setOpen] = useState(false);
   return <>
     <ListRow icon={icon} label={label} value={options.find(option => option.value === value)?.label} opens onPress={() => setOpen(true)} />
-    <DialogOrSheet presentation={presentation} isOpen={open} onOpenChange={setOpen} title={label}>
+    <DialogOrSheet presentation={presentation} isOpen={open} onOpenChange={setOpen} title={label}
+      headerActions={<Button variant="plain" iconOnly icon={<X size={16} />} aria-label="Close" expandTouchTarget onPress={() => setOpen(false)} />}>
       <RadioGroup label={label} isLabelHidden options={options} value={value} isRequired={false} onChange={chosen => {
         const choice = options.find(option => option.value === chosen);
         if (choice) onChange(choice.value);

@@ -113,3 +113,8 @@
 }
 
 .segmentCapture { display: contents; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .control, .input { transition: border-color 140ms ease; }
+  .option, .day, .iconButton { transition: background-color 120ms ease, color 120ms ease; }
+}

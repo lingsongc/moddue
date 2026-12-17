@@ -12,7 +12,7 @@ type TaskDetailsFooterProps = DetailsFooterProps & { taskId: string };
 type TaskDetailsProps = TaskDetailsFooterProps & Omit<TaskDetailsBodyProps, 'onBack'> & { presentation: Presentation };
 
 export function TaskDetails({ presentation, ...props }: TaskDetailsProps) {
-  return <DialogOrSheet presentation={presentation} title="Task details" size="large" showCloseButton={false} isOpen
+  return <DialogOrSheet presentation={presentation} title="Task details" size="large" isOpen
     onOpenChange={open => { if (!open) props.onClose(); }} footer={<TaskDetailsFooter {...props} />}><TaskDetailsBody {...props} /></DialogOrSheet>;
 }
 
@@ -27,7 +27,7 @@ export function TaskDetailsBody({ taskId, modules, busy, failure, onBack, onActi
       <div><dt>Title</dt><dd>{values.title}</dd></div>
       <div><dt>{academicText('Module')}</dt><dd>{values.module}</dd></div>
       <div><dt>Type</dt><dd>{values.type}</dd></div>
-      <div><dt>Deadline</dt><dd>{values.deadline}</dd></div>
+      <div><dt>{values.deadlineLabel}</dt><dd>{values.deadline}</dd></div>
       <div><dt>Status</dt><dd>
         <TaskStatusChips status={live.record.status} isDisabled={busy} onAction={action => onAction({ kind: 'task', item: live }, action)} />
       </dd></div>

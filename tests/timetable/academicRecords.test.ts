@@ -23,6 +23,9 @@ test('a module needs a code or a name, and either alone is enough', () => {
 test('a class must end after it starts, on a real weekday, in a real timezone', () => {
   assert.ok(v.is(slotRecordSchema, slot));
   assert.equal(v.is(slotRecordSchema, { ...slot, endTime: '10:00' }), false);
+  assert.ok(v.is(slotRecordSchema, { ...slot, endTime: '24:00' }));
+  assert.equal(v.is(slotRecordSchema, { ...slot, startTime: '24:00', endTime: '24:00' }), false);
+  assert.equal(v.is(slotRecordSchema, { ...slot, endTime: '24:01' }), false);
   assert.equal(v.is(slotRecordSchema, { ...slot, weekday: 'monday' }), false);
   assert.equal(v.is(slotRecordSchema, { ...slot, timezone: 'Mars/Olympus' }), false);
   assert.equal(v.is(slotRecordSchema, { ...slot, startTime: '24:00' }), false);

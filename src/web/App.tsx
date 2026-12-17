@@ -12,9 +12,13 @@ import { useTaskSaveNotices } from '../shared/features/entries/useTaskSaveNotice
 import type { SavedEntry } from '../shared/features/entries/taskActions';
 import { EditTimetableButton } from '../shared/features/timetable/components/EditTimetableButton';
 import { TimetableSetupWarning } from '../shared/features/timetable/components/TimetableSetupWarning';
+import { useTimetableUploadTitle } from '../shared/features/timetable/useTimetableUploadTitle';
 import { UpdateNotice } from './features/update/UpdateNotice';
 import styles from './App.module.css';
 import { useAcademicTerminology } from '../shared/features/handbooks/academicTerminology';
+
+// Where and how this view reads a timetable image.
+const timetableUpload = { serviceUrl: '', presentation: 'dialog', canDrop: true } as const;
 
 const TaskFormDialog = lazy(() => import('../shared/features/entries/components/TaskFormDialog').then(module => ({ default: module.TaskFormDialog })));
 const TasksPage = lazy(() => import('./features/tasks/TasksPage').then(module => ({ default: module.TasksPage })));
@@ -26,6 +30,7 @@ const HandbookSetupPage = lazy(() => import('./features/handbooks/HandbookSetupP
 const HandbookEditForm = lazy(() => import('../shared/features/handbooks/components/HandbookEditForm').then(module => ({ default: module.HandbookEditForm })));
 const HandbooksView = lazy(() => import('../shared/features/handbooks/components/HandbooksView').then(module => ({ default: module.HandbooksView })));
 const TimetableView = lazy(() => import('../shared/features/timetable/components/TimetableView').then(module => ({ default: module.TimetableView })));
+const TimetableUploadPage = lazy(() => import('../shared/features/timetable/components/TimetableUploadPage').then(module => ({ default: module.TimetableUploadPage })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
 const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
@@ -34,6 +39,7 @@ const AccountPage = lazy(() => import('../shared/features/account/components/Acc
 
 export default function App() {
   const academicText = useAcademicTerminology();
+  const uploadTitle = useTimetableUploadTitle();
   const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
   const [addingTask, setAddingTask] = useState(false);
   // The dialog stays mounted while it exits. A new session key gives each opening a fresh form.
@@ -105,7 +111,7 @@ export default function App() {
   };
 
   const { title: pageTitle, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
-  const title = academicText(pageTitle);
+  const title = currentPage === 'timetable-setup' ? uploadTitle : academicText(pageTitle);
 
   // Nothing shows until the device's Handbooks are counted, so first setup never flashes the app first.
   if (firstSetup.stage === 'checking') return null;
@@ -121,24 +127,27 @@ export default function App() {
   return (
     <div ref={shell} className={styles.shell} data-layout={layout}>
       <SidebarNavigation addTaskRef={addTaskButton} alwaysCompressed={layout === 'narrow-web'} currentPage={sidebarPage(currentPage)} onAddTask={() => openTask()} onNavigate={navigate}
-        renderStatus={({ compressed }) => <Suspense fallback={null}>
-          <SidebarAccountButton compressed={compressed} current={currentPage === 'account'} onPress={() => navigate('account')} />
+        renderStatus={({ compressed, labelsHidden }) => <Suspense fallback={null}>
+          <SidebarAccountButton compressed={compressed} labelsHidden={labelsHidden} current={currentPage === 'account'} onPress={() => navigate('account')} />
         </Suspense>} />
       <main ref={page} tabIndex={-1} className={styles.page} data-calendar={currentPage === 'calendar' || undefined}>
         <div className={styles.column} data-width={width}>
           {!ownHeading && <header className={styles.header}><h1 ref={heading} tabIndex={-1}>{title}</h1>
-            {currentPage === 'timetable' && <EditTimetableButton className={styles.headerAction} onPress={() => navigate('manual-timetable')} />}
+            {currentPage === 'timetable' && <EditTimetableButton className={styles.headerAction} onPress={() => navigate('timetable-setup')} />}
           </header>}
           <UpdateNotice className={styles.setupWarning} />
-          {currentPage !== 'manual-timetable' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('manual-timetable')} />}
+          {currentPage !== 'manual-timetable' && currentPage !== 'timetable-setup' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('timetable-setup')} />}
           {currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage /></Suspense>}
           {currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage onEntrySaved={notices.entrySaved} /></Suspense>}
           {currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
             <TimetableView detailsAs="dialog" onCreateHandbook={() => navigate('handbook-setup')}
               onEnterTimetable={moduleId => navigate('manual-timetable', moduleId ? { moduleId } : undefined)} />
           </Suspense>}
+          {currentPage === 'timetable-setup' && <Suspense fallback={<p role="status">Loading…</p>}>
+            <TimetableUploadPage upload={timetableUpload} onDone={() => navigate('timetable')} onEnterManually={() => navigate('manual-timetable')} onCreateHandbook={() => navigate('handbook-setup')} />
+          </Suspense>}
           {currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
-            <ManualTimetablePage onCreateHandbook={() => navigate('handbook-setup')} openModuleId={requestedModuleId()} />
+            <ManualTimetablePage onCreateHandbook={() => navigate('handbook-setup')} onUploadOrImport={() => navigate('timetable-setup')} openModuleId={requestedModuleId()} />
           </Suspense>}
           {currentPage === 'handbook-edit' && <Suspense fallback={<p role="status">Loading Handbook…</p>}>
             <HandbookEditForm handbookId={requestedHandbookId()} onDone={leaveHandbookEdit} />
@@ -175,7 +184,7 @@ export default function App() {
 // Pages without a sidebar destination keep the destination they were opened from current.
 function sidebarPage(page: PageId): PageId {
   if (page === 'handbook-edit') return 'handbooks';
-  if (page === 'manual-timetable') return 'timetable';
+  if (page === 'manual-timetable' || page === 'timetable-setup') return 'timetable';
   if (page === 'module' || page === 'general') return 'modules';
   return page;
 }

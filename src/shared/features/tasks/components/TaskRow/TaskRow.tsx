@@ -11,14 +11,15 @@ type TaskRowProps = {
   typeLabel: string;
   status: TaskStatus;
   deadline: Deadline | null;
+  start?: Deadline | null;
   now: Date;
   onAction(action: TaskAction): void;
   onOpen?(): void;
   hasConflicts?: boolean;
 };
 
-export function TaskRow({ title, moduleLabel, typeLabel, status, deadline, now, onAction, hasConflicts, ...row }: TaskRowProps) {
+export function TaskRow({ title, moduleLabel, typeLabel, status, deadline, start, now, onAction, hasConflicts, ...row }: TaskRowProps) {
   return <EntryRow {...row} title={title} meta={`${moduleLabel} · ${typeLabel}`}
-    badge={<DeadlineBadge deadline={deadline} status={status} now={now} format="compact" />}
+    badge={<DeadlineBadge deadline={deadline} start={start} status={status} now={now} format="compact" />}
     menu={<TaskActionMenu title={title} status={status} onAction={onAction} hasConflicts={hasConflicts} />} />;
 }
