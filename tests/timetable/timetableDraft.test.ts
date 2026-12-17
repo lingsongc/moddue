@@ -1,9 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
-  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel, usesModuleCodes, classTypesFor, classTypeOptions, moduleDeletionMessage, splitOvernight, joinOvernight,
+  moduleError, sessionError, hasOverlaps, assignModuleColour, moduleColours, moduleSetupError, completeModuleDraft, weeksLabel, usesModuleCodes, classTypeOptions, moduleDeletionMessage, splitOvernight, joinOvernight, classEditResult, classToEdit,
   type ModuleDraft, type SessionDraft,
 } from '../../src/shared/features/timetable/timetableDraft';
+import { classTypesFor } from '../../src/shared/features/timetable/classTypes';
 
 const module: ModuleDraft = { id: 'module', code: 'CS1101S', title: '', colour: 'sky' };
 const session: SessionDraft = { id: 'session', moduleId: 'module', day: 'monday', start: 600, end: 660, location: '', type: '', group: '' };
@@ -240,4 +241,59 @@ test('a slot running to midnight on its own is shown as ending at 00:00', () => 
   const alone = { ...session, start: 22 * 60, end: 1440 };
   assert.equal(joinOvernight([alone], 13).sessions[0].end, 0);
   assert.equal(joinOvernight([{ ...alone, start: 0 }], 13).sessions[0].end, 1440);
+});
+
+const modules: ModuleDraft[] = [{ id: 'm', code: 'CS1', title: '', colour: null }];
+const classSession = (id: string, overrides: Partial<SessionDraft> = {}): SessionDraft =>
+  ({ id, moduleId: 'm', day: 'monday', start: 600, end: 660, location: '', type: 'Lecture', group: '1', weeks: { kind: 'all' }, ...overrides });
+const ids = () => { let count = 0; return () => `new-${++count}`; };
+
+test('a class is found from its slot, and a class past midnight from either of its two slots', () => {
+  const stored = [classSession('lecture'), classSession('late', { day: 'friday', start: 1320, end: 1440 }), classSession('late-2', { day: 'saturday', start: 0, end: 120 })];
+  assert.equal(classToEdit('lecture', stored, 13)?.session.id, 'lecture');
+  for (const slot of ['late', 'late-2']) {
+    const found = classToEdit(slot, stored, 13);
+    assert.equal(found?.session.id, 'late');
+    assert.equal(found?.session.end, 120);
+    assert.equal(found?.partnerId, 'late-2');
+  }
+  assert.equal(classToEdit('gone', stored, 13), null);
+});
+
+test('an edited class is saved over its own slot', () => {
+  const stored = [classSession('lecture'), classSession('tutorial', { day: 'tuesday', type: 'Tutorial' })];
+  const result = classEditResult(classSession('lecture', { location: 'LT1', end: 720 }), null, stored, modules, 13, ids());
+  assert.deepEqual(result, { slots: [classSession('lecture', { location: 'LT1', end: 720 })], removedIds: [] });
+});
+
+test('a class moved past midnight keeps its second slot, and one shortened to end by midnight drops it', () => {
+  const stored = [classSession('late', { day: 'friday', start: 1320, end: 1440 }), classSession('late-2', { day: 'saturday', start: 0, end: 120 })];
+  const longer = classEditResult(classSession('late', { day: 'friday', start: 1320, end: 180 }), 'late-2', stored, modules, 13, ids());
+  assert.ok('slots' in longer);
+  assert.deepEqual(longer.slots.map(slot => [slot.id, slot.day, slot.start, slot.end]), [['late', 'friday', 1320, 1440], ['late-2', 'saturday', 0, 180]]);
+  assert.deepEqual(longer.removedIds, []);
+  const shorter = classEditResult(classSession('late', { day: 'friday', start: 1320, end: 0 }), 'late-2', stored, modules, 13, ids());
+  assert.ok('slots' in shorter);
+  assert.deepEqual(shorter.slots.map(slot => slot.id), ['late']);
+  assert.deepEqual(shorter.removedIds, ['late-2']);
+});
+
+test('a class moved to run past midnight gets a second slot', () => {
+  const result = classEditResult(classSession('lecture', { start: 1320, end: 120 }), null, [classSession('lecture')], modules, 13, ids());
+  assert.ok('slots' in result);
+  assert.deepEqual(result.slots.map(slot => [slot.id, slot.day]), [['lecture', 'monday'], ['new-1', 'tuesday']]);
+});
+
+test('an edit that matches another class or has no valid times is refused', () => {
+  const stored = [classSession('lecture'), classSession('other', { day: 'tuesday' })];
+  assert.ok('error' in classEditResult(classSession('lecture', { day: 'tuesday' }), null, stored, modules, 13, ids()));
+  assert.ok('error' in classEditResult(classSession('lecture', { end: 600 }), null, stored, modules, 13, ids()));
+  assert.ok('error' in classEditResult(classSession('lecture', { start: null }), null, stored, modules, 13, ids()));
+});
+
+test('a class selected for every teaching week opens as every week, and one missing a week keeps its selection', () => {
+  const every = Array.from({ length: 13 }, (_, index) => index + 1);
+  assert.deepEqual(classToEdit('a', [classSession('a', { weeks: { kind: 'selected', weeks: every } })], 13)?.session.weeks, { kind: 'all' });
+  const partial = { kind: 'selected' as const, weeks: every.slice(1) };
+  assert.deepEqual(classToEdit('a', [classSession('a', { weeks: partial })], 13)?.session.weeks, partial);
 });

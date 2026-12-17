@@ -1,12 +1,9 @@
-// Turns a parsing draft into modules and classes for the Manual timetable editor to review. Modules are matched to the
-// open Handbook's by code, or by title for school levels; classes already in the timetable are skipped, so importing the
-// same image again adds nothing. A class whose weeks the image didn't show has no weeks set, so it runs every week.
-// Class types are converted to the school's own names, and a school whose timetable is laid out in fixed blocks has each
-// class widened to the whole blocks it fills.
-// Each reviewed module also reports which draft modules it came from, so the draft can shrink as modules are saved.
-import { clockToMinutes } from '../../time/clockTime';
+// Turns a parsing draft into modules and classes to review. Modules match the Handbook's by code (title at school
+// levels) and classes already saved are skipped, so a repeat adds nothing. Types take the school's names, and classes
+// at block-based schools fill whole blocks. Each module lists the draft modules that fed it.
+import { clockToMinutes, endOfDay, lastMinute } from '../../time/clockTime';
 import { classTypeOf } from './classTypes';
-import type { ParsingDraft } from './parsingDraft';
+import type { ParsingDraft } from './parsingContract';
 import { isSameClass, usesModuleCodes, weekdays, type ModuleDraft, type SessionDraft } from './timetableDraft';
 
 const weekdayCodes = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -28,15 +25,16 @@ type Existing = { level: string; institution: string | null; modules: ModuleDraf
 // Schools whose classes fill whole blocks of this many minutes, by education level and school ID. NTU shows "0930to1020"
 // for a class that holds its half-hour block until 10:30, and SMU shows "8:15AM - 11:30AM" for one filling 8:00 to 12:00.
 const blockMinutes: Record<string, Record<string, number>> = { university: { ntu: 30, smu: 60 } };
-const lastMinute = 24 * 60 - 1;
-// A class parsed as ending at 23:59 runs to midnight.
-const endOfDay = 24 * 60;
 
 export function importParsingDraft(draft: ParsingDraft, { level, institution, modules: existing, sessions: existingSessions }: Existing): ImportedTimetable {
   const usesCodes = usesModuleCodes(level);
   const block = institution ? blockMinutes[level]?.[institution] : undefined;
   const startOf = (start: number) => block ? Math.floor(start / block) * block : start;
-  const endOf = (end: number) => block ? Math.min(Math.ceil(end / block) * block, lastMinute) : end;
+  // A class ending at 23:59, or in the day's last block, runs to midnight.
+  const endOf = (end: number) => {
+    const blockEnd = block ? Math.min(Math.ceil(end / block) * block, lastMinute) : end;
+    return blockEnd === lastMinute ? endOfDay : blockEnd;
+  };
   const identifierOf = (module: { code: string; title: string }) => (usesCodes ? module.code : module.title).trim().toLowerCase();
   const known = [...existing];
   const modules: ModuleDraft[] = [];
@@ -62,7 +60,7 @@ export function importParsingDraft(draft: ParsingDraft, { level, institution, mo
     for (const slot of parsed.slots) {
       const session: SessionDraft = {
         id: crypto.randomUUID(), moduleId: module.id, day: weekdays[weekdayCodes.indexOf(slot.weekday)],
-        start: startOf(clockToMinutes(slot.startTime)), end: endOf(clockToMinutes(slot.endTime)) === lastMinute ? endOfDay : endOf(clockToMinutes(slot.endTime)), location: slot.location ?? '',
+        start: startOf(clockToMinutes(slot.startTime)), end: endOf(clockToMinutes(slot.endTime)), location: slot.location ?? '',
         type: classTypeOf(slot.sessionType ?? '', level, institution), group: slot.classNumber ?? '',
         ...slot.weekPattern ? { weeks: slot.weekPattern } : {},
       };

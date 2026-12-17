@@ -1,9 +1,9 @@
 // The timetable parsing request: checks the image and the daily limits, asks Gemini to read the image and returns a
 // validated parsing draft. Images and results are never stored here.
 import * as v from 'valibot';
-import { parsingDraftSchema, type ParsingDraft } from '../src/shared/features/timetable/parsingDraft';
 import {
-  deviceIdHeader, isOfferedParseLevel, isParseLevel, isParseSchool, levelHeader, maxImageBytes, schoolHeader, type ParseSchool,
+  deviceIdHeader, isOfferedParseLevel, isParseLevel, isParseSchool, levelHeader, maxImageBytes, parsingDraftSchema, schoolHeader,
+  type ParseSchool, type ParsingDraft,
 } from '../src/shared/features/timetable/parsingContract';
 import type { RunModel } from './gemini';
 import { timetableInstructions, timetableOutputShape } from './timetablePrompt';

@@ -9,11 +9,12 @@ import { academicRepository } from '../../academic/data-access/academicStore';
 import { useSavedTimetable } from '../../academic/useSavedTimetable';
 import type { TaskEditorState } from '../../entries/components/TaskEditor';
 import { examTaskId } from '../examBlocks';
-import { classToEdit, classEditResult } from '../classEdit';
 import { teachingWeekCount } from '../academicWeeks';
-import { classTypesFor, type SessionDraft } from '../timetableDraft';
+import { classTypesFor } from '../classTypes';
+import { classEditResult, classToEdit, type SessionDraft } from '../timetableDraft';
 import { sessionToSlot, slotToSession, timetableContent } from '../timetableRecords';
-import { useExamTasks } from '../useExamTasks';
+import { useTaskList } from '../../entries/useTaskList';
+import type { TaskRecord } from '../../tasks/domain/task';
 import { ExamDetails } from './ExamDetails';
 import { ClassDetails } from './ClassDetails';
 import { ClassEditDialog, type EditingClass } from './ClassEditDialog';
@@ -95,4 +96,10 @@ export function TimetableView({ detailsAs, onCreateHandbook, onEnterTimetable, o
       onEdit={startEdit} onDelete={item => academicRepository.deleteClass(item)} />
     <ClassEditDialog editing={editing} classTypes={classTypes} weekCount={weekCount} presentation={detailsAs} onClose={() => setEditing(null)} onSave={saveClass} />
   </>;
+}
+
+// The open Handbook's saved tasks, refreshed whenever saved data changes, for the exam blocks in the weekly timetable.
+function useExamTasks(): TaskRecord[] {
+  const { query } = useTaskList();
+  return query.status === 'loaded' ? query.value.tasks.map(task => task.record) : [];
 }

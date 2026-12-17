@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CalendarDate } from '@internationalized/date';
 import { calendarMonthDays } from '../../src/shared/features/calendar/calendarMonth';
-import { setWeekStart, useWeekStart } from '../../src/shared/shell/weekStartPreference';
+import { setWeekStart, useWeekStart } from '../../src/shared/shell/devicePreferences';
 
 const cssHook = registerHooks({ load(url, context, nextLoad) {
   return url.endsWith('.css') ? { format: 'module', source: 'export default {}', shortCircuit: true } : nextLoad(url, context);

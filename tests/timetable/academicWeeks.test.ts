@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { academicWeeks, runsInWeek, teachingWeekCount, weekCode, weekIndexOn, weekLabel } from '../../src/shared/features/timetable/academicWeeks';
+import { academicWeeks, initialWeekIndex, runsInWeek, stepWeek, teachingWeekCount, weekCode, weekIndexOn, weekLabel } from '../../src/shared/features/timetable/academicWeeks';
 
 // A NUS-style semester: 6 teaching weeks, recess, 6 more, reading week, then exams starting on a Saturday.
 const handbook = {
@@ -96,4 +96,21 @@ test('weeks outside the teaching period but inside the Handbook period are vacat
 test('an exam week keeps its kind when its Sunday falls after the teaching period', () => {
   const weeks = academicWeeks({ ...handbook, endDate: '2027-01-10' });
   assert.equal(weekLabel(weeks.find(week => week.start === '2026-11-30')!), 'Exam');
+});
+
+const navigationWeeks = academicWeeks({ teachingPeriod: { start: '2026-08-10', end: '2026-10-04' }, specialWeeks: [] });
+
+test('the timetable opens on the week containing today', () => {
+  assert.equal(initialWeekIndex(navigationWeeks, '2026-08-19'), 1);
+});
+
+test('before the first week it opens on the first, and after the last on the last', () => {
+  assert.equal(initialWeekIndex(navigationWeeks, '2026-07-01'), 0);
+  assert.equal(initialWeekIndex(navigationWeeks, '2027-01-01'), navigationWeeks.length - 1);
+});
+
+test('stepping stops at the first and last weeks', () => {
+  assert.equal(stepWeek(0, -1, 8), 0);
+  assert.equal(stepWeek(3, 1, 8), 4);
+  assert.equal(stepWeek(7, 1, 8), 7);
 });

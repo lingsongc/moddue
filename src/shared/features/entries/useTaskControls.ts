@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useNow } from '../../time/useNow';
 import { useTaskList } from './useTaskList';
-import { useOngoingStatus } from '../../shell/ongoingPreference';
+import { useOngoingStatus } from '../../shell/devicePreferences';
 import { useEducationLevel } from '../handbooks/academicTerminology';
 import { entryTypeOptions, generalModuleOption } from './entryOptions';
 import { selectTasks, type TaskSort, type TaskTab } from './taskList';

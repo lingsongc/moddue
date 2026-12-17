@@ -1,11 +1,9 @@
-// Describes what a parsed timetable would add to the open Handbook's timetable, and saves it. Modules match the saved ones
-// by code (by title at secondary school and JC) and classes already saved are skipped, so a repeat adds nothing, and a
-// class whose details changed is added beside the old one rather than replacing it. A module that can't be saved as read,
-// such as a university module with no code, is returned for review in the Manual timetable editor instead.
+// Describes and saves what a parsed timetable adds to the open Handbook. A module that can't be saved as read, such as a
+// university module with no code, is returned for review in Manual timetable.
 import type { ModuleSave, SavedTimetable } from '../academic/data-access/academicRepository';
 import { classTypeOf } from './classTypes';
-import { importParsingDraft, withoutModules, type ImportedTimetable } from './importParsingDraft';
-import type { ParsingDraft } from './parsingDraft';
+import { importParsingDraft, type ImportedTimetable } from './importParsingDraft';
+import type { ParsingDraft } from './parsingContract';
 import { completeModuleDraft, usesModuleCodes, type ModuleDraft } from './timetableDraft';
 import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from './timetableRecords';
 
@@ -76,13 +74,9 @@ export async function saveParsedTimetable(
     const record = moduleToRecord(completed.module, scope);
     await save({
       module: saved ?? record,
-      slots: sessions.filter(item => item.moduleId === id).map(session => {
-        const slot = sessionToSlot(session, scope);
-        const savedSlot = timetable.slots.find(item => item.record.id === session.id);
-        return savedSlot ? { ...savedSlot, record: slot } : slot;
-      }),
+      slots: result.sessions.filter(item => item.moduleId === id).map(session => sessionToSlot(session, scope)),
       removedSlots: [],
     });
   }
-  return { left: unsaved.length ? { ...withoutModules(draft, draft.modules.filter(item => !unsaved.includes(item))), modules: unsaved } : null };
+  return { left: unsaved.length ? { ...draft, modules: unsaved } : null };
 }

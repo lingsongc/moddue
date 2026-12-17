@@ -1,5 +1,5 @@
 // The Handbook's teaching period as Monday-to-Sunday weeks: each is a numbered teaching week or an unnumbered recess,
-// reading, exam or holiday week, and decides which weekly classes run in it.
+// reading, exam or holiday week, and decides which weekly classes run in it and which week the timetable opens on.
 import { CalendarDate, parseDate } from '@internationalized/date';
 import type { HandbookRecord } from '../academic/domain/academicRecords';
 import type { WeekPattern } from './timetableDraft';
@@ -47,7 +47,7 @@ export function academicWeeks({ teachingPeriod, specialWeeks, startDate, endDate
 // "Week 3", "Recess", "Exam" or "March holidays".
 export function weekLabel(week: AcademicWeek): string {
   if (week.kind === 'teaching') return `Week ${week.number}`;
-  if (week.kind === 'holiday') return holidayNames[week.special!] ?? 'Holiday';
+  if (week.kind === 'holiday') return (week.special && holidayNames[week.special]) ?? 'Holiday';
   return kindNames[week.kind];
 }
 
@@ -72,6 +72,18 @@ export function runsInWeek(pattern: WeekPattern | null | undefined, week: Academ
   if (!pattern || pattern.kind === 'all') return true;
   if (pattern.kind === 'selected') return pattern.weeks.includes(week.number);
   return pattern.kind === 'odd' ? week.number % 2 === 1 : week.number % 2 === 0;
+}
+
+// The week the timetable opens on: the one containing today; before the first week the first, and after the last week
+// the last. The arrows step between weeks without passing either end.
+export function initialWeekIndex(weeks: AcademicWeek[], today: string): number {
+  const index = weekIndexOn(weeks, today);
+  if (index !== -1) return index;
+  return weeks.length && today > weeks[weeks.length - 1].end ? weeks.length - 1 : 0;
+}
+
+export function stepWeek(index: number, delta: number, length: number): number {
+  return Math.min(Math.max(index + delta, 0), Math.max(length - 1, 0));
 }
 
 function mondayOf(date: CalendarDate): CalendarDate {

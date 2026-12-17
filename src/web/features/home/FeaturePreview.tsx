@@ -27,7 +27,7 @@ import { ModuleSection } from '../../../shared/features/timetable/components/Mod
 import { ClassBlock, TimetableGrid } from '../../../shared/features/timetable/components/TimetableGrid/TimetableGrid';
 import timetableStyles from '../../../shared/features/timetable/components/TimetableGrid/TimetableGrid.module.css';
 import type { ModuleDraft, SessionDraft } from '../../../shared/features/timetable/timetableDraft';
-import { useWeekStart } from '../../../shared/shell/weekStartPreference';
+import { useWeekStart } from '../../../shared/shell/devicePreferences';
 import { useNow } from '../../../shared/time/useNow';
 import { PreviewRow } from './PreviewRow';
 import styles from './ComponentPreview.module.css';

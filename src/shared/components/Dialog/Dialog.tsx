@@ -19,10 +19,13 @@ type DialogProps = {
   footer?: ReactNode;
   headerActions?: ReactNode;
   size?: 'small' | 'large';
+  /** Keeps the dialog open on Escape and backdrop clicks, so only its own actions close it. */
+  preventDismissal?: boolean;
 };
-export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer, headerActions, size = 'small' }: DialogProps) {
+export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer, headerActions, size = 'small', preventDismissal = false }: DialogProps) {
   return (
-    <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className={styles.overlay}
+    <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable={!preventDismissal} isKeyboardDismissDisabled={preventDismissal}
+      className={styles.overlay}
       onExit={overlay => {
         // Reopening cancels the animations, which rejects these promises and skips onExited.
         if (onExited) Promise.all(overlay.getAnimations().map(animation => animation.finished)).then(onExited, () => {});

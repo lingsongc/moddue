@@ -12,11 +12,12 @@ import type { CurrentHandbook, Editable } from '../../academic/data-access/acade
 import type { ModuleRecord, SlotRecord } from '../../academic/domain/academicRecords';
 import { countLabel } from '../../../text/countLabel';
 import { importParsingDraft, withoutModules, type ImportSources } from '../importParsingDraft';
-import type { ParsingDraft } from '../parsingDraft';
-import { clearPendingParse, loadPendingParse, savePendingParse } from '../pendingParse';
-import { completeModuleDraft, sessionError, hasOverlaps, joinOvernight, splitOvernight, moduleDeletionMessage, moduleLabel, usesModuleCodes, classTypesFor, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import type { ParsingDraft } from '../parsingContract';
+import { clearPendingParse, loadPendingParse, savePendingParse } from '../parsingStorage';
+import { completeModuleDraft, sessionError, hasOverlaps, joinOvernight, splitOvernight, moduleDeletionMessage, moduleLabel, usesModuleCodes, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
 import { teachingWeekCount } from '../academicWeeks';
+import { classTypesFor } from '../classTypes';
 import { ModuleSection } from './ModuleSection';
 import styles from './ManualTimetableEditor.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
@@ -53,9 +54,9 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
   // A module id to focus after the next render, or 'add' for the Add module button.
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const toggles = useRef(new Map<string, HTMLButtonElement>());
-  // The stored draft still waiting for review, and which editor module each of its modules fed.
   // The second slot of each class that runs past midnight, which the editor shows as one class, keyed by the first's ID.
   const nightSlots = useRef<Record<string, string>>({});
+  // The stored draft still waiting for review, and which editor module each of its modules fed.
   const pendingImport = useRef<{ handbookId: string; draft: ParsingDraft; sources: ImportSources } | null>(null);
   const addModuleButton = useRef<HTMLButtonElement>(null);
   const current = loaded.status === 'ready' ? loaded.current : null;

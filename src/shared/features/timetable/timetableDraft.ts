@@ -1,11 +1,11 @@
 // Unsaved timetable draft types, validation, labels and module colours (each id names a `--module-<id>` theme colour),
 // independent of storage and calendar calculation.
 import { countLabel, joinLabels } from '../../text/countLabel';
-import { minutesToClock } from '../../time/clockTime';
+import { endOfDay, lastMinute, minutesToClock } from '../../time/clockTime';
 
 export type ModuleDraft = { id: string; code: string; title: string; colour: string | null };
 // Which teaching weeks a class runs in; a class without one runs every week. Selected weeks come from other sources and
-// are kept, but the editor offers only every, odd and even weeks.
+// are kept and can be chosen in the editor.
 export type WeekPattern = { kind: 'all' | 'odd' | 'even' } | { kind: 'selected'; weeks: number[] };
 export type SessionDraft = {
   id: string; moduleId: string; day: string; start: number | null; end: number | null;
@@ -47,8 +47,6 @@ function weekRuns(weeks: number[]): string {
 export function formatMinutes(minutes: number | null): string {
   return minutes === null ? '—' : minutesToClock(minutes);
 }
-
-export { classTypesFor } from './classTypes';
 
 // A class's type choices: none, the level's types, then a saved type the level doesn't offer, such as one from an import,
 // so it isn't lost.
@@ -113,9 +111,15 @@ export function sessionError(candidate: SessionDraft, sessions: SessionDraft[], 
 
 // Whether two classes are the same module, day, time, place, type, group and weeks, whatever their IDs.
 export function isSameClass(a: SessionDraft, b: SessionDraft): boolean {
-  return a.moduleId === b.moduleId && a.day === b.day && a.start === b.start && a.end === b.end &&
-    a.location.trim() === b.location.trim() && a.type === b.type && a.group.trim() === b.group.trim() &&
-    JSON.stringify(a.weeks ?? { kind: 'all' }) === JSON.stringify(b.weeks ?? { kind: 'all' });
+  return a.day === b.day && a.start === b.start && a.end === b.end && sameDetails(a, b) && sameWeeks(a.weeks, b.weeks);
+}
+
+function sameDetails(a: SessionDraft, b: SessionDraft): boolean {
+  return a.moduleId === b.moduleId && a.location.trim() === b.location.trim() && a.type === b.type && a.group.trim() === b.group.trim();
+}
+
+function sameWeeks(a: WeekPattern | undefined, b: WeekPattern | undefined): boolean {
+  return JSON.stringify(a ?? { kind: 'all' }) === JSON.stringify(b ?? { kind: 'all' });
 }
 
 // Sessions without a valid time range are left out, since they cannot overlap anything yet. Classes whose weeks never
@@ -162,7 +166,7 @@ export function completeModuleDraft(
 
 function hasValidTimes(session: SessionDraft): boolean {
   const { start, end } = session;
-  return start !== null && end !== null && Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= 1439 && end >= 0 && end <= 1440 && start !== end;
+  return start !== null && end !== null && Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= lastMinute && end >= 0 && end <= endOfDay && start !== end;
 }
 
 // A class that ends before it starts runs past midnight; it is stored as two slots, so a session is whole until it is saved.
@@ -174,7 +178,7 @@ function crossesMidnight(session: SessionDraft): boolean {
 // the next day, which is the next week's day after a Sunday.
 export function splitOvernight(session: SessionDraft, newId: () => string, weekCount: number): SessionDraft[] {
   if (!crossesMidnight(session)) return [session];
-  const first = { ...session, end: 1440 };
+  const first = { ...session, end: endOfDay };
   if (session.end === 0) return [first];
   const nextDay = weekdays[(weekdays.indexOf(session.day) + 1) % 7];
   const weeks = session.day === 'sunday' ? shiftedWeeks(session.weeks, weekCount) : session.weeks;
@@ -185,25 +189,25 @@ export function splitOvernight(session: SessionDraft, newId: () => string, weekC
 // are otherwise the same class, becoming one class that ends before it starts. `partners` maps each joined class to the ID
 // of its second slot, so saving it again updates that slot. A slot running to 24:00 on its own ends at 00:00.
 export function joinOvernight(sessions: SessionDraft[], weekCount: number): { sessions: SessionDraft[]; partners: Record<string, string> } {
-  const partners: Record<string, string> = {};
+  const secondOf = new Map<string, SessionDraft>();
   const seconds = new Set<string>();
   for (const first of sessions) {
-    if (first.end !== 1440 || !first.start || seconds.has(first.id)) continue;
-    const second = sessions.find(other => other.id !== first.id && !seconds.has(other.id) && !partners[other.id] && continuesOn(first, other, weekCount));
-    if (second) { partners[first.id] = second.id; seconds.add(second.id); }
+    if (first.end !== endOfDay || !first.start || seconds.has(first.id)) continue;
+    const second = sessions.find(other => other.id !== first.id && !seconds.has(other.id) && !secondOf.has(other.id) && continuesOn(first, other, weekCount));
+    if (second) { secondOf.set(first.id, second); seconds.add(second.id); }
   }
   const joined = sessions.filter(session => !seconds.has(session.id)).map(session => {
-    if (partners[session.id]) return { ...session, end: sessions.find(other => other.id === partners[session.id])!.end };
-    return session.end === 1440 && session.start ? { ...session, end: 0 } : session;
+    const second = secondOf.get(session.id);
+    if (second) return { ...session, end: second.end };
+    return session.end === endOfDay && session.start ? { ...session, end: 0 } : session;
   });
-  return { sessions: joined, partners };
+  return { sessions: joined, partners: Object.fromEntries([...secondOf].map(([id, second]) => [id, second.id])) };
 }
 
 function continuesOn(first: SessionDraft, second: SessionDraft, weekCount: number): boolean {
   const weeks = first.day === 'sunday' ? shiftedWeeks(first.weeks, weekCount) : first.weeks;
-  return second.moduleId === first.moduleId && second.day === weekdays[(weekdays.indexOf(first.day) + 1) % 7] && second.start === 0 && !!second.end
-    && second.location.trim() === first.location.trim() && second.type === first.type && second.group.trim() === first.group.trim()
-    && weeks !== null && JSON.stringify(second.weeks ?? { kind: 'all' }) === JSON.stringify(weeks ?? { kind: 'all' });
+  return second.day === weekdays[(weekdays.indexOf(first.day) + 1) % 7] && second.start === 0 && !!second.end
+    && sameDetails(first, second) && weeks !== null && sameWeeks(second.weeks, weeks);
 }
 
 // Weeks one week later, as for the Monday after a Sunday class; null when none of them is left.
@@ -214,4 +218,33 @@ function shiftedWeeks(weeks: WeekPattern | undefined, weekCount: number): WeekPa
     return later.length ? { kind: 'selected', weeks: later } : null;
   }
   return { kind: weeks.kind === 'odd' ? 'even' : 'odd' };
+}
+
+// Editing one class from the timetable grid: a class that runs past midnight is joined back into one, and the edited class
+// becomes the slots to write and the slot to remove.
+export type ClassToEdit = { session: SessionDraft; partnerId: string | null };
+export type ClassEditResult = { error: string } | { slots: SessionDraft[]; removedIds: string[] };
+
+/** The class that includes the slot, with the id of its second slot when it runs past midnight; null if the slot is gone. */
+export function classToEdit(slotId: string, moduleSessions: SessionDraft[], weekCount: number): ClassToEdit | null {
+  const { sessions, partners } = joinOvernight(moduleSessions, weekCount);
+  const session = sessions.find(item => item.id === slotId || partners[item.id] === slotId);
+  return session ? { session: withAllWeeks(session, weekCount), partnerId: partners[session.id] ?? null } : null;
+}
+
+// Selected weeks that cover every teaching week are the same as running every week, so the editor offers Every Week.
+function withAllWeeks(session: SessionDraft, weekCount: number): SessionDraft {
+  const weeks = session.weeks;
+  if (weeks?.kind !== 'selected') return session;
+  const covers = Array.from({ length: weekCount }, (_, index) => index + 1).every(week => weeks.weeks.includes(week));
+  return covers ? { ...session, weeks: { kind: 'all' } } : session;
+}
+
+/** The slots that store the edited class, and the second slot to remove when it no longer runs past midnight. */
+export function classEditResult(edited: SessionDraft, partnerId: string | null, stored: SessionDraft[], modules: ModuleDraft[], weekCount: number, newId: () => string): ClassEditResult {
+  const slots = splitOvernight(edited, () => partnerId ?? newId(), weekCount);
+  const others = stored.filter(item => item.id !== edited.id && item.id !== partnerId);
+  const error = slots.map(slot => sessionError(slot, [...others, ...slots], modules)).find(message => message !== null);
+  if (error) return { error };
+  return { slots, removedIds: partnerId && !slots.some(slot => slot.id === partnerId) ? [partnerId] : [] };
 }

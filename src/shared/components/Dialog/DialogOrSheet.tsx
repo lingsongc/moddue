@@ -14,6 +14,7 @@ type DialogOrSheetProps = {
   footer?: ReactNode;
   headerActions?: ReactNode;
   size?: 'small' | 'large';
+  preventDismissal?: boolean;
 };
 
 export function DialogOrSheet({ presentation, size, ...props }: DialogOrSheetProps) {

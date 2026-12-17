@@ -1,13 +1,15 @@
-// NUSMods import: reads a NUSMods share link, fetches each module's classes from NUSMods' public API for the Handbook's
-// academic year and semester, and returns them as a parsing draft, so they go through the same review and save as a read
-// image. A module the user teaches as a TA keeps only the classes the link names and gets " (TA)" after its code.
-// The semester's final exam of each module, when NUSMods lists one, comes back beside the draft.
-// The link and NUSMods' answers are untrusted: the result is checked against the parsing draft contract.
+// NUSMods import: reads a share link and fetches its modules' classes and final exams for the Handbook's semester, as a
+// parsing draft that goes through the same review as an image. TA modules keep only the linked classes and get " (TA)".
+// NUSMods' answers are untrusted and checked against the draft contract.
 import { fromDate } from '@internationalized/date';
 import * as v from 'valibot';
+import type { ModuleRecord } from '../academic/domain/academicRecords';
 import { defaultExamEnd } from '../tasks/domain/examTimes';
-import { clockToMinutes, minutesToClock } from '../../time/clockTime';
-import { parsingDraftSchema, type ParsingDraft } from './parsingDraft';
+import { createDeadline, type NewTask } from '../tasks/domain/task';
+import { formatShortMonth } from '../../time/shortMonths';
+import { nusmodsLessonTypes } from './classTypes';
+import { clockToMinutes, lastMinute, minutesToClock } from '../../time/clockTime';
+import { parsingDraftSchema, type ParsingDraft } from './parsingContract';
 
 export type NusmodsFailure = 'not_a_link' | 'wrong_semester' | 'not_offered' | 'offline' | 'unavailable' | 'unreadable';
 /** A module's final exam as NUSMods lists it: its date and times in Singapore, where NUS sits its exams. */
@@ -15,6 +17,7 @@ export type NusmodsExam = { code: string; date: string; startTime: string; endTi
 export const nusmodsTimezone = 'Asia/Singapore';
 export type NusmodsOutcome = { ok: true; draft: ParsingDraft; exams: NusmodsExam[] } | { ok: false; failure: NusmodsFailure; module?: string };
 type Handbook = { academicYear: string | null; academicPeriod: string | null };
+type ExamTaskStore = { load(id: string): Promise<unknown>; save(task: NewTask): Promise<unknown> };
 
 // One choice of classes for a lesson type: a class number, a lesson's place in the module's timetable, or a lesson's details.
 type Pick =
@@ -29,12 +32,6 @@ const semesters: Record<string, number> = { 'sem-1': 1, 'sem-2': 2, 'st-i': 3, '
 const periodSemesters: Record<string, number> = { 'semester-1': 1, 'semester-2': 2 };
 const semesterNames = ['', 'Semester 1', 'Semester 2', 'Special Term I', 'Special Term II'];
 const moduleCode = /^[A-Z]{2,4}\d{4}[A-Z]{0,3}$/;
-// NUSMods' short names for its lesson types, as its share links write them.
-const lessonTypes: Record<string, string> = {
-  DLEC: 'Design Lecture', LAB: 'Laboratory', LEC: 'Lecture', PLAB: 'Packaged Laboratory', PLEC: 'Packaged Lecture',
-  PTUT: 'Packaged Tutorial', REC: 'Recitation', SEC: 'Sectional Teaching', SEM: 'Seminar-Style Module Class',
-  TUT: 'Tutorial', TUT2: 'Tutorial Type 2', TUT3: 'Tutorial Type 3', WS: 'Workshop',
-};
 const days: Record<string, ParsingDraft['modules'][number]['slots'][number]['weekday']> = {
   Monday: 'MON', Tuesday: 'TUE', Wednesday: 'WED', Thursday: 'THU', Friday: 'FRI', Saturday: 'SAT', Sunday: 'SUN',
 };
@@ -98,7 +95,7 @@ function examOf(code: string, entry: { examDate?: string | null; examDuration?: 
   const startTime = minutesToClock(local.hour * 60 + local.minute);
   const duration = entry?.examDuration;
   const endTime = duration && Number.isInteger(duration) && duration > 0
-    ? minutesToClock(Math.min(clockToMinutes(startTime) + duration, 23 * 60 + 59)) : defaultExamEnd(startTime);
+    ? minutesToClock(Math.min(clockToMinutes(startTime) + duration, lastMinute)) : defaultExamEnd(startTime);
   return startTime < endTime ? { code, date: `${local.year}-${String(local.month).padStart(2, '0')}-${String(local.day).padStart(2, '0')}`, startTime, endTime } : null;
 }
 
@@ -152,7 +149,7 @@ function readPicks(value: string): Pick[] {
 function chosenLessons(timetable: Lesson[], { picks, ta }: LinkModule): Lesson[] {
   const chosen = new Set<Lesson>();
   for (const pick of picks) {
-    const lessonType = lessonTypes[pick.type];
+    const lessonType = nusmodsLessonTypes[pick.type];
     if (!lessonType) continue;
     const ofType = timetable.filter(lesson => lesson.lessonType === lessonType);
     const found = 'classNo' in pick
@@ -190,3 +187,24 @@ export const nusmodsFailureMessage = (failure: NusmodsFailure, module?: string, 
     unreadable: 'Couldn’t read this timetable from NUSMods. Try again, or enter your timetable manually.',
   }[failure];
 };
+
+/** Saves each exam as an exam task in its module, skipping any already saved, edited or deleted. */
+export async function saveNusmodsExams(exams: NusmodsExam[], modules: { record: ModuleRecord }[], tasks: ExamTaskStore): Promise<void> {
+  for (const exam of exams) {
+    const module = modules.find(({ record }) => record.code === exam.code)?.record;
+    if (!module) continue;
+    const id = `nusmods-exam-${module.id}`;
+    if (await tasks.load(id)) continue;
+    await tasks.save({
+      id, title: `${exam.code} Final Exam`, moduleId: module.id, category: 'exam', status: 'pending',
+      start: createDeadline(exam.date, exam.startTime, nusmodsTimezone), deadline: createDeadline(exam.date, exam.endTime, nusmodsTimezone),
+    });
+  }
+}
+
+/** One line of the import summary, such as "CS2040S · Fri, 27 Nov 2026, 13:00–15:00". */
+export function examSummary(exam: NusmodsExam): string {
+  const day = formatShortMonth(new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+    new Date(`${exam.date}T00:00:00Z`));
+  return `${exam.code} · ${day}, ${exam.startTime}–${exam.endTime}`;
+}

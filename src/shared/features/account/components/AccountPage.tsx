@@ -8,9 +8,8 @@ import { FeatureTiles, type Feature } from '../../../components/FeatureTile/Feat
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { ListGroup, ListRow } from '../../../components/ListRow/ListRow';
 import { RadioGroup } from '../../../components/RadioGroup/RadioGroup';
-import { setOngoingStatus, useOngoingStatus } from '../../../shell/ongoingPreference';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '../../../shell/themePreference';
-import { setWeekStart, useWeekStart, type WeekStart } from '../../../shell/weekStartPreference';
+import { setOngoingStatus, setWeekStart, useOngoingStatus, useWeekStart, type WeekStart } from '../../../shell/devicePreferences';
 import type { RecordCounts } from '../../../sync/drive/syncNow';
 import { countLabel, joinLabels } from '../../../text/countLabel';
 import type { SyncStatus } from '../syncStatus';

@@ -4,12 +4,11 @@
 import { useMemo, useState } from 'react';
 import { getLocalTimeZone } from '@internationalized/date';
 import { useNow } from '../../../time/useNow';
-import { academicWeeks, runsInWeek, weekIndexOn, weekLabel, type AcademicWeek } from '../academicWeeks';
+import { academicWeeks, initialWeekIndex, runsInWeek, stepWeek, weekIndexOn, weekLabel, type AcademicWeek } from '../academicWeeks';
 import type { TaskRecord } from '../../tasks/domain/task';
 import { examSessions } from '../examBlocks';
 import type { ModuleDraft, SessionDraft } from '../timetableDraft';
 import { timetableDate } from '../timetableLayout';
-import { initialWeekIndex, stepWeek } from '../weekNavigation';
 import { TimetableGrid } from './TimetableGrid/TimetableGrid';
 import { WeekHeader, type TimetableView } from './WeekHeader/WeekHeader';
 
@@ -37,7 +36,6 @@ export function TimetableViews({ calendar, modules, sessions, timezone = getLoca
   const examBlocks = week ? examSessions(exams, week) : [];
   // Saturday and Sunday show only in weeks that have something on them. A teaching week's hours follow the
   // overall timetable, widened for its exams; other weeks show their exams in a window of at least eight hours.
-  const framed = useMemo(() => [...sessions, ...examSessions(exams)], [sessions, exams]);
   const classes = week ? sessions.filter(session => runsInWeek(session.weeks, week)) : [];
   const noClasses = week && week.kind !== 'teaching';
 
@@ -49,7 +47,7 @@ export function TimetableViews({ calendar, modules, sessions, timezone = getLoca
   return <>
     <WeekHeader view={showing} onViewChange={setView} weekControls={weekControls} />
     {showing === 'current' && week
-      ? <TimetableGrid modules={modules} sessions={framed} shown={[...classes, ...examBlocks]} timezone={timezone}
+      ? <TimetableGrid modules={modules} sessions={sessions} shown={[...classes, ...examBlocks]} timezone={timezone}
         hoursFrom={noClasses ? examBlocks : [...sessions, ...examBlocks]} minimumHours={noClasses ? minimumExamHours : 0}
         mutedMessage={noClasses && !examBlocks.length ? `No timetable during ${breakName(week)}` : undefined} showToday={index === weekIndexOn(weeks, today)} onSelectClass={onSelectClass} />
       : <TimetableGrid modules={modules} sessions={sessions} timezone={timezone} onSelectClass={onSelectClass} />}

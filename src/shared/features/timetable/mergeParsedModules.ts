@@ -1,16 +1,12 @@
-// Cleans up a parsed timetable: week lists are simplified, a class number the model returned with its label ("TUT [06]") is cut down to the number,
-// modules the model listed twice with the same code (or, without a code, the same name)
-// become one, and a class repeated within a module is kept once. Two classes are the same when they are on the same day
-// at overlapping times with the same type and a matching class number, since one student can't attend both.
-import type { ParsingDraft } from './parsingDraft';
+// Cleans up a parsed timetable: simplifies week lists, cuts class numbers like "TUT [06]" to the number, and merges
+// modules listed twice and classes repeated within a module (same day, type and class number at overlapping times).
+import type { ParsingDraft } from './parsingContract';
 
 type DraftModule = ParsingDraft['modules'][number];
 type DraftSlot = DraftModule['slots'][number];
 
-const moduleKey = ({ code, name }: DraftModule): string | null => {
-  const identifier = code?.trim() ? `code:${code.trim().toUpperCase()}` : name?.trim() ? `name:${name.trim().toLowerCase()}` : null;
-  return identifier;
-};
+const moduleKey = ({ code, name }: DraftModule): string | null =>
+  code?.trim() ? `code:${code.trim().toUpperCase()}` : name?.trim() ? `name:${name.trim().toLowerCase()}` : null;
 
 const typeOf = (slot: DraftSlot) => (slot.sessionType ?? '').trim().toLowerCase();
 const sameNumber = (a: DraftSlot, b: DraftSlot) => a.classNumber === null || b.classNumber === null || a.classNumber.trim().toLowerCase() === b.classNumber.trim().toLowerCase();
@@ -55,7 +51,7 @@ function addSlots(kept: DraftSlot[], incoming: DraftSlot[]): DraftSlot[] {
   return result;
 }
 
-const withCleanNumber = (slot: DraftSlot): DraftSlot => ({ ...slot, classNumber: cleanClassNumber(slot.classNumber), weekPattern: simplifyWeeks(slot.weekPattern) });
+const cleanSlot = (slot: DraftSlot): DraftSlot => ({ ...slot, classNumber: cleanClassNumber(slot.classNumber), weekPattern: simplifyWeeks(slot.weekPattern) });
 
 export function mergeParsedModules(draft: ParsingDraft): ParsingDraft {
   const modules: DraftModule[] = [];
@@ -65,11 +61,11 @@ export function mergeParsedModules(draft: ParsingDraft): ParsingDraft {
     const index = key === null ? undefined : byKey.get(key);
     if (index === undefined) {
       if (key !== null) byKey.set(key, modules.length);
-      modules.push({ ...module, slots: addSlots([], module.slots.map(withCleanNumber)) });
+      modules.push({ ...module, slots: addSlots([], module.slots.map(cleanSlot)) });
       continue;
     }
     const first = modules[index];
-    modules[index] = { ...first, code: first.code ?? module.code, name: first.name ?? module.name, slots: addSlots(first.slots, module.slots.map(withCleanNumber)) };
+    modules[index] = { ...first, code: first.code ?? module.code, name: first.name ?? module.name, slots: addSlots(first.slots, module.slots.map(cleanSlot)) };
   }
   return { ...draft, modules };
 }

@@ -1,8 +1,6 @@
-// Upload timetable: a large box to choose (or, on the web, drop) a timetable image with a preview, and a Parse button that
-// shrinks the image on this device and has the parsing service read it for the open Handbook's education level. The result
-// is summarised in a dialog or sheet; Continue and Edit manually save it to the Handbook, Upload another discards it.
-// Reading is offered for university Handbooks only, and Parse waits for a tick confirming the user is 18 or older, which
-// is remembered on this device. An NUS Handbook can also import a NUSMods share link, which opens the same summary.
+// Upload timetable: choose or drop a timetable image, and Parse shrinks it and has the parsing service read it. The
+// result opens in a dialog or sheet that only its buttons close. Offered for university Handbooks after an 18-or-older
+// tick; NUS Handbooks can also import a NUSMods link.
 import { useEffect, useState } from 'react';
 import { Button as AriaButton, DropZone, FileTrigger } from 'react-aria-components';
 import { ImagePlus, Link, Sparkles } from '@keyline-icons/react';
@@ -15,14 +13,10 @@ import { academicRepository } from '../../academic/data-access/academicStore';
 import type { SavedTimetable } from '../../academic/data-access/academicRepository';
 import { isInstitutionLevel, schoolOf } from '../../handbooks/schools';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
-import { isOfferedParseLevel, isParseLevel, isParseSchool, type ParseSchool } from '../parsingContract';
-import { importNusmodsLink, nusmodsFailureMessage, type NusmodsExam } from '../nusmodsImport';
-import { examSummary, saveNusmodsExams } from '../saveNusmodsExams';
+import { isOfferedParseLevel, isParseLevel, isParseSchool, type ParseSchool, type ParsingDraft } from '../parsingContract';
+import { examSummary, importNusmodsLink, nusmodsFailureMessage, saveNusmodsExams, type NusmodsExam } from '../nusmodsImport';
 import { taskRepository } from '../../tasks/data-access/taskStore';
-import { loadAdultConfirmed, saveAdultConfirmed } from '../parsingAge';
-import { parsingDeviceId } from '../parsingDeviceId';
-import type { ParsingDraft } from '../parsingDraft';
-import { clearPendingParse, loadPendingParse, savePendingParse } from '../pendingParse';
+import { clearPendingParse, loadAdultConfirmed, loadPendingParse, parsingDeviceId, saveAdultConfirmed, savePendingParse } from '../parsingStorage';
 import { prepareTimetableImage } from '../prepareTimetableImage';
 import { parseFailureMessage, requestTimetableParse } from '../requestTimetableParse';
 import { describeImport, saveParsedTimetable } from '../saveParsedTimetable';
@@ -47,7 +41,6 @@ const imageErrors = {
 } as const;
 const loadError = 'Couldn’t open your Handbook on this device. Reload to try again.';
 const saveError = 'Couldn’t save on this device. Check available storage and try again.';
-const notOffered = 'Reading a timetable from an image is only available for university Handbooks. Enter your timetable manually.';
 
 export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onContinue, onEditManually, onEnterManually, onCreateHandbook }: UploadTimetablePanelProps) {
   const academicText = useAcademicTerminology();
@@ -103,7 +96,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
   const offersNusmods = level === 'university' && handbook.institution === 'nus';
 
   if (!isOfferedParseLevel(level)) return <div className={styles.panel}>
-    <InlineNotice tone="info">{notOffered}</InlineNotice>
+    <InlineNotice tone="info">{parseFailureMessage('not_offered')}</InlineNotice>
     <div className={styles.actions}><Button onPress={onEnterManually}>Enter manually</Button></div>
   </div>;
 
@@ -133,7 +126,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     const outcome = await requestTimetableParse({ jpeg: prepared.jpeg, level, school, deviceId: parsingDeviceId(), baseUrl: serviceUrl });
     setReading(false);
     if (!outcome.ok) { setProblem(parseFailureMessage(outcome.failure)); return; }
-    // Kept so a reload doesn't lose the result; if storage refuses, the dialog still works this time.
+    // Kept so a reload brings the result back.
     savePendingParse(handbook.id, outcome.draft);
     setFromLink(false);
     setExams([]);
@@ -219,7 +212,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
     {offersNusmods && <section className={styles.nusmods} aria-labelledby="nusmods-heading">
       <h3 id="nusmods-heading" className={styles.nusmodsHeading}>Use a NUSMods link?</h3>
       <div className={styles.nusmodsRow}>
-        {/* Required for Import only, so an empty field never stops the setup form. */}
+        {/* Checked on Import only, so an empty field never blocks the surrounding form. */}
         <TextField label="NUSMods link" validationBehavior="aria" type="url" value={link} isDisabled={busy}
           isInvalid={linkProblem !== null} errorMessage={linkProblem ?? undefined}
           onChange={value => { setLink(value); setLinkProblem(null); }}
@@ -227,7 +220,7 @@ export function UploadTimetablePanel({ serviceUrl, presentation, canDrop, onCont
         <Button icon={<Link />} isPending={importing} isDisabled={reading || saving} onPress={() => { void importLink(); }}>Import</Button>
       </div>
     </section>}
-    <DialogOrSheet presentation={presentation} isOpen={parsed !== null} onOpenChange={open => { if (!open) uploadAnother(); }}
+    <DialogOrSheet presentation={presentation} isOpen={parsed !== null} onOpenChange={() => {}} preventDismissal
       size="large" title={academicText('Modules found')} footer={footer}>
       {problem && parsed && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
       <ul className={styles.results}>

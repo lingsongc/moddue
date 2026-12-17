@@ -6,7 +6,7 @@ import { FieldPair } from '../../../components/Fields/FieldPair';
 import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
 import { TimePicker } from '../../../components/Fields/TimePicker';
-import { minutesToTime, timeToMinutes } from '../../../time/clockTime';
+import { lastMinute, minutesToTime, timeToMinutes } from '../../../time/clockTime';
 import { classTypeOptions, weekdayOptions, type SessionDraft, type WeekPattern } from '../timetableDraft';
 
 const repeatOptions: { id: WeekPattern['kind']; label: string }[] = [
@@ -54,7 +54,7 @@ export function ClassFieldsBody({ value, classTypes, weekCount, autoFocus, onCha
 }
 
 function toTime(minutes: number | null) {
-  return minutes === null ? null : minutesToTime(Math.min(minutes, 24 * 60 - 1));
+  return minutes === null ? null : minutesToTime(Math.min(minutes, lastMinute));
 }
 
 function toMinutes(time: TimeValue | null) {

@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { importParsingDraft, withoutModules } from '../../src/shared/features/timetable/importParsingDraft';
-import type { ParsingDraft } from '../../src/shared/features/timetable/parsingDraft';
+import type { ParsingDraft } from '../../src/shared/features/timetable/parsingContract';
 import type { ModuleDraft, SessionDraft } from '../../src/shared/features/timetable/timetableDraft';
 
 type Slot = ParsingDraft['modules'][number]['slots'][number];

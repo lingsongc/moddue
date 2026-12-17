@@ -4,8 +4,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import type { ClassToEdit } from '../classEdit';
-import { moduleLabel, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { moduleLabel, type ClassToEdit, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { ClassFieldsBody } from './ClassFieldsBody';
 import styles from './ClassEditDialog.module.css';
 

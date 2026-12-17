@@ -1,10 +1,10 @@
-// Sends a prepared timetable image to the parsing service and turns every outcome into either a validated parsing draft
-// or a named failure with a message for the user. The service address is passed in, because the web view calls its own
-// origin and the Android app calls the hosted one.
+// Sends a prepared image to the parsing service and turns every outcome into a validated draft or a named failure with
+// its message. The web view calls its own origin; the Android app calls the hosted site.
 import * as v from 'valibot';
-import { parsingDraftSchema, type ParsingDraft } from './parsingDraft';
 import { mergeParsedModules } from './mergeParsedModules';
-import { deviceIdHeader, levelHeader, schoolHeader, type ParseLevel, type ParseSchool } from './parsingContract';
+import {
+  deviceIdHeader, levelHeader, parsingDraftSchema, schoolHeader, type ParseLevel, type ParseSchool, type ParsingDraft,
+} from './parsingContract';
 
 export type ParseFailure =
   | 'offline' | 'device_limit' | 'network_limit' | 'service_limit' | 'unavailable' | 'unreadable_result' | 'no_timetable' | 'not_offered'

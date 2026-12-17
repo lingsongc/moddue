@@ -24,6 +24,11 @@ test('an exam appears in its own week on its day and times', () => {
   assert.deepEqual(examSessions([exam()], teachingWeek), []);
 });
 
+test('an exam that ends on a later day runs to midnight on its first day', () => {
+  const [block] = examSessions([exam({ deadline: createDeadline('2026-12-02', '01:00', 'Asia/Singapore') })], examWeek);
+  assert.equal(block.end, 24 * 60);
+});
+
 test('an exam keeps the day it was entered on when the viewer is in another timezone', () => {
   const evening = exam({ start: createDeadline('2026-12-01', '00:30', 'Asia/Singapore'), deadline: createDeadline('2026-12-01', '02:30', 'Asia/Singapore') });
   const [block] = examSessions([evening], examWeek);

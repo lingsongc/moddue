@@ -20,12 +20,15 @@ export function deadlineText(deadline: Deadline | null, timeZone: string): strin
   }), new Date(deadline.instant)) : 'No deadline';
 }
 
-/** An exam's date with its start and end, such as "Wed 25 Nov 2026, 09:00–11:00". */
+/** An exam's date with its start and end, such as "Wed 25 Nov 2026, 09:00–11:00"; an end on another day keeps its date. */
 function examTimeText(start: Deadline, end: Deadline | null, timeZone: string): string {
   const startText = deadlineText(start, timeZone);
   if (!end) return startText;
-  const endClock = deadlineText(end, timeZone).slice(-5);
-  return `${startText}–${endClock}`;
+  const dayOf = (deadline: Deadline) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(deadline.instant));
+  const endText = dayOf(start) === dayOf(end)
+    ? new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(end.instant))
+    : deadlineText(end, timeZone);
+  return `${startText}–${endText}`;
 }
 
 export function moduleDetailLabel(moduleId: string | null, module: ModuleRecord | undefined, moduleTerm: string): string {

@@ -18,16 +18,25 @@ const classTypesByLevel: Record<string, ClassType[]> = {
   secondary: [type('Class'), lab, cca],
 };
 
+// NUSMods' lesson types: the short name its share links use, the full name its API uses, and the type it is here.
+const nusmodsLessons: [short: string, full: string, name: string][] = [
+  ['LEC', 'Lecture', 'Lecture'], ['DLEC', 'Design Lecture', 'Lecture'], ['PLEC', 'Packaged Lecture', 'Lecture'],
+  ['TUT', 'Tutorial', 'Tutorial'], ['PTUT', 'Packaged Tutorial', 'Tutorial'], ['TUT2', 'Tutorial Type 2', 'Tutorial'], ['TUT3', 'Tutorial Type 3', 'Tutorial'],
+  ['LAB', 'Laboratory', 'Lab'], ['PLAB', 'Packaged Laboratory', 'Lab'], ['REC', 'Recitation', 'Recitation'],
+  ['SEC', 'Sectional Teaching', 'Sectional'], ['SEM', 'Seminar-Style Module Class', 'Seminar'], ['WS', 'Workshop', 'Workshop'],
+];
+
+/** NUSMods' full lesson type name for each short name in its share links. */
+export const nusmodsLessonTypes: Record<string, string> = Object.fromEntries(nusmodsLessons.map(([short, full]) => [short, full]));
+
+const nusTypes = ['Lecture', 'Tutorial', 'Lab', 'Recitation', 'Sectional', 'Seminar', 'Workshop']
+  .map(name => type(name, ...nusmodsLessons.filter(lesson => lesson[2] === name).flatMap(([short, full]) => [short, full])));
+
 // Schools with their own list, by education level and then by school ID.
 const classTypesBySchool: Record<string, Record<string, ClassType[]>> = {
   university: {
-    // NUSMods' full lesson type names are listed with the abbreviations, so its imports use the same types.
-    nus: [
-      type('Lecture', 'LEC', 'DLEC', 'PLEC', 'Design Lecture', 'Packaged Lecture'),
-      type('Tutorial', 'TUT', 'PTUT', 'TUT2', 'TUT3', 'Packaged Tutorial', 'Tutorial Type 2', 'Tutorial Type 3'),
-      type('Lab', 'LAB', 'PLAB', 'Laboratory', 'Packaged Laboratory'), type('Recitation', 'REC'),
-      type('Sectional', 'SEC', 'Sectional Teaching'), type('Seminar', 'SEM', 'Seminar-Style Module Class'), type('Workshop', 'WS'), cca,
-    ],
+    // NUSMods' short and full lesson type names both name these types, so its imports use the same types.
+    nus: [...nusTypes, cca],
     ntu: [type('Lecture', 'LEC', 'LEC/STU'), tutorial, lab, seminar, type('Design', 'DES'), project, cca],
     smu: [seminar, type('Workshop'), cca],
     sutd: [type('Lecture', 'LE'), type('Classroom', 'SC'), type('Studio'), type('Lab', 'LA'), type('Remedial', 'RM'), cca],

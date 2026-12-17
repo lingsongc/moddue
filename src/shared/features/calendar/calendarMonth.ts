@@ -1,6 +1,6 @@
 // Complete month weeks, with saved tasks and events on their days in the viewer's timezone.
 import { endOfMonth, endOfWeek, startOfWeek, type CalendarDate } from '@internationalized/date';
-import type { WeekStart } from '../../shell/weekStartPreference';
+import type { WeekStart } from '../../shell/devicePreferences';
 import { endingDay } from '../../time/endingDay';
 import type { ListedEvent } from '../events/data-access/eventRepository';
 import { eventDays } from '../events/eventDisplay';

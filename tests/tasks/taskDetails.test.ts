@@ -40,6 +40,11 @@ test('undated General tasks and imported categories have useful detail labels', 
   assert.equal(taskDetailValues(task, undefined, 'UTC').module, 'Unavailable module');
 });
 
+test('an exam that ends on another day where the viewer is keeps its end date', () => {
+  const exam = { ...task, category: 'exam', start: createDeadline('2026-12-13', '09:00', 'Asia/Singapore'), deadline: createDeadline('2026-12-13', '11:00', 'Asia/Singapore') };
+  assert.match(taskDetailValues(exam, module, 'America/Noronha').deadline, /12 Dec 2026, 23:00–Sun, 13 Dec 2026, 01:00$/);
+});
+
 test('details have a description only when the task does', () => {
   assert.equal(taskDetailValues(task, module, 'UTC').description, null);
   assert.equal(taskDetailValues({ ...task, description: null }, module, 'UTC').description, null);

@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { mergeParsedModules } from '../../src/shared/features/timetable/mergeParsedModules';
-import type { ParsingDraft } from '../../src/shared/features/timetable/parsingDraft';
+import type { ParsingDraft } from '../../src/shared/features/timetable/parsingContract';
 
 type Slot = ParsingDraft['modules'][number]['slots'][number];
 const slot = (change: Partial<Slot> = {}): Slot => ({
