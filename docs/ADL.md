@@ -309,5 +309,4 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 - **Recovery storage:** how bin expiry and Empty bin are coordinated across devices, when sync history can be trimmed safely, and how bin copies are stored. The user-facing rules are decided in [CONFLICT.md](CONFLICT.md).
 - **Note storage:** how Yjs note data is stored and sent over Drive, how Markdown source mode merges with Yjs, and how note history is kept.
 - **Backup format:** the file format, version label and checks for portable backups, and how attached files are included. What a backup contains is decided in [CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards).
-- **End-of-day encoding:** how the first slot of a split overnight class encodes its end time. `localTime` currently stops at 23:59.
 - **Study city:** confirm SVG performance on Android with representative artwork and scene size, and define the record and reward mechanics for convergent automatic growth and concurrent offline edits. Gameplay questions are in [PRODUCT](PRODUCT.md#study-city).

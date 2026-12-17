@@ -29,6 +29,8 @@ type Existing = { level: string; institution: string | null; modules: ModuleDraf
 // for a class that holds its half-hour block until 10:30, and SMU shows "8:15AM - 11:30AM" for one filling 8:00 to 12:00.
 const blockMinutes: Record<string, Record<string, number>> = { university: { ntu: 30, smu: 60 } };
 const lastMinute = 24 * 60 - 1;
+// A class parsed as ending at 23:59 runs to midnight.
+const endOfDay = 24 * 60;
 
 export function importParsingDraft(draft: ParsingDraft, { level, institution, modules: existing, sessions: existingSessions }: Existing): ImportedTimetable {
   const usesCodes = usesModuleCodes(level);
@@ -60,7 +62,7 @@ export function importParsingDraft(draft: ParsingDraft, { level, institution, mo
     for (const slot of parsed.slots) {
       const session: SessionDraft = {
         id: crypto.randomUUID(), moduleId: module.id, day: weekdays[weekdayCodes.indexOf(slot.weekday)],
-        start: startOf(clockToMinutes(slot.startTime)), end: endOf(clockToMinutes(slot.endTime)), location: slot.location ?? '',
+        start: startOf(clockToMinutes(slot.startTime)), end: endOf(clockToMinutes(slot.endTime)) === lastMinute ? endOfDay : endOf(clockToMinutes(slot.endTime)), location: slot.location ?? '',
         type: classTypeOf(slot.sessionType ?? '', level, institution), group: slot.classNumber ?? '',
         ...slot.weekPattern ? { weeks: slot.weekPattern } : {},
       };

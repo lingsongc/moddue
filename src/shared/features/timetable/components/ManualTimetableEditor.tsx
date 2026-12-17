@@ -14,7 +14,7 @@ import { countLabel } from '../../../text/countLabel';
 import { importParsingDraft, withoutModules, type ImportSources } from '../importParsingDraft';
 import type { ParsingDraft } from '../parsingDraft';
 import { clearPendingParse, loadPendingParse, savePendingParse } from '../pendingParse';
-import { completeModuleDraft, sessionError, hasOverlaps, moduleDeletionMessage, moduleLabel, usesModuleCodes, classTypesFor, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { completeModuleDraft, sessionError, hasOverlaps, joinOvernight, splitOvernight, moduleDeletionMessage, moduleLabel, usesModuleCodes, classTypesFor, type ModuleDraft, type SessionDraft } from '../timetableDraft';
 import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
 import { teachingWeekCount } from '../academicWeeks';
 import { ModuleSection } from './ModuleSection';
@@ -54,6 +54,8 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const toggles = useRef(new Map<string, HTMLButtonElement>());
   // The stored draft still waiting for review, and which editor module each of its modules fed.
+  // The second slot of each class that runs past midnight, which the editor shows as one class, keyed by the first's ID.
+  const nightSlots = useRef<Record<string, string>>({});
   const pendingImport = useRef<{ handbookId: string; draft: ParsingDraft; sources: ImportSources } | null>(null);
   const addModuleButton = useRef<HTMLButtonElement>(null);
   const current = loaded.status === 'ready' ? loaded.current : null;
@@ -68,6 +70,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
       if (!timetable) { setLoaded({ status: 'no-handbook' }); return; }
       const drafts = timetable.modules.map(({ record }) => recordToModule(record));
       const savedSessions = timetable.slots.map(({ record }) => slotToSession(record));
+      const weeksInTerm = teachingWeekCount(timetable.handbook);
       // An image read earlier and not yet saved comes back for review; one that adds nothing new was saved already.
       const stored = loadPendingParse(timetable.handbook.id);
       const result = stored ? importParsingDraft(stored, { level: timetable.handbook.educationLevel, institution: timetable.handbook.institution ?? null, modules: drafts, sessions: savedSessions }) : null;
@@ -80,7 +83,9 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
       const requested = drafts.find(draft => draft.id === openModuleId)?.id ?? review?.reviewIds[0] ?? null;
       setOpenId(first?.id ?? requested);
       setFocusTarget(requested);
-      setSessions(review ? [...savedSessions, ...review.sessions] : savedSessions);
+      const shown = joinOvernight(review ? [...savedSessions, ...review.sessions] : savedSessions, weeksInTerm);
+      nightSlots.current = shown.partners;
+      setSessions(shown.sessions);
       setImported(review && { moduleIds: review.modules.map(item => item.id), sessionIds: review.sessions.map(item => item.id) });
       setSavedModules(Object.fromEntries(timetable.modules.map(item => [item.record.id, item])));
       setSavedSlots(Object.fromEntries(timetable.slots.map(item => [item.record.id, item])));
@@ -128,9 +133,13 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
   // Checks the module, then saves it with its classes; resolves to false when it couldn't, leaving the draft as it was.
   const saveModule = async (id: string): Promise<boolean> => {
     if (savingId) return false;
-    const result = completeModuleDraft(id, modules, sessions, usesCodes);
+    const nightId = (session: SessionDraft) => () => nightSlots.current[session.id] ??= crypto.randomUUID();
+    const parts = (session: SessionDraft) => splitOvernight(session, nightId(session), weekCount);
+    const split = sessions.flatMap(session => session.moduleId === id ? parts(session) : [session]);
+    for (const session of sessions) if (session.moduleId === id && parts(session).length < 2) delete nightSlots.current[session.id];
+    const result = completeModuleDraft(id, modules, split, usesCodes);
     if (result.error !== null) {
-      const invalidClass = sessions.find(session => session.moduleId === id && sessionError(session, sessions, modules));
+      const invalidClass = sessions.find(session => session.moduleId === id && parts(session).some(part => sessionError(part, split, modules)));
       if (invalidClass) setOpenClassId(invalidClass.id);
       setError({ moduleId: id, message: result.error, classId: invalidClass?.id });
       return false;
@@ -139,7 +148,7 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
     if (!zone) { setError({ moduleId: id, message: 'Enter a valid timezone, such as Asia/Singapore.' }); return false; }
     setTimezone(zone);
     const scope = { appDataId: current!.handbook.appDataId, handbookId: current!.handbook.id, timetableId: current!.timetable.id, timezone: zone };
-    const classes = sessions.filter(item => item.moduleId === id);
+    const classes = split.filter(item => item.moduleId === id);
     const record = moduleToRecord(result.module, scope);
     setSavingId(id);
     try {
@@ -227,7 +236,9 @@ export function ManualTimetableEditor({ onCreateHandbook, openModuleId }: Editor
       setSavedModules(items => ({ ...items, [id]: module }));
       setSavedSlots(items => ({ ...items, ...Object.fromEntries(slots.map(slot => [slot.record.id, slot])) }));
       setModules(items => [...items, recordToModule(module.record)]);
-      setSessions(items => [...items, ...slots.map(({ record }) => slotToSession(record))]);
+      const restored = joinOvernight(slots.map(({ record }) => slotToSession(record)), weekCount);
+      Object.assign(nightSlots.current, restored.partners);
+      setSessions(items => [...items, ...restored.sessions]);
       setDeleted(null);
       setFocusTarget(id);
     } catch {

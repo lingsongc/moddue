@@ -53,8 +53,8 @@ test('an NTU or SMU class fills the whole half-hour or hour blocks it is in, and
   const slots = times.map(([startTime, endTime], i) => slot({ weekday: (['MON', 'TUE', 'WED', 'THU'] as const)[i], startTime, endTime }));
   const timesAt = (institution: string) => importParsingDraft(draftOf({ code: 'X1001', name: null, slots }), { ...university, institution })
     .sessions.map(({ start, end }) => [start, end]);
-  assert.deepEqual(timesAt('ntu'), [[570, 630], [480, 690], [720, 780], [1350, 1439]]);
-  assert.deepEqual(timesAt('smu'), [[540, 660], [480, 720], [720, 780], [1320, 1439]]);
+  assert.deepEqual(timesAt('ntu'), [[570, 630], [480, 690], [720, 780], [1350, 1440]]);
+  assert.deepEqual(timesAt('smu'), [[540, 660], [480, 720], [720, 780], [1320, 1440]]);
   assert.deepEqual(timesAt('nus'), [[570, 620], [495, 690], [720, 780], [1365, 1430]]);
 });
 

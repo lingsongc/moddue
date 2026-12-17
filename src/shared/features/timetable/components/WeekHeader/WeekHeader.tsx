@@ -1,6 +1,6 @@
 // Bar above the timetable, laid out like the calendar's month bar and the same height in both views. The shared icon
 // tabs choose Current or Overall. Current shows the viewed week's name over its dates with previous and next arrows;
-// Overall shows its name over "All weeks" and the arrows are unavailable. The square Today button shows the code of
+// Overall shows its name over "All weeks" without arrows. The square Today button shows the code of
 // this week (W3, RC, RW, EX, HO, V) and only works in Current.
 import { ChevronLeft, ChevronRight, CalendarDays, GridSquares } from '@keyline-icons/react';
 import { CalendarDays as CalendarDaysFill, GridSquares as GridSquaresFill } from '@keyline-icons/react/fill';
@@ -25,7 +25,7 @@ export function WeekHeader({ view, onViewChange, weekControls }: WeekHeaderProps
   const inCurrent = view === 'current' && weekControls;
   const title = inCurrent ? weekLabel(weekControls.week) : 'Overall';
   const detail = inCurrent ? `${shortDate(weekControls.week.start)} – ${shortDate(weekControls.week.end)}` : 'All weeks';
-  return <div className={styles.header} data-single={!weekControls || undefined}>
+  return <div className={styles.bar}><div className={styles.header} data-single={!weekControls || undefined}>
     <div className={styles.controls}>
       <div className={styles.title} role="group" aria-label={inCurrent ? 'Viewed week' : 'Viewed timetable'} aria-live="polite">
         <div className={styles.shown}>
@@ -36,11 +36,11 @@ export function WeekHeader({ view, onViewChange, weekControls }: WeekHeaderProps
           <div className={styles.heading}>{name}</div><span>{dates}</span>
         </div>)}
       </div>
-      {weekControls && <div className={styles.arrows}>
+      {inCurrent && <div className={styles.arrows}>
         <Button variant="plain" iconOnly icon={<ChevronLeft />} aria-label="Previous week" expandTouchTarget
-          isDisabled={!inCurrent || !weekControls.canGoBack} onPress={weekControls.onPrevious} />
+          isDisabled={!weekControls.canGoBack} onPress={weekControls.onPrevious} />
         <Button variant="plain" iconOnly icon={<ChevronRight />} aria-label="Next week" expandTouchTarget
-          isDisabled={!inCurrent || !weekControls.canGoForward} onPress={weekControls.onNext} />
+          isDisabled={!weekControls.canGoForward} onPress={weekControls.onNext} />
       </div>}
     </div>
     {weekControls && <div className={styles.viewTabs}>
@@ -50,7 +50,7 @@ export function WeekHeader({ view, onViewChange, weekControls }: WeekHeaderProps
       ]} />
     </div>}
     {weekControls && <Button variant="outline" width={40} padding={0} aria-label="Today" expandTouchTarget
-      className={inCurrent ? undefined : styles.todayStatic} aria-disabled={!inCurrent || undefined}
+      className={`${styles.today} ${inCurrent ? '' : styles.todayStatic}`} aria-disabled={!inCurrent || undefined}
       onPress={() => { if (inCurrent) weekControls.onToday(); }}>{weekCode(weekControls.todayWeek)}</Button>}
-  </div>;
+  </div></div>;
 }

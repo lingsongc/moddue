@@ -7,6 +7,8 @@ const nonBlank = (message: string) => v.pipe(v.string(message), v.check(text => 
 const optionalText = (message: string) => v.nullable(nonBlank(message));
 const date = v.pipe(v.string('Invalid date'), v.isoDate('Invalid date'), v.check(text => parseRealDate(text) !== null, 'Invalid date'));
 const localTime = v.pipe(v.string('Invalid time'), v.regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Invalid time'));
+// A class that runs to midnight ends at 24:00, since a slot never crosses into the next day.
+const slotEndTime = v.pipe(v.string('Invalid time'), v.regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, 'Invalid time'));
 const timezone = v.pipe(v.string('Invalid timezone'), v.check(isTimezone, 'Invalid timezone'));
 const base = { schemaVersion: v.literal(1, 'Unsupported record version'), id: nonBlank('Invalid record ID'), appDataId: nonBlank('Invalid dataset ID') };
 
@@ -48,7 +50,7 @@ export const slotFields = v.strictObject({
   moduleId: nonBlank('Invalid module ID'),
   weekday: v.picklist(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'], 'Invalid weekday'),
   startTime: localTime,
-  endTime: localTime,
+  endTime: slotEndTime,
   timezone,
   location: optionalText('Invalid location'),
   sessionType: optionalText('Invalid class type'),

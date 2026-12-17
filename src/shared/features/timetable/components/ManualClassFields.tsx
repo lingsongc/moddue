@@ -69,7 +69,7 @@ export function ManualClassFields({ value, index, classTypes, weekCount, autoFoc
 }
 
 function toTime(minutes: number | null) {
-  return minutes === null ? null : minutesToTime(minutes);
+  return minutes === null ? null : minutesToTime(Math.min(minutes, 24 * 60 - 1));
 }
 
 function toMinutes(time: TimeValue | null) {

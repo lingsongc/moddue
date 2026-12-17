@@ -105,7 +105,7 @@ export function moduleError(candidate: ModuleDraft, modules: ModuleDraft[], uses
 export function sessionError(candidate: SessionDraft, sessions: SessionDraft[], modules: ModuleDraft[]): string | null {
   if (!modules.some(item => item.id === candidate.moduleId)) return 'Choose a module.';
   if (!weekdays.includes(candidate.day)) return 'Choose a weekday.';
-  if (!hasValidTimes(candidate)) return 'End time must be after start time on the same day.';
+  if (!hasValidTimes(candidate)) return 'End time can\'t be the same as the start time.';
   if (candidate.weeks?.kind === 'selected' && !candidate.weeks.weeks.length) return 'Choose at least one week.';
   if (sessions.some(item => item.id !== candidate.id && isSameClass(item, candidate))) return 'This class is already in the timetable.';
   return null;
@@ -121,7 +121,7 @@ export function isSameClass(a: SessionDraft, b: SessionDraft): boolean {
 // Sessions without a valid time range are left out, since they cannot overlap anything yet. Classes whose weeks never
 // coincide, such as odd-week and even-week classes, don't overlap each other.
 export function hasOverlaps(sessions: SessionDraft[]): boolean {
-  const timed = sessions.filter(hasValidTimes);
+  const timed = sessions.filter(hasValidTimes).flatMap(session => splitOvernight(session, () => session.id, Number.MAX_SAFE_INTEGER));
   return timed.some((item, index) => timed.slice(index + 1).some(other =>
     item.day === other.day && item.start! < other.end! && other.start! < item.end! && weeksCoincide(item.weeks, other.weeks)));
 }
@@ -162,5 +162,56 @@ export function completeModuleDraft(
 
 function hasValidTimes(session: SessionDraft): boolean {
   const { start, end } = session;
-  return start !== null && end !== null && Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end <= 1439 && start < end;
+  return start !== null && end !== null && Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= 1439 && end >= 0 && end <= 1440 && start !== end;
+}
+
+// A class that ends before it starts runs past midnight; it is stored as two slots, so a session is whole until it is saved.
+function crossesMidnight(session: SessionDraft): boolean {
+  return session.start !== null && session.end !== null && session.end < session.start;
+}
+
+// The class's slots as stored: itself, or for one running past midnight its part up to 24:00 and its part from 00:00 on
+// the next day, which is the next week's day after a Sunday.
+export function splitOvernight(session: SessionDraft, newId: () => string, weekCount: number): SessionDraft[] {
+  if (!crossesMidnight(session)) return [session];
+  const first = { ...session, end: 1440 };
+  if (session.end === 0) return [first];
+  const nextDay = weekdays[(weekdays.indexOf(session.day) + 1) % 7];
+  const weeks = session.day === 'sunday' ? shiftedWeeks(session.weeks, weekCount) : session.weeks;
+  return weeks === null ? [first] : [first, { ...session, id: newId(), day: nextDay, start: 0, ...weeks ? { weeks } : {} }];
+}
+
+// The reverse of splitOvernight, for the editor: a slot running to 24:00 joins the next day's slot from 00:00 when the two
+// are otherwise the same class, becoming one class that ends before it starts. `partners` maps each joined class to the ID
+// of its second slot, so saving it again updates that slot. A slot running to 24:00 on its own ends at 00:00.
+export function joinOvernight(sessions: SessionDraft[], weekCount: number): { sessions: SessionDraft[]; partners: Record<string, string> } {
+  const partners: Record<string, string> = {};
+  const seconds = new Set<string>();
+  for (const first of sessions) {
+    if (first.end !== 1440 || !first.start || seconds.has(first.id)) continue;
+    const second = sessions.find(other => other.id !== first.id && !seconds.has(other.id) && !partners[other.id] && continuesOn(first, other, weekCount));
+    if (second) { partners[first.id] = second.id; seconds.add(second.id); }
+  }
+  const joined = sessions.filter(session => !seconds.has(session.id)).map(session => {
+    if (partners[session.id]) return { ...session, end: sessions.find(other => other.id === partners[session.id])!.end };
+    return session.end === 1440 && session.start ? { ...session, end: 0 } : session;
+  });
+  return { sessions: joined, partners };
+}
+
+function continuesOn(first: SessionDraft, second: SessionDraft, weekCount: number): boolean {
+  const weeks = first.day === 'sunday' ? shiftedWeeks(first.weeks, weekCount) : first.weeks;
+  return second.moduleId === first.moduleId && second.day === weekdays[(weekdays.indexOf(first.day) + 1) % 7] && second.start === 0 && !!second.end
+    && second.location.trim() === first.location.trim() && second.type === first.type && second.group.trim() === first.group.trim()
+    && weeks !== null && JSON.stringify(second.weeks ?? { kind: 'all' }) === JSON.stringify(weeks ?? { kind: 'all' });
+}
+
+// Weeks one week later, as for the Monday after a Sunday class; null when none of them is left.
+function shiftedWeeks(weeks: WeekPattern | undefined, weekCount: number): WeekPattern | undefined | null {
+  if (!weeks || weeks.kind === 'all') return weeks;
+  if (weeks.kind === 'selected') {
+    const later = weeks.weeks.map(week => week + 1).filter(week => week <= weekCount);
+    return later.length ? { kind: 'selected', weeks: later } : null;
+  }
+  return { kind: weeks.kind === 'odd' ? 'even' : 'odd' };
 }
