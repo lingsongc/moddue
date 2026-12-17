@@ -2,7 +2,7 @@
 // special weeks, from the education level, school, academic period and starting year, using the calendars in schools.ts.
 import type { CalendarDate } from '@internationalized/date';
 import type { EducationLevel } from './educationLevels';
-import { schoolFor, schoolYear, type AcademicPeriod, type CalendarSegment, type PeriodRule, type SchoolId, type SpecialWeekKind } from './schools';
+import { schoolFor, schoolYear, type AcademicPeriod, type CalendarSegment, type SchoolId, type SpecialWeekKind } from './schools';
 
 type DateRange = { start: string; end: string };
 export type CalendarEstimate = {
@@ -17,7 +17,10 @@ export type CalendarEstimateInput = {
   startingYear: number;
 };
 
-export function estimateCalendar({ level, school, period, startingYear }: CalendarEstimateInput): CalendarEstimate {
+/** Week 1 Mondays from a published calendar that replace the calculated ones: this period's, and the following period's. */
+export type CalendarAnchors = { week1?: CalendarDate; nextWeek1?: CalendarDate };
+
+export function estimateCalendar({ level, school, period, startingYear }: CalendarEstimateInput, anchors: CalendarAnchors = {}): CalendarEstimate {
   if (level === 'secondary' || level === 'jc') {
     return {
       handbook: { start: `${startingYear}-01-01`, end: `${startingYear}-12-31` },
@@ -29,18 +32,19 @@ export function estimateCalendar({ level, school, period, startingYear }: Calend
   const index = cycle.findIndex(rule => rule.id === period);
   const rule = cycle[index];
   const next = index + 1 < cycle.length ? { rule: cycle[index + 1], year: startingYear } : { rule: cycle[0], year: startingYear + 1 };
+  const week1 = anchors.week1 ?? rule.week1(startingYear);
+  const nextWeek1 = anchors.nextWeek1 ?? next.rule.week1(next.year);
   return {
     handbook: {
-      start: handbookStart(rule, index === 0, startingYear).toString(),
-      end: handbookStart(next.rule, next.rule === cycle[0], next.year).subtract({ days: 1 }).toString(),
+      start: handbookStart(week1, index === 0).toString(),
+      end: handbookStart(nextWeek1, next.rule === cycle[0]).subtract({ days: 1 }).toString(),
     },
-    ...layOut(rule.week1(startingYear), rule.layout),
+    ...layOut(week1, rule.layout),
   };
 }
 
 // The first period of an academic year starts with its orientation week, which is vacation before Week 1.
-function handbookStart(rule: PeriodRule, opensYear: boolean, startingYear: number): CalendarDate {
-  const week1 = rule.week1(startingYear);
+function handbookStart(week1: CalendarDate, opensYear: boolean): CalendarDate {
   return opensYear ? week1.subtract({ weeks: 1 }) : week1;
 }
 
