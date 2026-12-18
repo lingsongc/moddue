@@ -1,6 +1,6 @@
 // File contents in the browser's private file storage (OPFS), one file per content reference in an attachments folder.
 // Writes go through a worker, because synchronous access handles are the OPFS writer every supported browser has.
-import { StorageFullError, type AttachmentContentStore } from './attachmentContentStore';
+import { sha256Hex, StorageFullError, type AttachmentContentStore } from './attachmentContentStore';
 import type { OpfsWriteRequest, OpfsWriteResult } from './opfsWriter.worker';
 
 const folderName = 'attachments';
@@ -28,17 +28,25 @@ export function createOpfsContentStore(): AttachmentContentStore {
     return worker;
   };
 
+  const send = async (contentRef: string, contents: Blob, mode: OpfsWriteRequest['mode']) => {
+    const id = nextId++;
+    const result = await new Promise<OpfsWriteResult>(resolve => {
+      pending.set(id, resolve);
+      writer().postMessage({ id, folder: folderName, contentRef, contents, mode } satisfies OpfsWriteRequest);
+    });
+    if (result.outcome === 'full') throw new StorageFullError(mode === 'append' ? 'download' : 'add');
+    if (result.outcome === 'failed') throw new Error(result.message);
+  };
+
   return {
-    async write(contentRef, contents) {
-      const id = nextId++;
-      const result = await new Promise<OpfsWriteResult>(resolve => {
-        pending.set(id, resolve);
-        writer().postMessage({ id, folder: folderName, contentRef, contents } satisfies OpfsWriteRequest);
-      });
-      if (result.outcome === 'full') throw new StorageFullError();
-      if (result.outcome === 'failed') throw new Error(result.message);
-    },
+    write: (contentRef, contents) => send(contentRef, contents, 'replace'),
+    append: (contentRef, piece) => send(contentRef, piece, 'append'),
     read: file,
+    async readRange(contentRef, start, end) { return (await file(contentRef) ?? new Blob([])).slice(start, end); },
+    async digest(contentRef) {
+      const stored = await file(contentRef);
+      return stored ? sha256Hex(stored) : null;
+    },
     async remove(contentRef) {
       try {
         await (await folder()).removeEntry(contentRef);

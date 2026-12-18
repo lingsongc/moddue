@@ -14,7 +14,11 @@ import { fileMimeType, newFileError, type AttachmentRecord, type AttachmentVersi
 import { sha256Hex, type AttachmentContentStore } from './attachmentContentStore';
 import * as v from 'valibot';
 
-export type ListedFile = { attachment: AttachmentRecord; version: AttachmentVersionRecord | null; onDevice: boolean; createdAt: number };
+// Where a file's contents stand with Drive: nothing to show without a Google account or contents here, then waiting,
+// failed (until Retry) or done.
+export type FileTransfer = { kind: 'none' } | { kind: 'waiting' } | { kind: 'failed'; quota: boolean } | { kind: 'done' };
+export type ListedFile = { attachment: AttachmentRecord; version: AttachmentVersionRecord | null; onDevice: boolean; createdAt: number;
+  transfer: FileTransfer };
 export type FileContents = { status: 'ok'; mimeType: string; source: { kind: 'blob'; blob: Blob } | { kind: 'path'; uri: string } }
   | { status: 'missing' } | { status: 'damaged' };
 export type NewFile = { id: string; moduleId: string | null; filename: string; contents: Blob };
@@ -25,9 +29,13 @@ export interface AttachmentRepository {
   remove(id: string): Promise<void>;
   restore(id: string): Promise<void>;
   contents(id: string): Promise<FileContents>;
+  /** Clears a failed upload, so the next sync tries it again. */
+  retryUpload(id: string): Promise<void>;
   /** Removes stored contents that no version names, returning how many were removed. */
   sweep(): Promise<number>;
   subscribe(listener: () => void): () => void;
+  /** Hears this device's own changes to files (add, rename, delete, restore), so they can be synced. */
+  subscribeSaves(listener: () => void): () => void;
 }
 
 const newAttachmentSchema = v.object({ id: v.string(), moduleId: v.nullable(v.string()), filename: v.string() });
@@ -39,6 +47,8 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
   const managedDatabase = options.managedDatabase ?? createManagedDatabase(() => (options.openDatabase ?? openDefaultDatabase)(databaseName));
   const items = createModuleItemRepository('attachment', newAttachmentSchema, databaseName, { managedDatabase });
   const notify = () => notifyChange(databaseName, 'attachments');
+  // Hear adds and upload retries; the record changes reach save listeners through the item repository.
+  const addListeners = new Set<() => void>();
 
   async function versionOf(database: Database, attachmentId: string): Promise<AttachmentVersionRecord | null> {
     const store = await createRecordDocumentStore(database, await readLocalScope(database));
@@ -72,7 +82,10 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
             await tx.execute('INSERT OR REPLACE INTO attachment_contents (content_ref, byte_size, sha256) VALUES (?, ?, ?)', [contentRef, contents.size, hash]);
           });
           notify();
-          return { attachment, version, onDevice: true, createdAt: await store.creationTime('attachment', id) };
+          for (const listener of addListeners) listener();
+          const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
+          return { attachment, version, onDevice: true, createdAt: await store.creationTime('attachment', id),
+            transfer: connected ? { kind: 'waiting' } : { kind: 'none' } } satisfies ListedFile;
         });
       } catch (error) {
         // A save whose reply was lost may still have committed; its contents must stay with it.
@@ -85,12 +98,22 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
       const { items: listed, modules } = await items.list();
       return managedDatabase.run(async database => {
         const onDevice = new Set((await database.query('SELECT content_ref FROM attachment_contents')).map(row => String(row.content_ref)));
-        const store = await createRecordDocumentStore(database, await readLocalScope(database));
+        const scope = await readLocalScope(database);
+        const store = await createRecordDocumentStore(database, scope);
+        const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
+        const uploads = new Map((await database.query('SELECT content_ref, state, failure FROM attachment_uploads WHERE app_data_id = ? AND generation = ?',
+          [scope.appDataId, scope.generation])).map(row => [String(row.content_ref), row]));
         const versions = new Map<string, RecordView<'attachmentVersion'>[]>();
         for (const view of await store.list('attachmentVersion')) versions.set(view.record.attachmentId, [...versions.get(view.record.attachmentId) ?? [], view]);
         const files = listed.map(item => {
           const version = newest(versions.get(item.record.id) ?? []);
-          return { attachment: item.record, version, onDevice: version !== null && onDevice.has(version.contentRef), createdAt: item.createdAt };
+          const here = version !== null && onDevice.has(version.contentRef);
+          const upload = version ? uploads.get(version.contentRef) : undefined;
+          const transfer: FileTransfer = !connected || !here ? { kind: 'none' }
+            : upload?.state === 'done' ? { kind: 'done' }
+            : upload?.state === 'failed' ? { kind: 'failed', quota: upload.failure === 'quota' }
+            : { kind: 'waiting' };
+          return { attachment: item.record, version, onDevice: here, createdAt: item.createdAt, transfer };
         });
         return { files, modules };
       });
@@ -116,6 +139,20 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
     async restore(id) {
       await items.restore(id);
       notify();
+    },
+
+    async retryUpload(id) {
+      await managedDatabase.run(async database => {
+        const version = await versionOf(database, id);
+        if (!version) return;
+        const scope = await readLocalScope(database);
+        // A kept Drive session lets the upload continue where it stopped.
+        await database.execute(`UPDATE attachment_uploads SET state = 'uploading', failure = NULL
+          WHERE app_data_id = ? AND generation = ? AND content_ref = ? AND state = 'failed'`,
+          [scope.appDataId, scope.generation, version.contentRef]);
+      });
+      notify();
+      for (const listener of addListeners) listener();
     },
 
     contents(id) {
@@ -150,6 +187,14 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
     },
 
     subscribe: items.subscribe,
+    subscribeSaves(listener) {
+      addListeners.add(listener);
+      const unsubscribe = items.subscribeSaves(listener);
+      return () => {
+        addListeners.delete(listener);
+        unsubscribe();
+      };
+    },
   };
 
   function saved(contentRef: string): Promise<boolean> {

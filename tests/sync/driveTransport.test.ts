@@ -176,3 +176,71 @@ test('a failing record listing throws instead of reporting none', async () => {
   const api = await stubbedTransport([new Response('server', { status: 500 })]);
   await assert.rejects(api.listRecords(scope), DriveTransportError);
 });
+
+async function contentApi(handle: (url: URL, init: RequestInit | undefined) => Response | Promise<Response>) {
+  const calls: { url: URL; init?: RequestInit }[] = [];
+  const api = await createDriveTransport({ accessToken: 'token', expiresAt: Date.now() + 60_000 }, scope.accountSub, {
+    fetch: async (url, init) => {
+      if (String(url).includes('userinfo')) return Response.json({ sub: 'account-a', email_verified: true });
+      const parsed = new URL(String(url));
+      calls.push({ url: parsed, init });
+      return handle(parsed, init);
+    },
+  });
+  return { api, calls };
+}
+const session = { fileId: 'file-9', url: 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=abc' };
+const header = (init: RequestInit | undefined, name: string) => new Headers(init?.headers).get(name);
+
+test('a content upload starts a resumable session tagged with the dataset and content', async () => {
+  const { api, calls } = await contentApi(() => new Response(null, { status: 200, headers: { Location: session.url } }));
+  assert.deepEqual(await api.startUpload('file-9', scope, { contentRef: 'ref-1', mimeType: 'application/pdf', size: 20 }), session);
+  assert.equal(calls[0].url.searchParams.get('uploadType'), 'resumable');
+  assert.equal(header(calls[0].init, 'X-Upload-Content-Type'), 'application/pdf');
+  assert.equal(header(calls[0].init, 'X-Upload-Content-Length'), '20');
+  const metadata = JSON.parse(String(calls[0].init?.body));
+  assert.deepEqual(metadata.parents, ['appDataFolder']);
+  assert.equal(metadata.id, 'file-9');
+  assert.deepEqual(metadata.appProperties, { moddueContent: 'attachment-content-v1', appDataId: 'dataset-a', generation: '1', contentRef: 'ref-1' });
+});
+
+test('each piece reports how much Drive holds, and the last one what it stored', async () => {
+  const replies = [
+    new Response(null, { status: 308, headers: { Range: 'bytes=0-8388607' } }),
+    new Response(null, { status: 308 }),
+    Response.json({ id: 'file-9', size: '20', sha256Checksum: 'AB' }),
+  ];
+  const { api, calls } = await contentApi(() => replies.shift()!);
+  assert.deepEqual(await api.uploadPiece(session, new Blob(['x'.repeat(10)]), 0, 20), { status: 'partial', received: 8388608 });
+  assert.equal(header(calls[0].init, 'Content-Range'), 'bytes 0-9/20');
+  assert.deepEqual(await api.uploadStatus(session, 20), { status: 'partial', received: 0 });
+  assert.equal(header(calls[1].init, 'Content-Range'), 'bytes */20');
+  assert.deepEqual(await api.uploadPiece(session, new Blob(['y'.repeat(10)]), 10, 20), { status: 'done', stored: { size: 20, sha256: 'ab' } });
+});
+
+test('a session Drive no longer knows is reported, and a session on another host is refused unsent', async () => {
+  const { api, calls } = await contentApi(() => new Response(null, { status: 404 }));
+  await assert.rejects(api.uploadStatus(session, 20), (error: unknown) => error instanceof DriveTransportError && error.status === 404);
+  const before = calls.length;
+  await assert.rejects(api.uploadStatus({ fileId: 'file-9', url: 'https://example.com/upload' }, 20));
+  assert.equal(calls.length, before);
+});
+
+test('contents are found by their tags and downloaded by range, refusing a short body', async () => {
+  const replies = [
+    Response.json({ files: [{ id: 'file-9', size: '20', sha256Checksum: 'AB' }, { id: 'file-8', size: '20' }] }),
+    new Response(new Uint8Array([1, 2, 3]), { status: 206 }),
+    new Response(new Uint8Array([1, 2]), { status: 206 }),
+  ];
+  const { api, calls } = await contentApi(() => replies.shift()!);
+  assert.deepEqual(await api.findContent(scope, 'ref-1'), [{ id: 'file-9', size: 20, sha256: 'ab' }, { id: 'file-8', size: 20, sha256: null }]);
+  const query = calls[0].url.searchParams.get('q')!;
+  assert.match(query, /moddueContent/);
+  assert.match(query, /'ref-1'/);
+  assert.match(query, /'dataset-a'/);
+  assert.equal(calls[0].url.searchParams.get('spaces'), 'appDataFolder');
+  assert.deepEqual([...await api.downloadRange('file-9', 0, 3)], [1, 2, 3]);
+  assert.equal(header(calls[1].init, 'Range'), 'bytes=0-2');
+  assert.equal(calls[1].url.searchParams.get('alt'), 'media');
+  await assert.rejects(api.downloadRange('file-9', 3, 6));
+});

@@ -25,6 +25,13 @@ export const schemaMigrations: readonly Migration[] = [
       `CREATE TABLE attachment_contents (
         content_ref TEXT PRIMARY KEY NOT NULL, byte_size INTEGER NOT NULL CHECK (byte_size >= 0), sha256 TEXT NOT NULL
       )`,
+      // Device-local, never synced: each file content's upload to Drive in a dataset. No row means waiting to upload.
+      `CREATE TABLE attachment_uploads (
+        app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, content_ref TEXT NOT NULL,
+        drive_file_id TEXT, session_url TEXT, state TEXT NOT NULL CHECK (state IN ('uploading', 'failed', 'done')),
+        failure TEXT CHECK (failure IN ('quota', 'denied', 'damaged')),
+        PRIMARY KEY (app_data_id, generation, content_ref)
+      )`,
       // Device-local, never synced: the Handbook this device has open in each dataset.
       `CREATE TABLE current_handbook (
         app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, handbook_id TEXT NOT NULL,

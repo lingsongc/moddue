@@ -1,6 +1,7 @@
 // A folder's files: Add file (with dropping on the web view), a name search and a type filter, and a row for each file
-// that opens it, with Open, Rename and Delete in its menu. Delete offers Restore in a toast.
-import { useEffect, useRef, useState } from 'react';
+// that opens it, with Open, Rename and Delete in its menu, and Retry upload when its upload failed. Rows show how each
+// file's upload or download stands. Delete offers Restore in a toast; downloading on mobile data asks first.
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { Button as AriaButton, DropZone, FileTrigger, isFileDropItem, type DropItem } from 'react-aria-components';
 import { FileImage, FileText, Plus } from '@keyline-icons/react';
 import { ActionMenu } from '../../../components/ActionMenu/ActionMenu';
@@ -10,13 +11,14 @@ import { TextField } from '../../../components/Fields/TextField';
 import { FilterChips } from '../../../components/FilterChips/FilterChips';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { showToast } from '../../../components/Toast/toastQueue';
-import { attachmentRepository } from '../data-access/attachmentStore';
+import { attachmentRepository, transferProgress } from '../data-access/attachmentStore';
 import type { ListedFile } from '../data-access/attachmentRepository';
 import { StorageFullError } from '../data-access/attachmentContentStore';
 import { attachmentMimeTypes, fileKind } from '../domain/attachment';
 import { fileListView, focusAfterRemoval, formatFileSize, type FileFilter } from '../fileListView';
 import { openFile, openFileMessages } from '../openFile';
 import { useFiles } from '../useFiles';
+import { DownloadConfirmDialog } from './DownloadConfirmDialog';
 import { ImagePreview } from './ImagePreview';
 import { RenameFileDialog } from './RenameFileDialog';
 import rowStyles from '../../../components/ListRow/RowInteraction.module.css';
@@ -39,6 +41,10 @@ export function FileList({ moduleId, presentation, title }: FileListProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ name: string; src: string; release(): void } | null>(null);
   const [renaming, setRenaming] = useState<ListedFile | null>(null);
+  const [confirming, setConfirming] = useState<ListedFile | null>(null);
+  // Live upload and download progress isn't stored with the files, so the rows redraw when it moves.
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => transferProgress.subscribe(redraw), []);
   // A second choice made while files are still saving is ignored, so one press never adds a file twice.
   const busy = useRef(false);
   // Deleting a row unmounts its menu button, so focus moves to the next file, or to Add file when none is left.
@@ -66,11 +72,20 @@ export function FileList({ moduleId, presentation, title }: FileListProps) {
     const files = await Promise.all(items.filter(isFileDropItem).map(item => item.getFile()));
     await add(files);
   };
-  const open = async (file: ListedFile) => {
+  const open = async (file: ListedFile, confirmed = false) => {
     setProblem(null);
-    const result = await openFile(file);
+    const result = await openFile(file, { confirmed });
     if (result.outcome === 'preview') setPreview({ name: file.attachment.filename, src: result.src, release: result.release });
+    else if (result.outcome === 'confirm') setConfirming(file);
     else if (result.outcome !== 'opened') setProblem(openFileMessages[result.outcome]);
+  };
+  const retryUpload = async (file: ListedFile) => {
+    setProblem(null);
+    try {
+      await attachmentRepository.retryUpload(file.attachment.id);
+    } catch {
+      setProblem(`Couldn’t retry uploading ${file.attachment.filename}. Try again.`);
+    }
   };
   const remove = async (file: ListedFile) => {
     const name = file.attachment.filename;
@@ -125,9 +140,11 @@ export function FileList({ moduleId, presentation, title }: FileListProps) {
           <span className={styles.meta}>{describe(file)}</span>
         </AriaButton>
         <ActionMenu triggerLabel={`Actions for ${file.attachment.filename}`} triggerStyle="plain"
-          items={[{ id: 'open', label: 'Open' }, { id: 'rename', label: 'Rename' }, { id: 'delete', label: 'Delete', isDestructive: true }]}
+          items={[{ id: 'open', label: 'Open' }, ...file.transfer.kind === 'failed' ? [{ id: 'retry', label: 'Retry upload' }] : [],
+            { id: 'rename', label: 'Rename' }, { id: 'delete', label: 'Delete', isDestructive: true }]}
           onAction={action => {
             if (action === 'open') void open(file);
+            else if (action === 'retry') void retryUpload(file);
             else if (action === 'rename') setRenaming(file);
             else void remove(file);
           }} />
@@ -136,6 +153,13 @@ export function FileList({ moduleId, presentation, title }: FileListProps) {
     {preview && <ImagePreview presentation={presentation} name={preview.name} src={preview.src}
       onClose={() => { preview.release(); setPreview(null); }} />}
     {renaming && <RenameFileDialog presentation={presentation} file={renaming} onClose={() => setRenaming(null)} />}
+    <DownloadConfirmDialog presentation={presentation}
+      request={confirming?.version ? { name: confirming.attachment.filename, size: confirming.version.byteSize } : null}
+      onCancel={() => setConfirming(null)} onDownload={() => {
+        const file = confirming;
+        setConfirming(null);
+        if (file) void open(file, true);
+      }} />
   </section>;
 
   return canDrop
@@ -147,7 +171,20 @@ function describe(file: ListedFile): string {
   if (!file.version) return 'Not on this device';
   const kind = fileKind(file.version.mimeType) === 'pdf' ? 'PDF' : 'Image';
   const parts = [kind, formatFileSize(file.version.byteSize), `Added ${addedDate.format(new Date(file.version.createdAt))}`];
-  return file.onDevice ? parts.join(' · ') : [...parts, 'Not on this device'].join(' · ');
+  const state = transferState(file);
+  return (state ? [...parts, state] : parts).join(' · ');
+}
+
+// How the file's contents stand: downloading or not here, or the upload's progress, wait or failure.
+function transferState(file: ListedFile): string | null {
+  const live = file.version ? transferProgress.get(file.version.contentRef) : null;
+  const percent = live ? `${Math.round(live.fraction * 100)}%` : '';
+  if (!file.onDevice) return live?.direction === 'down' ? `Downloading ${percent}` : 'Not on this device';
+  const { transfer } = file;
+  if (transfer.kind === 'failed') return transfer.quota ? 'Upload failed · Drive storage is full' : 'Upload failed';
+  if (transfer.kind !== 'waiting') return null;
+  if (live?.direction === 'up') return `Uploading ${percent}`;
+  return transferProgress.waitingForWifi() ? 'Waiting for Wi‑Fi' : 'Waiting to upload';
 }
 
 function addProblem(error: unknown): string {

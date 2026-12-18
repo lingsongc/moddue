@@ -7,7 +7,7 @@ const file = (id: string, filename: string, mimeType: string | null, createdAt: 
   attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: null, filename },
   version: mimeType ? { schemaVersion: 1, id: `${id}-v`, appDataId: 'data', attachmentId: id, mimeType, byteSize: 10,
     contentHash: { algorithm: 'sha256', value: 'a'.repeat(64) }, contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' } : null,
-  onDevice: true, createdAt,
+  onDevice: true, createdAt, transfer: { kind: 'none' },
 });
 const files = [file('a', 'Week 1 slides.pdf', 'application/pdf', 1), file('b', 'Whiteboard.png', 'image/png', 3),
   file('c', 'week 2 SLIDES.pdf', 'application/pdf', 2), file('d', 'Arriving.pdf', null, 4)];

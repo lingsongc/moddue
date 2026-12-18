@@ -139,6 +139,8 @@ export async function createManualRecordSync(options: {
   }
 
   return {
+    /** Throws TransportSessionEndedError once this run's session has ended, for other work sharing the run. */
+    guard: current,
     async disconnect() { active = false; await state.disconnect(); },
     async sync(): Promise<{ published: number; applied: number; attention: number; tooLarge: number; more: boolean }> {
       if (running) throw new Error('Manual sync is already running');

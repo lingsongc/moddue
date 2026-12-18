@@ -1,4 +1,5 @@
-// Drive HTTP adapter for the hidden appDataFolder: verifies the signed-in account and caps every response it reads.
+// Drive HTTP adapter for the hidden appDataFolder: verifies the signed-in account and caps every response it reads. It
+// carries record snapshots, dataset claims and, through resumable uploads and ranged downloads, file contents.
 import { canonicalJson } from '../encoding';
 import { recordTypes, type RecordType } from '../recordKinds';
 
@@ -20,6 +21,23 @@ export interface DriveTransport {
   changes(cursor: string): Promise<{ files: DriveFile[]; next: string | null; cursor: string | null }>;
 }
 
+export const contentMarker = 'attachment-content-v1';
+export type ContentTags = { contentRef: string; mimeType: string; size: number };
+export type UploadSession = { fileId: string; url: string };
+export type UploadStep = { status: 'partial'; received: number } | { status: 'done'; stored: StoredContent };
+export type ContentFile = { id: string; size: number; sha256: string | null };
+export interface DriveContentTransport {
+  readonly accountSub: string;
+  generateIds(count: number): Promise<string[]>;
+  findContent(scope: DriveScope, contentRef: string): Promise<ContentFile[]>;
+  startUpload(fileId: string, scope: DriveScope, tags: ContentTags): Promise<UploadSession>;
+  uploadPiece(session: UploadSession, piece: Blob, start: number, total: number): Promise<UploadStep>;
+  /** Throws DriveTransportError 404 or 410 when Drive no longer knows the session. */
+  uploadStatus(session: UploadSession, total: number): Promise<UploadStep>;
+  /** Bytes from start up to, not including, end; a body of any other length is refused. */
+  downloadRange(fileId: string, start: number, end: number): Promise<Uint8Array<ArrayBuffer>>;
+}
+
 export const transportMarker = 'record-snapshot-v1';
 export const claimMarker = 'dataset-claim-v1';
 export type DatasetClaim = { appDataId: string; generation: number };
@@ -30,7 +48,10 @@ export interface DatasetClaimTransport {
   createClaim(id: string, claim: DatasetClaim): Promise<void>;
   listClaims(): Promise<ClaimFile[]>;
 }
-const base = 'https://www.googleapis.com/drive/v3/';
+const googleApis = 'https://www.googleapis.com';
+const trustedOrigins = [googleApis, 'https://openidconnect.googleapis.com'];
+const base = `${googleApis}/drive/v3/`;
+const contentTimeout = 120_000;
 const responseLimit = 1024 * 1024;
 const knownReasons = ['storageQuotaExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'];
 
@@ -63,23 +84,29 @@ export class DriveContentError extends Error {
 
 export async function createDriveTransport(
   input: DriveGrant, expectedSub?: string, options: { fetch?: typeof fetch; signal?: AbortSignal } = {},
-): Promise<DriveTransport & DatasetClaimTransport> {
+): Promise<DriveTransport & DatasetClaimTransport & DriveContentTransport> {
   const grant = { ...input };
   const send = options.fetch ?? fetch;
   if (!grant.accessToken || typeof grant.accessToken !== 'string' || !Number.isFinite(grant.expiresAt)) throw new Error('Invalid Google grant');
 
-  async function request(url: string, init: RequestInit = {}, maxBytes = responseLimit): Promise<string> {
+  // Sends one authorised request; only a failure to get any reply is turned into an error here.
+  async function call(url: string, init: RequestInit = {}, timeout = 20_000): Promise<Response> {
+    // The access token only ever goes to Google, including to the upload session address Drive returned.
+    if (!trustedOrigins.includes(new URL(url).origin)) throw new Error('Drive request to an unexpected host');
     if (Date.now() >= grant.expiresAt - 5_000) throw new DriveTransportError(401);
-    let response: Response;
     try {
-      response = await send(url, {
-        ...init, signal: options.signal ? AbortSignal.any([AbortSignal.timeout(20_000), options.signal]) : AbortSignal.timeout(20_000),
+      return await send(url, {
+        ...init, signal: options.signal ? AbortSignal.any([AbortSignal.timeout(timeout), options.signal]) : AbortSignal.timeout(timeout),
         credentials: 'omit', cache: 'no-store',
         headers: { ...init.headers, Authorization: `Bearer ${grant.accessToken}` },
       });
     } catch {
       throw new DriveTransportError(0);
     }
+  }
+
+  async function request(url: string, init: RequestInit = {}, maxBytes = responseLimit): Promise<string> {
+    const response = await call(url, init);
     if (!response.ok) throw new DriveTransportError(response.status, await errorReason(response));
     try {
       return await boundedText(response, maxBytes);
@@ -220,6 +247,61 @@ export async function createDriveTransport(
       return { records: [...records.values()], unlabelled };
     },
 
+    async findContent(scope, contentRef) {
+      checkAccount(scope);
+      const escape = (value: string) => value.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
+      const q = `trashed=false and appProperties has { key='moddueContent' and value='${contentMarker}' }`
+        + ` and appProperties has { key='appDataId' and value='${escape(scope.appDataId)}' }`
+        + ` and appProperties has { key='generation' and value='${scope.generation}' }`
+        + ` and appProperties has { key='contentRef' and value='${escape(contentRef)}' }`;
+      const params = new URLSearchParams({ spaces: 'appDataFolder', q, pageSize: '100', fields: 'files(id,size,sha256Checksum)' });
+      const result = await json(`${base}files?${params}`);
+      if (!Array.isArray(result.files)) throw new Error('Drive returned an invalid file page');
+      return result.files.map(value => {
+        const file = object(value);
+        return { id: text(file.id), ...storedContent(file) };
+      });
+    },
+
+    async startUpload(fileId, scope, tags) {
+      checkAccount(scope);
+      const metadata = { id: text(fileId), name: `${fileId}.bin`, mimeType: tags.mimeType, parents: ['appDataFolder'], appProperties: {
+        moddueContent: contentMarker, appDataId: scope.appDataId, generation: String(scope.generation), contentRef: text(tags.contentRef),
+      } };
+      const response = await call('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,sha256Checksum', {
+        method: 'POST', body: JSON.stringify(metadata), headers: {
+          'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': tags.mimeType, 'X-Upload-Content-Length': String(tags.size),
+        },
+      });
+      if (!response.ok) throw new DriveTransportError(response.status, await errorReason(response));
+      await response.body?.cancel();
+      const url = response.headers.get('Location');
+      if (!url || new URL(url).origin !== googleApis) throw new Error('Drive returned an invalid upload session');
+      return { fileId, url };
+    },
+
+    async uploadPiece(session, piece, start, total) {
+      const end = start + piece.size - 1;
+      return uploadStep(await call(session.url, {
+        method: 'PUT', body: piece, headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+      }, contentTimeout), session);
+    },
+
+    async uploadStatus(session, total) {
+      return uploadStep(await call(session.url, { method: 'PUT', headers: { 'Content-Range': `bytes */${total}` } }), session);
+    },
+
+    async downloadRange(fileId, start, end) {
+      const response = await call(`${base}files/${encodeURIComponent(text(fileId))}?alt=media`, {
+        headers: { Range: `bytes=${start}-${end - 1}` },
+      }, contentTimeout);
+      if (!response.ok) throw new DriveTransportError(response.status, await errorReason(response));
+      let body: ArrayBuffer;
+      try { body = await response.arrayBuffer(); } catch { throw new DriveTransportError(0); }
+      if (body.byteLength !== end - start) throw new DriveContentError();
+      return new Uint8Array(body);
+    },
+
     async changes(cursor) {
       const params = new URLSearchParams({
         spaces: 'appDataFolder', pageToken: text(cursor), pageSize: '100',
@@ -240,6 +322,19 @@ export async function createDriveTransport(
 }
 
 // A claim another app version or a damaged upload wrote is ignored rather than trusted.
+// A 308 says how much of the upload Drive holds (no Range header means none yet); a 200 or 201 says it is complete.
+async function uploadStep(response: Response, session: UploadSession): Promise<UploadStep> {
+  if (response.status === 308) {
+    await response.body?.cancel();
+    const range = /^bytes=0-(\d+)$/.exec(response.headers.get('Range') ?? '');
+    return { status: 'partial', received: range ? Number(range[1]) + 1 : 0 };
+  }
+  if (!response.ok) throw new DriveTransportError(response.status, await errorReason(response));
+  const file = object(JSON.parse(await boundedText(response, responseLimit)));
+  if (file.id !== session.fileId) throw new Error('Drive created an unexpected file identity');
+  return { status: 'done', stored: storedContent(file) };
+}
+
 function storedContent(file: Record<string, unknown>): StoredContent {
   const size = Number(file.size);
   if (!Number.isSafeInteger(size) || size < 0) throw new Error('Drive returned an invalid object size');

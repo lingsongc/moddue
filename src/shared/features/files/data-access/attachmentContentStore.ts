@@ -3,7 +3,13 @@
 export interface AttachmentContentStore {
   /** Throws StorageFullError when the device has no room, keeping nothing of the write. */
   write(contentRef: string, contents: Blob): Promise<void>;
+  /** Adds a piece at the end, creating the file when it is missing. Throws StorageFullError when the piece doesn't fit. */
+  append(contentRef: string, piece: Blob): Promise<void>;
   read(contentRef: string): Promise<Blob | null>;
+  /** Bytes from start up to, not including, end. */
+  readRange(contentRef: string, start: number, end: number): Promise<Blob>;
+  /** The SHA-256 of the stored bytes as lowercase hex, or null when nothing is stored. */
+  digest(contentRef: string): Promise<string | null>;
   /** Removing contents that are already gone is not an error. */
   remove(contentRef: string): Promise<void>;
   list(): Promise<{ contentRef: string; writtenAt: number }[]>;
@@ -13,8 +19,8 @@ export interface AttachmentContentStore {
 }
 
 export class StorageFullError extends Error {
-  constructor() {
-    super('There isn’t enough space on this device to add this file.');
+  constructor(action: 'add' | 'download' = 'add') {
+    super(`There isn’t enough space on this device to ${action} this file.`);
     this.name = 'StorageFullError';
   }
 }
@@ -27,7 +33,17 @@ export function createMemoryContentStore(options: { capacity?: number; now?: () 
       if (options.capacity !== undefined && used() + contents.size > options.capacity) throw new StorageFullError();
       stored.set(contentRef, { contents, writtenAt: (options.now ?? Date.now)() });
     },
+    async append(contentRef, piece) {
+      if (options.capacity !== undefined && used() + piece.size > options.capacity) throw new StorageFullError('download');
+      const before = stored.get(contentRef)?.contents ?? new Blob([]);
+      stored.set(contentRef, { contents: new Blob([before, piece]), writtenAt: (options.now ?? Date.now)() });
+    },
     async read(contentRef) { return stored.get(contentRef)?.contents ?? null; },
+    async readRange(contentRef, start, end) { return (stored.get(contentRef)?.contents ?? new Blob([])).slice(start, end); },
+    async digest(contentRef) {
+      const contents = stored.get(contentRef)?.contents;
+      return contents ? sha256Hex(contents) : null;
+    },
     async remove(contentRef) { stored.delete(contentRef); },
     async list() { return [...stored].map(([contentRef, { writtenAt }]) => ({ contentRef, writtenAt })); },
     async size(contentRef) { return stored.get(contentRef)?.contents.size ?? null; },

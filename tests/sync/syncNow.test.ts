@@ -17,7 +17,8 @@ const handbook = (id: string) => ({
 });
 const draft = (id: string) => ({ id, title: id, moduleId: null, category: 'assignment', status: 'pending' as const, deadline: null });
 
-async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null; renews?: boolean } = {}) {
+type UploadFiles = NonNullable<Parameters<typeof createSyncNow>[0]['uploadFiles']>;
+async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null; renews?: boolean; uploadFiles?: UploadFiles } = {}) {
   const database = openTestDatabase(':memory:');
   await migrateDatabase(database);
   const managedDatabase = createManagedDatabase(async () => database);
@@ -35,6 +36,7 @@ async function device(cloud: FakeDrive, options: { grant?: GoogleGrant | null; r
     account, managedDatabase, countRecords: async () => ({ tasks: await repository.count(), events: 0, handbooks: await academic.countHandbooks() }),
     openTransport: async () => { calls.opened++; return cloud; },
     onRemoteCommit: () => { calls.commits++; },
+    uploadFiles: options.uploadFiles,
   });
   const pending = async () => Number((await database.query('SELECT COUNT(*) AS n FROM sync_record_uploads'))[0].n);
   return { database, repository, academic, sync, calls, pending };
@@ -300,4 +302,27 @@ test('a 401 fixed by silent renewal retries once and finishes', async () => {
   await repository.save(draft('one'));
   await sync.sync();
   assert.partialDeepStrictEqual(sync.getState(), { status: 'done', published: 1 });
+});
+
+test('a sync uploads file contents after records, and more file work asks for another run', async () => {
+  const seen: string[] = [];
+  const a = await device(new FakeDrive(), { uploadFiles: async ({ scope, guard }) => {
+    await guard();
+    seen.push(scope.appDataId);
+    return { more: true };
+  } });
+  await a.repository.save(draft('t1'));
+  await a.sync.sync();
+  const state = a.sync.getState();
+  assert.equal(state.status, 'done');
+  assert.equal(state.status === 'done' && state.more, true);
+  assert.equal(seen.length, 1);
+});
+
+test('a file upload that breaks does not turn a finished record sync into an error', async () => {
+  const a = await device(new FakeDrive(), { uploadFiles: async () => { throw new Error('contents unreadable'); } });
+  await a.repository.save(draft('t1'));
+  await a.sync.sync();
+  assert.equal(a.sync.getState().status, 'done');
+  assert.equal(await a.pending(), 0);
 });

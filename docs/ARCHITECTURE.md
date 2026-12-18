@@ -127,7 +127,7 @@ Both view roots mount `AcademicTerminologyProvider` from `academicTerminology.ts
 
 After a save, repositories notify listeners on the page, and a BroadcastChannel tells other tabs to refresh. Messages carry only database and topic names, never record contents. The SQL wrapper runs one operation at a time per connection, so transactions never interleave. Screens read from the local database; there is no second in-memory copy of every record.
 
-Notes use Tiptap for editing and Yjs for merging text; SQLite only stores the Yjs updates. Attachment file contents are stored outside the database, in OPFS on the web and the app's private folder on Android ([ADL-018](ADL.md#adl-018)).
+Notes use Tiptap for editing and Yjs for merging text; SQLite only stores the Yjs updates. Attachment file contents are stored outside the database, in OPFS on the web and the app's private folder on Android ([ADL-018](ADL.md#adl-018)). With Google connected, Sync now uploads new contents after the records in the same run, and opening a file whose contents aren't on the device downloads them first ([file contents](schemas/drive-transport.md#file-contents)); the File transfers setting decides on Android whether that waits for Wi‑Fi.
 
 ## Main journeys
 

@@ -319,6 +319,8 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 - The SHA-256 hash is computed once, when a file is added. Opening checks the stored size against the version, so a large file is never read just to open it.
 - On the web, contents are written by a worker through synchronous access handles, in 1 MiB pieces; Android writes them in 1 MiB base64 pieces, so a large file never crosses the native bridge as one string.
 - A PDF opens in a tab the press opens at once, filled in when the contents are ready, because a tab opened later is blocked as a popup; if the tab is blocked anyway, the PDF downloads under its name.
+- Contents travel through Drive as separate, never-changed files in the app folder, found by tag rather than by a Drive ID in the synced records, with resumable uploads and downloads ([file contents](schemas/drive-transport.md#file-contents)).
+- On Android, `@capacitor/network` (MIT, pinned) tells Wi‑Fi from mobile data for the File transfers setting. The web can't tell them apart reliably and treats any connection as allowed.
 
 ## Open decisions
 - **Production Google credentials:** persistent sign-in and automatic renewal on web and Android, replacing the interim sign-in in ADL-008. Decide during release preparation. The browser token model can't renew unattended; a server-assisted authorization-code flow is one candidate.

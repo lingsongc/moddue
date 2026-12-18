@@ -20,7 +20,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/useFiles.ts')) return mock(`export function useAllFiles() { return { query: { status: "loaded", value: globalThis.notesPage.state.files }, retry() {} }; }
     export function useFiles() { return { query: { status: "loaded", value: [] }, retry() {} }; }`);
   if (url.endsWith('/useSavedTimetable.ts')) return mock('export function useSavedTimetable() { return { status: "loaded", saved: globalThis.notesPage.state.timetable }; }');
-  if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {};');
+  if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {}; export const transferProgress = { get: () => null, waitingForWifi: () => false, subscribe: () => () => {} };');
   if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export async function openFile() {}');
   return nextLoad(url, context);
 } });

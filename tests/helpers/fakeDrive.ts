@@ -1,8 +1,9 @@
-import { DriveTransportError, transportMarker, type ClaimFile, type DatasetClaim, type DatasetClaimTransport, type DriveRecordKey, type DriveScope, type DriveTransport } from '../../src/shared/sync/drive/driveTransport';
+import { DriveTransportError, transportMarker, type ClaimFile, type ContentTags, type DatasetClaim, type DatasetClaimTransport, type DriveContentTransport, type DriveRecordKey, type DriveScope, type DriveTransport, type UploadSession, type UploadStep } from '../../src/shared/sync/drive/driveTransport';
 import { sha256Hex } from '../../src/shared/sync/encoding';
 
-// In-memory Drive for sync tests: objects, a Changes log, dataset claims and switchable failures.
-export class FakeDrive implements DriveTransport, DatasetClaimTransport {
+// In-memory Drive for sync tests: objects, a Changes log, dataset claims, file contents with resumable upload sessions,
+// and switchable failures.
+export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveContentTransport {
   constructor(public accountSub = 'account-a') {}
   objects = new Map<string, { body: string; scope: DriveScope; record?: DriveRecordKey }>();
   events: { id: string; removed: boolean }[] = [];
@@ -62,5 +63,72 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport {
     this.check(); const offset = Number(token.slice(1)), end = Math.min(offset + this.pageSize, this.events.length);
     return { files: this.events.slice(offset, end), next: end < this.events.length ? `c${end}` : null, cursor: end < this.events.length ? null : `c${end}` };
   }
+
+  contentFiles = new Map<string, { bytes: Uint8Array<ArrayBuffer>; scope: DriveScope; contentRef: string }>();
+  sessions = new Map<string, { fileId: string; scope: DriveScope; tags: ContentTags; bytes: Uint8Array<ArrayBuffer>; received: number }>();
+  sessionsStarted = 0;
+  pieces = 0;
+  ranges: [number, number][] = [];
+  // Drive keeps at most this many bytes of the next piece, as when a connection drops part-way through it.
+  keepOfNextPiece: number | null = null;
+  loseNextPieceReply = false;
+  quotaFull = false;
+  failRangeAfter: number | null = null;
+  async findContent(source: DriveScope, contentRef: string) {
+    this.check();
+    return Promise.all([...this.contentFiles].filter(([, file]) => file.contentRef === contentRef && file.scope.appDataId === source.appDataId
+      && file.scope.generation === source.generation).map(async ([id, file]) => ({ id, size: file.bytes.length, sha256: this.checksums ? await sha256Bytes(file.bytes) : null })));
+  }
+  async startUpload(fileId: string, source: DriveScope, tags: ContentTags): Promise<UploadSession> {
+    this.check(); this.sessionsStarted++;
+    if (this.quotaFull) throw new DriveTransportError(403, 'storageQuotaExceeded');
+    const url = `session-${fileId}`;
+    this.sessions.set(url, { fileId, scope: source, tags, bytes: new Uint8Array(tags.size), received: 0 });
+    return { fileId, url };
+  }
+  async uploadPiece(session: UploadSession, piece: Blob, start: number, total: number): Promise<UploadStep> {
+    this.check(); this.pieces++;
+    if (this.quotaFull) throw new DriveTransportError(403, 'storageQuotaExceeded');
+    const open = this.sessionFor(session);
+    if (start !== open.received || total !== open.tags.size) throw new Error('Fake Drive: piece out of order');
+    let bytes = new Uint8Array(await piece.arrayBuffer());
+    if (this.keepOfNextPiece !== null) { bytes = bytes.slice(0, this.keepOfNextPiece); this.keepOfNextPiece = null; }
+    open.bytes.set(bytes, start);
+    open.received += bytes.length;
+    const step = await this.step(session.url);
+    if (this.loseNextPieceReply) { this.loseNextPieceReply = false; throw new DriveTransportError(0); }
+    if (bytes.length < piece.size) throw new DriveTransportError(0);
+    return step;
+  }
+  async uploadStatus(session: UploadSession): Promise<UploadStep> {
+    this.check();
+    this.sessionFor(session);
+    return this.step(session.url);
+  }
+  async downloadRange(fileId: string, start: number, end: number) {
+    this.check();
+    if (this.failRangeAfter !== null && this.ranges.length >= this.failRangeAfter) throw new DriveTransportError(0);
+    this.ranges.push([start, end]);
+    const file = this.contentFiles.get(fileId);
+    if (!file) throw new DriveTransportError(404);
+    return file.bytes.slice(start, end);
+  }
+  putContent(id: string, source: DriveScope, contentRef: string, bytes: Uint8Array<ArrayBuffer>) {
+    this.contentFiles.set(id, { bytes, scope: source, contentRef });
+  }
+  private sessionFor(session: UploadSession) {
+    const open = this.sessions.get(session.url);
+    if (!open) throw new DriveTransportError(404);
+    return open;
+  }
+  private async step(url: string): Promise<UploadStep> {
+    const open = this.sessions.get(url)!;
+    if (open.received < open.tags.size) return { status: 'partial', received: open.received };
+    if (!this.contentFiles.has(open.fileId)) this.putContent(open.fileId, open.scope, open.tags.contentRef, open.bytes);
+    return { status: 'done', stored: { size: open.bytes.length, sha256: this.checksums ? await sha256Bytes(open.bytes) : null } };
+  }
 }
 
+async function sha256Bytes(bytes: Uint8Array<ArrayBuffer>) {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).toHex();
+}

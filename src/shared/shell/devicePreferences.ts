@@ -1,19 +1,27 @@
 // Choices remembered on this device and shared with the app's other tabs: the day calendar weeks start on, Monday or
-// Sunday; and whether tasks have an Ongoing status, where off shows ongoing tasks as Pending and keeps their stored status.
+// Sunday; whether tasks have an Ongoing status, where off shows ongoing tasks as Pending and keeps their stored status;
+// and whether file transfers wait for Wi‑Fi.
 import { useSyncExternalStore } from 'react';
 
 export type WeekStart = 'mon' | 'sun';
 
 const weekStart = devicePreference<WeekStart>('moddue-week-start', ['mon', 'sun']);
 const ongoingStatus = devicePreference<'on' | 'off'>('moddue-ongoing-status', ['on', 'off']);
+const fileTransfers = devicePreference<'wifi' | 'any'>('moddue-file-transfers', ['wifi', 'any']);
 
 export const setWeekStart = weekStart.set;
 export const useWeekStart = weekStart.use;
 export const setOngoingStatus = (isOn: boolean) => ongoingStatus.set(isOn ? 'on' : 'off');
 export const useOngoingStatus = () => ongoingStatus.use() === 'on';
+export const setTransferPreference = fileTransfers.set;
+export const useTransferPreference = fileTransfers.use;
+export const transferPreference = fileTransfers.get;
+export const subscribeTransferPreference = fileTransfers.subscribe;
 
 // A choice between two or more values. The first value is the default and is the one not stored.
-function devicePreference<T extends string>(storageKey: string, values: readonly [T, ...T[]]): { set(value: T): void; use(): T } {
+function devicePreference<T extends string>(storageKey: string, values: readonly [T, ...T[]]): {
+  set(value: T): void; use(): T; get(): T; subscribe(listener: () => void): () => void;
+} {
   const fallback = values[0];
   const listeners = new Set<() => void>();
   // Holds a choice storage refused, so it still applies to this page.
@@ -48,5 +56,7 @@ function devicePreference<T extends string>(storageKey: string, values: readonly
       listeners.forEach(listener => listener());
     },
     use: () => useSyncExternalStore(subscribe, current, current),
+    get: current,
+    subscribe,
   };
 }

@@ -1,12 +1,13 @@
-// Sync now: one run that picks the cloud dataset, syncs records with Drive and reports the result; also offers and runs a
-// merge when this device and the account both have data.
+// Sync now: one run that picks the cloud dataset, syncs records with Drive, then uploads file contents, and reports the
+// result; also offers and runs a merge when this device and the account both have data.
 import { databaseThrough, type ManagedDatabase } from '../../data/sqlite/managedDatabase';
+import type { Database } from '../../data/sqlite/sqlTypes';
 import { isStorageFullError } from '../../data/sqlite/storageErrors';
 import type { AccountConnection } from '../google/accountConnection';
 import type { GoogleGrant } from '../google/credentials';
 import { createRecordDocumentStore } from '../recordDocumentStore';
 import { resolveCloudDataset } from './cloudDataset';
-import { createDriveTransport, DriveTransportError, type DatasetClaimTransport, type DriveTransport } from './driveTransport';
+import { createDriveTransport, DriveTransportError, type DatasetClaimTransport, type DriveContentTransport, type DriveScope, type DriveTransport } from './driveTransport';
 import { createManualRecordSync } from './manualRecordSync';
 import { mergeIntoCloudDataset } from './mergeDataset';
 import { TransportSessionEndedError } from './recordTransportStore';
@@ -34,9 +35,11 @@ export interface SyncNow {
 interface SyncNowOptions {
   account: Pick<AccountConnection, 'grant' | 'reportRejected'>;
   managedDatabase: ManagedDatabase;
-  openTransport?: (grant: GoogleGrant, signal: AbortSignal) => Promise<DriveTransport & DatasetClaimTransport>;
+  openTransport?: (grant: GoogleGrant, signal: AbortSignal) => Promise<DriveTransport & DatasetClaimTransport & DriveContentTransport>;
   countRecords: () => Promise<RecordCounts>;
   onRemoteCommit?: () => void;
+  /** Uploads file contents once records have synced, sharing the run's Drive session; reports whether more is left. */
+  uploadFiles?: (run: { database: Database; transport: DriveContentTransport; scope: DriveScope; guard: () => Promise<void> }) => Promise<{ more: boolean }>;
 }
 
 const messages = {
@@ -94,12 +97,25 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
     try {
       if (current.controller.signal.aborted) throw new TransportSessionEndedError();
       const result = await runner.sync();
+      const files = await uploadFiles(database, transport, dataset.scope, runner.guard);
       return {
         status: 'done', published: result.published, received: result.applied, attention: result.attention, tooLarge: result.tooLarge,
-        more: result.more, local: await countRecords(),
+        more: result.more || files.more, local: await countRecords(),
       };
     } finally {
       await runner.disconnect().catch(() => {});
+    }
+  }
+
+  // A file upload that breaks leaves records synced; only an ended session or lapsed access stops the run.
+  async function uploadFiles(database: Database, transport: DriveContentTransport, scope: DriveScope, guard: () => Promise<void>) {
+    if (!options.uploadFiles) return { more: false };
+    try {
+      return await options.uploadFiles({ database, transport, scope, guard });
+    } catch (error) {
+      if (error instanceof TransportSessionEndedError || (error instanceof DriveTransportError && error.status === 401)) throw error;
+      console.warn(`File upload stopped: ${error instanceof Error ? error.name : typeof error}`);
+      return { more: false };
     }
   }
 
