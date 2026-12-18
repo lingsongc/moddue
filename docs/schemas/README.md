@@ -19,7 +19,7 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [NoteDocument](note-document.schema.json) | Reference to separately stored, mergeable note content. |
 | [Attachment](attachment.schema.json) | A logical uploaded file, its filename and the module it belongs to. |
 | [AttachmentVersion](attachment-version.schema.json) | One immutable file version, including content reference, hash and size. |
-| [ContentLink](content-link.schema.json) | An additional connection between modules, tasks, notes or attachments. |
+| [ContentLink](content-link.schema.json) | A connection from a task, event or note to a file, or between other records, that copies and owns nothing. |
 | [Common](common.schema.json) | Reusable definitions for IDs, dates, times and timezones. |
 | [Sync contracts](sync-contracts.md) | How synced data is identified, stored and sent. |
 | [Record snapshot](record-snapshot.schema.json) | Version 1 file format for one record of any synced kind uploaded to Drive. |

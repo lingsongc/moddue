@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { FileOpener } from '@capacitor-community/file-opener';
 import { transferPreference } from '../../shell/devicePreferences';
 import { attachmentRepository } from './data-access/attachmentStore';
-import type { ListedFile } from './data-access/attachmentRepository';
+import type { FileContents, ListedFile } from './data-access/attachmentRepository';
 import { fileKind } from './domain/attachment';
 import { connectionType, transferAllowed } from './transfers/connection';
 import type { DownloadResult } from './transfers/contentDownloads';
@@ -31,6 +31,23 @@ const downloadOutcomes: Record<Exclude<DownloadResult['status'], 'done'>, keyof 
   failed: 'download-failed', full: 'full',
 };
 
+/** Brings a file's contents onto the device if needed: after asking on mobile data when File transfers is Wi‑Fi only
+ *  (confirmed: the person already agreed), never on the web view. */
+export async function ensureContents(file: ListedFile, { confirmed }: { confirmed: boolean }): Promise<
+  { outcome: 'ok'; contents: Extract<FileContents, { status: 'ok' }> } | { outcome: 'confirm'; size: number } | { outcome: keyof typeof openFileMessages }> {
+  const { version } = file;
+  if (!version) return { outcome: 'missing' };
+  if (!file.onDevice) {
+    const allowed = transferAllowed(transferPreference(), await connectionType());
+    if (allowed === 'offline') return { outcome: 'offline' };
+    if (allowed === 'ask' && !confirmed) return { outcome: 'confirm', size: version.byteSize };
+    const downloaded = await fileDownloads.download(version);
+    if (downloaded.status !== 'done') return { outcome: downloadOutcomes[downloaded.status] };
+  }
+  const contents = await attachmentRepository.contents(file.attachment.id);
+  return contents.status === 'ok' ? { outcome: 'ok', contents } : { outcome: contents.status };
+}
+
 // A tab opened later than the press is blocked as a popup, so the web view opens it first and fills it in when ready.
 // confirmed: the person already agreed to download on mobile data.
 export async function openFile(file: ListedFile, { confirmed = false } = {}): Promise<OpenResult> {
@@ -38,26 +55,13 @@ export async function openFile(file: ListedFile, { confirmed = false } = {}): Pr
   if (!version) return { outcome: 'missing' };
   // Opened before any wait, while the press still counts; the web view never asks about mobile data.
   const tab = !Capacitor.isNativePlatform() && fileKind(version.mimeType) === 'pdf' ? window.open('', '_blank') : null;
-  if (!file.onDevice) {
-    const allowed = transferAllowed(transferPreference(), await connectionType());
-    if (allowed === 'offline' || (allowed === 'ask' && !confirmed)) tab?.close();
-    if (allowed === 'offline') return { outcome: 'offline' };
-    if (allowed === 'ask' && !confirmed) return { outcome: 'confirm', size: version.byteSize };
-  }
   try {
-    if (!file.onDevice) {
-      const downloaded = await fileDownloads.download(version);
-      if (downloaded.status !== 'done') {
-        tab?.close();
-        return { outcome: downloadOutcomes[downloaded.status] };
-      }
-    }
-    const contents = await attachmentRepository.contents(file.attachment.id);
-    if (contents.status !== 'ok') {
+    const ready = await ensureContents(file, { confirmed });
+    if (ready.outcome !== 'ok') {
       tab?.close();
-      return { outcome: contents.status };
+      return ready;
     }
-    const { source, mimeType } = contents;
+    const { source, mimeType } = ready.contents;
     if (fileKind(mimeType) === 'image') {
       tab?.close();
       if (source.kind === 'path') return { outcome: 'preview', src: Capacitor.convertFileSrc(source.uri), release() {} };
@@ -80,8 +84,8 @@ export async function openFile(file: ListedFile, { confirmed = false } = {}): Pr
   }
 }
 
-// When the browser blocks the new tab, the PDF is saved instead, so the app never navigates away from itself.
-function download(url: string, filename: string) {
+/** Saves a web address as a download under the file's name, without navigating away from the app. */
+export function download(url: string, filename: string) {
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;

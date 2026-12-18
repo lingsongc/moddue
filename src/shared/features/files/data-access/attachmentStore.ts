@@ -1,4 +1,4 @@
-// The app-wide file repository, sharing the page's database, with contents in OPFS on the web and the app's private
+// The app-wide file and link repositories, sharing the page's database, with contents in OPFS on the web and the app's private
 // folder on Android, the download cache and the live progress of file transfers. Leftover contents from an interrupted add
 // are cleared, and the cache trimmed, the first time files are listed; turning Available offline off trims it too.
 import { Capacitor } from '@capacitor/core';
@@ -8,6 +8,7 @@ import { databaseThrough } from '../../../data/sqlite/managedDatabase';
 import { createContentCache } from '../transfers/contentCache';
 import { createTransferProgress } from '../transfers/transferProgress';
 import { createAttachmentRepository, type AttachmentRepository } from './attachmentRepository';
+import { createLinkRepository } from './linkRepository';
 import { createNativeContentStore } from './nativeContentStore';
 import { createOpfsContentStore } from './opfsContentStore';
 
@@ -15,6 +16,7 @@ export const attachmentContents = Capacitor.isNativePlatform() ? createNativeCon
 export const transferProgress = createTransferProgress();
 export const contentCache = createContentCache({ database: databaseThrough(appDatabase), contents: attachmentContents,
   onChange: () => notifyChange(appDatabaseName, 'attachments') });
+export const linkRepository = createLinkRepository(appDatabaseName, { managedDatabase: appDatabase });
 const repository = createAttachmentRepository(attachmentContents, appDatabaseName, { managedDatabase: appDatabase });
 let swept = false;
 

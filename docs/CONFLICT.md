@@ -62,6 +62,7 @@ Field merging uses Automerge's own history and conflict tracking. Moddue does no
 - One task, event, file or note can be restored on its own from a deleted module. It moves to General and stays there if the module is restored later. An item that was also deleted separately is restored the same way.
 - Nothing can be saved into a module this device knows is deleted: say so, keep what was entered, and let the user choose another module for a task or restore the module in the timetable editor.
 - A file shared with an item outside the deleted container stays available through that item. Deleting the container never removes the file or its versions from the other item. The container keeps its link to the file for restoring, without copying the file.
+- A link between a file and a task or event owns nothing. Deleting the task or event leaves the file alone and keeps the link, so Restore brings it back. Deleting the file hides it from every task and event it is linked to until it is restored. The same file linked to the same task on two devices is one link, and removing it removes every device's copy; a link added on one device while another removes it stays.
 - Deleting a container is as quiet as deleting one item: no separate copies and no notice for each child. Moving to the bin doesn't erase note text, file contents or sync history.
 - Exact ownership for unclear links, simultaneous moves and records that arrive in pieces needs testing for each record type before it is built. The rule above is agreed; tasks come first.
 

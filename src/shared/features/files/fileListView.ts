@@ -1,6 +1,7 @@
 // Which of a folder's files are shown for a search and type filter, newest first, which file takes focus after one is
-// removed, and how a file's size reads.
+// removed, how a file's size reads, and what to say when adding a file fails.
 import type { ListedFile } from './data-access/attachmentRepository';
+import { StorageFullError } from './data-access/attachmentContentStore';
 import { fileKind } from './domain/attachment';
 
 export type FileFilter = { query: string; kind: 'all' | 'pdf' | 'image' };
@@ -13,15 +14,15 @@ export function fileListView(files: readonly ListedFile[], { query, kind }: File
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
-export function focusAfterRemoval(shownIds: readonly string[], removedId: string): string | null {
-  const index = shownIds.indexOf(removedId);
-  if (index === -1) return null;
-  return shownIds[index + 1] ?? shownIds[index - 1] ?? null;
-}
-
 export function formatFileSize(bytes: number): string {
   const megabytes = bytes / (1024 * 1024);
   if (megabytes >= 1024) return `${(megabytes / 1024).toFixed(1)} GB`;
   if (megabytes >= 1) return `${megabytes.toFixed(1)} MB`;
   return bytes === 0 ? '0 KB' : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+export function addFileProblem(error: unknown): string {
+  if (error instanceof StorageFullError) return error.message;
+  if (error instanceof Error && /^(Moddue can add|Files can be up to|This file is empty)/.test(error.message)) return error.message;
+  return 'Couldn’t add this file. Try again.';
 }

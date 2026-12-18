@@ -22,6 +22,7 @@
           "enum": [
             "module",
             "task",
+            "event",
             "note",
             "attachment"
           ]
@@ -43,6 +44,7 @@
           "enum": [
             "module",
             "task",
+            "event",
             "note",
             "attachment"
           ]

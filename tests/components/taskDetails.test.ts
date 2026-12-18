@@ -13,6 +13,8 @@ const cssHook = registerHooks({ load(url, context, nextLoad) {
     source: `export function useTaskDetails() { return { query: { status: 'loaded', value: { deleted: false, record: {
       id: 'task', title: 'Read chapter', category: 'assignment', moduleId: null, status: 'pending', deadline: null, description: 'Bring <b>notes</b>'
     } } }, retry() {} }; }` };
+  if (url.endsWith('/LinkedFiles.tsx')) return { format: 'module', shortCircuit: true,
+    source: `import { createElement } from 'react'; export function LinkedFiles({ source }) { return createElement('section', { 'aria-label': 'Files of ' + source.type + ' ' + source.id }); }` };
   if (url.endsWith('/DialogOrSheet.tsx')) return { format: 'module', shortCircuit: true,
     source: `import { createElement } from 'react'; export function DialogOrSheet({children, footer}) {
       return createElement('section', null, children, footer); }` };
@@ -116,4 +118,10 @@ test('a calendar date prefills the task date without changing the default deadli
   assert.ok(segments.some(segment => /aria-label="year, /.test(segment) && /aria-valuenow="2026"/.test(segment)));
   assert.ok(segments.some(segment => /aria-label="hour, /.test(segment) && /aria-valuenow="23"/.test(segment)));
   assert.ok(segments.some(segment => /aria-label="minute, /.test(segment) && /aria-valuenow="59"/.test(segment)));
+});
+
+test('task details show the task’s Files section after the description', () => {
+  const html = renderToStaticMarkup(createElement(TaskDetails, { taskId: 'task', modules: [], presentation: 'dialog',
+    busy: false, failure: null, onClose() {}, onAction() {} }));
+  assert.match(html, /<dt>Description<\/dt>[\s\S]*aria-label="Files of task task"/);
 });

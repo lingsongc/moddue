@@ -13,6 +13,8 @@ const cssHook = registerHooks({ load(url, context, nextLoad) {
         id, title: 'Hackathon', moduleId: null, description: id === 'plain' ? null : 'Bring <b>snacks</b>',
         when: { allDay: true, startDate: '2020-06-12', endDate: '2020-06-14' }
       } } }, retry() {} }; }` };
+  if (url.endsWith('/LinkedFiles.tsx')) return { format: 'module', shortCircuit: true,
+    source: `import { createElement } from 'react'; export function LinkedFiles({ source }) { return createElement('section', { 'aria-label': 'Files of ' + source.type + ' ' + source.id }); }` };
   if (url.endsWith('/DialogOrSheet.tsx')) return { format: 'module', shortCircuit: true,
     source: `import { createElement } from 'react'; export function DialogOrSheet({title, children, footer}) {
       return createElement('section', null, createElement('h2', null, title), children, footer); }` };
@@ -64,4 +66,8 @@ test('a deleted event says so and can only be closed', () => {
   assert.match(html, /This event was deleted\./);
   assert.doesNotMatch(html, />Edit<\/span>|>Delete<\/span>|Hackathon/);
   assert.match(html, />Close<\/span>/);
+});
+
+test('event details show the event’s Files section after the description', () => {
+  assert.match(details('event'), /<dt>Description<\/dt>[\s\S]*aria-label="Files of event event"/);
 });

@@ -220,7 +220,7 @@ import { Button } from './components/Button/Button';
 
 ### Form fields
 
-`TextField`, `Selector`, `DatePicker`, `DateRangePicker` and `TimePicker` are in `src/shared/components/Fields`. Every date field and calendar uses day/month/year order (`dd/mm/yyyy`, with leading zeros), set once for each view's root.
+`TextField`, `SearchBar`, `Selector`, `DatePicker`, `DateRangePicker` and `TimePicker` are in `src/shared/components/Fields`. Every date field and calendar uses day/month/year order (`dd/mm/yyyy`, with leading zeros), set once for each view's root.
 
 | Property | Default |
 |---|---|
@@ -237,6 +237,8 @@ import { Button } from './components/Button/Button';
 | Field icons | 20px, 2px strokes |
 | Picker/clear icon buttons | max(48px, field height − 4px) square |
 | Supporting text | 12 / 18px, shown only when present |
+
+**Search bar:** the single-line field's height, corners, fill and borders, with no label: a 20px `Search` icon in `--text-secondary` at the start, 12px before the text, the placeholder (such as Search files) as its prompt and accessible name, and once something is typed a `X` clear button named Clear search at the end, sized like the other clear buttons. Escape clears it too.
 
 - **Floating label:** the label straddles the outline. Its upper half matches the surrounding colour (`--field-surrounding`, which defaults to `--background`) and its lower half matches the field fill. Surfaces that hold fields, such as Dialog and the bottom sheet, set `--field-surrounding` to their own fill, so features never set it.
 - **Required and optional:** fields are required by default. Optional fields show "(Optional)" after the label.
@@ -417,6 +419,7 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 
 - Use the shared large dialog (up to 720px) in the web view and bottom sheet in the app view, titled Task details, without a header Close button. The body shows labelled Title, Module, Type, Deadline and Status fields, with the full task title wrapping in normal body typography, aligned to the container's content padding without an extra inset. Module shows its code and name when available, separated by ·, or General for an unassigned task. Status uses single-selection FilterChips for Pending, Ongoing and Done with the saved status selected.
 - Event details use the same layout, titled Event details, with labelled Title, Module, When and Status text and Description when there is one.
+- **Files:** after the labelled fields, a Files heading in the same `--text-secondary` label type as the field labels, with a plain Add file button (`Plus`) at the end of its row, then [file rows](#file-list) whose menus hold Open, Download and Remove from task (or event), or "No files linked" in `--text-secondary`. Add file opens the [checklist dialog](#file-list) titled Add files, with a tonal New file button (`Plus`) at the start of its footer.
 - The footer has a plain red Delete action with a bin icon at the start, with plain Edit followed by primary Close grouped at the end. Close, Edit and the form's submit action use the default content-sized Button without a forced width. Editing uses the presentation described under [Tasks page](#tasks-page); behaviour is in [Task details](PRODUCT.md#task-details).
 
 ## Calendar
@@ -481,9 +484,10 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 ### File list
 
 - Add file is a tonal button with `Plus`; it shows a spinner while files save. In the web view the whole list is a drop target, outlined with a 2px dashed `--primary` line while files are dragged over it.
-- Once a folder has files, a Search files field and single-choice [filter chips](#filter-chips) (All, PDFs, Images) sit above the rows. "No files yet" and "No files match" are in `--text-secondary`.
-- **Row:** at least 56px tall with a 2px `--border` line below; `FileText` or `FileImage` in `--text-secondary`, the name on one line cut off with an ellipsis, and below it the type, size and added date in label type, separated by " · ", followed by how the contents stand when there's something to say (Not on this device, Downloading 40%, Waiting to download, Waiting to upload, Waiting for Wi‑Fi, Uploading 40%, Upload failed, Not enough space to keep offline, Couldn’t download correctly), then a 14px `CircleArrowDown` in `--text-secondary`, named Available offline, when the file is kept offline. `CloudOff` is never used for it, because it means not synced. The row is one button that opens the file, with the row hover and press tint, and a plain [action menu](#action-menu) at its end: Open, Retry upload while an upload has failed, Make available offline or Remove offline access (left out while the folder is available offline), Rename and Delete.
+- Once a folder has files, a Search files [search bar](#form-fields) and single-choice [filter chips](#filter-chips) (All, PDFs, Images) sit above the rows. "No files yet" and "No files match" are in `--text-secondary`.
+- **Row:** at least 56px tall with a 2px `--border` line below; `FileText` or `FileImage` in `--text-secondary`, the name on one line cut off with an ellipsis, and below it the type, size and added date in label type, separated by " · ", followed by how the contents stand when there's something to say (Not on this device, Downloading 40%, Waiting to download, Waiting to upload, Waiting for Wi‑Fi, Uploading 40%, Upload failed, Not enough space to keep offline, Couldn’t download correctly), then a 14px `CircleArrowDown` in `--text-secondary`, named Available offline, when the file is kept offline. A file with links adds "1 link" or "2 links" after the added date. `CloudOff` is never used for it, because it means not synced. Rows sit in one React Aria grid, named Files (Linked files in details), that takes one Tab stop: Up and Down move between rows, Enter or a press opens the file, with the row hover and press tint and a 2px `--primary` focus ring, and Right moves to the plain [action menu](#action-menu) at the row's end. When a row goes, focus moves to the next row, or the previous one if it was last, or to Add file once none is left. The menu holds Open, Download (Save or share on Android), Link to…, Retry upload while an upload has failed, Make available offline or Remove offline access (left out while the folder is available offline), Rename and Delete.
 - **Folder actions:** a plain action menu after Add file, holding Make available offline or Remove offline access for the whole folder.
+- **Checklist dialog:** Link to… and Add files use a dialog (web view) or bottom sheet (app view) with a [search bar](#form-fields) once there is something to choose, then a list that allows several choices: each row at least 48px, its name and below it in `--text-secondary` label type its detail ("CS2040S · Task", "General · Event", or "PDF · 681 KB"), with a 20px `Check` in `--primary-foreground` at the end when chosen. Typing filters by name and detail, ignoring case and accents; Up and Down move through the choices while the cursor stays in the search bar, and Enter or a press chooses or unchooses one (Space types into the search). Empty and no-match text are in `--text-secondary`, and a failed change shows an error notice at the top. Choosing saves at once, so the footer holds a filled Done button at the end and no Cancel.
 - Problems adding or opening a file show as an error notice above the search field. An image opens in a large dialog (web view) or bottom sheet (app view) titled with its name, with Close; Rename opens a small dialog or sheet with File name, Cancel and Save. Download on mobile data? is a small dialog or sheet with the file's name and size, and plain Cancel and filled Download buttons.
 
 ## Account page

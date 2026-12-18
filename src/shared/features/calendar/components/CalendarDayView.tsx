@@ -77,7 +77,7 @@ export function CalendarDayView({ date, tasks, events, modules, now, presentatio
       <Button variant="plain" iconOnly icon={<ChevronRight />} aria-label="Next day"
         isDisabled={date.year === 9999 && date.month === 12 && date.day === 31} onPress={() => onDateChange(date.add({ days: 1 }))} />
     </div>;
-  const content = details ? <EntryDetailsBody key={details.id} entry={details} modules={modules} busy={busy} failure={failure} onBack={onBack} onAction={onDetailAction} /> : <>
+  const content = details ? <EntryDetailsBody key={details.id} entry={details} modules={modules} presentation={presentation} busy={busy} failure={failure} onBack={onBack} onAction={onDetailAction} /> : <>
     <section className={styles.tasks} aria-label={`Tasks and events for ${label}`} tabIndex={0} aria-busy={busy}>
       {notice}
       {status === 'loading' ? <p role="status">Loading your day…</p> : status === 'failed' ? null : tasks.length || events.length ? <ul className={styles.list} aria-label="Events and tasks">

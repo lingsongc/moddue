@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ListedFile } from '../../src/shared/features/files/data-access/attachmentRepository';
-import { fileListView, focusAfterRemoval, formatFileSize } from '../../src/shared/features/files/fileListView';
+import { fileListView, formatFileSize } from '../../src/shared/features/files/fileListView';
 
 const file = (id: string, filename: string, mimeType: string | null, createdAt: number): ListedFile => ({
   attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: null, filename },
@@ -33,10 +33,4 @@ test('sizes read in KB or MB', () => {
   assert.equal(formatFileSize(300), '1 KB');
   assert.equal(formatFileSize(0), '0 KB');
   assert.equal(formatFileSize(1610612736), '1.5 GB');
-});
-
-test('after a file is removed, focus goes to the next file, then the previous one, then nowhere', () => {
-  assert.equal(focusAfterRemoval(['a', 'b', 'c'], 'b'), 'c');
-  assert.equal(focusAfterRemoval(['a', 'b', 'c'], 'c'), 'b');
-  assert.equal(focusAfterRemoval(['a'], 'a'), null);
 });

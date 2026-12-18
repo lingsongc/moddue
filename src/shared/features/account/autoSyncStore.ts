@@ -4,7 +4,7 @@ import { createAutoSync } from '../../sync/drive/autoSync';
 import { onConnectionChange } from '../files/transfers/connection';
 import { academicRepository } from '../academic/data-access/academicStore';
 import { eventRepository } from '../events/data-access/eventStore';
-import { attachmentRepository } from '../files/data-access/attachmentStore';
+import { attachmentRepository, linkRepository } from '../files/data-access/attachmentStore';
 import { taskRepository } from '../tasks/data-access/taskStore';
 import { accountConnection } from './accountConnectionStore';
 import { syncNow } from './syncNowStore';
@@ -28,6 +28,7 @@ export function startAutoSync(): () => void {
   const unsubscribeEventSaves = eventRepository.subscribeSaves(autoSync.requestAfterSave);
   const unsubscribeAcademicSaves = academicRepository.subscribeSaves(autoSync.requestAfterSave);
   const unsubscribeFileSaves = attachmentRepository.subscribeSaves(autoSync.requestAfterSave);
+  const unsubscribeLinkSaves = linkRepository.subscribeSaves(autoSync.requestAfterSave);
   // Coming back may also let Android renew access that lapsed while the app was away or offline.
   const resume = () => { void accountConnection.renewIfNeeded(); autoSync.request(); };
   const foreground = () => { if (document.visibilityState === 'visible') resume(); };
@@ -45,6 +46,7 @@ export function startAutoSync(): () => void {
     unsubscribeEventSaves();
     unsubscribeAcademicSaves();
     unsubscribeFileSaves();
+    unsubscribeLinkSaves();
     window.removeEventListener('online', resume);
     unsubscribeConnection();
     unsubscribeTransfers();

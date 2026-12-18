@@ -10,7 +10,7 @@ const file = (id: string, filename: string, mimeType: string | null, byteSize: n
   attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: 'm', filename },
   version: mimeType ? { schemaVersion: 1, id: `${id}-v`, appDataId: 'data', attachmentId: id, mimeType, byteSize,
     contentHash: { algorithm: 'sha256', value: 'a'.repeat(64) }, contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' } : null,
-  onDevice, createdAt: 1_796_000_000, transfer, availableOffline,
+  onDevice, createdAt: 1_796_000_000, transfer, availableOffline, links: 0,
 });
 const state = { files: [] as ListedFile[], progress: new Map<string, { direction: 'up' | 'down'; fraction: number }>(), waitingForWifi: false,
   folderOffline: false, noSpace: new Set<string>(), badDownload: new Set<string>(), connected: true };
@@ -29,6 +29,8 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/DialogOrSheet.tsx')) return mock(`import { createElement } from 'react';
     export function DialogOrSheet({ title, children, footer, isOpen }) { return isOpen === false ? null : createElement('section', { 'aria-label': title }, createElement('h2', null, title), children, footer); }`);
   if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export async function openFile() {}');
+  if (url.endsWith('/LinkToDialog.tsx')) return mock('export function LinkToDialog() { return null; }');
+  if (url.endsWith('/saveFileCopy.ts')) return mock('export const saveCopyLabel = "Download"; export async function saveFileCopy() {}');
   return nextLoad(url, context);
 } });
 const { FileList } = await import('../../src/shared/features/files/components/FileList');
@@ -141,4 +143,35 @@ test('an available-offline file not on this device says so plainly without Googl
   state.badDownload.add('a-c');
   assert.match(render([kept]), /Couldn’t download correctly/);
   state.badDownload.clear();
+});
+
+test('each file’s menu offers Download right after Open', () => {
+  const html = render([file('a', 'a.pdf', 'application/pdf', 10)]);
+  assert.match(menu(html, 'Actions for a\\.pdf'), /<li>Open<\/li><li>Download<\/li>/);
+});
+
+test('a file with links says how many, and its menu offers Link to…', () => {
+  const linked = (links: number) => ({ ...file('a', 'a.pdf', 'application/pdf', 10), links });
+  assert.doesNotMatch(render([linked(0)]), / · \d+ links?</);
+  assert.match(render([linked(1)]), / · 1 link</);
+  assert.match(render([linked(2)]), / · 2 links</);
+  assert.match(menu(render([linked(0)]), 'Actions for a\\.pdf'), /<li>Download<\/li><li>Link to…<\/li>/);
+});
+
+test('the files are a grid named Files with one row per file, each holding its actions', () => {
+  const html = render([file('a', 'a.pdf', 'application/pdf', 10), file('b', 'b.pdf', 'application/pdf', 10)]);
+  assert.match(html, /role="grid"[^>]*aria-label="Files"|aria-label="Files"[^>]*role="grid"/);
+  const rows = [...html.matchAll(/<div[^>]*role="row"[^>]*>(.*?)<\/menu>/g)].map(match => match[1]);
+  assert.equal(rows.length, 2);
+  assert.match(rows[0], /a\.pdf/);
+  assert.match(rows[0], /aria-label="Actions for a\.pdf"/);
+});
+
+test('each row is described by its type, size, date and upload state, so screen readers hear more than the name', () => {
+  const html = render([file('a', 'a.pdf', 'application/pdf', 2516582, true, { kind: 'failed', quota: false })]);
+  const row = html.match(/<div[^>]*role="row"[^>]*>/)?.[0] ?? '';
+  const described = row.match(/aria-(?:labelledby|describedby)="([^"]+)"/g)?.join(' ') ?? '';
+  const ids = [...described.matchAll(/="([^"]+)"/g)].flatMap(match => match[1].split(' '));
+  const texts = ids.map(id => html.match(new RegExp(`id="${id}"[^>]*>(.*?)</span>`))?.[1] ?? '').join(' ');
+  assert.match(texts, /PDF · 2\.4 MB · Added 1 Dec 2026 · Upload failed/);
 });

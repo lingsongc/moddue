@@ -3,15 +3,16 @@
 .files { display: grid; gap: 12px; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .heading h2 { margin: 0; font: var(--type-title); }
-.heading:not(:has(h2)) { justify-content: flex-end; }
+.heading h3 { margin: 0; color: var(--text-secondary); font: var(--type-label); }
+.heading:not(:has(h2, h3)) { justify-content: flex-end; }
 .actions { display: flex; align-items: center; gap: 8px; }
 .controls { display: grid; gap: 12px; }
 .empty { margin: 0; color: var(--text-secondary); }
-.list { display: grid; margin: 0; padding: 0; list-style: none; }
-.row { display: flex; align-items: center; gap: 8px; border-block-end: 2px solid var(--border); }
+.list { display: grid; margin: 0; padding: 0; outline: none; }
+.row { position: relative; display: flex; align-items: center; gap: 8px; border-block-end: 2px solid var(--border); outline: none; cursor: pointer; }
+.row[data-focus-visible] { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 12px; }
 .open { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 12px; flex: 1; min-inline-size: 0;
-  position: relative; min-block-size: 56px; padding: 8px 0; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-.open[data-focus-visible] { outline: 2px solid var(--primary); outline-offset: -2px; }
+  min-block-size: 56px; padding: 8px 0; }
 .icon { grid-row: span 2; display: flex; color: var(--text-secondary); }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { color: var(--text-secondary); font: var(--type-label); }

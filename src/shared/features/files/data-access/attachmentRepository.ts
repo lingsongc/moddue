@@ -12,14 +12,16 @@ import { createModuleItemRepository, type ModuleItemRepositoryOptions } from '..
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
 import { fileMimeType, newFileError, type AttachmentRecord, type AttachmentVersionRecord } from '../domain/attachment';
 import { sha256Hex, type AttachmentContentStore } from './attachmentContentStore';
+import { liveLinkCounts } from './linkRepository';
 import * as v from 'valibot';
 
 // Where a file's contents stand with Drive: nothing to show without a Google account or contents here, then waiting,
 // failed (until Retry) or done.
 export type FileTransfer = { kind: 'none' } | { kind: 'waiting' } | { kind: 'failed'; quota: boolean } | { kind: 'done' };
-/** availableOffline says whether the file is kept on this device by its own mark or its folder's. */
+/** availableOffline says whether the file is kept on this device by its own mark or its folder's; links counts the live tasks
+ *  and events linked to it. */
 export type ListedFile = { attachment: AttachmentRecord; version: AttachmentVersionRecord | null; onDevice: boolean; createdAt: number;
-  transfer: FileTransfer; availableOffline: 'file' | 'folder' | null };
+  transfer: FileTransfer; availableOffline: 'file' | 'folder' | null; links: number };
 /** A folder is a module, or General (null). */
 export type OfflineTarget = { kind: 'file'; id: string } | { kind: 'folder'; moduleId: string | null };
 export type FileContents = { status: 'ok'; mimeType: string; source: { kind: 'blob'; blob: Blob } | { kind: 'path'; uri: string } }
@@ -30,6 +32,8 @@ export interface AttachmentRepository {
   /** offlineFolders lists the folders kept available offline on this device, with null for General; connected says whether a
    *  Google account is connected. */
   list(): Promise<{ files: ListedFile[]; modules: ModuleRecord[]; offlineFolders: (string | null)[]; connected: boolean }>;
+  /** The live files with these IDs wherever they are, even in a deleted module, for the tasks and events they are linked to. */
+  listByIds(ids: readonly string[]): Promise<{ files: ListedFile[]; connected: boolean }>;
   rename(id: string, filename: string, requestId: string): Promise<AttachmentRecord>;
   remove(id: string): Promise<void>;
   restore(id: string): Promise<void>;
@@ -60,6 +64,32 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
   async function versionOf(database: Database, attachmentId: string): Promise<AttachmentVersionRecord | null> {
     const store = await createRecordDocumentStore(database, await readLocalScope(database));
     return newest(await store.list('attachmentVersion', attachmentId));
+  }
+
+  // How each file's contents stand on this device and with Drive, whether it is available offline and how many links it has.
+  async function describeFiles(database: Database, records: readonly { record: AttachmentRecord; createdAt: number }[]) {
+    const onDevice = new Set((await database.query('SELECT content_ref FROM attachment_contents')).map(row => String(row.content_ref)));
+    const scope = await readLocalScope(database);
+    const store = await createRecordDocumentStore(database, scope);
+    const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
+    const uploads = new Map((await database.query('SELECT content_ref, state, failure FROM attachment_uploads WHERE app_data_id = ? AND generation = ?',
+      [scope.appDataId, scope.generation])).map(row => [String(row.content_ref), row]));
+    const marks = await offlineMarks(database, scope);
+    const links = await liveLinkCounts(store);
+    const versions = new Map<string, RecordView<'attachmentVersion'>[]>();
+    for (const view of await store.list('attachmentVersion')) versions.set(view.record.attachmentId, [...versions.get(view.record.attachmentId) ?? [], view]);
+    const files = records.map(item => {
+      const version = newest(versions.get(item.record.id) ?? []);
+      const here = version !== null && onDevice.has(version.contentRef);
+      const upload = version ? uploads.get(version.contentRef) : undefined;
+      const transfer: FileTransfer = !connected || !here ? { kind: 'none' }
+        : upload?.state === 'done' ? { kind: 'done' }
+        : upload?.state === 'failed' ? { kind: 'failed', quota: upload.failure === 'quota' }
+        : { kind: 'waiting' };
+      return { attachment: item.record, version, onDevice: here, createdAt: item.createdAt, transfer, availableOffline: marks.of(item.record),
+        links: links.get(item.record.id) ?? 0 } satisfies ListedFile;
+    });
+    return { files, offlineFolders: marks.folders, connected };
   }
 
   return {
@@ -94,7 +124,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
           const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
           const marks = await offlineMarks(database, scope);
           return { attachment, version, onDevice: true, createdAt: await store.creationTime('attachment', id),
-            transfer: connected ? { kind: 'waiting' } : { kind: 'none' }, availableOffline: marks.of(attachment) } satisfies ListedFile;
+            transfer: connected ? { kind: 'waiting' } : { kind: 'none' }, availableOffline: marks.of(attachment), links: 0 } satisfies ListedFile;
         });
       } catch (error) {
         // A save whose reply was lost may still have committed; its contents must stay with it.
@@ -106,27 +136,21 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
     async list() {
       const { items: listed, modules } = await items.list();
       return managedDatabase.run(async database => {
-        const onDevice = new Set((await database.query('SELECT content_ref FROM attachment_contents')).map(row => String(row.content_ref)));
-        const scope = await readLocalScope(database);
-        const store = await createRecordDocumentStore(database, scope);
-        const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
-        const uploads = new Map((await database.query('SELECT content_ref, state, failure FROM attachment_uploads WHERE app_data_id = ? AND generation = ?',
-          [scope.appDataId, scope.generation])).map(row => [String(row.content_ref), row]));
-        const marks = await offlineMarks(database, scope);
-        const versions = new Map<string, RecordView<'attachmentVersion'>[]>();
-        for (const view of await store.list('attachmentVersion')) versions.set(view.record.attachmentId, [...versions.get(view.record.attachmentId) ?? [], view]);
-        const files = listed.map(item => {
-          const version = newest(versions.get(item.record.id) ?? []);
-          const here = version !== null && onDevice.has(version.contentRef);
-          const upload = version ? uploads.get(version.contentRef) : undefined;
-          const availableOffline = marks.of(item.record);
-          const transfer: FileTransfer = !connected || !here ? { kind: 'none' }
-            : upload?.state === 'done' ? { kind: 'done' }
-            : upload?.state === 'failed' ? { kind: 'failed', quota: upload.failure === 'quota' }
-            : { kind: 'waiting' };
-          return { attachment: item.record, version, onDevice: here, createdAt: item.createdAt, transfer, availableOffline };
-        });
-        return { files, modules, offlineFolders: marks.folders, connected };
+        const { files, offlineFolders, connected } = await describeFiles(database, listed);
+        return { files, modules, offlineFolders, connected };
+      });
+    },
+
+    listByIds(ids) {
+      return managedDatabase.run(async database => {
+        const store = await createRecordDocumentStore(database, await readLocalScope(database));
+        const wanted = new Set(ids);
+        const live: { record: AttachmentRecord; createdAt: number }[] = [];
+        for (const view of await store.list('attachment')) {
+          if (!view.deleted && wanted.has(view.record.id)) live.push({ record: view.record, createdAt: await store.creationTime('attachment', view.record.id) });
+        }
+        const { files, connected } = await describeFiles(database, live);
+        return { files, connected };
       });
     },
 
