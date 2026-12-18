@@ -1,9 +1,10 @@
-// A folder's files: Add file (with dropping on the web view), a name search and a type filter, and a row for each file
-// that opens it, with Open, Rename and Delete in its menu, and Retry upload when its upload failed. Rows show how each
-// file's upload or download stands. Delete offers Restore in a toast; downloading on mobile data asks first.
+// A folder's files: Add file (with dropping on the web view) and the folder's menu, a name search and a type filter, and
+// a row for each file that opens it, with Open, Rename and Delete in its menu, Retry upload when its upload failed, and
+// Available offline for the file or the whole folder. Rows show whether a file is available offline and how its upload or
+// download stands. Delete offers Restore in a toast; downloading on mobile data asks first.
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { Button as AriaButton, DropZone, FileTrigger, isFileDropItem, type DropItem } from 'react-aria-components';
-import { FileImage, FileText, Plus } from '@keyline-icons/react';
+import { CircleArrowDown, FileImage, FileText, Plus } from '@keyline-icons/react';
 import { ActionMenu } from '../../../components/ActionMenu/ActionMenu';
 import { Button } from '../../../components/Button/Button';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
@@ -12,7 +13,7 @@ import { FilterChips } from '../../../components/FilterChips/FilterChips';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { showToast } from '../../../components/Toast/toastQueue';
 import { attachmentRepository, transferProgress } from '../data-access/attachmentStore';
-import type { ListedFile } from '../data-access/attachmentRepository';
+import type { ListedFile, OfflineTarget } from '../data-access/attachmentRepository';
 import { StorageFullError } from '../data-access/attachmentContentStore';
 import { attachmentMimeTypes, fileKind } from '../domain/attachment';
 import { fileListView, focusAfterRemoval, formatFileSize, type FileFilter } from '../fileListView';
@@ -87,6 +88,14 @@ export function FileList({ moduleId, presentation, title }: FileListProps) {
       setProblem(`Couldn’t retry uploading ${file.attachment.filename}. Try again.`);
     }
   };
+  const setOffline = async (target: OfflineTarget, on: boolean) => {
+    setProblem(null);
+    try {
+      await attachmentRepository.setAvailableOffline(target, on);
+    } catch {
+      setProblem('Couldn’t change offline access. Try again.');
+    }
+  };
   const remove = async (file: ListedFile) => {
     const name = file.attachment.filename;
     const removedId = file.attachment.id;
@@ -105,7 +114,9 @@ export function FileList({ moduleId, presentation, title }: FileListProps) {
   const addButton = <FileTrigger acceptedFileTypes={[...attachmentMimeTypes, '.pdf', '.png', '.jpg', '.jpeg', '.webp']} allowsMultiple onSelect={list => { void add(list ? [...list] : []); }}>
     <Button variant="tonal" icon={<Plus />} isPending={adding}>Add file</Button>
   </FileTrigger>;
-  const files = query.status === 'loaded' ? query.value : [];
+  const files = query.status === 'loaded' ? query.value.files : [];
+  const folderOffline = query.status === 'loaded' && query.value.availableOffline;
+  const connected = query.status !== 'loaded' || query.value.connected;
   const shown = fileListView(files, filter);
 
   useEffect(() => {
@@ -121,7 +132,12 @@ export function FileList({ moduleId, presentation, title }: FileListProps) {
   const content = <section ref={section} className={styles.files} aria-label={title ?? 'Files'}>
     <div className={styles.heading}>
       {title && <h2>{title}</h2>}
-      {addButton}
+      <div className={styles.actions}>
+        {addButton}
+        <ActionMenu triggerLabel="Folder actions" triggerStyle="plain" isDisabled={query.status !== 'loaded'}
+          items={[{ id: 'offline', label: folderOffline ? 'Remove offline access' : 'Make available offline' }]}
+          onAction={() => { void setOffline({ kind: 'folder', moduleId }, !folderOffline); }} />
+      </div>
     </div>
     {problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
     {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Try again</Button>}>Couldn’t load files.</InlineNotice>}
@@ -137,14 +153,19 @@ export function FileList({ moduleId, presentation, title }: FileListProps) {
         <AriaButton className={`${styles.open} ${rowStyles.surface}`} onPress={() => { void open(file); }}>
           <span className={styles.icon} aria-hidden="true">{file.version && fileKind(file.version.mimeType) === 'image' ? <FileImage /> : <FileText />}</span>
           <span className={styles.name}>{file.attachment.filename}</span>
-          <span className={styles.meta}>{describe(file)}</span>
+          <span className={styles.meta}>
+            {describe(file, connected)}
+            {file.availableOffline && <span className={styles.offline} role="img" aria-label="Available offline"><CircleArrowDown size={14} aria-hidden="true" /></span>}
+          </span>
         </AriaButton>
         <ActionMenu triggerLabel={`Actions for ${file.attachment.filename}`} triggerStyle="plain"
           items={[{ id: 'open', label: 'Open' }, ...file.transfer.kind === 'failed' ? [{ id: 'retry', label: 'Retry upload' }] : [],
+            ...file.availableOffline === 'folder' ? [] : [{ id: 'offline', label: file.availableOffline ? 'Remove offline access' : 'Make available offline' }],
             { id: 'rename', label: 'Rename' }, { id: 'delete', label: 'Delete', isDestructive: true }]}
           onAction={action => {
             if (action === 'open') void open(file);
             else if (action === 'retry') void retryUpload(file);
+            else if (action === 'offline') void setOffline({ kind: 'file', id: file.attachment.id }, !file.availableOffline);
             else if (action === 'rename') setRenaming(file);
             else void remove(file);
           }} />
@@ -167,19 +188,26 @@ export function FileList({ moduleId, presentation, title }: FileListProps) {
     : content;
 }
 
-function describe(file: ListedFile): string {
+function describe(file: ListedFile, connected: boolean): string {
   if (!file.version) return 'Not on this device';
   const kind = fileKind(file.version.mimeType) === 'pdf' ? 'PDF' : 'Image';
   const parts = [kind, formatFileSize(file.version.byteSize), `Added ${addedDate.format(new Date(file.version.createdAt))}`];
-  const state = transferState(file);
+  const state = transferState(file, connected);
   return (state ? [...parts, state] : parts).join(' · ');
 }
 
-// How the file's contents stand: downloading or not here, or the upload's progress, wait or failure.
-function transferState(file: ListedFile): string | null {
+// How the file's contents stand: downloading, waiting, out of space or badly downloaded when kept offline with Google
+// connected, or not here; or the upload's progress, wait or failure.
+function transferState(file: ListedFile, connected: boolean): string | null {
   const live = file.version ? transferProgress.get(file.version.contentRef) : null;
   const percent = live ? `${Math.round(live.fraction * 100)}%` : '';
-  if (!file.onDevice) return live?.direction === 'down' ? `Downloading ${percent}` : 'Not on this device';
+  if (!file.onDevice) {
+    if (live?.direction === 'down') return `Downloading ${percent}`;
+    if (!file.availableOffline || !file.version || !connected) return 'Not on this device';
+    if (transferProgress.noSpace(file.version.contentRef)) return 'Not enough space to keep offline';
+    if (transferProgress.badDownload(file.version.contentRef)) return 'Couldn’t download correctly';
+    return transferProgress.waitingForWifi() ? 'Waiting for Wi‑Fi' : 'Waiting to download';
+  }
   const { transfer } = file;
   if (transfer.kind === 'failed') return transfer.quota ? 'Upload failed · Drive storage is full' : 'Upload failed';
   if (transfer.kind !== 'waiting') return null;

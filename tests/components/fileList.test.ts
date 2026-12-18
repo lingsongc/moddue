@@ -5,21 +5,25 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ListedFile } from '../../src/shared/features/files/data-access/attachmentRepository';
 
-const file = (id: string, filename: string, mimeType: string | null, byteSize: number, onDevice = true, transfer: ListedFile['transfer'] = { kind: 'none' }): ListedFile => ({
+const file = (id: string, filename: string, mimeType: string | null, byteSize: number, onDevice = true, transfer: ListedFile['transfer'] = { kind: 'none' },
+  availableOffline: ListedFile['availableOffline'] = null): ListedFile => ({
   attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: 'm', filename },
   version: mimeType ? { schemaVersion: 1, id: `${id}-v`, appDataId: 'data', attachmentId: id, mimeType, byteSize,
     contentHash: { algorithm: 'sha256', value: 'a'.repeat(64) }, contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' } : null,
-  onDevice, createdAt: 1_796_000_000, transfer,
+  onDevice, createdAt: 1_796_000_000, transfer, availableOffline,
 });
-const state = { files: [] as ListedFile[], progress: new Map<string, { direction: 'up' | 'down'; fraction: number }>(), waitingForWifi: false };
+const state = { files: [] as ListedFile[], progress: new Map<string, { direction: 'up' | 'down'; fraction: number }>(), waitingForWifi: false,
+  folderOffline: false, noSpace: new Set<string>(), badDownload: new Set<string>(), connected: true };
 Object.assign(globalThis, { fileListState: state });
 const hook = registerHooks({ load(url, context, nextLoad) {
   const mock = (source: string) => ({ format: 'module' as const, shortCircuit: true, source });
   if (url.endsWith('.css')) return mock('export default {}');
-  if (url.endsWith('/useFiles.ts')) return mock('export function useFiles() { return { query: { status: "loaded", value: globalThis.fileListState.files }, retry() {} }; }');
+  if (url.endsWith('/useFiles.ts')) return mock('export function useFiles() { return { query: { status: "loaded", value: { files: globalThis.fileListState.files, availableOffline: globalThis.fileListState.folderOffline, connected: globalThis.fileListState.connected } }, retry() {} }; }');
   if (url.endsWith('/attachmentStore.ts')) return mock(`export const attachmentRepository = {};
     export const transferProgress = { get: ref => globalThis.fileListState.progress.get(ref) ?? null,
-      waitingForWifi: () => globalThis.fileListState.waitingForWifi, subscribe: () => () => {} };`);
+      waitingForWifi: () => globalThis.fileListState.waitingForWifi, noSpace: ref => globalThis.fileListState.noSpace.has(ref),
+      badDownload: ref => globalThis.fileListState.badDownload.has(ref),
+      subscribe: () => () => {} };`);
   if (url.endsWith('/ActionMenu.tsx')) return mock(`import { createElement } from 'react';
     export function ActionMenu({ triggerLabel, items }) { return createElement('menu', { 'aria-label': triggerLabel }, items.map(item => createElement('li', { key: item.id }, item.label))); }`);
   if (url.endsWith('/DialogOrSheet.tsx')) return mock(`import { createElement } from 'react';
@@ -92,4 +96,49 @@ test('downloading on mobile data asks first with the file name and size', () => 
   assert.match(html, /notes_master\.pdf is 681 KB\. File transfers are set to Wi‑Fi only\./);
   assert.match(html, />Cancel</);
   assert.match(html, />Download</);
+});
+
+const menu = (html: string, label: string) => html.match(new RegExp(`<menu aria-label="${label}">(.*?)</menu>`))?.[1] ?? '';
+
+test('a file’s menu offers Make available offline, or Remove offline access once it is', () => {
+  const off = render([file('a', 'a.pdf', 'application/pdf', 10)]);
+  assert.match(menu(off, 'Actions for a\\.pdf'), /Make available offline/);
+  assert.doesNotMatch(off, /Available offline/);
+  const on = render([file('a', 'a.pdf', 'application/pdf', 10, true, { kind: 'none' }, 'file')]);
+  assert.match(menu(on, 'Actions for a\\.pdf'), /Remove offline access/);
+  assert.match(on, /Available offline/);
+});
+
+test('a file in an available-offline folder offers neither, and the folder menu offers Remove offline access', () => {
+  assert.match(menu(render([]), 'Folder actions'), /Make available offline/);
+  state.folderOffline = true;
+  const html = render([file('a', 'a.pdf', 'application/pdf', 10, true, { kind: 'none' }, 'folder')]);
+  state.folderOffline = false;
+  assert.match(menu(html, 'Folder actions'), /Remove offline access/);
+  assert.doesNotMatch(menu(html, 'Actions for a\\.pdf'), /offline/);
+  assert.match(html, /Available offline/);
+});
+
+test('an available-offline file not on this device says it is waiting to download, or that there is no space', () => {
+  const waiting = file('a', 'a.pdf', 'application/pdf', 10, false, { kind: 'none' }, 'file');
+  assert.match(render([waiting]), /Waiting to download/);
+  state.waitingForWifi = true;
+  assert.match(render([waiting]), /Waiting for Wi‑Fi/);
+  state.waitingForWifi = false;
+  state.noSpace.add('a-c');
+  assert.match(render([waiting]), /Not enough space to keep offline/);
+  state.noSpace.clear();
+  assert.match(render([file('b', 'b.pdf', 'application/pdf', 10, false)]), /Not on this device/);
+});
+
+test('an available-offline file not on this device says so plainly without Google, and says when its download was bad', () => {
+  const kept = file('a', 'a.pdf', 'application/pdf', 10, false, { kind: 'none' }, 'file');
+  state.connected = false;
+  const html = render([kept]);
+  state.connected = true;
+  assert.match(html, /Not on this device/);
+  assert.doesNotMatch(html, /Waiting to download/);
+  state.badDownload.add('a-c');
+  assert.match(render([kept]), /Couldn’t download correctly/);
+  state.badDownload.clear();
 });

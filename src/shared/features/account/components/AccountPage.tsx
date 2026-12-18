@@ -1,5 +1,5 @@
-// Account page shared by the web Account page and the app view's More: the account, optional feature tiles, settings and
-// sync.
+// Account page shared by the web Account page and the app view's More: the account, optional feature tiles, settings,
+// file storage and sync.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Calendar, Clock, LogOut, RefreshCw, SunMoon, User } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
@@ -18,6 +18,7 @@ import { useGoogleAccountActions } from '../useGoogleAccountActions';
 import { GoogleButton } from './GoogleButton';
 import { ChoiceRow } from './ChoiceRow';
 import { DisconnectDialog } from './DisconnectDialog';
+import { FileStorageRows } from '../../files/components/FileStorageRows';
 import { FileTransfersRow } from '../../files/components/FileTransfersRow';
 import styles from './AccountPage.module.css';
 
@@ -82,6 +83,7 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
           onChange={choice => setOngoingStatus(choice === 'on')} presentation={presentation} />
         <FileTransfersRow presentation={presentation} />
       </ListGroup>
+      <FileStorageRows />
       {linked && <SyncRows canSync={state.status === 'connected'} disconnecting={pending === 'final-sync' || pending === 'disconnect'}
         connecting={pending === 'connect'} onDisconnect={act(account.disconnect)} />}
     </div>

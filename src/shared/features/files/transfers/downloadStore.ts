@@ -1,18 +1,22 @@
-// The app-wide file downloader, using the connected Google account and this device's dataset in it.
+// The app-wide file downloader, using the connected Google account and this device's dataset in it; the download cache
+// is trimmed after each download.
 import { appDatabase, appDatabaseName } from '../../../data/appDatabase';
 import { notifyChange } from '../../../data/changeNotifications';
 import { databaseThrough } from '../../../data/sqlite/managedDatabase';
 import { createDriveTransport } from '../../../sync/drive/driveTransport';
 import { readLocalScope } from '../../../sync/localRecords';
 import { accountConnection } from '../../account/accountConnectionStore';
-import { attachmentContents, transferProgress } from '../data-access/attachmentStore';
+import { attachmentContents, contentCache, transferProgress } from '../data-access/attachmentStore';
 import { createContentDownloader } from './contentDownloads';
 
 const database = databaseThrough(appDatabase);
 
 export const fileDownloads = createContentDownloader({
   database, contents: attachmentContents, progress: transferProgress,
-  onChange: () => notifyChange(appDatabaseName, 'attachments'),
+  onChange: () => {
+    notifyChange(appDatabaseName, 'attachments');
+    void contentCache.trim().catch(() => {});
+  },
   async transport() {
     const grant = accountConnection.grant();
     if (!grant) return null;

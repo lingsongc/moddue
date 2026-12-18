@@ -107,7 +107,7 @@ Each task has a true/false `trashed` field alongside its other fields. How task 
 - Renaming notes or moving folders keeps note links and history working, even while someone else is typing.
 - Markdown source mode must keep edits merged in from other devices. How it merges, and how note history is shown, is still open. The block-diff approach in [ADL-010](ADL.md#adl-010) is a candidate, not a decision.
 - PDF and image files aren't text-merged; conflicting versions are both kept. Replacing a file, or re-importing a PDF annotated in another app, creates a new version and keeps the old one for recovery.
-- Freeing downloaded copies to save space is not deleting a file. A file may be unavailable offline; recovery and export must never claim missing contents are present. File formats and storage details are still open.
+- Freeing downloaded copies to save space is not deleting a file. A file may be unavailable offline; recovery and export must never claim missing contents are present.
 
 ## 8. Connection, replacement and account safeguards
 
@@ -136,7 +136,7 @@ Each task has a true/false `trashed` field alongside its other fields. How task 
 
 Deleted items and replaced copies stay in the bin for **30 days** and are then removed automatically, unless the user confirms **Empty bin** sooner. This is decided. The same 30 days covers kept conflicting values, workspace copies from merges and replacements, and note revisions. Work that a device receives late gets its own 30 days from when it arrives, even if the edit or deletion is older. Receiving the same work again doesn't restart the clock.
 
-Low storage never shortens the 30 days. In the first release, free space by removing downloaded copies that can be fetched again, keeping anything unsent, pinned or needed for recovery. If that isn't enough, explain the storage problem and ask the user to free space. A replacement that needs a backup copy stops without changing anything if the copy can't be saved. Never report a save as successful if storage couldn't keep it.
+Low storage never shortens the 30 days. In the first release, free space by removing downloaded copies that can be fetched again, keeping anything unsent, available offline or needed for recovery. A copy can be fetched again only while a Google account is connected and its upload to the current dataset and generation is confirmed done. Automatic trimming keeps cached copies under 1 GB, clearing the least recently opened first and skipping any opened in the last 10 minutes, which another app may still be showing; Clear downloaded files skips that wait. Contents a deleted file names are cleared on the same terms, because Restore can fetch them again. If that isn't enough, explain the storage problem and ask the user to free space. A replacement that needs a backup copy stops without changing anything if the copy can't be saved. Never report a save as successful if storage couldn't keep it.
 
 What the user sees expiring is separate from the sync history kept behind the scenes. Keep enough history (including tombstones) to stop old devices bringing back deleted, emptied or replaced content. Prove that checkpoints, rebuilding a device from scratch and trimming history are safe before deleting any history. Neither expiry nor Empty bin is permission to delete tombstones unsafely. Removing local data from a device follows section 8 and never deletes cloud data.
 

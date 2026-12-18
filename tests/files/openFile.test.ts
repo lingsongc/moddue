@@ -26,7 +26,7 @@ const remote: ListedFile = {
   attachment: { schemaVersion: 1, id: 'f1', appDataId: 'data', moduleId: null, filename: 'Notes.pdf' },
   version: { schemaVersion: 1, id: 'v1', appDataId: 'data', attachmentId: 'f1', mimeType: 'application/pdf', byteSize: 697467,
     contentHash: { algorithm: 'sha256', value: 'a'.repeat(64) }, contentRef: 'c1', createdAt: '2026-12-18T00:00:00Z' },
-  onDevice: false, createdAt: 1, transfer: { kind: 'none' },
+  onDevice: false, createdAt: 1, transfer: { kind: 'none' }, availableOffline: null,
 };
 
 test('on mobile data under Wi‑Fi only, opening a file that is not here asks first and downloads only once agreed', async () => {

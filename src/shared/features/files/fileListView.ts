@@ -21,6 +21,7 @@ export function focusAfterRemoval(shownIds: readonly string[], removedId: string
 
 export function formatFileSize(bytes: number): string {
   const megabytes = bytes / (1024 * 1024);
+  if (megabytes >= 1024) return `${(megabytes / 1024).toFixed(1)} GB`;
   if (megabytes >= 1) return `${megabytes.toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return bytes === 0 ? '0 KB' : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }

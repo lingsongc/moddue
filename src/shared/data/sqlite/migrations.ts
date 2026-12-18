@@ -23,7 +23,14 @@ export const schemaMigrations: readonly Migration[] = [
       // Device-local, never synced: which file contents are stored on this device, keyed by content alone because the
       // stored contents are shared by every dataset on the device.
       `CREATE TABLE attachment_contents (
-        content_ref TEXT PRIMARY KEY NOT NULL, byte_size INTEGER NOT NULL CHECK (byte_size >= 0), sha256 TEXT NOT NULL
+        content_ref TEXT PRIMARY KEY NOT NULL, byte_size INTEGER NOT NULL CHECK (byte_size >= 0), sha256 TEXT NOT NULL,
+        last_opened_at INTEGER NOT NULL DEFAULT 0
+      )`,
+      // Device-local, never synced: the files and folders this device keeps available offline in a dataset. A folder is a
+      // module's ID, or '' for General.
+      `CREATE TABLE available_offline (
+        app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('file', 'folder')),
+        target_id TEXT NOT NULL, PRIMARY KEY (app_data_id, generation, kind, target_id)
       )`,
       // Device-local, never synced: each file content's upload to Drive in a dataset. No row means waiting to upload.
       `CREATE TABLE attachment_uploads (

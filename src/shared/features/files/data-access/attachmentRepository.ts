@@ -1,6 +1,6 @@
 // File storage: each file's details are synced attachment and version records, and its contents are kept on this device
-// in a content store. Adds, lists, renames, deletes and restores files, opens their contents and clears contents that no
-// version names.
+// in a content store. Adds, lists, renames, deletes and restores files, opens their contents, keeps files and folders
+// available offline on this device and clears contents that no version names.
 import { createManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database } from '../../../data/sqlite/sqlTypes';
 import { notifyChange } from '../../../data/changeNotifications';
@@ -17,21 +17,28 @@ import * as v from 'valibot';
 // Where a file's contents stand with Drive: nothing to show without a Google account or contents here, then waiting,
 // failed (until Retry) or done.
 export type FileTransfer = { kind: 'none' } | { kind: 'waiting' } | { kind: 'failed'; quota: boolean } | { kind: 'done' };
+/** availableOffline says whether the file is kept on this device by its own mark or its folder's. */
 export type ListedFile = { attachment: AttachmentRecord; version: AttachmentVersionRecord | null; onDevice: boolean; createdAt: number;
-  transfer: FileTransfer };
+  transfer: FileTransfer; availableOffline: 'file' | 'folder' | null };
+/** A folder is a module, or General (null). */
+export type OfflineTarget = { kind: 'file'; id: string } | { kind: 'folder'; moduleId: string | null };
 export type FileContents = { status: 'ok'; mimeType: string; source: { kind: 'blob'; blob: Blob } | { kind: 'path'; uri: string } }
   | { status: 'missing' } | { status: 'damaged' };
 export type NewFile = { id: string; moduleId: string | null; filename: string; contents: Blob };
 export interface AttachmentRepository {
   add(file: NewFile): Promise<ListedFile>;
-  list(): Promise<{ files: ListedFile[]; modules: ModuleRecord[] }>;
+  /** offlineFolders lists the folders kept available offline on this device, with null for General; connected says whether a
+   *  Google account is connected. */
+  list(): Promise<{ files: ListedFile[]; modules: ModuleRecord[]; offlineFolders: (string | null)[]; connected: boolean }>;
   rename(id: string, filename: string, requestId: string): Promise<AttachmentRecord>;
   remove(id: string): Promise<void>;
   restore(id: string): Promise<void>;
   contents(id: string): Promise<FileContents>;
   /** Clears a failed upload, so the next sync tries it again. */
   retryUpload(id: string): Promise<void>;
-  /** Removes stored contents that no version names, returning how many were removed. */
+  /** Keeps a file or folder available offline on this device, or stops; syncing is unchanged. */
+  setAvailableOffline(target: OfflineTarget, on: boolean): Promise<void>;
+  /** Removes stored contents that no version names, returning how many were removed, and offline marks from earlier generations. */
   sweep(): Promise<number>;
   subscribe(listener: () => void): () => void;
   /** Hears this device's own changes to files (add, rename, delete, restore), so they can be synced. */
@@ -79,13 +86,15 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
               { requestId: `create:${id}`, type: 'attachment', id, command: { kind: 'create', record: attachment } },
               { requestId: `create:${version.id}`, type: 'attachmentVersion', id: version.id, command: { kind: 'create', record: version } },
             ]);
-            await tx.execute('INSERT OR REPLACE INTO attachment_contents (content_ref, byte_size, sha256) VALUES (?, ?, ?)', [contentRef, contents.size, hash]);
+            await tx.execute('INSERT OR REPLACE INTO attachment_contents (content_ref, byte_size, sha256, last_opened_at) VALUES (?, ?, ?, ?)',
+              [contentRef, contents.size, hash, Date.now()]);
           });
           notify();
           for (const listener of addListeners) listener();
           const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
+          const marks = await offlineMarks(database, scope);
           return { attachment, version, onDevice: true, createdAt: await store.creationTime('attachment', id),
-            transfer: connected ? { kind: 'waiting' } : { kind: 'none' } } satisfies ListedFile;
+            transfer: connected ? { kind: 'waiting' } : { kind: 'none' }, availableOffline: marks.of(attachment) } satisfies ListedFile;
         });
       } catch (error) {
         // A save whose reply was lost may still have committed; its contents must stay with it.
@@ -103,19 +112,21 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
         const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
         const uploads = new Map((await database.query('SELECT content_ref, state, failure FROM attachment_uploads WHERE app_data_id = ? AND generation = ?',
           [scope.appDataId, scope.generation])).map(row => [String(row.content_ref), row]));
+        const marks = await offlineMarks(database, scope);
         const versions = new Map<string, RecordView<'attachmentVersion'>[]>();
         for (const view of await store.list('attachmentVersion')) versions.set(view.record.attachmentId, [...versions.get(view.record.attachmentId) ?? [], view]);
         const files = listed.map(item => {
           const version = newest(versions.get(item.record.id) ?? []);
           const here = version !== null && onDevice.has(version.contentRef);
           const upload = version ? uploads.get(version.contentRef) : undefined;
+          const availableOffline = marks.of(item.record);
           const transfer: FileTransfer = !connected || !here ? { kind: 'none' }
             : upload?.state === 'done' ? { kind: 'done' }
             : upload?.state === 'failed' ? { kind: 'failed', quota: upload.failure === 'quota' }
             : { kind: 'waiting' };
-          return { attachment: item.record, version, onDevice: here, createdAt: item.createdAt, transfer };
+          return { attachment: item.record, version, onDevice: here, createdAt: item.createdAt, transfer, availableOffline };
         });
-        return { files, modules };
+        return { files, modules, offlineFolders: marks.folders, connected };
       });
     },
 
@@ -155,6 +166,20 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
       for (const listener of addListeners) listener();
     },
 
+    async setAvailableOffline(target, on) {
+      await managedDatabase.run(async database => {
+        const scope = await readLocalScope(database);
+        const kind = target.kind;
+        const targetId = target.kind === 'file' ? target.id : target.moduleId ?? '';
+        await database.execute(on
+          ? 'INSERT OR IGNORE INTO available_offline VALUES (?, ?, ?, ?)'
+          : 'DELETE FROM available_offline WHERE app_data_id = ? AND generation = ? AND kind = ? AND target_id = ?',
+        [scope.appDataId, scope.generation, kind, targetId]);
+      });
+      notify();
+      for (const listener of addListeners) listener();
+    },
+
     contents(id) {
       return managedDatabase.run(async database => {
         const version = await versionOf(database, id);
@@ -164,7 +189,11 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
         if (size === null) return { status: 'missing' };
         if (size !== version.byteSize) return { status: 'damaged' };
         const uri = await contentStore.uri(version.contentRef);
-        if (uri) return { status: 'ok', mimeType: version.mimeType, source: { kind: 'path', uri } };
+        if (uri) {
+          await database.execute('UPDATE attachment_contents SET last_opened_at = ? WHERE content_ref = ?', [Date.now(), version.contentRef]);
+          return { status: 'ok', mimeType: version.mimeType, source: { kind: 'path', uri } };
+        }
+        await database.execute('UPDATE attachment_contents SET last_opened_at = ? WHERE content_ref = ?', [Date.now(), version.contentRef]);
         const blob = await contentStore.read(version.contentRef);
         if (!blob) return { status: 'missing' };
         return { status: 'ok', mimeType: version.mimeType, source: { kind: 'blob', blob: new Blob([blob], { type: version.mimeType }) } };
@@ -172,6 +201,11 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
     },
 
     async sweep() {
+      // Earlier generations of this dataset are never returned to, so their offline marks go.
+      await managedDatabase.run(async database => {
+        const scope = await readLocalScope(database);
+        await database.execute('DELETE FROM available_offline WHERE app_data_id = ? AND generation < ?', [scope.appDataId, scope.generation]);
+      });
       const named = await managedDatabase.run(async database => new Set((await database.query(
         "SELECT record_json FROM sync_record_views WHERE entity_type='attachmentVersion'"))
         .map(row => (JSON.parse(String(row.record_json)) as AttachmentVersionRecord).contentRef)));
@@ -201,6 +235,20 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
     return managedDatabase.run(async database =>
       (await database.query('SELECT 1 FROM attachment_contents WHERE content_ref=?', [contentRef])).length > 0);
   }
+}
+
+// This device's available-offline marks in a dataset: a file's own mark comes before its folder's.
+async function offlineMarks(database: Database, scope: { appDataId: string; generation: number }) {
+  const rows = await database.query('SELECT kind, target_id FROM available_offline WHERE app_data_id = ? AND generation = ?',
+    [scope.appDataId, scope.generation]);
+  const files = new Set(rows.filter(row => row.kind === 'file').map(row => String(row.target_id)));
+  const folders = rows.filter(row => row.kind === 'folder').map(row => String(row.target_id) || null);
+  const folderSet = new Set(folders);
+  return {
+    folders,
+    of: (attachment: AttachmentRecord): 'file' | 'folder' | null =>
+      folderSet.has(attachment.moduleId) ? 'folder' : files.has(attachment.id) ? 'file' : null,
+  };
 }
 
 function newest(views: RecordView<'attachmentVersion'>[]): AttachmentVersionRecord | null {

@@ -4,7 +4,9 @@ import { createDatabase } from '../../src/shared/data/sqlite/database';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { createMemoryContentStore } from '../../src/shared/features/files/data-access/attachmentContentStore';
 import { createAttachmentRepository } from '../../src/shared/features/files/data-access/attachmentRepository';
-import { createContentDownloader } from '../../src/shared/features/files/transfers/contentDownloads';
+import { createContentCache } from '../../src/shared/features/files/transfers/contentCache';
+import { createContentDownloader, createOfflineDownloader } from '../../src/shared/features/files/transfers/contentDownloads';
+import { createTransferProgress } from '../../src/shared/features/files/transfers/transferProgress';
 import { createContentUploader } from '../../src/shared/features/files/transfers/contentUploads';
 import { readLocalScope } from '../../src/shared/sync/localRecords';
 import { FakeDrive } from '../helpers/fakeDrive';
@@ -99,4 +101,113 @@ test('a download for a dataset this device has left records nothing', async () =
   assert.deepEqual(await download, { status: 'failed' });
   await db.execute("UPDATE app_data SET generation = generation - 1");
   assert.equal((await listed()).onDevice, false);
+});
+
+// The on-demand setup's file, made available offline, fetched by the sync run's offline step.
+async function offline(size = 1000) {
+  const base = await setup(size);
+  await base.files.setAvailableOffline({ kind: 'file', id: 'f1' }, true);
+  const progress = createTransferProgress();
+  const run = (more: Partial<Parameters<typeof createOfflineDownloader>[0]> = {}) => createOfflineDownloader({
+    database: base.db, contents: base.contents, transport: base.drive, scope: base.scope, allowed: async () => 'yes', progress, ...more,
+  }).run();
+  return { ...base, progress, run };
+}
+
+test('available-offline files missing from this device download in the sync run, within its budget, and report more', async () => {
+  const { run, listed } = await offline(20 * MiB);
+  assert.deepEqual(await run({ budgetBytes: 8 * MiB }), { downloaded: 0, more: true });
+  assert.equal((await listed()).onDevice, false);
+  assert.deepEqual(await run({ budgetBytes: 8 * MiB }), { downloaded: 0, more: true });
+  assert.deepEqual(await run({ budgetBytes: 8 * MiB }), { downloaded: 1, more: false });
+  assert.equal((await listed()).onDevice, true);
+  assert.deepEqual(await run(), { downloaded: 0, more: false });
+});
+
+test('files that are not available offline are left for opening', async () => {
+  const { run, files, drive } = await offline();
+  await files.setAvailableOffline({ kind: 'file', id: 'f1' }, false);
+  assert.deepEqual(await run(), { downloaded: 0, more: false });
+  assert.deepEqual(drive.ranges, []);
+});
+
+test('on mobile data under Wi‑Fi only they wait without asking', async () => {
+  const { run, drive, progress } = await offline();
+  assert.deepEqual(await run({ allowed: async () => 'ask' }), { downloaded: 0, more: false });
+  assert.deepEqual(drive.ranges, []);
+  assert.equal(progress.waitingForWifi(), true);
+});
+
+test('a full device keeps the partial download, marks the file as out of space, and the run finishes', async () => {
+  const { run, version, progress, listed } = await offline(20 * MiB);
+  const small = createMemoryContentStore({ capacity: 10 * MiB });
+  assert.deepEqual(await run({ contents: small }), { downloaded: 0, more: false });
+  assert.equal(await small.size(version.contentRef), 8 * MiB);
+  assert.equal(progress.noSpace(version.contentRef), true);
+  assert.equal((await listed()).onDevice, false);
+  assert.deepEqual(await run(), { downloaded: 1, more: false });
+  assert.equal(progress.noSpace(version.contentRef), false);
+});
+
+test('a file that hasn’t finished uploading elsewhere is skipped until it has', async () => {
+  const { run, drive, listed } = await offline();
+  const uploaded = new Map(drive.contentFiles);
+  drive.contentFiles.clear();
+  assert.deepEqual(await run(), { downloaded: 0, more: false });
+  for (const [id, file] of uploaded) drive.contentFiles.set(id, file);
+  assert.deepEqual(await run(), { downloaded: 1, more: false });
+  assert.equal((await listed()).onDevice, true);
+});
+
+test('opening a file while the sync run downloads it for offline use fetches each range once and both finish with the file', async () => {
+  const { run, downloader, version, drive, listed, files } = await offline(20 * MiB);
+  let opening: Promise<unknown> | null = null;
+  const slowDrive = Object.assign(Object.create(drive), { async downloadRange(fileId: string, start: number, end: number) {
+    const piece = await drive.downloadRange(fileId, start, end);
+    opening ??= downloader().download(version);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    return piece;
+  } });
+  const background = await run({ transport: slowDrive });
+  assert.equal(background.more, false);
+  assert.deepEqual(await opening, { status: 'done' });
+  assert.equal(drive.ranges.reduce((sum, [start, end]) => sum + end - start, 0), 20 * MiB);
+  assert.equal((await listed()).onDevice, true);
+  assert.equal((await files.contents('f1')).status, 'ok');
+});
+
+test('opening a file while Clear downloaded files removes it leaves it either on this device with its contents or not at all', async () => {
+  const { db, contents, version, downloader, listed, files } = await setup();
+  assert.deepEqual(await downloader().download(version), { status: 'done' });
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const slowRemove = { ...contents, remove: async (ref: string) => { await gate; await contents.remove(ref); } };
+  const clearing = createContentCache({ database: db, contents: slowRemove }).clear();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  const opening = downloader().download(version);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  release();
+  await Promise.all([clearing, opening]);
+  const file = await listed();
+  assert.equal(file.onDevice, (await files.contents('f1')).status === 'ok');
+});
+
+test('an available-offline file whose only Drive copy has the wrong bytes is downloaded once, then says so instead of retrying', async () => {
+  const { run, drive, scope, version, progress } = await offline();
+  drive.checksums = false;
+  drive.contentFiles.clear();
+  drive.putContent('bad', scope, version.contentRef, new Uint8Array(1000).fill(9));
+  assert.deepEqual(await run(), { downloaded: 0, more: false });
+  assert.equal(progress.badDownload(version.contentRef), true);
+  drive.ranges = [];
+  assert.deepEqual(await run(), { downloaded: 0, more: false });
+  assert.deepEqual(drive.ranges, []);
+});
+
+test('a background download for a dataset this device has just left stops the run quietly and records nothing', async () => {
+  const { run, db, listed } = await offline();
+  await db.execute('UPDATE app_data SET generation = generation + 1');
+  assert.deepEqual(await run(), { downloaded: 0, more: false });
+  assert.equal((await db.query('SELECT 1 FROM attachment_contents')).length, 0);
+  void listed;
 });

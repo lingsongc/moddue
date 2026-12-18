@@ -132,7 +132,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Rules:**
 
-- Data lives in the hidden app-data folder (`drive.appdata` scope), so the app never reads the user's other Drive files. Sign-in also requests `openid` and `email`.
+- Data lives in the hidden app-data folder (`drive.appdata` scope), so the app never reads the user's other Drive files. Sign-in also requests `openid` and `email`. Copies a user saves to or picks from My Drive use `drive.file` ([ADL-018](#adl-018)).
 - Data is split across multiple Drive files, not one all-data JSON file ([sync contracts](schemas/sync-contracts.md#7-drive-publication-outline)). Splitting files alone does not make concurrent writes safe; validate the sync protocol before expanding features.
 - Account separation, replacement and disconnect follow [CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards).
 - Remember the connected account across restarts. The app opens the local workspace without waiting for Google and does not ask for sign-in on every launch. Expired access pauses sync, not local use: pending work is kept and access is renewed when online, and the user is asked to reconnect only when they must act.
@@ -312,6 +312,8 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 
 **Why:** a 50 MB PDF stored in SQLite as base64 text grows to about 67 MB and passes through memory on every open, and Android would still need a copy on disk to hand to a PDF viewer. Splitting it into pieces inside SQLite saves the memory but adds custom code and still needs that copy. Keeping contents as files makes opening fast, lets Android open the stored file directly, and makes freeing a download a matter of deleting the copy.
 
+**In Drive:** contents stay in the hidden app-data folder with the records. Users move files between Moddue and My Drive by explicit copies: Save to Google Drive makes an ordinary file in My Drive that Moddue never touches again, and Add from Google Drive copies a file chosen in Google's file picker into Moddue. Both use `drive.file`, which covers only files Moddue creates or the user picks and needs no security assessment. A visible Moddue folder holding the real contents was rejected: `drive.file` can't see files users put into it in Drive, even their names, and seeing them needs a restricted scope with a yearly paid security assessment, so the folder would look synced without being so; files changed, renamed or deleted in Drive would also break the rule that stored contents never change.
+
 **Constraints:**
 
 - Contents are saved before the records, under a new content reference; `attachment_contents` records, in the same transaction as the records, which contents are on the device. If that transaction fails, the contents are removed only when the row is missing, because a commit whose reply was lost must keep them.
@@ -321,11 +323,13 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 - A PDF opens in a tab the press opens at once, filled in when the contents are ready, because a tab opened later is blocked as a popup; if the tab is blocked anyway, the PDF downloads under its name.
 - Contents travel through Drive as separate, never-changed files in the app folder, found by tag rather than by a Drive ID in the synced records, with resumable uploads and downloads ([file contents](schemas/drive-transport.md#file-contents)).
 - On Android, `@capacitor/network` (MIT, pinned) tells Wi‑Fi from mobile data for the File transfers setting. The web can't tell them apart reliably and treats any connection as allowed.
+- Downloaded contents are a cache Moddue trims itself, because neither browsers nor Android trim an app's private storage. Available offline marks are device preferences, per dataset and generation, and never sync. What may be cleared is decided in [CONFLICT §9](CONFLICT.md#9-retention-and-cleanup-boundary). Trimming runs when the app opens, after each download and when offline access is removed, one trim at a time; clearing deletes the device row first, checking that the copy is still clearable and unopened since it was chosen, and only then the contents. Downloads and clearing take a lock per stored file, so they never write the same contents at once.
+- Background downloads for available-offline files run in the sync run after uploads have nothing more to send, with their own 32 MiB per run.
 
 ## Open decisions
 - **Production Google credentials:** persistent sign-in and automatic renewal on web and Android, replacing the interim sign-in in ADL-008. Decide during release preparation. The browser token model can't renew unattended; a server-assisted authorization-code flow is one candidate.
 - **Generations and rebuilding:** how a device rebuilds its data from scratch, and how datasets switch generation during replacement, tested with several simulated devices. Decide together with the Replace choices; Merge stays within one generation.
-- **Recovery storage:** how bin expiry and Empty bin are coordinated across devices, when sync history can be trimmed safely, and how bin copies are stored. The user-facing rules are decided in [CONFLICT.md](CONFLICT.md).
+- **Recovery storage:** how bin expiry and Empty bin are coordinated across devices, when sync history can be trimmed safely, and how bin copies are stored. Purging a file must delete its contents from Drive, because the hidden folder is the only place that space can be freed. The user-facing rules are decided in [CONFLICT.md](CONFLICT.md).
 - **Note storage:** how Yjs note data is stored and sent over Drive, how Markdown source mode merges with Yjs, and how note history is kept.
 - **Backup format:** the file format, version label and checks for portable backups, and how attached files are included. What a backup contains is decided in [CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards).
 - **Study city:** confirm SVG performance on Android with representative artwork and scene size, and define the record and reward mechanics for convergent automatic growth and concurrent offline edits. Gameplay questions are in [PRODUCT](PRODUCT.md#study-city).

@@ -18,9 +18,9 @@ const hook = registerHooks({ load(url, context, nextLoad) {
     return globalThis.React.createElement('button', null, props.label + ', ' + props.value); }`);
   if (url.endsWith('/Button.tsx')) return mock('export function Button(props) { globalThis.notesPage.presses.set(props.children, props.onPress); return null; }');
   if (url.endsWith('/useFiles.ts')) return mock(`export function useAllFiles() { return { query: { status: "loaded", value: globalThis.notesPage.state.files }, retry() {} }; }
-    export function useFiles() { return { query: { status: "loaded", value: [] }, retry() {} }; }`);
+    export function useFiles() { return { query: { status: "loaded", value: { files: [], availableOffline: false, connected: true } }, retry() {} }; }`);
   if (url.endsWith('/useSavedTimetable.ts')) return mock('export function useSavedTimetable() { return { status: "loaded", saved: globalThis.notesPage.state.timetable }; }');
-  if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {}; export const transferProgress = { get: () => null, waitingForWifi: () => false, subscribe: () => () => {} };');
+  if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {}; export const transferProgress = { get: () => null, waitingForWifi: () => false, noSpace: () => false, badDownload: () => false, subscribe: () => () => {} };');
   if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export async function openFile() {}');
   return nextLoad(url, context);
 } });

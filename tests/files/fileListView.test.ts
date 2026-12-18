@@ -7,7 +7,7 @@ const file = (id: string, filename: string, mimeType: string | null, createdAt: 
   attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: null, filename },
   version: mimeType ? { schemaVersion: 1, id: `${id}-v`, appDataId: 'data', attachmentId: id, mimeType, byteSize: 10,
     contentHash: { algorithm: 'sha256', value: 'a'.repeat(64) }, contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' } : null,
-  onDevice: true, createdAt, transfer: { kind: 'none' },
+  onDevice: true, createdAt, transfer: { kind: 'none' }, availableOffline: null,
 });
 const files = [file('a', 'Week 1 slides.pdf', 'application/pdf', 1), file('b', 'Whiteboard.png', 'image/png', 3),
   file('c', 'week 2 SLIDES.pdf', 'application/pdf', 2), file('d', 'Arriving.pdf', null, 4)];
@@ -31,6 +31,8 @@ test('sizes read in KB or MB', () => {
   assert.equal(formatFileSize(870400), '850 KB');
   assert.equal(formatFileSize(2516582), '2.4 MB');
   assert.equal(formatFileSize(300), '1 KB');
+  assert.equal(formatFileSize(0), '0 KB');
+  assert.equal(formatFileSize(1610612736), '1.5 GB');
 });
 
 test('after a file is removed, focus goes to the next file, then the previous one, then nowhere', () => {

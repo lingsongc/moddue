@@ -4,6 +4,7 @@
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .heading h2 { margin: 0; font: var(--type-title); }
 .heading:not(:has(h2)) { justify-content: flex-end; }
+.actions { display: flex; align-items: center; gap: 8px; }
 .controls { display: grid; gap: 12px; }
 .empty { margin: 0; color: var(--text-secondary); }
 .list { display: grid; margin: 0; padding: 0; list-style: none; }
@@ -14,4 +15,5 @@
 .icon { grid-row: span 2; display: flex; color: var(--text-secondary); }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { color: var(--text-secondary); font: var(--type-label); }
+.offline { display: inline-flex; vertical-align: middle; margin-left: 6px; color: var(--text-secondary); }
 .preview { display: block; max-inline-size: 100%; max-block-size: 70vh; margin-inline: auto; border-radius: 12px; }
