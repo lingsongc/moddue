@@ -20,6 +20,11 @@ export const schemaMigrations: readonly Migration[] = [
       'INSERT INTO app_data (id, generation) VALUES (lower(hex(randomblob(16))), 1)',
       ...driveTransportTables,
       ...recordDocumentTables,
+      // Device-local, never synced: which file contents are stored on this device, keyed by content alone because the
+      // stored contents are shared by every dataset on the device.
+      `CREATE TABLE attachment_contents (
+        content_ref TEXT PRIMARY KEY NOT NULL, byte_size INTEGER NOT NULL CHECK (byte_size >= 0), sha256 TEXT NOT NULL
+      )`,
       // Device-local, never synced: the Handbook this device has open in each dataset.
       `CREATE TABLE current_handbook (
         app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, handbook_id TEXT NOT NULL,

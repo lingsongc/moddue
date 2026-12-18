@@ -467,8 +467,23 @@ Holds one task in lists and the board. Compact calendar cards follow [Calendar](
 - A form-width page with no shell header; the web sidebar keeps Modules current. It starts with a band in the module's colour with 24px corners and 24px padding, holding the code as the page heading in page type, vertically centred beside an Edit plain button at the right. The title spans the full band content width below that row. The heading keeps its 24px top and left inset. Focus moves to the heading when the page opens.
 - **Classes:** a Classes heading with a tonal Add class (`Plus`) or Edit classes (`SquarePen`) button at the end of the same row, then each class's summary line as in the Manual timetable editor, or "No classes yet."
 - **Tasks:** a Tasks heading with a tonal Add (`Plus`) at the end, then the Tasks page's status tabs and [task rows](#task-row). In the app view, editing one replaces the whole page with the form.
+- **Files:** a Files heading with a tonal Add file (`Plus`) at the end, then the [file list](#file-list).
 - **General:** the same page with a slate band reading General and "Anything without a module", without Edit or Classes.
 - **Edit module:** a dialog in the web view and a bottom sheet in the app view, with Module Code (where codes are used), Module Title and the colour swatches. Its footer has a plain Cancel and a primary Save; a duplicate code or title shows as an error at the top.
+
+## Notes
+
+### Notes page
+
+- A single list in every layout: General, then the open Handbook's modules, as full-width [list rows](#account-page) with a `Folder` icon, the folder's name (code and title for a module), its file count as the value and a chevron.
+- **Folder page:** a form-width page with no shell header, keeping Notes current in the navigation. The folder's name is the page heading in page type and takes focus on arrival, followed by the [file list](#file-list) with Add file at the end of its own row. A module that was deleted shows an info notice with Show notes.
+
+### File list
+
+- Add file is a tonal button with `Plus`; it shows a spinner while files save. In the web view the whole list is a drop target, outlined with a 2px dashed `--primary` line while files are dragged over it.
+- Once a folder has files, a Search files field and single-choice [filter chips](#filter-chips) (All, PDFs, Images) sit above the rows. "No files yet" and "No files match" are in `--text-secondary`.
+- **Row:** at least 56px tall with a 2px `--border` line below; `FileText` or `FileImage` in `--text-secondary`, the name on one line cut off with an ellipsis, and below it the type, size and added date in label type, separated by " · ". The row is one button that opens the file, with the row hover and press tint, and a plain [action menu](#action-menu) at its end.
+- Problems adding or opening a file show as an error notice above the search field. An image opens in a large dialog (web view) or bottom sheet (app view) titled with its name, with Close; Rename opens a small dialog or sheet with File name, Cancel and Save.
 
 ## Account page
 

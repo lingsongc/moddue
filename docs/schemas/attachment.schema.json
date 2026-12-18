@@ -14,6 +14,16 @@
     "appDataId": {
       "$ref": "common.schema.json#/$defs/id"
     },
+    "moduleId": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "filename": {
       "type": "string",
       "minLength": 1,
@@ -24,6 +34,7 @@
     "schemaVersion",
     "id",
     "appDataId",
+    "moduleId",
     "filename"
   ],
   "examples": [
@@ -31,6 +42,7 @@
       "schemaVersion": 1,
       "id": "attachment-1",
       "appDataId": "app-data-1",
+      "moduleId": null,
       "filename": "lecture-1.pdf"
     }
   ]

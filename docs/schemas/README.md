@@ -17,7 +17,7 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [NoteFolder](note-folder.schema.json) | A named folder within a notebook, optionally nested. |
 | [Note](note.schema.json) | Authored-note metadata: title, notebook, folder and document reference. |
 | [NoteDocument](note-document.schema.json) | Reference to separately stored, mergeable note content. |
-| [Attachment](attachment.schema.json) | A logical uploaded file and its filename. |
+| [Attachment](attachment.schema.json) | A logical uploaded file, its filename and the module it belongs to. |
 | [AttachmentVersion](attachment-version.schema.json) | One immutable file version, including content reference, hash and size. |
 | [ContentLink](content-link.schema.json) | An additional connection between modules, tasks, notes or attachments. |
 | [Common](common.schema.json) | Reusable definitions for IDs, dates, times and timezones. |
@@ -51,7 +51,8 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 - Each handbook has one timetable. Each slot names its timetable through `timetableId`, and its module belongs to that timetable's handbook. The timetable stores no slot list, so slots added on different devices never overwrite each other.
 - `moduleId: null` on a task or event means intentionally unassigned (General). A non-null ID that is temporarily unresolved during partial sync is a different state and must not be cleared.
 - Each module has one notebook. Each dataset has one general notebook (`moduleId: null`), which is outside handbook filtering. Folders and their notes belong to the same notebook; reject folder cycles. `Note.folderId: null` places a note at the notebook root. Each note owns one note document.
-- Each attachment has at least one local version, which may still be waiting to upload. Versions are immutable. Verify byte size and SHA-256 against the actual bytes. Re-importing an annotated PDF creates a new version.
+- Each attachment is created with one version, which may still be waiting to upload; during partial sync an attachment can arrive before its version and is shown without contents. Versions are immutable and never change attachment. The SHA-256 is computed from the bytes when a version is created, and the stored byte size is checked against it before contents are opened. Re-importing an annotated PDF creates a new version.
+- `moduleId: null` on an attachment means it belongs to General, as on a task.
 - Content links connect modules, tasks, notes and attachments through typed `{ type, id }` references. Their endpoints must exist (or stay visibly unresolved during partial sync). Reject self-links and duplicate directed pairs. Links confer no ownership and no cascading deletion.
 
 ### Tasks and deadlines

@@ -1,5 +1,5 @@
-// The layout a module's page and General's page share: a coloured band, the page's own sections, then its tasks and events with
-// status tabs and Add. In the app view, editing a task or event takes over the page.
+// The layout a module's page and General's page share: a coloured band, the page's own sections, its tasks and events with
+// status tabs and Add, then its files. In the app view, editing a task or event takes over the page.
 import { useCallback, useState, type ReactNode } from 'react';
 import { Plus } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
@@ -7,6 +7,7 @@ import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import type { TaskEditorState } from '../../entries/components/TaskEditor';
 import { TaskListResults } from '../../entries/components/TaskListResults';
 import { useTaskControls } from '../../entries/useTaskControls';
+import { FileList } from '../../files/components/FileList';
 import styles from './ModuleView.module.css';
 
 export type ModulePageEntries = {
@@ -39,5 +40,6 @@ export function ModulePage({ moduleId, band, children, presentation, onAdd, onEd
       </div>}
       <TaskListResults controls={controls} presentation={presentation} onEditingChange={editingChanged} />
     </section>
+    {!replaced && <FileList moduleId={moduleId} presentation={presentation} title="Files" />}
   </div>;
 }

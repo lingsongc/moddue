@@ -21,6 +21,9 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/Button.tsx')) return mock('export function Button(props) { globalThis.modulePages.presses.set(props["aria-label"] ?? props.children, props.onPress); return null; }');
   if (url.endsWith('/useTaskList.ts')) return mock(`export function useTaskList() { return { query: { status: "loaded", value: globalThis.modulePages.entries }, retry() {} }; }
     export function useTaskDetails() {} export function useEntryDetails() {} export function useEventDetails() {}`);
+  if (url.endsWith('/useFiles.ts')) return mock('export function useFiles() { return { query: { status: "loaded", value: [] }, retry() {} }; }');
+  if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {};');
+  if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export async function openFile() {}');
   if (url.endsWith('/useSavedTimetable.ts')) return mock('export function useSavedTimetable() { return { status: "loaded", saved: globalThis.modulePages.timetable }; }');
   return nextLoad(url, context);
 } });
@@ -59,4 +62,10 @@ test('General’s page lists only tasks without a module and has no classes', ()
   const html = renderToStaticMarkup(createElement(GeneralView, { presentation: 'dialog', onAdd() {} }));
   assert.deepEqual(opens(html).sort(), ['Email tutor', 'Pay fees']);
   assert.doesNotMatch(text(html), /Classes/);
+});
+
+test('module and General pages have a Files section', () => {
+  for (const html of [modulePage(), renderToStaticMarkup(createElement(GeneralView, { presentation: 'dialog', onAdd() {} }))]) {
+    assert.match(html, /<section[^>]*aria-label="Files"[^>]*>.*<h2>Files<\/h2>/);
+  }
 });

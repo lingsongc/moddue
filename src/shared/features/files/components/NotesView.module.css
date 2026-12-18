@@ -1,0 +1,5 @@
+.folders { display: grid; margin: 0; padding: 0; list-style: none; }
+.folders > li { display: grid; }
+.page { display: grid; gap: 24px; }
+.page h1 { margin: 0; font: var(--type-page); overflow-wrap: anywhere; outline: none; }
+.missing { display: grid; gap: 16px; }

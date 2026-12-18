@@ -44,6 +44,7 @@ classDiagram
     class Attachment {
         id
         filename
+        moduleId
     }
     class ContentLink {
         id

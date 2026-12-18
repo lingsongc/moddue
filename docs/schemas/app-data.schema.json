@@ -256,6 +256,7 @@
           "schemaVersion": 1,
           "id": "attachment-1",
           "appDataId": "app-data-1",
+          "moduleId": null,
           "filename": "lecture-1.pdf"
         }
       ],

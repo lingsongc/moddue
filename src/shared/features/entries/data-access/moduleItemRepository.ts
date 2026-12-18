@@ -12,7 +12,8 @@ import type { SyncedRecords } from '../../../sync/recordKinds';
 import * as v from 'valibot';
 import { moduleRecordSchema, type ModuleRecord } from '../../academic/domain/academicRecords';
 
-export type ModuleItemType = 'task' | 'event';
+export type ModuleItemType = 'task' | 'event' | 'attachment';
+const itemNames: Record<ModuleItemType, string> = { task: 'Task', event: 'Event', attachment: 'File' };
 export type ListedItem<T extends ModuleItemType> = {
   record: SyncedRecords[T];
   createdAt: number;
@@ -151,7 +152,7 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
         const store = await createRecordDocumentStore(database, scope);
         const read = async () => {
           const found = await store.read(type, id);
-          if (!found) throw new Error(`${type === 'task' ? 'Task' : 'Event'} is missing`);
+          if (!found) throw new Error(`${itemNames[type]} is missing`);
           return found;
         };
         let stored = await read();

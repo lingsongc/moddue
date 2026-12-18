@@ -33,6 +33,8 @@ const TimetableView = lazy(() => import('../shared/features/timetable/components
 const TimetableUploadPage = lazy(() => import('../shared/features/timetable/components/TimetableUploadPage').then(module => ({ default: module.TimetableUploadPage })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
+const NotesView = lazy(() => import('../shared/features/files/components/NotesView').then(module => ({ default: module.NotesView })));
+const NotesFolderView = lazy(() => import('../shared/features/files/components/NotesFolderView').then(module => ({ default: module.NotesFolderView })));
 const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
 const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
 const AccountPage = lazy(() => import('../shared/features/account/components/AccountPage').then(module => ({ default: module.AccountPage })));
@@ -162,6 +164,12 @@ export default function App() {
             <ModuleView moduleId={requestedModuleId()} presentation="dialog" onAddEntry={openTask} onOpenModules={() => navigate('modules')}
               onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
           </Suspense>}
+          {currentPage === 'notes' && <Suspense fallback={<p role="status">Loading notes…</p>}>
+            <NotesView onOpenFolder={moduleId => navigate('notes-folder', moduleId ? { moduleId } : undefined)} />
+          </Suspense>}
+          {currentPage === 'notes-folder' && <Suspense fallback={<p role="status">Loading notes…</p>}>
+            <NotesFolderView moduleId={requestedModuleId()} presentation="dialog" onOpenNotes={() => navigate('notes')} />
+          </Suspense>}
           {currentPage === 'general' && <Suspense fallback={<p role="status">Loading General…</p>}>
             <GeneralView presentation="dialog" onAdd={() => openTask()} />
           </Suspense>}
@@ -186,6 +194,7 @@ function sidebarPage(page: PageId): PageId {
   if (page === 'handbook-edit') return 'handbooks';
   if (page === 'manual-timetable' || page === 'timetable-setup') return 'timetable';
   if (page === 'module' || page === 'general') return 'modules';
+  if (page === 'notes-folder') return 'notes';
   return page;
 }
 

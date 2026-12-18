@@ -133,7 +133,7 @@ test('edits made before a module was deleted elsewhere can be saved once it is r
 
 test('module contents count live classes and tasks', async () => {
   const { academic } = await moduleWithContents();
-  assert.deepEqual(await academic.moduleContents('m'), { classes: 2, tasks: 1, events: 0 });
+  assert.deepEqual(await academic.moduleContents('m'), { classes: 2, tasks: 1, events: 0, files: 0 });
 });
 
 test('an event goes to the bin with its module, and can be restored with it or on its own', async () => {

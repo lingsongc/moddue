@@ -25,6 +25,7 @@ classDiagram
     class Attachment {
         id
         filename
+        moduleId
     }
     class AttachmentVersion {
         id

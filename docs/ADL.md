@@ -23,6 +23,7 @@ A chosen technology may not be installed yet; check `package.json`. How the piec
 - [ADL-015: Repository queries through TanStack Query](#adl-015)
 - [ADL-016: Study city rendering direction](#adl-016)
 - [ADL-017: Cloudflare Workers for hosting](#adl-017)
+- [ADL-018: File contents outside the database](#adl-018)
 - [Open decisions](#open-decisions)
 
 <a id="adl-001"></a>
@@ -302,6 +303,22 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 - **What counts:** every request that reaches the model, including ones whose output fails validation. Requests refused beforehand don't count.
 - **Storage:** one Durable Object keeps the day's counts under salted hashes of the device ID and IP, which change each day, and deletes them at 00:00 UTC. The salt is a Worker secret.
 - **Why:** Gemini's free tier already caps total cost, so these limits share its daily requests fairly rather than protect spending. A Durable Object gives one consistent count across Worker instances on the Free plan, where KV's daily write limit and delayed consistency don't fit.
+
+<a id="adl-018"></a>
+
+## ADL-018: File contents outside the database
+
+**Decision:** A file's details are synced records in the shared record tables, and its contents are kept on the device outside SQLite: in an `attachments` folder in the browser's private file storage (OPFS) on the web, and in the app's private data folder through `@capacitor/filesystem` (MIT) on Android. PDFs open through `@capacitor-community/file-opener` (MIT) on Android and in the browser's own viewer on the web. Both plugins are pinned to exact versions.
+
+**Why:** a 50 MB PDF stored in SQLite as base64 text grows to about 67 MB and passes through memory on every open, and Android would still need a copy on disk to hand to a PDF viewer. Splitting it into pieces inside SQLite saves the memory but adds custom code and still needs that copy. Keeping contents as files makes opening fast, lets Android open the stored file directly, and makes freeing a download a matter of deleting the copy.
+
+**Constraints:**
+
+- Contents are saved before the records, under a new content reference; `attachment_contents` records, in the same transaction as the records, which contents are on the device. If that transaction fails, the contents are removed only when the row is missing, because a commit whose reply was lost must keep them.
+- Contents no version names are removed the first time files are listed after the app opens, except those written in the last hour, which may belong to an add still running in another tab. Contents a deleted version names are kept ([CONFLICT §9](CONFLICT.md#9-retention-and-cleanup-boundary)).
+- The SHA-256 hash is computed once, when a file is added. Opening checks the stored size against the version, so a large file is never read just to open it.
+- On the web, contents are written by a worker through synchronous access handles, in 1 MiB pieces; Android writes them in 1 MiB base64 pieces, so a large file never crosses the native bridge as one string.
+- A PDF opens in a tab the press opens at once, filled in when the contents are ready, because a tab opened later is blocked as a popup; if the tab is blocked anyway, the PDF downloads under its name.
 
 ## Open decisions
 - **Production Google credentials:** persistent sign-in and automatic renewal on web and Android, replacing the interim sign-in in ADL-008. Decide during release preparation. The browser token model can't renew unattended; a server-assisted authorization-code flow is one candidate.

@@ -4,7 +4,7 @@ import type { ComponentType } from 'react';
 import { Book, Calendar, CalendarClock, CircleCheck, GridSquares, Home, LibraryBig, Notebook, type IconProps } from '@keyline-icons/react';
 import { Book as BookFill, Calendar as CalendarFill, CalendarClock as CalendarClockFill, GridSquares as GridSquaresFill, Home as HomeFill, LibraryBig as LibraryBigFill, Notebook as NotebookFill } from '@keyline-icons/react/fill';
 
-export type PageId = 'home' | 'tasks' | 'calendar' | 'notes' | 'more' | 'handbooks' | 'handbook-edit' | 'handbook-setup' | 'timetable' | 'timetable-setup' | 'manual-timetable' | 'modules' | 'module' | 'general';
+export type PageId = 'home' | 'tasks' | 'calendar' | 'notes' | 'notes-folder' | 'more' | 'handbooks' | 'handbook-edit' | 'handbook-setup' | 'timetable' | 'timetable-setup' | 'manual-timetable' | 'modules' | 'module' | 'general';
 
 type PageIcon = ComponentType<IconProps>;
 
@@ -13,6 +13,7 @@ export const pages: { id: PageId; title: string; shortTitle?: string; icon: Page
   { id: 'home', title: 'Home', icon: Home, filledIcon: HomeFill, inNavigation: true },
   { id: 'calendar', title: 'Calendar', icon: Calendar, filledIcon: CalendarFill, inNavigation: true },
   { id: 'notes', title: 'Notes', icon: Notebook, filledIcon: NotebookFill, inNavigation: true },
+  { id: 'notes-folder', title: 'Notes', icon: Notebook, filledIcon: NotebookFill, width: 'form', ownHeading: true },
   { id: 'more', title: 'More apps', shortTitle: 'More', icon: GridSquares, filledIcon: GridSquaresFill, inNavigation: true },
   { id: 'tasks', title: 'Tasks', icon: CircleCheck, filledIcon: CircleCheck },
   { id: 'handbooks', title: 'Handbooks', icon: Book, filledIcon: BookFill },

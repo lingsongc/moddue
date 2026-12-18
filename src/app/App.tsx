@@ -38,6 +38,8 @@ const TimetableView = lazy(() => import('../shared/features/timetable/components
 const TimetableUploadPage = lazy(() => import('../shared/features/timetable/components/TimetableUploadPage').then(module => ({ default: module.TimetableUploadPage })));
 const ManualTimetableEditor = lazy(() => import('../shared/features/timetable/components/ManualTimetableEditor').then(module => ({ default: module.ManualTimetableEditor })));
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
+const NotesView = lazy(() => import('../shared/features/files/components/NotesView').then(module => ({ default: module.NotesView })));
+const NotesFolderView = lazy(() => import('../shared/features/files/components/NotesFolderView').then(module => ({ default: module.NotesFolderView })));
 const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
 const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
 const MorePage = lazy(() => import('./features/account/MorePage').then(module => ({ default: module.MorePage })));
@@ -150,7 +152,7 @@ export default function App() {
 
   return (
     <div ref={shell} className={styles.shell} data-layout={layout}>
-      {layout === 'wide-app' && <NavigationRail currentPage={addingTask || editingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
+      {layout === 'wide-app' && <NavigationRail currentPage={addingTask || editingTask ? null : navigationPage(currentPage)} onNavigate={navigate} onAddTask={openTask}
         onCancelTask={cancelTask} syncStatus={<Suspense fallback={null}><SyncStatusIndicator /></Suspense>} />}
       <main ref={page} tabIndex={-1} aria-label={title ? undefined : academicText(pageTitle)} className={styles.page}
         data-calendar={!addingTask && !editingTask && currentPage === 'calendar' || undefined}
@@ -188,6 +190,12 @@ export default function App() {
           <ModuleView moduleId={requestedModuleId()} presentation="sheet" onAddEntry={openTaskIn} onEditingChange={setTaskEditor} onOpenModules={() => navigate('modules')}
             onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
         </Suspense>}
+        {!addingTask && currentPage === 'notes' && <Suspense fallback={<p role="status">Loading notes…</p>}>
+          <NotesView onOpenFolder={moduleId => navigate('notes-folder', moduleId ? { moduleId } : undefined)} />
+        </Suspense>}
+        {!addingTask && currentPage === 'notes-folder' && <Suspense fallback={<p role="status">Loading notes…</p>}>
+          <NotesFolderView moduleId={requestedModuleId()} presentation="sheet" onOpenNotes={() => navigate('notes')} />
+        </Suspense>}
         {!addingTask && currentPage === 'general' && <Suspense fallback={<p role="status">Loading General…</p>}>
           <GeneralView presentation="sheet" onAdd={openTask} onEditingChange={setTaskEditor} />
         </Suspense>}
@@ -201,10 +209,15 @@ export default function App() {
           <AddTaskPage key={taskSession} kind={addedKind} onKindChange={setAddedKind} onSaved={entrySaved} />
         </Suspense>}
       </main>
-      {layout === 'app' && <BottomNavigation currentPage={addingTask || editingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
+      {layout === 'app' && <BottomNavigation currentPage={addingTask || editingTask ? null : navigationPage(currentPage)} onNavigate={navigate} onAddTask={openTask}
         onCancelTask={cancelTask} />}
     </div>
   );
+}
+
+// A Notes folder keeps Notes current in the navigation.
+function navigationPage(page: PageId): PageId {
+  return page === 'notes-folder' ? 'notes' : page;
 }
 
 function readPage(): PageId | null {

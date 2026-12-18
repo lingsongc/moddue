@@ -56,10 +56,10 @@ Field merging uses Automerge's own history and conflict tracking. Moddue does no
 ### Containers and shared files
 
 - Deleting a container (such as a folder) moves it and everything it owns, at every level, into the bin. Restoring it brings back what that deletion moved, with the same IDs and merged data.
-- Ownership follows the data model (a module owns its classes, tasks, events and notes; a folder owns its subfolders and notes; a note owns its document). Content links and other references don't count.
+- Ownership follows the data model (a module owns its classes, tasks, events, files and notes; a folder owns its subfolders and notes; a note owns its document). Content links and other references don't count.
 - Restoring a container only reverses its own deletion. Items deleted separately before it stay deleted, and so does anything another active deletion still covers.
-- Deleting a module is one deletion, of the module itself. Its classes, tasks, events and notes count as deleted for as long as the module is, without being changed themselves. Anything added to the module on another device that hadn't seen the deletion is therefore in the bin too, and comes back with the module.
-- One task, event or note can be restored on its own from a deleted module. It moves to General and stays there if the module is restored later. An item that was also deleted separately is restored the same way.
+- Deleting a module is one deletion, of the module itself. Its classes, tasks, events, files and notes count as deleted for as long as the module is, without being changed themselves. Anything added to the module on another device that hadn't seen the deletion is therefore in the bin too, and comes back with the module.
+- One task, event, file or note can be restored on its own from a deleted module. It moves to General and stays there if the module is restored later. An item that was also deleted separately is restored the same way.
 - Nothing can be saved into a module this device knows is deleted: say so, keep what was entered, and let the user choose another module for a task or restore the module in the timetable editor.
 - A file shared with an item outside the deleted container stays available through that item. Deleting the container never removes the file or its versions from the other item. The container keeps its link to the file for restoring, without copying the file.
 - Deleting a container is as quiet as deleting one item: no separate copies and no notice for each child. Moving to the bin doesn't erase note text, file contents or sync history.
@@ -146,7 +146,7 @@ Still to design or test (the product rules above are decided):
 
 - The bin's web and app view layouts, using the controls in section 6.
 - How 30-day expiry is coordinated across devices, storage limits, and when trimming sync history becomes safe. Low storage never shortens the 30 days.
-- How the container and shared-file rules map onto each record type, including simultaneous moves and records that arrive in pieces.
+- How the container and shared-file rules map onto notes and content links, including simultaneous moves and records that arrive in pieces.
 - How replacement, merging across generations, backup packages, missing files, disconnect downloads, device removal and Empty bin work in detail: formats, storage locations and screens.
 - Restoring with an unsaved draft is deferred and doesn't block current work.
 - How a record is resolved when changes to different fields combine into an invalid record, such as one device moving a class's start and another its end so that it ends before it starts. Until this is decided, the other device's file is set aside and each device keeps its own version.
