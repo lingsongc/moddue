@@ -32,6 +32,6 @@ export function NotesFolderView({ moduleId, presentation, onOpenNotes, className
   </div>;
   return <div className={[styles.page, className].filter(Boolean).join(' ')}>
     <h1 ref={heading} tabIndex={-1}>{title}</h1>
-    <div><FileList moduleId={moduleId ?? null} presentation={presentation} /></div>
+    <div><FileList moduleId={moduleId ?? null} presentation={presentation} viewChoice /></div>
   </div>;
 }

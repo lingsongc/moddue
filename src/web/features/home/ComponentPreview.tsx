@@ -54,14 +54,14 @@ export function ComponentPreview() {
           icon={<Plus size={16} />}>Button</Button>
       </PreviewRow>)}
     <PreviewRow label="Icon"><Plus size={16} aria-label="Plus icon" role="img" /></PreviewRow>
-    <PreviewRow label="Text field" target="input"><TextField label="Text Field" placeholder="Placeholder" /></PreviewRow>
-    <PreviewRow label="Text field · multiline" target="textarea"><TextField label="Multiline Field" placeholder="Placeholder" multiline /></PreviewRow>
-    <PreviewRow label="Selector" target="button"><Selector label="Selector" defaultSelectedKey="one"
+    <PreviewRow flush label="Text field" target="input"><TextField label="Text Field" placeholder="Placeholder" /></PreviewRow>
+    <PreviewRow flush label="Text field · multiline" target="textarea"><TextField label="Multiline Field" placeholder="Placeholder" multiline /></PreviewRow>
+    <PreviewRow flush label="Selector" target="button"><Selector label="Selector" defaultSelectedKey="one"
       options={[{ id: 'one', label: 'Option One' }, { id: 'two', label: 'Option Two' }]} /></PreviewRow>
-    <PreviewRow label="Date picker" target="[role='group']"><DatePicker label="Date Picker" /></PreviewRow>
-    <PreviewRow label="Date range picker" target="[role='group']"><DateRangePicker label="Date Range" /></PreviewRow>
-    <PreviewRow label="Time picker" target="[role='group']"><TimePicker label="Time Picker" value={time} onChange={setTime} /></PreviewRow>
-    <PreviewRow label="Field pair" target="[data-kind]"><FieldPair kind="compact">
+    <PreviewRow flush label="Date picker" target="[role='group']"><DatePicker label="Date Picker" /></PreviewRow>
+    <PreviewRow flush label="Date range picker" target="[role='group']"><DateRangePicker label="Date Range" /></PreviewRow>
+    <PreviewRow flush label="Time picker" target="[role='group']"><TimePicker label="Time Picker" value={time} onChange={setTime} /></PreviewRow>
+    <PreviewRow flush label="Field pair" target="[data-kind]"><FieldPair kind="compact">
       <TextField label="First" placeholder="Placeholder" /><TextField label="Second" placeholder="Placeholder" />
     </FieldPair></PreviewRow>
     <PreviewRow label="Checkbox" target="[aria-hidden='true'] > span"><Checkbox defaultSelected>Checkbox</Checkbox></PreviewRow>

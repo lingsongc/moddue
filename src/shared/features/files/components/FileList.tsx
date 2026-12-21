@@ -18,6 +18,8 @@ import { attachmentMimeTypes } from '../domain/attachment';
 import { fileListView, addFileProblem, type FileFilter } from '../fileListView';
 import { saveCopyLabel } from '../saveFileCopy';
 import { useFiles } from '../useFiles';
+import { setNotesFileView, useNotesFileView } from '../../../shell/devicePreferences';
+import { NotesViewTabs } from './NotesViewTabs';
 import { FileGrid, FileRow } from './FileRow';
 import { useFileActions } from './useFileActions';
 import styles from './FileList.module.css';
@@ -28,12 +30,15 @@ type FileListProps = {
   presentation: Presentation;
   /** A heading for the section; a folder page leaves it out because the page title names the folder. */
   title?: string;
+  viewChoice?: boolean;
 };
-const kindOptions = [{ id: 'all', label: 'All' }, { id: 'pdf', label: 'PDFs' }, { id: 'image', label: 'Images' }];
+const kindOptions = [{ id: 'pdf', label: 'PDFs' }, { id: 'image', label: 'Images' }];
 
-export function FileList({ moduleId, presentation, title }: FileListProps) {
+export function FileList({ moduleId, presentation, title, viewChoice = false }: FileListProps) {
   const { query, retry } = useFiles(moduleId);
-  const [filter, setFilter] = useState<FileFilter>({ query: '', kind: 'all' });
+  const savedMode = useNotesFileView();
+  const mode = viewChoice ? savedMode : 'list';
+  const [filter, setFilter] = useState<FileFilter>({ query: '', kinds: [] });
   const [adding, setAdding] = useState(false);
   const actions = useFileActions(presentation);
   const { problem, setProblem } = actions;
@@ -97,27 +102,26 @@ export function FileList({ moduleId, presentation, title }: FileListProps) {
     section.current?.querySelector<HTMLElement>('[data-add-file]')?.focus();
   }, [shown]);
 
-  const content = <section ref={section} className={styles.files} aria-label={title ?? 'Files'}>
-    <div className={styles.heading}>
-      {title && <h2>{title}</h2>}
-      <div className={styles.actions}>
-        {addButton}
-        <ActionMenu triggerLabel="Folder actions" triggerStyle="plain" isDisabled={query.status !== 'loaded'}
-          items={[{ id: 'offline', label: folderOffline ? 'Remove offline access' : 'Make available offline' }]}
-          onAction={() => { void actions.setOffline({ kind: 'folder', moduleId }, !folderOffline); }} />
-      </div>
-    </div>
+  const folderActions = <div className={styles.actions}>
+    {addButton}
+    <ActionMenu triggerLabel="Folder actions" triggerStyle="plain" isDisabled={query.status !== 'loaded'}
+      items={[{ id: 'offline', label: folderOffline ? 'Remove offline access' : 'Make available offline' }]}
+      onAction={() => { void actions.setOffline({ kind: 'folder', moduleId }, !folderOffline); }} />
+  </div>;
+
+  const body = <>
     {problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
     {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Try again</Button>}>Couldn’t load files.</InlineNotice>}
     {query.status === 'loaded' && files.length > 0 && <div className={styles.controls}>
       <SearchBar placeholder="Search files" value={filter.query} onChange={text => setFilter(current => ({ ...current, query: text }))} />
-      <FilterChips label="File type" selectionMode="single" disallowEmptySelection selectedKeys={[filter.kind]}
-        onSelectionChange={keys => setFilter(current => ({ ...current, kind: ([...keys][0] ?? 'all') as FileFilter['kind'] }))} options={kindOptions} />
+      <FilterChips label="File type" selectionMode="multiple" selectedKeys={filter.kinds}
+        onSelectionChange={keys => setFilter(current => ({ ...current,
+          kinds: [...keys].filter((key): key is 'pdf' | 'image' => key === 'pdf' || key === 'image') }))} options={kindOptions} />
     </div>}
     {query.status === 'loaded' && files.length === 0 && <p className={styles.empty}>No files yet</p>}
     {query.status === 'loaded' && files.length > 0 && shown.length === 0 && <p className={styles.empty}>No files match</p>}
-    {shown.length > 0 && <FileGrid label="Files">
-      {shown.map(file => <FileRow key={file.attachment.id} file={file} connected={connected} onOpen={() => { void actions.open(file); }}
+    {shown.length > 0 && <FileGrid label="Files" mode={mode}>
+      {shown.map(file => <FileRow key={file.attachment.id} mode={mode} file={file} connected={connected} onOpen={() => { void actions.open(file); }}
         menu={[{ id: 'open', label: 'Open' }, { id: 'download', label: saveCopyLabel }, { id: 'link', label: 'Link to…' },
           ...file.transfer.kind === 'failed' ? [{ id: 'retry', label: 'Retry upload' }] : [],
           ...file.availableOffline === 'folder' ? [] : [{ id: 'offline', label: file.availableOffline ? 'Remove offline access' : 'Make available offline' }],
@@ -132,6 +136,16 @@ export function FileList({ moduleId, presentation, title }: FileListProps) {
           else void remove(file);
         }} />)}
     </FileGrid>}
+  </>;
+
+  const content = <section ref={section} className={styles.files} aria-label={title ?? 'Files'}>
+    {viewChoice ? <>
+      {title && <h2>{title}</h2>}
+      <NotesViewTabs label="File view" mode={mode} onModeChange={setNotesFileView} actions={folderActions}>{body}</NotesViewTabs>
+    </> : <>
+      <div className={styles.heading}>{title && <h2>{title}</h2>}{folderActions}</div>
+      {body}
+    </>}
     {actions.dialogs}
   </section>;
 

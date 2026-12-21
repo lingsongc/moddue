@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ListedFile } from '../../src/shared/features/files/data-access/attachmentRepository';
+import { setNotesFileView } from '../../src/shared/shell/devicePreferences';
 
 const file = (id: string, filename: string, mimeType: string | null, byteSize: number, onDevice = true, transfer: ListedFile['transfer'] = { kind: 'none' },
   availableOffline: ListedFile['availableOffline'] = null): ListedFile => ({
@@ -37,17 +38,53 @@ const { FileList } = await import('../../src/shared/features/files/components/Fi
 const { DownloadConfirmDialog } = await import('../../src/shared/features/files/components/DownloadConfirmDialog');
 hook.deregister();
 
-const render = (files: ListedFile[]) => {
+const render = (files: ListedFile[], viewChoice = false) => {
   state.files = files;
-  return renderToStaticMarkup(createElement(FileList, { moduleId: 'm', presentation: 'sheet', title: 'Files' }));
+  return renderToStaticMarkup(createElement(FileList, { moduleId: 'm', presentation: 'sheet', title: 'Files', viewChoice }));
 };
 
-test('each file shows its name, type, size and when it was added', () => {
+test('each file shows its name, size and added date without a repeated type label', () => {
   const html = render([file('a', 'Week 1 slides.pdf', 'application/pdf', 2516582), file('b', 'Board.png', 'image/png', 870400)]);
   assert.match(html, /Week 1 slides\.pdf/);
-  assert.match(html, /PDF · 2\.4 MB · Added 1 Dec 2026/);
-  assert.match(html, /Image · 850 KB/);
+  assert.match(html, /2\.4 MB · Added 1 Dec 2026/);
+  assert.match(html, /850 KB/);
+  assert.doesNotMatch(html, /(?:PDF|Image) ·/);
   assert.match(html, /aria-label="Actions for Board\.png"/);
+});
+
+test('file type chips are independent toggles with no All option', () => {
+  const html = render([file('a', 'a.pdf', 'application/pdf', 10)]);
+  assert.equal((html.match(/aria-pressed="false"/g) ?? []).length, 2);
+  assert.match(html, />PDFs</);
+  assert.match(html, />Images</);
+  assert.doesNotMatch(html, />All</);
+});
+
+test('Notes folders offer named Grid/List icon tabs while ordinary file sections keep their list', () => {
+  const plain = render([]);
+  assert.doesNotMatch(plain, /aria-label="File view"/);
+  const notes = render([], true);
+  assert.match(notes, /aria-label="File view"/);
+  assert.match(notes, /aria-label="Grid"/);
+  assert.match(notes, /aria-label="List"/);
+  assert.match(notes, /No files yet/);
+});
+
+test('both file modes retain one collection, full descriptions, unavailable content and the same actions', () => {
+  const files = [file('a', 'Lecture.pdf', 'application/pdf', 500, true, { kind: 'failed', quota: true }, 'file'),
+    file('b', 'Arriving.png', null, 0, false)];
+  try {
+    for (const mode of ['grid', 'list'] as const) {
+      setNotesFileView(mode);
+      const html = render(files, true);
+      assert.equal((html.match(/role="grid"/g) ?? []).length, 1);
+      assert.equal((html.match(/aria-label="Actions for Lecture\.pdf"/g) ?? []).length, 1);
+      assert.match(html, /Upload failed · Drive storage is full/);
+      assert.match(html, /Available offline/);
+      assert.match(html, /Not on this device/);
+      assert.match(menu(html, 'Actions for Lecture\\.pdf'), /Open.*Download.*Link to….*Retry upload.*Rename.*Delete/);
+    }
+  } finally { setNotesFileView('list'); }
 });
 
 test('a file whose contents are not here says so', () => {
@@ -167,11 +204,11 @@ test('the files are a grid named Files with one row per file, each holding its a
   assert.match(rows[0], /aria-label="Actions for a\.pdf"/);
 });
 
-test('each row is described by its type, size, date and upload state, so screen readers hear more than the name', () => {
+test('each row is described by its size, date and upload state, so screen readers hear more than the name', () => {
   const html = render([file('a', 'a.pdf', 'application/pdf', 2516582, true, { kind: 'failed', quota: false })]);
   const row = html.match(/<div[^>]*role="row"[^>]*>/)?.[0] ?? '';
   const described = row.match(/aria-(?:labelledby|describedby)="([^"]+)"/g)?.join(' ') ?? '';
   const ids = [...described.matchAll(/="([^"]+)"/g)].flatMap(match => match[1].split(' '));
   const texts = ids.map(id => html.match(new RegExp(`id="${id}"[^>]*>(.*?)</span>`))?.[1] ?? '').join(' ');
-  assert.match(texts, /PDF · 2\.4 MB · Added 1 Dec 2026 · Upload failed/);
+  assert.match(texts, /2\.4 MB · Added 1 Dec 2026 · Upload failed/);
 });

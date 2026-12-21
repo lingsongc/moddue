@@ -1,4 +1,7 @@
 .tabs { min-width: 0; color: var(--text-primary); font: var(--type-body); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-inline-size: 0; }
+.toolbar[data-align='end'] { justify-content: flex-end; }
+.toolbar > .listViewport { flex: none; }
 .listViewport { composes: fadeInline from '../ScrollFade/ScrollFade.module.css'; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; }
 .frame { position: relative; width: max-content; min-width: 0; isolation: isolate; }
 .activeIndicator {

@@ -1,13 +1,16 @@
 // Choices remembered on this device and shared with the app's other tabs: the day calendar weeks start on, Monday or
 // Sunday; whether tasks have an Ongoing status, where off shows ongoing tasks as Pending and keeps their stored status;
-// and whether file transfers wait for Wi‑Fi.
+// whether file transfers wait for Wi‑Fi; and the Notes folder and file display choices.
 import { useSyncExternalStore } from 'react';
 
 export type WeekStart = 'mon' | 'sun';
+export type NotesDisplayMode = 'grid' | 'list';
 
 const weekStart = devicePreference<WeekStart>('moddue-week-start', ['mon', 'sun']);
 const ongoingStatus = devicePreference<'on' | 'off'>('moddue-ongoing-status', ['on', 'off']);
 const fileTransfers = devicePreference<'wifi' | 'any'>('moddue-file-transfers', ['wifi', 'any']);
+const notesFolderView = devicePreference<NotesDisplayMode>('moddue-notes-folder-view', ['grid', 'list']);
+const notesFileView = devicePreference<NotesDisplayMode>('moddue-notes-file-view', ['list', 'grid']);
 
 export const setWeekStart = weekStart.set;
 export const useWeekStart = weekStart.use;
@@ -17,6 +20,10 @@ export const setTransferPreference = fileTransfers.set;
 export const useTransferPreference = fileTransfers.use;
 export const transferPreference = fileTransfers.get;
 export const subscribeTransferPreference = fileTransfers.subscribe;
+export const useNotesFolderView = notesFolderView.use;
+export const setNotesFolderView = notesFolderView.set;
+export const useNotesFileView = notesFileView.use;
+export const setNotesFileView = notesFileView.set;
 
 // A choice between two or more values. The first value is the default and is the one not stored.
 function devicePreference<T extends string>(storageKey: string, values: readonly [T, ...T[]]): {

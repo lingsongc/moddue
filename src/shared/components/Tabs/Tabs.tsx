@@ -29,6 +29,8 @@ type TabsProps = {
   selectedKey?: Key;
   defaultSelectedKey?: Key;
   onSelectionChange?: (key: Key) => void;
+  toolbarStart?: ReactNode;
+  align?: 'start' | 'end';
 } & (
   | { iconOnly?: false; items: TabItem[]; /** Every tab as wide as the longest, filling the row in a narrow container. */ equalWidth?: boolean }
   // Icon-only tabs show nothing else, so each one needs an icon.
@@ -36,7 +38,7 @@ type TabsProps = {
 );
 export function Tabs({
   'aria-label': ariaLabel, items, selectedKey, defaultSelectedKey,
-  onSelectionChange, iconOnly, equalWidth,
+  onSelectionChange, iconOnly, equalWidth, toolbarStart, align = 'start',
 }: TabsProps) {
   const firstEnabled = items.find((item) => !item.isDisabled)?.id;
   const normalizeSelection = (key: Key | null | undefined) =>
@@ -53,13 +55,7 @@ export function Tabs({
     if (normalizedKey !== undefined) onSelectionChange?.(normalizedKey);
   };
 
-  return (
-    <AriaTabs
-      selectedKey={effectiveSelection}
-      onSelectionChange={handleSelectionChange}
-      className={styles.tabs}
-    >
-      <div className={styles.listViewport} data-equal-width={equalWidth || undefined}>
+  const tabList = <div className={styles.listViewport} data-equal-width={equalWidth || undefined}>
         <div className={styles.frame}>
           <TabList aria-label={ariaLabel} className={styles.list} data-icon-only={iconOnly || undefined}>
             {items.map((item) => <Tooltip key={item.id} label={item.label} isDisabled={!iconOnly}>
@@ -78,7 +74,17 @@ export function Tabs({
             </Tooltip>)}
           </TabList>
         </div>
-      </div>
+      </div>;
+
+  return (
+    <AriaTabs
+      selectedKey={effectiveSelection}
+      onSelectionChange={handleSelectionChange}
+      className={styles.tabs}
+    >
+      {toolbarStart || align === 'end'
+        ? <div className={styles.toolbar} data-align={align}>{toolbarStart}{tabList}</div>
+        : tabList}
       {items.map((item) => (
         <TabPanel key={item.id} id={item.id} className={styles.panel}>{item.children}</TabPanel>
       ))}

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './ComponentPreview.module.css';
 
-export function PreviewRow({ children, label, target, values }: { children: ReactNode; label: string; target?: string; values?: string }) {
+export function PreviewRow({ children, label, target, values, flush = false }: { children: ReactNode; label: string; target?: string; values?: string; flush?: boolean }) {
   const sample = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState('');
 
@@ -35,7 +35,7 @@ export function PreviewRow({ children, label, target, values }: { children: Reac
   }, [target, values]);
 
   return <div className={styles.row}>
-    <div ref={sample} className={styles.sample}>{children}</div>
+    <div ref={sample} className={`${styles.sample} ${flush ? styles.flush : ''}`}>{children}</div>
     <div>
       <p className={styles.label}>{label}</p>
       <p className={styles.values}>{values ?? dimensions}</p>

@@ -4,13 +4,13 @@ import type { ListedFile } from './data-access/attachmentRepository';
 import { StorageFullError } from './data-access/attachmentContentStore';
 import { fileKind } from './domain/attachment';
 
-export type FileFilter = { query: string; kind: 'all' | 'pdf' | 'image' };
+export type FileFilter = { query: string; kinds: readonly ('pdf' | 'image')[] };
 
-export function fileListView(files: readonly ListedFile[], { query, kind }: FileFilter): ListedFile[] {
+export function fileListView(files: readonly ListedFile[], { query, kinds }: FileFilter): ListedFile[] {
   const search = query.trim().toLocaleLowerCase();
   return files
     .filter(file => !search || file.attachment.filename.toLocaleLowerCase().includes(search))
-    .filter(file => kind === 'all' || (file.version !== null && fileKind(file.version.mimeType) === kind))
+    .filter(file => kinds.length === 0 || kinds.some(kind => file.version !== null && fileKind(file.version.mimeType) === kind))
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 

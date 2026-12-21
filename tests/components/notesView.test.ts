@@ -9,11 +9,16 @@ const base = { schemaVersion: 1 as const, appDataId: 'data' };
 const module = (id: string, code: string): ModuleRecord => ({ ...base, id, handbookId: 'hb', code, name: 'Algorithms', colour: 'sky' });
 const attached = (id: string, moduleId: string | null) => ({ attachment: { ...base, id, moduleId, filename: `${id}.pdf` }, version: null, onDevice: false, createdAt: 1 });
 const presses = new Map<string, () => void>();
-const state = { timetable: null as object | null, files: [attached('a', null), attached('b', 'cs'), attached('c', 'cs')] };
+const state = { timetable: null as object | null, files: [attached('a', null), attached('b', 'cs'), attached('c', 'cs')],
+  folderMode: 'list' as 'grid' | 'list', fileMode: 'list' as 'grid' | 'list' };
 Object.assign(globalThis, { notesPage: { presses, state } });
 const hook = registerHooks({ load(url, context, nextLoad) {
   const mock = (source: string) => ({ format: 'module' as const, shortCircuit: true, source });
   if (url.endsWith('.css')) return mock('export default {}');
+  if (url.endsWith('/devicePreferences.ts')) return mock(`export function useNotesFolderView() { return globalThis.notesPage.state.folderMode; }
+    export function setNotesFolderView(mode) { globalThis.notesPage.state.folderMode = mode; }
+    export function useNotesFileView() { return globalThis.notesPage.state.fileMode; }
+    export function setNotesFileView(mode) { globalThis.notesPage.state.fileMode = mode; }`);
   if (url.endsWith('/ListRow.tsx')) return mock(`export function ListRow(props) { globalThis.notesPage.presses.set(props.label, props.onPress);
     return globalThis.React.createElement('button', null, props.label + ', ' + props.value); }`);
   if (url.endsWith('/Button.tsx')) return mock('export function Button(props) { globalThis.notesPage.presses.set(props.children, props.onPress); return null; }');
@@ -33,7 +38,7 @@ hook.deregister();
 
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 const timetable = (modules: ModuleRecord[]) => ({ handbook: { educationLevel: 'university' }, modules: modules.map(record => ({ record })), slots: [] });
-beforeEach(() => { presses.clear(); state.timetable = timetable([module('cs', 'CS2040S')]); });
+beforeEach(() => { presses.clear(); state.timetable = timetable([module('cs', 'CS2040S')]); state.folderMode = 'list'; });
 
 test('Notes lists General, then each module with its file count, and opens the chosen folder', () => {
   const opened: (string | null)[] = [];
@@ -56,5 +61,29 @@ test('a folder names its module, and a deleted module says so', () => {
     { moduleId, presentation: 'dialog', onOpenNotes() {} }));
   assert.match(folder('cs'), /<h1[^>]*>CS2040S<\/h1>.*aria-label="Files"/);
   assert.match(folder(undefined), /<h1[^>]*>General<\/h1>.*aria-label="Files"/);
+  assert.match(folder('cs'), /aria-label="File view"/);
   assert.match(text(folder('gone')), /This (module|class) was deleted\./);
+});
+
+test('both folder views expose one collection and named Grid and List tabs', () => {
+  for (const mode of ['grid', 'list'] as const) {
+    state.folderMode = mode;
+    const html = renderToStaticMarkup(createElement(NotesView, { onOpenFolder() {} }));
+    assert.match(html, /role="tablist"[^>]*aria-label="Folder view"|aria-label="Folder view"[^>]*role="tablist"/);
+    assert.match(html, /aria-label="Grid"/);
+    assert.match(html, /aria-label="List"/);
+    assert.equal((html.match(/aria-label="Folders"/g) ?? []).length, 1);
+    assert.match(html, /aria-label="General, 1 file"|General, 1 file/);
+    assert.match(html, /CS2040S Algorithms, 2 files/);
+  }
+});
+
+test('Grid retains a title-only module’s full accessible name and follows Handbook changes', () => {
+  state.folderMode = 'grid';
+  state.timetable = timetable([{ ...module('art', 'unused'), code: null, name: 'A very long course title with no code' }]);
+  const render = () => renderToStaticMarkup(createElement(NotesView, { onOpenFolder() {} }));
+  assert.match(render(), /aria-label="A very long course title with no code, 0 files"/);
+  state.timetable = null;
+  assert.doesNotMatch(render(), /A very long course title/);
+  assert.match(render(), /aria-label="General, 1 file"/);
 });
