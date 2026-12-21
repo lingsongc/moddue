@@ -28,6 +28,28 @@ const { EntryForm } = await import('../../src/shared/features/entries/components
 const { TaskDetails } = await import('../../src/shared/features/tasks/components/TaskDetails');
 cssHook.deregister();
 
+test('undated task rows expose their saved status without needing a deadline', () => {
+  for (const status of ['pending', 'ongoing', 'done'] as const) {
+    const html = renderToStaticMarkup(createElement(TaskRow, { title: 'Read', moduleLabel: 'General', moduleColour: null,
+      typeLabel: 'Assignment', status, deadline: null, now: new Date(), onOpen() {}, onAction() {} }));
+    const words = html.replace(/<[^>]*>/g, ' ');
+    assert.match(words, new RegExp(status[0].toUpperCase() + status.slice(1)));
+    assert.match(words, /No deadline/);
+  }
+});
+
+test('a task details trigger describes its module, deadline and saved status', () => {
+  const html = renderToStaticMarkup(createElement(TaskRow, { title: 'Read', moduleLabel: 'General', moduleColour: null,
+    typeLabel: 'Assignment', status: 'ongoing', deadline: null, now: new Date(), onOpen() {}, onAction() {} }));
+  const trigger = html.match(/<button[^>]*aria-label="Open Read"[^>]*>/)?.[0] ?? '';
+  const ids = trigger.match(/aria-describedby="([^"]+)"/)?.[1].split(' ') ?? [];
+  assert.equal(ids.length, 3);
+  const descriptions = ids.map(id => html.match(new RegExp(`id="${id}"[^>]*>([\\s\\S]*?)</span>`))?.[1] ?? '').join(' ');
+  assert.match(descriptions, /General/);
+  assert.match(descriptions, /No deadline/);
+  assert.match(descriptions, /Ongoing/);
+});
+
 test('task details offers Close to dismiss alongside Edit and Delete', () => {
   const html = renderToStaticMarkup(createElement(TaskDetails, { taskId: 'task', modules: [], presentation: 'dialog',
     busy: false, failure: null, onClose() {}, onAction() {} }));

@@ -38,7 +38,8 @@ test('an event row gives its module, its kind and its dates with the status in w
   const html = renderToStaticMarkup(createElement(EventRow, { event, moduleLabel: 'General', moduleColour: null,
     now: new Date('2026-06-01T04:00:00Z'), onOpen() {}, onAction() {} }));
   assert.match(text(html), /General · Event/);
-  assert.match(text(html), /Upcoming: 12 Jun/);
+  assert.match(text(html), /12 Jun/);
+  assert.equal((text(html).match(/Upcoming/g) ?? []).length, 1);
   assert.match(html, /aria-label="Open Open &lt;day&gt;"/);
   assert.match(html, /aria-label="Actions for Open &lt;day&gt;"/);
 });

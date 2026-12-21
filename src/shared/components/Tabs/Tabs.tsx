@@ -7,6 +7,8 @@ import {
   TabList,
   TabPanel,
   Tabs as AriaTabs,
+  Text,
+  TextContext,
 } from 'react-aria-components';
 import { Tooltip } from '../Tooltip/Tooltip';
 import styles from './Tabs.module.css';
@@ -30,6 +32,7 @@ type TabsProps = {
   defaultSelectedKey?: Key;
   onSelectionChange?: (key: Key) => void;
   toolbarStart?: ReactNode;
+  toolbarEnd?: ReactNode;
   align?: 'start' | 'end';
 } & (
   | { iconOnly?: false; items: TabItem[]; /** Every tab as wide as the longest, filling the row in a narrow container. */ equalWidth?: boolean }
@@ -38,7 +41,7 @@ type TabsProps = {
 );
 export function Tabs({
   'aria-label': ariaLabel, items, selectedKey, defaultSelectedKey,
-  onSelectionChange, iconOnly, equalWidth, toolbarStart, align = 'start',
+  onSelectionChange, iconOnly, equalWidth, toolbarStart, toolbarEnd, align = 'start',
 }: TabsProps) {
   const firstEnabled = items.find((item) => !item.isDisabled)?.id;
   const normalizeSelection = (key: Key | null | undefined) =>
@@ -82,8 +85,12 @@ export function Tabs({
       onSelectionChange={handleSelectionChange}
       className={styles.tabs}
     >
-      {toolbarStart || align === 'end'
-        ? <div className={styles.toolbar} data-align={align}>{toolbarStart}{tabList}</div>
+      {toolbarStart || toolbarEnd || align === 'end'
+        ? <div className={styles.toolbar} data-align={align}>
+          <TextContext.Provider value={{}}><Text elementType="div" className={styles.toolbarSlot}>{toolbarStart}</Text></TextContext.Provider>
+          {tabList}
+          <TextContext.Provider value={{}}><Text elementType="div" className={styles.toolbarSlot}>{toolbarEnd}</Text></TextContext.Provider>
+        </div>
         : tabList}
       {items.map((item) => (
         <TabPanel key={item.id} id={item.id} className={styles.panel}>{item.children}</TabPanel>

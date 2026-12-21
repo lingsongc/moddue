@@ -132,10 +132,8 @@ export default function App() {
     else go('/', true);
   };
 
-  const { title: pageTitle, fullScreen, width, ownHeading, inNavigation } = pages.find(({ id }) => id === currentPage)!;
+  const { title: pageTitle, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
   const title = addingTask ? `Add ${addedKind}` : editingTask ? `Edit ${taskEditor.kind}` : ownHeading ? null : currentPage === 'timetable-setup' ? uploadTitle : academicText(pageTitle);
-  // The navigation already names its current page, so the page's own title is for screen readers only.
-  const titleHidden = Boolean(inNavigation) && !addingTask && !editingTask;
   const showsSyncStatus = layout === 'app' && currentPage === 'home' && !addingTask;
   const cancelTask = addingTask ? closeTask : editingTask ? taskEditor.cancel : undefined;
 
@@ -157,15 +155,15 @@ export default function App() {
       <main ref={page} tabIndex={-1} aria-label={title ? undefined : academicText(pageTitle)} className={styles.page}
         data-calendar={!addingTask && !editingTask && currentPage === 'calendar' || undefined}
         data-width={addingTask || editingTask ? 'form' : width}>
-        <header className={styles.header} data-empty={titleHidden && !showsSyncStatus || undefined}>
-          {title && <h1 ref={heading} tabIndex={-1} data-hidden={titleHidden || undefined}>{title}</h1>}
+        {(title || showsSyncStatus) && <header className={styles.header}>
+          {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
           <span className={styles.headerStatus}>
             {!addingTask && currentPage === 'timetable' && <EditTimetableButton onPress={() => navigate('timetable-setup')} />}
             {showsSyncStatus && <Suspense fallback={null}>
               <SyncStatusIndicator className={styles.syncStatus} />
             </Suspense>}
           </span>
-        </header>
+        </header>}
         {!addingTask && currentPage !== 'manual-timetable' && currentPage !== 'timetable-setup' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('timetable-setup')} />}
         {!addingTask && currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
           <TimetableView detailsAs="sheet" onCreateHandbook={() => navigate('handbook-setup')} onEditingChange={setTaskEditor}
@@ -187,17 +185,17 @@ export default function App() {
           <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} onOpenGeneral={() => navigate('general')} />
         </Suspense>}
         {!addingTask && currentPage === 'module' && <Suspense fallback={<p role="status">{academicText('Loading module…')}</p>}>
-          <ModuleView moduleId={requestedModuleId()} presentation="sheet" onAddEntry={openTaskIn} onEditingChange={setTaskEditor} onOpenModules={() => navigate('modules')}
+          <ModuleView className={styles.ownHeading} moduleId={requestedModuleId()} presentation="sheet" onAddEntry={openTaskIn} onEditingChange={setTaskEditor} onOpenModules={() => navigate('modules')}
             onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
         </Suspense>}
         {!addingTask && currentPage === 'notes' && <Suspense fallback={<p role="status">Loading notes…</p>}>
-          <NotesView onOpenFolder={moduleId => navigate('notes-folder', moduleId ? { moduleId } : undefined)} />
+          <NotesView presentation="sheet" onOpenFolder={moduleId => navigate('notes-folder', moduleId ? { moduleId } : undefined)} />
         </Suspense>}
         {!addingTask && currentPage === 'notes-folder' && <Suspense fallback={<p role="status">Loading notes…</p>}>
-          <NotesFolderView moduleId={requestedModuleId()} presentation="sheet" onOpenNotes={() => navigate('notes')} />
+          <NotesFolderView className={styles.ownHeading} moduleId={requestedModuleId()} presentation="sheet" onOpenNotes={() => navigate('notes')} />
         </Suspense>}
         {!addingTask && currentPage === 'general' && <Suspense fallback={<p role="status">Loading General…</p>}>
-          <GeneralView presentation="sheet" onAdd={openTask} onEditingChange={setTaskEditor} />
+          <GeneralView className={styles.ownHeading} presentation="sheet" onAdd={openTask} onEditingChange={setTaskEditor} />
         </Suspense>}
         {!addingTask && currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage onEditingChange={setTaskEditor} /></Suspense>}
         {!addingTask && currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage swipeArea={page} onEntrySaved={notices.entrySaved} onEditingChange={setTaskEditor}

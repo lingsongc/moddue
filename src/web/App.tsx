@@ -170,7 +170,7 @@ export default function App() {
               onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
           </Suspense>}
           {currentPage === 'notes' && <Suspense fallback={<p role="status">Loading notes…</p>}>
-            <NotesView onOpenFolder={moduleId => go(notesFolderPath(moduleId))} />
+            <NotesView presentation="dialog" onOpenFolder={moduleId => go(notesFolderPath(moduleId))} />
           </Suspense>}
           {currentPage === 'notes-folder' && <Suspense fallback={<p role="status">Loading notes…</p>}>
             <NotesFolderView key={route.notesModuleId ?? 'general'} className={styles.ownHeading} moduleId={route.notesModuleId} presentation="dialog" onOpenNotes={() => navigate('notes')} />

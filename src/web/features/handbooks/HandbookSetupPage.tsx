@@ -20,11 +20,11 @@ export function HandbookSetupPage({ layout, onCancel, onEnterTimetableManually, 
     <div className={styles.setup} data-layout={layout}>
       <header className={styles.topbar}>
         <h1 ref={titleRef} tabIndex={-1}>{title}</h1>
-        {onCancel && <SetupCancelButton started={started} onCancel={onCancel} />}
       </header>
       <div className={styles.workspace}>
         <aside className={wide ? styles.steps : undefined}><SetupSteps current={step} orientation={wide ? 'vertical' : 'horizontal'} /></aside>
         <div className={wide ? styles.content : undefined}>
+          {onCancel && <div className={styles.cancel}><SetupCancelButton started={started} onCancel={onCancel} /></div>}
           {start ? <HandbookSetupForm start={start} step={step} stickyActions={wide} onStepChange={setStep} onEnterTimetableManually={onEnterTimetableManually}
             timetableUpload={timetableUpload} onSkipTimetable={onSkipTimetable} onStartedChange={setStarted} />
             : <p role="status">Loading…</p>}

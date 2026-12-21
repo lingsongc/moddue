@@ -46,10 +46,32 @@ const render = (files: ListedFile[], viewChoice = false) => {
 test('each file shows its name, size and added date without a repeated type label', () => {
   const html = render([file('a', 'Week 1 slides.pdf', 'application/pdf', 2516582), file('b', 'Board.png', 'image/png', 870400)]);
   assert.match(html, /Week 1 slides\.pdf/);
-  assert.match(html, /2\.4 MB · Added 1 Dec 2026/);
+  assert.match(html.replace(/<[^>]*>/g, ''), /2\.4 MB · Added 1 Dec 2026/);
   assert.match(html, /850 KB/);
   assert.doesNotMatch(html, /(?:PDF|Image) ·/);
   assert.match(html, /aria-label="Actions for Board\.png"/);
+});
+
+test('a Notes toolbar offers search, type filters, view choice and actions once in reading order', () => {
+  const html = render([file('a', 'Lecture.pdf', 'application/pdf', 500)], true);
+  assert.equal((html.match(/aria-label="Search files"/g) ?? []).length, 1);
+  assert.equal((html.match(/aria-label="File type"/g) ?? []).length, 1, (html.match(/<[^>]*aria-label="File type"[^>]*>/g) ?? []).join('\n'));
+  assert.equal((html.match(/aria-label="File view"/g) ?? []).length, 1);
+  assert.ok(html.indexOf('Search files') < html.indexOf('File type'));
+  assert.ok(html.indexOf('File type') < html.indexOf('File view'));
+  assert.ok(html.indexOf('File view') < html.indexOf('Add file'));
+});
+
+test('the overview offers one view choice and file search above folders without type chips', () => {
+  state.files = [file('a', 'Lecture.pdf', 'application/pdf', 500)];
+  const html = renderToStaticMarkup(createElement(FileList, { moduleId: null, presentation: 'sheet', viewChoice: true,
+    overview: () => createElement('section', { 'aria-label': 'Folders' }, 'Course folders') }));
+  assert.equal((html.match(/role="tablist"/g) ?? []).length, 1);
+  assert.match(html, /aria-label="Notes view"/);
+  assert.doesNotMatch(html, /aria-label="File type"|<h2[^>]*>Files<\/h2>/);
+  assert.ok(html.indexOf('Search files') < html.indexOf('Course folders'));
+  assert.ok(html.indexOf('Course folders') < html.indexOf('Lecture.pdf'));
+  assert.match(html, /aria-label="Search files"/);
 });
 
 test('file type chips are independent toggles with no All option', () => {
@@ -189,9 +211,9 @@ test('each file’s menu offers Download right after Open', () => {
 
 test('a file with links says how many, and its menu offers Link to…', () => {
   const linked = (links: number) => ({ ...file('a', 'a.pdf', 'application/pdf', 10), links });
-  assert.doesNotMatch(render([linked(0)]), / · \d+ links?</);
-  assert.match(render([linked(1)]), / · 1 link</);
-  assert.match(render([linked(2)]), / · 2 links</);
+  assert.doesNotMatch(render([linked(0)]).replace(/<[^>]*>/g, ''), / · \d+ links?/);
+  assert.match(render([linked(1)]).replace(/<[^>]*>/g, ''), / · 1 link/);
+  assert.match(render([linked(2)]).replace(/<[^>]*>/g, ''), / · 2 links/);
   assert.match(menu(render([linked(0)]), 'Actions for a\\.pdf'), /<li>Download<\/li><li>Link to…<\/li>/);
 });
 

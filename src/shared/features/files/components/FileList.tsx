@@ -2,7 +2,7 @@
 // a row for each file that opens it, with Open, Download, Link to…, Rename and Delete in its menu, Retry upload when its
 // upload failed, and Available offline for the file or the whole folder. Rows show whether a file is available offline,
 // how many tasks and events link to it and how its upload or download stands. Delete offers Restore in a toast.
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { DropZone, FileTrigger, isFileDropItem, type DropItem } from 'react-aria-components';
 import { Plus } from '@keyline-icons/react';
 import { ActionMenu } from '../../../components/ActionMenu/ActionMenu';
@@ -18,7 +18,7 @@ import { attachmentMimeTypes } from '../domain/attachment';
 import { fileListView, addFileProblem, type FileFilter } from '../fileListView';
 import { saveCopyLabel } from '../saveFileCopy';
 import { useFiles } from '../useFiles';
-import { setNotesFileView, useNotesFileView } from '../../../shell/devicePreferences';
+import { setNotesFileView, useNotesFileView, setNotesFolderView, useNotesFolderView, type NotesDisplayMode } from '../../../shell/devicePreferences';
 import { NotesViewTabs } from './NotesViewTabs';
 import { FileGrid, FileRow } from './FileRow';
 import { useFileActions } from './useFileActions';
@@ -31,13 +31,15 @@ type FileListProps = {
   /** A heading for the section; a folder page leaves it out because the page title names the folder. */
   title?: string;
   viewChoice?: boolean;
+  overview?(mode: NotesDisplayMode): ReactNode;
 };
 const kindOptions = [{ id: 'pdf', label: 'PDFs' }, { id: 'image', label: 'Images' }];
 
-export function FileList({ moduleId, presentation, title, viewChoice = false }: FileListProps) {
+export function FileList({ moduleId, presentation, title, viewChoice = false, overview }: FileListProps) {
   const { query, retry } = useFiles(moduleId);
   const savedMode = useNotesFileView();
-  const mode = viewChoice ? savedMode : 'list';
+  const overviewMode = useNotesFolderView();
+  const mode = overview ? overviewMode : viewChoice ? savedMode : 'list';
   const [filter, setFilter] = useState<FileFilter>({ query: '', kinds: [] });
   const [adding, setAdding] = useState(false);
   const actions = useFileActions(presentation);
@@ -109,15 +111,17 @@ export function FileList({ moduleId, presentation, title, viewChoice = false }: 
       onAction={() => { void actions.setOffline({ kind: 'folder', moduleId }, !folderOffline); }} />
   </div>;
 
-  const body = <>
-    {problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
-    {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Try again</Button>}>Couldn’t load files.</InlineNotice>}
-    {query.status === 'loaded' && files.length > 0 && <div className={styles.controls}>
+  const controls = query.status === 'loaded' && files.length > 0 ? <div className={styles.controls} data-toolbar={viewChoice || undefined}>
+    <div className={styles.search}>
       <SearchBar placeholder="Search files" value={filter.query} onChange={text => setFilter(current => ({ ...current, query: text }))} />
-      <FilterChips label="File type" selectionMode="multiple" selectedKeys={filter.kinds}
+    </div>
+      {!overview && <FilterChips label="File type" selectionMode="multiple" selectedKeys={filter.kinds}
         onSelectionChange={keys => setFilter(current => ({ ...current,
-          kinds: [...keys].filter((key): key is 'pdf' | 'image' => key === 'pdf' || key === 'image') }))} options={kindOptions} />
-    </div>}
+          kinds: [...keys].filter((key): key is 'pdf' | 'image' => key === 'pdf' || key === 'image') }))} options={kindOptions} />}
+    </div> : null;
+  const body = <>
+    {overview?.(mode)}
+    {!viewChoice && controls}
     {query.status === 'loaded' && files.length === 0 && <p className={styles.empty}>No files yet</p>}
     {query.status === 'loaded' && files.length > 0 && shown.length === 0 && <p className={styles.empty}>No files match</p>}
     {shown.length > 0 && <FileGrid label="Files" mode={mode}>
@@ -138,10 +142,12 @@ export function FileList({ moduleId, presentation, title, viewChoice = false }: 
     </FileGrid>}
   </>;
 
-  const content = <section ref={section} className={styles.files} aria-label={title ?? 'Files'}>
+  const content = <section ref={section} className={styles.files} aria-label={overview ? 'Notes browser' : title ?? 'Files'}>
+    {problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
+    {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Try again</Button>}>Couldn’t load files.</InlineNotice>}
     {viewChoice ? <>
       {title && <h2>{title}</h2>}
-      <NotesViewTabs label="File view" mode={mode} onModeChange={setNotesFileView} actions={folderActions}>{body}</NotesViewTabs>
+      <NotesViewTabs label={overview ? 'Notes view' : 'File view'} mode={mode} onModeChange={overview ? setNotesFolderView : setNotesFileView} controls={controls} actions={folderActions} continuous={Boolean(overview)}>{body}</NotesViewTabs>
     </> : <>
       <div className={styles.heading}>{title && <h2>{title}</h2>}{folderActions}</div>
       {body}

@@ -10,12 +10,14 @@ type NotesViewTabsProps = {
   mode: NotesDisplayMode;
   onModeChange(mode: NotesDisplayMode): void;
   actions?: ReactNode;
+  controls?: ReactNode;
+  continuous?: boolean;
   children: ReactNode;
 };
 
-export function NotesViewTabs({ label, mode, onModeChange, actions, children }: NotesViewTabsProps) {
-  const content = <div className={styles.content}>{children}</div>;
-  return <Tabs aria-label={label} iconOnly align="end" toolbarStart={actions} selectedKey={mode}
+export function NotesViewTabs({ label, mode, onModeChange, actions, controls, continuous = false, children }: NotesViewTabsProps) {
+  const content = <div className={styles.content} data-continuous={continuous || undefined}>{children}</div>;
+  return <Tabs aria-label={label} iconOnly align={controls ? 'start' : 'end'} toolbarStart={controls} toolbarEnd={actions} selectedKey={mode}
     onSelectionChange={key => { if (key === 'grid' || key === 'list') onModeChange(key); }}
     items={[
       { id: 'grid', label: 'Grid', icon: <GridSquares />, children: mode === 'grid' ? content : null },

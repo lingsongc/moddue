@@ -13,7 +13,7 @@ export const pages: { id: PageId; title: string; shortTitle?: string; icon: Page
   { id: 'home', title: 'Home', icon: Home, filledIcon: HomeFill, inNavigation: true },
   { id: 'calendar', title: 'Calendar', icon: Calendar, filledIcon: CalendarFill, inNavigation: true },
   { id: 'notes', title: 'Notes', icon: Notebook, filledIcon: NotebookFill, inNavigation: true },
-  { id: 'notes-folder', title: 'Notes', icon: Notebook, filledIcon: NotebookFill, width: 'form', ownHeading: true },
+  { id: 'notes-folder', title: 'Notes', icon: Notebook, filledIcon: NotebookFill, ownHeading: true },
   { id: 'more', title: 'More apps', shortTitle: 'More', icon: GridSquares, filledIcon: GridSquaresFill, inNavigation: true },
   { id: 'tasks', title: 'Tasks', icon: CircleCheck, filledIcon: CircleCheck },
   { id: 'handbooks', title: 'Handbooks', icon: Book, filledIcon: BookFill },

@@ -1,7 +1,7 @@
 // One file's row in a React Aria GridList: its icon, name and meta (size, when added, links, and how its upload or
 // download stands), opening the file when pressed or on Enter, with its menu beside it. The folder's list and a task's or
 // event's Files section share it, through FileGrid.
-import { GridList, GridListItem, Text } from 'react-aria-components';
+import { GridList } from 'react-aria-components';
 import type { ReactNode } from 'react';
 import { CircleArrowDown, FileImage, FileText } from '@keyline-icons/react';
 import { ActionMenu } from '../../../components/ActionMenu/ActionMenu';
@@ -10,7 +10,7 @@ import type { ListedFile } from '../data-access/attachmentRepository';
 import { fileKind } from '../domain/attachment';
 import { formatFileSize } from '../fileListView';
 import type { NotesDisplayMode } from '../../../shell/devicePreferences';
-import rowStyles from '../../../components/ListRow/RowInteraction.module.css';
+import { FileItem } from './FileItem';
 import styles from './FileList.module.css';
 
 export type FileMenuItem = { id: string; label: string; isDestructive?: boolean };
@@ -31,28 +31,30 @@ export function FileGrid({ label, children, mode = 'list' }: { label: string; ch
 }
 
 export function FileRow({ file, connected, menu, onOpen, onAction, mode = 'list' }: FileRowProps) {
-  return <GridListItem id={file.attachment.id} textValue={file.attachment.filename} className={`${styles.row} ${rowStyles.surface}`}
-    data-view={mode} onAction={onOpen}>
-    <span className={styles.open}>
-      <span className={styles.icon} aria-hidden="true">{file.version && fileKind(file.version.mimeType) === 'image' ? <FileImage /> : <FileText />}</span>
-      <span className={styles.name}>{file.attachment.filename}</span>
-      <Text slot="description" className={styles.meta}>
-        {describe(file, connected)}
-        {file.availableOffline && <span className={styles.offline} role="img" aria-label="Available offline"><CircleArrowDown size={14} aria-hidden="true" /></span>}
-      </Text>
-    </span>
-    <span className={styles.fileMenu}>
+  const details = [file.links > 0 ? `${file.links} ${file.links === 1 ? 'link' : 'links'}` : null,
+    file.version ? transferState(file, connected) : 'Not on this device'].filter(Boolean).join(' · ');
+  return <FileItem id={file.attachment.id} name={file.attachment.filename} mode={mode} onOpen={onOpen}
+    icon={file.version && fileKind(file.version.mimeType) === 'image' ? <FileImage /> : <FileText />}
+    description={describe(file, connected)} meta={<>
+        <span className={styles.size}>{file.version ? formatFileSize(file.version.byteSize) : '—'}</span>
+        <span className={styles.separator}> · </span>
+        <span className={styles.added}>{file.version ? `Added ${addedDate.format(new Date(file.version.createdAt))}` : '—'}</span>
+        <span className={styles.separator}>{details || file.availableOffline ? ' · ' : ''}</span>
+        <span className={styles.details}>{details}
+          {file.availableOffline && <span className={styles.offline} role="img" aria-label="Available offline"><CircleArrowDown size={14} aria-hidden="true" /></span>}
+        </span>
+    </>} menu={
       <ActionMenu triggerLabel={`Actions for ${file.attachment.filename}`} triggerStyle="plain" triggerSize={mode === 'grid' ? 'small' : 'default'} items={menu} onAction={onAction} />
-    </span>
-  </GridListItem>;
+    } />;
 }
 
 function describe(file: ListedFile, connected: boolean): string {
-  if (!file.version) return 'Not on this device';
-  const parts = [formatFileSize(file.version.byteSize), `Added ${addedDate.format(new Date(file.version.createdAt))}`];
-  if (file.links > 0) parts.push(file.links === 1 ? '1 link' : `${file.links} links`);
-  const state = transferState(file, connected);
-  return (state ? [...parts, state] : parts).join(' · ');
+  const parts = file.version ? [formatFileSize(file.version.byteSize), `Added ${addedDate.format(new Date(file.version.createdAt))}`] : [];
+  if (file.links > 0) parts.push(`${file.links} ${file.links === 1 ? 'link' : 'links'}`);
+  const state = file.version ? transferState(file, connected) : 'Not on this device';
+  if (state) parts.push(state);
+  if (file.availableOffline) parts.push('Available offline');
+  return parts.join(' · ');
 }
 
 // How the file's contents stand: downloading, waiting, out of space or badly downloaded when kept offline with Google
