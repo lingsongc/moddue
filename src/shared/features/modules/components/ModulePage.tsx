@@ -11,6 +11,7 @@ import { FileList } from '../../files/components/FileList';
 import styles from './ModuleView.module.css';
 
 export type ModulePageEntries = {
+  className?: string;
   presentation: Presentation;
   onAdd(): void;
   onEditingChange?(editor: TaskEditorState | null): void;
@@ -22,7 +23,7 @@ type ModulePageProps = ModulePageEntries & {
   children?: ReactNode;
 };
 
-export function ModulePage({ moduleId, band, children, presentation, onAdd, onEditingChange }: ModulePageProps) {
+export function ModulePage({ moduleId, band, children, presentation, onAdd, onEditingChange, className }: ModulePageProps) {
   const controls = useTaskControls(moduleId);
   const [editing, setEditing] = useState(false);
   const editingChanged = useCallback((editor: TaskEditorState | null) => {
@@ -30,7 +31,7 @@ export function ModulePage({ moduleId, band, children, presentation, onAdd, onEd
     onEditingChange?.(editor);
   }, [onEditingChange]);
   const replaced = editing && presentation === 'sheet';
-  return <div className={replaced ? undefined : styles.page}>
+  return <div className={[replaced ? undefined : styles.page, className].filter(Boolean).join(' ')}>
     {!replaced && band}
     {!replaced && children}
     <section className={replaced ? undefined : styles.section} aria-label="Tasks">
@@ -40,6 +41,6 @@ export function ModulePage({ moduleId, band, children, presentation, onAdd, onEd
       </div>}
       <TaskListResults controls={controls} presentation={presentation} onEditingChange={editingChanged} />
     </section>
-    {!replaced && <FileList moduleId={moduleId} presentation={presentation} title="Files" />}
+    {!replaced && <div><FileList moduleId={moduleId} presentation={presentation} title="Files" /></div>}
   </div>;
 }

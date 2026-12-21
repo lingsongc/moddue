@@ -10,9 +10,9 @@ import { FileList } from './FileList';
 import styles from './NotesView.module.css';
 
 /** moduleId is undefined for General. */
-type NotesFolderViewProps = { moduleId: string | undefined; presentation: Presentation; onOpenNotes(): void };
+type NotesFolderViewProps = { className?: string; moduleId: string | undefined; presentation: Presentation; onOpenNotes(): void };
 
-export function NotesFolderView({ moduleId, presentation, onOpenNotes }: NotesFolderViewProps) {
+export function NotesFolderView({ moduleId, presentation, onOpenNotes, className }: NotesFolderViewProps) {
   const academicText = useAcademicTerminology();
   const timetable = useSavedTimetable();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -30,8 +30,8 @@ export function NotesFolderView({ moduleId, presentation, onOpenNotes }: NotesFo
     <InlineNotice tone="info">{academicText('This module was deleted.')}</InlineNotice>
     <div><Button onPress={onOpenNotes}>Show notes</Button></div>
   </div>;
-  return <div className={styles.page}>
+  return <div className={[styles.page, className].filter(Boolean).join(' ')}>
     <h1 ref={heading} tabIndex={-1}>{title}</h1>
-    <FileList moduleId={moduleId ?? null} presentation={presentation} />
+    <div><FileList moduleId={moduleId ?? null} presentation={presentation} /></div>
   </div>;
 }

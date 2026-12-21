@@ -22,7 +22,7 @@ export function HandbookSetupPage({ layout, onCancel, onEnterTimetableManually, 
         <h1 ref={titleRef} tabIndex={-1}>{title}</h1>
         {onCancel && <SetupCancelButton started={started} onCancel={onCancel} />}
       </header>
-      <div className={wide ? styles.workspace : undefined}>
+      <div className={styles.workspace}>
         <aside className={wide ? styles.steps : undefined}><SetupSteps current={step} orientation={wide ? 'vertical' : 'horizontal'} /></aside>
         <div className={wide ? styles.content : undefined}>
           {start ? <HandbookSetupForm start={start} step={step} stickyActions={wide} onStepChange={setStep} onEnterTimetableManually={onEnterTimetableManually}
