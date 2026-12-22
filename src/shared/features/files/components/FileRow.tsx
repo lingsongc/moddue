@@ -3,7 +3,8 @@
 // event's Files section share it, through FileGrid.
 import { GridList } from 'react-aria-components';
 import type { ReactNode } from 'react';
-import { CircleArrowDown, FileImage, FileText } from '@keyline-icons/react';
+import { CircleArrowDown } from '@keyline-icons/react';
+import { Image, FileText } from '@keyline-icons/react/fill';
 import { ActionMenu } from '../../../components/ActionMenu/ActionMenu';
 import { transferProgress } from '../data-access/attachmentStore';
 import type { ListedFile } from '../data-access/attachmentRepository';
@@ -34,8 +35,8 @@ export function FileRow({ file, connected, menu, onOpen, onAction, mode = 'list'
   const details = [file.links > 0 ? `${file.links} ${file.links === 1 ? 'link' : 'links'}` : null,
     file.version ? transferState(file, connected) : 'Not on this device'].filter(Boolean).join(' · ');
   return <FileItem id={file.attachment.id} name={file.attachment.filename} mode={mode} onOpen={onOpen}
-    icon={file.version && fileKind(file.version.mimeType) === 'image' ? <FileImage /> : <FileText />}
-    description={describe(file, connected)} meta={<>
+    icon={file.version && fileKind(file.version.mimeType) === 'image' ? <Image size={mode === 'grid' ? 64 : 20} /> : <FileText size={mode === 'grid' ? 64 : 20} />}
+    description={describe(file, connected)} meta={mode === 'grid' ? (file.version ? addedDate.format(new Date(file.version.createdAt)) : '—') : <>
         <span className={styles.size}>{file.version ? formatFileSize(file.version.byteSize) : '—'}</span>
         <span className={styles.separator}> · </span>
         <span className={styles.added}>{file.version ? `Added ${addedDate.format(new Date(file.version.createdAt))}` : '—'}</span>

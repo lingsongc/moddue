@@ -10,5 +10,4 @@
 .filters > .controlLabel { margin-block-end: 0; }
 .filterControls { display: grid; gap: 4px; min-inline-size: 0; }
 .rows { display: grid; margin: 0; padding: 0; list-style: none; }
-.rows > li + li { border-top: 2px solid var(--border); }
 .message { margin-block: 16px; }

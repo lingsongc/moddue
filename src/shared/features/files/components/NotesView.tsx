@@ -37,7 +37,7 @@ export function NotesView({ onOpenFolder, presentation }: NotesViewProps) {
     {folders.length > 0 && <div className={styles.foldersSection}>
       {mode === 'list' ? <FileGrid label={academicText('Folders')}>
         {folders.map(folder => <FileItem key={folder.id} id={folder.id} name={folder.label}
-          icon={<Folder color={moduleColourValue(folder.colour)} />} description={count(folder.id) ?? ''}
+          icon={<Folder size={20} color={moduleColourValue(folder.colour)} />} description={count(folder.id) ?? ''}
           meta={<span>{count(folder.id)}</span>} onOpen={() => onOpenFolder(folder.id)} />)}
       </FileGrid> : <ul className={styles.folders} data-view={mode} aria-label={academicText('Folders')}>
       {folders.map(folder => {

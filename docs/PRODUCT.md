@@ -103,7 +103,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **Return page:** submitting or cancelling returns to the page that opened the form.
 - **Dialog actions:** the footer has Cancel and Add task or Add event, and the dialog has no header Close button. Escape and backdrop click dismiss it, and focus returns to the button that opened it.
 - **Validation:** an invalid submission keeps the draft and focuses the first missing or invalid field. Dates before 2000 are rejected, which catches two-digit years. An event's end date can't be before its start date, its end must be after its start, and a date or time with only some of its parts filled in is an error. On a single day, an end time of 00:00 means the end of that day. Turning the deadline or an event's times off and on again keeps their values.
-- **Saving:** a valid submission saves the task or event on this device, closes the form and shows "Task saved on this device." or "Event saved on this device." in a [toast](DESIGN.md#toast). While saving, the submit button shows a spinner and further submissions are ignored. If saving fails, the form stays open with the draft and an error, which says so when the edited task or event [was deleted](CONFLICT.md#5-outdated-edit-screens). Editing any field clears the error. Retrying an unchanged draft never creates a duplicate. Cancelling while a save is running doesn't stop that save, and its completion never closes a form opened afterwards.
+- **Saving:** a valid submission saves the task or event on this device, closes the form and shows "Task saved on this device." or "Event saved on this device." in a toast. While saving, the submit button shows a spinner and further submissions are ignored. If saving fails, the form stays open with the draft and an error, which says so when the edited task or event [was deleted](CONFLICT.md#5-outdated-edit-screens). Editing any field clears the error. Retrying an unchanged draft never creates a duplicate. Cancelling while a save is running doesn't stop that save, and its completion never closes a form opened afterwards.
 - **Clock changes:** if a deadline, start or end time is skipped or repeated by a daylight-saving change in the device timezone, its field explains why and asks for another time.
 - **Defaults:** new tasks are Pending. General stores the task or event with no module.
 
@@ -255,7 +255,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 - A lightweight city builder that supports studying and stays secondary to the academic tools. Ordinary buildings appear automatically through study progress; users choose and place distinctive special buildings for more interaction.
 - One lasting city spans all Handbooks. Starting a new semester does not reset it. City progress and building placements sync across devices through the connected account, with rewards safe against duplicate application.
-- The visual direction is in [DESIGN](DESIGN.md#study-city); the rendering approach is in [ADL-016](ADL.md#adl-016).
+- The visual direction is in [DESIGN](DESIGN.md#illustration); the rendering approach is in [ADL-016](ADL.md#adl-016).
 - Resource and reward rules, the building catalogue, movement and replacement of ordinary buildings, and any effects from neighbouring buildings remain open. Concurrent offline placement and spending behaviour must be decided before implementation.
 
 ## Open questions

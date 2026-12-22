@@ -5,6 +5,7 @@ import { Calendar as CalendarFill, Home as HomeFill, Notebook as NotebookFill } 
 import type { TimeValue } from 'react-aria-components';
 import { Button } from '../../../shared/components/Button/Button';
 import { TextField } from '../../../shared/components/Fields/TextField';
+import { SearchBar } from '../../../shared/components/Fields/SearchBar';
 import { Selector } from '../../../shared/components/Fields/Selector';
 import { DatePicker } from '../../../shared/components/Fields/DatePicker';
 import { DateRangePicker } from '../../../shared/components/Fields/DateRangePicker';
@@ -56,6 +57,8 @@ export function ComponentPreview() {
     <PreviewRow label="Icon"><Plus size={16} aria-label="Plus icon" role="img" /></PreviewRow>
     <PreviewRow flush label="Text field" target="input"><TextField label="Text Field" placeholder="Placeholder" /></PreviewRow>
     <PreviewRow flush label="Text field · multiline" target="textarea"><TextField label="Multiline Field" placeholder="Placeholder" multiline /></PreviewRow>
+    <PreviewRow flush label="Search bar" target="div:has(> input[type='search'])"><SearchBar placeholder="Search files" /></PreviewRow>
+    <PreviewRow flush label="Search bar · populated" target="div:has(> input[type='search'])"><SearchBar placeholder="Search modules" defaultValue="CS2040S" /></PreviewRow>
     <PreviewRow flush label="Selector" target="button"><Selector label="Selector" defaultSelectedKey="one"
       options={[{ id: 'one', label: 'Option One' }, { id: 'two', label: 'Option Two' }]} /></PreviewRow>
     <PreviewRow flush label="Date picker" target="[role='group']"><DatePicker label="Date Picker" /></PreviewRow>

@@ -32,9 +32,9 @@
 .action:not([data-icon-only]), .destination:not([data-icon-only]) { justify-content: flex-start; }
 .action > span:first-child, .destination > span:first-child { flex: 0 0 28px; }
 .action > span:nth-child(2), .destination > span:nth-child(2) { flex: 1; text-align: left; }
-.destination[data-variant] { background: transparent; color: var(--text-secondary); }
-.destination[data-hovered] { background: var(--primary-subtle); color: var(--primary-foreground); }
-.destination[data-pressed], .destination[aria-current='page'] { background: var(--primary-container); color: var(--primary-foreground); }
+.sidebar .destination[data-variant] { background: transparent; color: var(--text-secondary); }
+.sidebar .destination[data-hovered] { background: var(--primary-subtle); color: var(--primary-foreground); }
+.sidebar .destination[data-pressed], .sidebar .destination[aria-current='page'] { background: var(--primary-container); color: var(--primary-foreground); }
 .action[data-icon-only], .destination[data-icon-only] { width: 40px; padding: 0; }
 .action[data-icon-only] > span, .destination[data-icon-only] > span { flex: none; }
 .menuOverlay { position: fixed; z-index: 1000; inset: 0; background: var(--scrim); }
