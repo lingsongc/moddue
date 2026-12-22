@@ -1,5 +1,6 @@
-// Drive HTTP adapter for the hidden appDataFolder: verifies the signed-in account and caps every response it reads. It
-// carries record snapshots, dataset claims and, through resumable uploads and ranged downloads, file contents.
+// Drive HTTP adapter: verifies the signed-in account and caps every response it reads. In the hidden appDataFolder it
+// carries record snapshots, dataset claims and, through resumable uploads and ranged downloads, file contents. In My Drive
+// it makes the user's own copies of files and reads the files they picked.
 import { canonicalJson } from '../encoding';
 import { recordTypes, type RecordType } from '../recordKinds';
 
@@ -34,8 +35,27 @@ export interface DriveContentTransport {
   uploadPiece(session: UploadSession, piece: Blob, start: number, total: number): Promise<UploadStep>;
   /** Throws DriveTransportError 404 or 410 when Drive no longer knows the session. */
   uploadStatus(session: UploadSession, total: number): Promise<UploadStep>;
+  /** How much space this dataset's uploaded contents use, deleted files' included. */
+  contentBytes(scope: DriveScope): Promise<number>;
   /** Bytes from start up to, not including, end; a body of any other length is refused. */
   downloadRange(fileId: string, start: number, end: number): Promise<Uint8Array<ArrayBuffer>>;
+}
+
+// Tags on what Moddue puts in My Drive; sync looks only for its own markers in the hidden folder, so it never reads these.
+const copyFolderMarker = 'folder-v1';
+const copyFileMarker = 'file-v1';
+const folderMimeType = 'application/vnd.google-apps.folder';
+export type PickedFile = { id: string; name: string; mimeType: string; size: number; sha256: string | null };
+export interface MyDriveTransport {
+  readonly accountSub: string;
+  /** The oldest live folder with this tag, or a new one. moduleId undefined means the Moddue folder, null General. */
+  ensureFolder(folder: { name: string; parentId: string | null; moduleId?: string | null }): Promise<string>;
+  hasCopy(folderId: string, contentRef: string): Promise<boolean>;
+  startCopy(folderId: string, copy: { name: string; mimeType: string; size: number; contentRef: string }): Promise<UploadSession>;
+  /** Deletes a copy this device has just made, by its ID. */
+  removeCopy(fileId: string): Promise<void>;
+  /** Finds files in shared drives too. Refuses one in the trash or that Drive won't let be downloaded, as a 404. */
+  pickedFile(id: string): Promise<PickedFile>;
 }
 
 export const transportMarker = 'record-snapshot-v1';
@@ -53,7 +73,8 @@ const trustedOrigins = [googleApis, 'https://openidconnect.googleapis.com'];
 const base = `${googleApis}/drive/v3/`;
 const contentTimeout = 120_000;
 const responseLimit = 1024 * 1024;
-const knownReasons = ['storageQuotaExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'];
+const missingAccessReasons = ['insufficientPermissions', 'insufficientScopes', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'];
+const knownReasons = ['storageQuotaExceeded', 'rateLimitExceeded', 'userRateLimitExceeded', ...missingAccessReasons];
 
 export class DriveTransportError extends Error {
   constructor(readonly status: number, readonly reason?: string) {
@@ -67,6 +88,11 @@ export class DriveTransportError extends Error {
       : status === 0 ? 'Google could not be reached or timed out. Publication may be unconfirmed.'
       : 'Google returned an unsuccessful response. Local work is preserved.');
   }
+}
+
+/** Google refused because the user didn't allow file access at sign-in. */
+export function isMissingFileAccess(error: unknown): boolean {
+  return error instanceof DriveTransportError && error.status === 403 && missingAccessReasons.includes(error.reason ?? '');
 }
 
 // A timeout, conflict or server error may hide a create that Drive committed, so the caller must read back to decide.
@@ -84,7 +110,7 @@ export class DriveContentError extends Error {
 
 export async function createDriveTransport(
   input: DriveGrant, expectedSub?: string, options: { fetch?: typeof fetch; signal?: AbortSignal } = {},
-): Promise<DriveTransport & DatasetClaimTransport & DriveContentTransport> {
+): Promise<DriveTransport & DatasetClaimTransport & DriveContentTransport & MyDriveTransport> {
   const grant = { ...input };
   const send = options.fetch ?? fetch;
   if (!grant.accessToken || typeof grant.accessToken !== 'string' || !Number.isFinite(grant.expiresAt)) throw new Error('Invalid Google grant');
@@ -141,9 +167,9 @@ export async function createDriveTransport(
     return storedContent(file);
   }
 
-  async function generateIds(count: number): Promise<string[]> {
+  async function generateIds(count: number, space: 'appDataFolder' | 'drive' = 'appDataFolder'): Promise<string[]> {
     if (!Number.isSafeInteger(count) || count < 1 || count > 1000) throw new Error('Invalid generated ID count');
-    const result = await json(`${base}files/generateIds?count=${count}&space=appDataFolder&type=files`);
+    const result = await json(`${base}files/generateIds?count=${count}&space=${space}&type=files`);
     if (!Array.isArray(result.ids) || result.ids.length !== count) throw new Error('Google returned invalid generated IDs');
     return result.ids.map(text);
   }
@@ -152,10 +178,35 @@ export async function createDriveTransport(
     if (scope.accountSub !== accountSub) throw new Error('Drive account scope mismatch');
   }
 
+  const escape = (value: string) => value.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
+  const tagged = (key: string, value: string) => ` and appProperties has { key='${key}' and value='${escape(value)}' }`;
+  const contentQuery = (scope: DriveScope) => `trashed=false${tagged('moddueContent', contentMarker)}`
+    + tagged('appDataId', scope.appDataId) + tagged('generation', String(scope.generation));
+
+  async function startSession(metadata: Record<string, unknown> & { id: string }, mimeType: string, size: number): Promise<UploadSession> {
+    const response = await call('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,sha256Checksum', {
+      method: 'POST', body: JSON.stringify(metadata), headers: {
+        'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mimeType, 'X-Upload-Content-Length': String(size),
+      },
+    });
+    if (!response.ok) throw new DriveTransportError(response.status, await errorReason(response));
+    await response.body?.cancel();
+    const url = response.headers.get('Location');
+    if (!url || new URL(url).origin !== googleApis) throw new Error('Drive returned an invalid upload session');
+    return { fileId: metadata.id, url };
+  }
+
+  // IDs of matching files in My Drive, oldest first.
+  async function findInMyDrive(q: string): Promise<string[]> {
+    const params = new URLSearchParams({ spaces: 'drive', q, orderBy: 'createdTime', pageSize: '10', fields: 'files(id)' });
+    const result = await json(`${base}files?${params}`);
+    if (!Array.isArray(result.files)) throw new Error('Drive returned an invalid file page');
+    return result.files.map(value => text(object(value).id));
+  }
+
   // One page of this dataset's record files, with their properties.
   async function listPage(scope: DriveScope, page?: string): Promise<{ files: Record<string, unknown>[]; next: string | null }> {
     checkAccount(scope);
-    const escape = (value: string) => value.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
     const q = `trashed=false and appProperties has { key='moddueTransport' and value='${transportMarker}' }`
       + ` and appProperties has { key='appDataId' and value='${escape(scope.appDataId)}' }`
       + ` and appProperties has { key='generation' and value='${scope.generation}' }`;
@@ -170,7 +221,7 @@ export async function createDriveTransport(
     accountSub,
 
     generateId: async () => (await generateIds(1))[0],
-    generateIds,
+    generateIds: count => generateIds(count),
 
     async create(id, scope, body, record) {
       checkAccount(scope);
@@ -249,11 +300,7 @@ export async function createDriveTransport(
 
     async findContent(scope, contentRef) {
       checkAccount(scope);
-      const escape = (value: string) => value.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
-      const q = `trashed=false and appProperties has { key='moddueContent' and value='${contentMarker}' }`
-        + ` and appProperties has { key='appDataId' and value='${escape(scope.appDataId)}' }`
-        + ` and appProperties has { key='generation' and value='${scope.generation}' }`
-        + ` and appProperties has { key='contentRef' and value='${escape(contentRef)}' }`;
+      const q = contentQuery(scope) + tagged('contentRef', contentRef);
       const params = new URLSearchParams({ spaces: 'appDataFolder', q, pageSize: '100', fields: 'files(id,size,sha256Checksum)' });
       const result = await json(`${base}files?${params}`);
       if (!Array.isArray(result.files)) throw new Error('Drive returned an invalid file page');
@@ -268,16 +315,60 @@ export async function createDriveTransport(
       const metadata = { id: text(fileId), name: `${fileId}.bin`, mimeType: tags.mimeType, parents: ['appDataFolder'], appProperties: {
         moddueContent: contentMarker, appDataId: scope.appDataId, generation: String(scope.generation), contentRef: text(tags.contentRef),
       } };
-      const response = await call('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,sha256Checksum', {
-        method: 'POST', body: JSON.stringify(metadata), headers: {
-          'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': tags.mimeType, 'X-Upload-Content-Length': String(tags.size),
-        },
+      return startSession(metadata, tags.mimeType, tags.size);
+    },
+
+    async contentBytes(scope) {
+      checkAccount(scope);
+      let bytes = 0;
+      let page: string | null = null;
+      do {
+        const params = new URLSearchParams({ spaces: 'appDataFolder', q: contentQuery(scope), pageSize: '1000', fields: 'nextPageToken,files(id,size)' });
+        if (page) params.set('pageToken', page);
+        const result = await json(`${base}files?${params}`);
+        if (!Array.isArray(result.files)) throw new Error('Drive returned an invalid file page');
+        const next = optionalText(result.nextPageToken);
+        if (next && next === page) throw new Error('Drive listing repeated its page token');
+        for (const value of result.files) bytes += storedContent(object(value)).size;
+        page = next;
+      } while (page);
+      return bytes;
+    },
+
+    async ensureFolder({ name, parentId, moduleId }) {
+      const tag = moduleId === undefined ? 'root' : moduleId ?? 'general';
+      const [existing] = await findInMyDrive(`trashed=false and mimeType='${folderMimeType}'${tagged('moddueCopy', copyFolderMarker)}${tagged('moddueFolder', tag)}`);
+      if (existing) return existing;
+      const [id] = await generateIds(1, 'drive');
+      const created = await json(`${base}files?fields=id`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+        body: JSON.stringify({ id, name, mimeType: folderMimeType, ...parentId ? { parents: [parentId] } : {},
+          appProperties: { moddueCopy: copyFolderMarker, moddueFolder: tag } }),
       });
-      if (!response.ok) throw new DriveTransportError(response.status, await errorReason(response));
-      await response.body?.cancel();
-      const url = response.headers.get('Location');
-      if (!url || new URL(url).origin !== googleApis) throw new Error('Drive returned an invalid upload session');
-      return { fileId, url };
+      if (created.id !== id) throw new Error('Drive created an unexpected file identity');
+      return id;
+    },
+
+    async hasCopy(folderId, contentRef) {
+      const found = await findInMyDrive(`trashed=false and '${escape(folderId)}' in parents${tagged('moddueCopy', copyFileMarker)}${tagged('moddueCopyOf', contentRef)}`);
+      return found.length > 0;
+    },
+
+    async startCopy(folderId, copy) {
+      const [id] = await generateIds(1, 'drive');
+      return startSession({ id, name: copy.name, mimeType: copy.mimeType, parents: [folderId],
+        appProperties: { moddueCopy: copyFileMarker, moddueCopyOf: text(copy.contentRef) } }, copy.mimeType, copy.size);
+    },
+
+    async removeCopy(fileId) {
+      await request(`${base}files/${encodeURIComponent(text(fileId))}`, { method: 'DELETE' });
+    },
+
+    async pickedFile(id) {
+      const file = await json(`${base}files/${encodeURIComponent(text(id))}?supportsAllDrives=true&fields=id,name,mimeType,size,sha256Checksum,trashed,capabilities(canDownload)`);
+      if (file.id !== id || file.trashed === true || object(file.capabilities ?? {}).canDownload === false) throw new DriveTransportError(404);
+      // Google's own document types report no size; they are refused by type, so none is needed.
+      return { id, name: text(file.name), mimeType: text(file.mimeType), ...storedContent({ ...file, size: file.size ?? 0 }) };
     },
 
     async uploadPiece(session, piece, start, total) {
@@ -292,7 +383,7 @@ export async function createDriveTransport(
     },
 
     async downloadRange(fileId, start, end) {
-      const response = await call(`${base}files/${encodeURIComponent(text(fileId))}?alt=media`, {
+      const response = await call(`${base}files/${encodeURIComponent(text(fileId))}?alt=media&supportsAllDrives=true`, {
         headers: { Range: `bytes=${start}-${end - 1}` },
       }, contentTimeout);
       if (!response.ok) throw new DriveTransportError(response.status, await errorReason(response));

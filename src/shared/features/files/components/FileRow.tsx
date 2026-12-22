@@ -14,7 +14,7 @@ import type { NotesDisplayMode } from '../../../shell/devicePreferences';
 import { FileItem } from './FileItem';
 import styles from './FileList.module.css';
 
-export type FileMenuItem = { id: string; label: string; isDestructive?: boolean };
+export type FileMenuItem = { id: string; label: string; isDestructive?: boolean; isDisabled?: boolean };
 type FileRowProps = {
   file: ListedFile;
   connected: boolean;

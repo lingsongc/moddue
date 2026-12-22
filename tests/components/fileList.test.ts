@@ -14,7 +14,7 @@ const file = (id: string, filename: string, mimeType: string | null, byteSize: n
   onDevice, createdAt: 1_796_000_000, transfer, availableOffline, links: 0,
 });
 const state = { files: [] as ListedFile[], progress: new Map<string, { direction: 'up' | 'down'; fraction: number }>(), waitingForWifi: false,
-  folderOffline: false, noSpace: new Set<string>(), badDownload: new Set<string>(), connected: true };
+  folderOffline: false, job: null as { kind: 'save' | 'add'; current: number; total: number } | null, noSpace: new Set<string>(), badDownload: new Set<string>(), connected: true };
 Object.assign(globalThis, { fileListState: state });
 const hook = registerHooks({ load(url, context, nextLoad) {
   const mock = (source: string) => ({ format: 'module' as const, shortCircuit: true, source });
@@ -25,8 +25,11 @@ const hook = registerHooks({ load(url, context, nextLoad) {
       waitingForWifi: () => globalThis.fileListState.waitingForWifi, noSpace: ref => globalThis.fileListState.noSpace.has(ref),
       badDownload: ref => globalThis.fileListState.badDownload.has(ref),
       subscribe: () => () => {} };`);
+  if (url.endsWith('/driveCopyStore.ts')) return mock(`export const driveJob = { progress: () => globalThis.fileListState.job, busy: () => globalThis.fileListState.job !== null, subscribe: () => () => {}, cancel() {} };
+    export const driveActions = {};`);
+  if (url.endsWith('/accountConnectionStore.ts')) return mock('export const accountConnection = {};');
   if (url.endsWith('/ActionMenu.tsx')) return mock(`import { createElement } from 'react';
-    export function ActionMenu({ triggerLabel, items }) { return createElement('menu', { 'aria-label': triggerLabel }, items.map(item => createElement('li', { key: item.id }, item.label))); }`);
+    export function ActionMenu({ triggerLabel, items }) { return createElement('menu', { 'aria-label': triggerLabel }, items.map(item => createElement('li', { key: item.id, 'aria-disabled': item.isDisabled || undefined }, item.label))); }`);
   if (url.endsWith('/DialogOrSheet.tsx')) return mock(`import { createElement } from 'react';
     export function DialogOrSheet({ title, children, footer, isOpen }) { return isOpen === false ? null : createElement('section', { 'aria-label': title }, createElement('h2', null, title), children, footer); }`);
   if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export async function openFile() {}');
@@ -151,8 +154,8 @@ test('a download in progress shows how far it has got, and uploaded or local-onl
 });
 
 test('downloading on mobile data asks first with the file name and size', () => {
-  const html = renderToStaticMarkup(createElement(DownloadConfirmDialog, { presentation: 'sheet', request: { name: 'notes_master.pdf', size: 697467 },
-    onCancel() {}, onDownload() {} }));
+  const html = renderToStaticMarkup(createElement(DownloadConfirmDialog, { presentation: 'sheet', request: { direction: 'down', name: 'notes_master.pdf', size: 697467 },
+    onCancel() {}, onConfirm() {} }));
   assert.match(html, /Download on mobile data\?/);
   assert.match(html, /notes_master\.pdf is 681 KB\. File transfers are set to Wi‑Fi only\./);
   assert.match(html, />Cancel</);
@@ -214,7 +217,7 @@ test('a file with links says how many, and its menu offers Link to…', () => {
   assert.doesNotMatch(render([linked(0)]).replace(/<[^>]*>/g, ''), / · \d+ links?/);
   assert.match(render([linked(1)]).replace(/<[^>]*>/g, ''), / · 1 link/);
   assert.match(render([linked(2)]).replace(/<[^>]*>/g, ''), / · 2 links/);
-  assert.match(menu(render([linked(0)]), 'Actions for a\\.pdf'), /<li>Download<\/li><li>Link to…<\/li>/);
+  assert.match(menu(render([linked(0)]), 'Actions for a\\.pdf'), /Download.*Link to…/);
 });
 
 test('the files are a grid named Files with one row per file, each holding its actions', () => {
@@ -233,4 +236,41 @@ test('each row is described by its size, date and upload state, so screen reader
   const ids = [...described.matchAll(/="([^"]+)"/g)].flatMap(match => match[1].split(' '));
   const texts = ids.map(id => html.match(new RegExp(`id="${id}"[^>]*>(.*?)</span>`))?.[1] ?? '').join(' ');
   assert.match(texts, /2\.4 MB · Added 1 Dec 2026 · Upload failed/);
+});
+
+test('Google Drive actions show only with an account linked', () => {
+  const files = [file('a', 'a.pdf', 'application/pdf', 10)];
+  const linked = render(files);
+  assert.match(menu(linked, 'Actions for a\\.pdf'), /Download.*Save to Google Drive/);
+  assert.match(menu(linked, 'Folder actions'), /Add from Google Drive.*Save folder to Google Drive/);
+  state.connected = false;
+  try {
+    assert.doesNotMatch(render(files), /Google Drive/);
+  } finally { state.connected = true; }
+});
+
+test('an empty folder can’t be saved, and nothing else can start while a copy runs', () => {
+  const disabled = (html: string, label: string) => new RegExp(`<li aria-disabled="true">${label}</li>`).test(html);
+  const empty = menu(render([]), 'Folder actions');
+  assert.ok(disabled(empty, 'Save folder to Google Drive'));
+  assert.ok(!disabled(empty, 'Add from Google Drive'));
+  state.job = { kind: 'save', current: 2, total: 12 };
+  try {
+    const html = render([file('a', 'a.pdf', 'application/pdf', 10)]);
+    assert.ok(disabled(html, 'Save to Google Drive') && disabled(html, 'Save folder to Google Drive') && disabled(html, 'Add from Google Drive'));
+    assert.match(html, /Saving 2 of 12 to Google Drive…/);
+    assert.match(html, />Cancel</);
+    state.job = { kind: 'add', current: 1, total: 3 };
+    assert.match(render([]), /Adding 1 of 3 from Google Drive…/);
+    state.job = { kind: 'add', current: 0, total: 0 };
+    assert.match(render([]), /Adding from Google Drive…/);
+  } finally { state.job = null; }
+});
+
+test('saving a folder on mobile data asks once with the total size', () => {
+  const html = renderToStaticMarkup(createElement(DownloadConfirmDialog, { presentation: 'sheet', request: { direction: 'up', name: null, size: 41943040 },
+    onCancel() {}, onConfirm() {} }));
+  assert.match(html, /Upload on mobile data\?/);
+  assert.match(html, /These files are 40\.0 MB in total\. File transfers are set to Wi‑Fi only\./);
+  assert.match(html, />Upload</);
 });

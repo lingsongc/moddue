@@ -36,6 +36,14 @@ export async function readLiveRecords(executor: SqlExecutor, scope: RecordScope)
     && keys.has(`${record.source.type}:${record.source.id}`) && keys.has(`${record.target.type}:${record.target.id}`)));
 }
 
+/** Whether a folder can take new items: General, or a module this dataset has and that isn't deleted. */
+export async function isModuleLive(executor: SqlExecutor, scope: RecordScope, moduleId: string | null): Promise<boolean> {
+  if (moduleId === null) return true;
+  const [row] = await executor.query(`SELECT deleted FROM sync_record_views
+    WHERE app_data_id=? AND generation=? AND entity_type='module' AND entity_id=?`, [scope.appDataId, scope.generation, moduleId]);
+  return row !== undefined && Number(row.deleted) === 0;
+}
+
 export async function isModuleDeleted(executor: SqlExecutor, scope: RecordScope, moduleId: string | null): Promise<boolean> {
   if (moduleId === null) return false;
   const [row] = await executor.query(`SELECT deleted FROM sync_record_views

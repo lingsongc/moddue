@@ -1,6 +1,7 @@
 // A folder's files: Add file (with dropping on the web view) and the folder's menu, a name search and a type filter, and
 // a row for each file that opens it, with Open, Download, Link to…, Rename and Delete in its menu, Retry upload when its
-// upload failed, and Available offline for the file or the whole folder. Rows show whether a file is available offline,
+// upload failed, and Available offline for the file or the whole folder. With a Google account linked, a file or the folder
+// can be saved to Google Drive and files added from it. Rows show whether a file is available offline,
 // how many tasks and events link to it and how its upload or download stands. Delete offers Restore in a toast.
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { DropZone, FileTrigger, isFileDropItem, type DropItem } from 'react-aria-components';
@@ -20,7 +21,9 @@ import { saveCopyLabel } from '../saveFileCopy';
 import { useFiles } from '../useFiles';
 import { setNotesFileView, useNotesFileView, setNotesFolderView, useNotesFolderView, type NotesDisplayMode } from '../../../shell/devicePreferences';
 import { NotesViewTabs } from './NotesViewTabs';
+import { DriveCopyStatus, useDriveBusy } from './DriveCopyStatus';
 import { FileGrid, FileRow } from './FileRow';
+import { useDriveActions } from './useDriveActions';
 import { useFileActions } from './useFileActions';
 import styles from './FileList.module.css';
 
@@ -43,6 +46,8 @@ export function FileList({ moduleId, presentation, title, viewChoice = false, ov
   const [filter, setFilter] = useState<FileFilter>({ query: '', kinds: [] });
   const [adding, setAdding] = useState(false);
   const actions = useFileActions(presentation);
+  const drive = useDriveActions(presentation, { moduleId, name: query.status === 'loaded' ? query.value.name : 'General' });
+  const copying = useDriveBusy();
   const { problem, setProblem } = actions;
   // Live upload and download progress isn't stored with the files, so the rows redraw when it moves.
   const [, redraw] = useReducer((count: number) => count + 1, 0);
@@ -94,6 +99,7 @@ export function FileList({ moduleId, presentation, title, viewChoice = false, ov
   const files = query.status === 'loaded' ? query.value.files : [];
   const folderOffline = query.status === 'loaded' && query.value.availableOffline;
   const connected = query.status !== 'loaded' || query.value.connected;
+  const linked = query.status === 'loaded' && query.value.connected;
   const shown = fileListView(files, filter);
 
   useEffect(() => {
@@ -107,8 +113,14 @@ export function FileList({ moduleId, presentation, title, viewChoice = false, ov
   const folderActions = <div className={styles.actions}>
     {addButton}
     <ActionMenu triggerLabel="Folder actions" triggerStyle="plain" isDisabled={query.status !== 'loaded'}
-      items={[{ id: 'offline', label: folderOffline ? 'Remove offline access' : 'Make available offline' }]}
-      onAction={() => { void actions.setOffline({ kind: 'folder', moduleId }, !folderOffline); }} />
+      items={[...linked ? [{ id: 'add-from-drive', label: 'Add from Google Drive', isDisabled: copying },
+        { id: 'save-to-drive', label: 'Save folder to Google Drive', isDisabled: copying || files.length === 0 }] : [],
+        { id: 'offline', label: folderOffline ? 'Remove offline access' : 'Make available offline' }]}
+      onAction={action => {
+        if (action === 'add-from-drive') drive.addFromDrive();
+        else if (action === 'save-to-drive') drive.saveFolder(files);
+        else void actions.setOffline({ kind: 'folder', moduleId }, !folderOffline);
+      }} />
   </div>;
 
   const controls = query.status === 'loaded' && files.length > 0 ? <div className={styles.controls} data-toolbar={viewChoice || undefined}>
@@ -126,13 +138,15 @@ export function FileList({ moduleId, presentation, title, viewChoice = false, ov
     {query.status === 'loaded' && files.length > 0 && shown.length === 0 && <p className={styles.empty}>No files match</p>}
     {shown.length > 0 && <FileGrid label="Files" mode={mode}>
       {shown.map(file => <FileRow key={file.attachment.id} mode={mode} file={file} connected={connected} onOpen={() => { void actions.open(file); }}
-        menu={[{ id: 'open', label: 'Open' }, { id: 'download', label: saveCopyLabel }, { id: 'link', label: 'Link to…' },
+        menu={[{ id: 'open', label: 'Open' }, { id: 'download', label: saveCopyLabel },
+          ...linked ? [{ id: 'save-to-drive', label: 'Save to Google Drive', isDisabled: copying }] : [], { id: 'link', label: 'Link to…' },
           ...file.transfer.kind === 'failed' ? [{ id: 'retry', label: 'Retry upload' }] : [],
           ...file.availableOffline === 'folder' ? [] : [{ id: 'offline', label: file.availableOffline ? 'Remove offline access' : 'Make available offline' }],
           { id: 'rename', label: 'Rename' }, { id: 'delete', label: 'Delete', isDestructive: true }]}
         onAction={action => {
           if (action === 'open') void actions.open(file);
           else if (action === 'download') void actions.saveCopy(file);
+          else if (action === 'save-to-drive') drive.saveFile(file);
           else if (action === 'link') actions.linkTo(file);
           else if (action === 'retry') void actions.retryUpload(file);
           else if (action === 'offline') void actions.setOffline({ kind: 'file', id: file.attachment.id }, !file.availableOffline);
@@ -144,6 +158,7 @@ export function FileList({ moduleId, presentation, title, viewChoice = false, ov
 
   const content = <section ref={section} className={styles.files} aria-label={overview ? 'Notes browser' : title ?? 'Files'}>
     {problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
+    <DriveCopyStatus returnFocus={() => section.current?.querySelector<HTMLElement>('[aria-label="Folder actions"]')?.focus()} />
     {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Try again</Button>}>Couldn’t load files.</InlineNotice>}
     {viewChoice ? <>
       {title && <h2>{title}</h2>}
@@ -153,6 +168,7 @@ export function FileList({ moduleId, presentation, title, viewChoice = false, ov
       {body}
     </>}
     {actions.dialogs}
+    {drive.dialog}
   </section>;
 
   return canDrop

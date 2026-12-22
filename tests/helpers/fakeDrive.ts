@@ -1,9 +1,9 @@
-import { DriveTransportError, transportMarker, type ClaimFile, type ContentTags, type DatasetClaim, type DatasetClaimTransport, type DriveContentTransport, type DriveRecordKey, type DriveScope, type DriveTransport, type UploadSession, type UploadStep } from '../../src/shared/sync/drive/driveTransport';
+import { DriveTransportError, transportMarker, type ClaimFile, type ContentTags, type DatasetClaim, type DatasetClaimTransport, type DriveContentTransport, type DriveRecordKey, type DriveScope, type DriveTransport, type MyDriveTransport, type PickedFile, type UploadSession, type UploadStep } from '../../src/shared/sync/drive/driveTransport';
 import { sha256Hex } from '../../src/shared/sync/encoding';
 
 // In-memory Drive for sync tests: objects, a Changes log, dataset claims, file contents with resumable upload sessions,
-// and switchable failures.
-export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveContentTransport {
+// the user's own My Drive copies and picked files, and switchable failures.
+export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveContentTransport, MyDriveTransport {
   constructor(public accountSub = 'account-a') {}
   objects = new Map<string, { body: string; scope: DriveScope; record?: DriveRecordKey }>();
   events: { id: string; removed: boolean }[] = [];
@@ -115,6 +115,49 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveCo
   }
   putContent(id: string, source: DriveScope, contentRef: string, bytes: Uint8Array<ArrayBuffer>) {
     this.contentFiles.set(id, { bytes, scope: source, contentRef });
+  }
+  async contentBytes(source: DriveScope) {
+    this.check();
+    return [...this.contentFiles.values()].filter(file => file.scope.appDataId === source.appDataId).reduce((sum, file) => sum + file.bytes.length, 0);
+  }
+
+  // My Drive: folders by tag, and copies with the folder each went into.
+  folders = new Map<string, { id: string; name: string; parentId: string | null }>();
+  copies: { fileId: string; folderId: string; name: string; contentRef: string }[] = [];
+  picked = new Map<string, { file: PickedFile; bytes: Uint8Array<ArrayBuffer> }>();
+  missingFileAccess = false;
+  private checkMyDrive() { this.check(); if (this.missingFileAccess) throw new DriveTransportError(403, 'insufficientPermissions'); }
+  async ensureFolder({ name, parentId, moduleId }: { name: string; parentId: string | null; moduleId?: string | null }) {
+    this.checkMyDrive();
+    const tag = moduleId === undefined ? 'root' : moduleId ?? 'general';
+    if (!this.folders.has(tag)) this.folders.set(tag, { id: `folder-${tag}`, name, parentId });
+    return this.folders.get(tag)!.id;
+  }
+  // Only finished uploads exist in Drive.
+  savedCopies() { return this.copies.filter(copy => this.contentFiles.has(copy.fileId)); }
+  async hasCopy(folderId: string, contentRef: string) {
+    this.checkMyDrive();
+    return this.savedCopies().some(copy => copy.folderId === folderId && copy.contentRef === contentRef);
+  }
+  async startCopy(folderId: string, copy: { name: string; mimeType: string; size: number; contentRef: string }) {
+    this.checkMyDrive();
+    const [fileId] = await this.generateIds(1);
+    this.copies.push({ fileId, folderId, name: copy.name, contentRef: copy.contentRef });
+    return this.startUpload(fileId, { accountSub: this.accountSub, appDataId: 'my-drive', generation: 1 }, copy);
+  }
+  async removeCopy(fileId: string) {
+    this.checkMyDrive();
+    this.contentFiles.delete(fileId);
+  }
+  async pickedFile(id: string) {
+    this.checkMyDrive();
+    const found = this.picked.get(id);
+    if (!found) throw new DriveTransportError(404);
+    return found.file;
+  }
+  async pick(id: string, name: string, bytes: Uint8Array<ArrayBuffer>, more: Partial<PickedFile> = {}) {
+    this.picked.set(id, { bytes, file: { id, name, mimeType: 'application/pdf', size: bytes.length, sha256: await sha256Bytes(bytes), ...more } });
+    this.putContent(id, { accountSub: this.accountSub, appDataId: 'my-drive', generation: 1 }, id, bytes);
   }
   private sessionFor(session: UploadSession) {
     const open = this.sessions.get(session.url);

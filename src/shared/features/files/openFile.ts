@@ -37,13 +37,18 @@ export async function ensureContents(file: ListedFile, { confirmed }: { confirme
   { outcome: 'ok'; contents: Extract<FileContents, { status: 'ok' }> } | { outcome: 'confirm'; size: number } | { outcome: keyof typeof openFileMessages }> {
   const { version } = file;
   if (!version) return { outcome: 'missing' };
-  if (!file.onDevice) {
-    const allowed = transferAllowed(transferPreference(), await connectionType());
-    if (allowed === 'offline') return { outcome: 'offline' };
-    if (allowed === 'ask' && !confirmed) return { outcome: 'confirm', size: version.byteSize };
-    const downloaded = await fileDownloads.download(version);
-    if (downloaded.status !== 'done') return { outcome: downloadOutcomes[downloaded.status] };
+  if (file.onDevice) {
+    const contents = await attachmentRepository.contents(file.attachment.id);
+    if (contents.status === 'ok') return { outcome: 'ok', contents };
+    if (contents.status !== 'missing') return { outcome: contents.status };
   }
+  // Not here, or cleared since the file was listed.
+  const allowed = transferAllowed(transferPreference(), await connectionType());
+  if (allowed === 'offline') return { outcome: 'offline' };
+  if (allowed === 'ask' && !confirmed) return { outcome: 'confirm', size: version.byteSize };
+  const downloaded = await fileDownloads.download(version);
+  if (downloaded.status === 'not-connected' && file.onDevice) return { outcome: 'missing' };
+  if (downloaded.status !== 'done') return { outcome: downloadOutcomes[downloaded.status] };
   const contents = await attachmentRepository.contents(file.attachment.id);
   return contents.status === 'ok' ? { outcome: 'ok', contents } : { outcome: contents.status };
 }

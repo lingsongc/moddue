@@ -13,40 +13,39 @@ const isolationHeaders = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
-// The Google sign-in helper must not be cross-origin isolated, or Google's popup cannot report back to it.
+// The Google sign-in and Drive picker helpers must not be cross-origin isolated: Google's popup could not report back to
+// the first, nor its embedded picker load in the second.
 const helperHeaders = {
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
   'Cross-Origin-Embedder-Policy': 'unsafe-none',
   'Cache-Control': 'no-store',
 };
 
-const helperPath = '/connect.html';
+const helperPages = ['connect.html', 'pick.html'];
 
-// Rules apply in order, so the helper's rule first detaches what the catch-all rule and the defaults added.
+// Rules apply in order, so each helper's rule first detaches what the catch-all rule and the defaults added.
 function staticAssetHeaders(): string {
   const lines = (headers: Record<string, string>) => Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
   return [
     '/*',
     ...lines(isolationHeaders),
     '',
-    helperPath,
-    ...Object.keys(helperHeaders).map(name => `  ! ${name}`),
-    ...lines(helperHeaders),
-    '',
+    ...helperPages.flatMap(page => [`/${page}`, ...Object.keys(helperHeaders).map(name => `  ! ${name}`), ...lines(helperHeaders), '']),
   ].join('\n');
 }
 
 const helperResponseHeaders = { 'Content-Type': 'text/html; charset=utf-8', ...helperHeaders };
-const isHelperRequest = (url = '') => url.split(/[?#]/)[0].endsWith(helperPath);
+const helperFor = (url = '') => helperPages.find(page => url.split(/[?#]/)[0] === `/${page}`);
 const fromRoot = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-function signInHelperHeaders(): Plugin {
+function helperPageHeaders(): Plugin {
   return {
-    name: 'sign-in-helper-headers',
+    name: 'helper-page-headers',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        if (!isHelperRequest(request.url)) { next(); return; }
-        void readFile(fromRoot('./connect.html'), 'utf8')
+        const page = helperFor(request.url);
+        if (!page) { next(); return; }
+        void readFile(fromRoot(`./${page}`), 'utf8')
           .then(html => server.transformIndexHtml(request.url!, html))
           .then(html => { response.writeHead(200, helperResponseHeaders); response.end(html); })
           .catch(next);
@@ -54,8 +53,9 @@ function signInHelperHeaders(): Plugin {
     },
     configurePreviewServer(server) {
       server.middlewares.use((request, response, next) => {
-        if (!isHelperRequest(request.url)) { next(); return; }
-        void readFile(fromRoot('./dist/web/connect.html'), 'utf8')
+        const page = helperFor(request.url);
+        if (!page) { next(); return; }
+        void readFile(fromRoot(`./dist/web/${page}`), 'utf8')
           .then(html => { response.writeHead(200, helperResponseHeaders); response.end(html); })
           .catch(next);
       });
@@ -75,7 +75,7 @@ function hostingHeaders(): Plugin {
 }
 
 // The Android app bundles its files, so only the web view needs this. A new version waits until the user reloads from
-// its notice, or every tab closes. The sign-in helper is left to the network, since it only works online.
+// its notice, or every tab closes. The helper pages are left to the network, since they only work online.
 function offlineShell() {
   return VitePWA({
     registerType: 'prompt',
@@ -83,11 +83,11 @@ function offlineShell() {
     manifest: false,
     workbox: {
       globPatterns: ['**/*.{js,css,html,wasm,woff2,svg,png,ico}'],
-      globIgnores: ['connect.html'],
+      globIgnores: helperPages,
       // SQLite and Automerge ship WebAssembly files of a few megabytes.
       maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
       navigateFallback: '/index.html',
-      navigateFallbackDenylist: [/^\/connect\.html/],
+      navigateFallbackDenylist: [/^\/(connect|pick)\.html/],
       cleanupOutdatedCaches: true,
       // SQLite starts its OPFS worker with a ?vfs= parameter that the worker reads from its own address, so the worker is
       // also stored under each address it is started with.
@@ -106,15 +106,15 @@ export default defineConfig(({ mode }) => {
   const app = mode === 'app';
   const input: Record<string, string> = app
     ? { main: fromRoot('./src/app/index.html') }
-    : { main: fromRoot('./index.html'), connect: fromRoot('./connect.html') };
+    : { main: fromRoot('./index.html'), connect: fromRoot('./connect.html'), pick: fromRoot('./pick.html') };
   return {
     root: app ? fromRoot('./src/app') : fromRoot('.'),
     publicDir: fromRoot('./public'),
     envDir: fromRoot('.'),
     // The web app is served from the root of its own origin, as is Capacitor's bundle.
     base: '/',
-    // Only the web view signs in through the helper page; Android uses the native plugin.
-    plugins: app ? [react()] : [react(), signInHelperHeaders(), hostingHeaders(), offlineShell()],
+    // Only the web view uses the helper pages; Android uses the native plugin.
+    plugins: app ? [react()] : [react(), helperPageHeaders(), hostingHeaders(), offlineShell()],
     build: {
       // The oldest engines with native Uint8Array base64 and hex; Android enforces the same floor.
       target: ['chrome140', 'edge140', 'firefox133', 'safari18.2'],

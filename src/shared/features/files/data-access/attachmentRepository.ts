@@ -4,7 +4,7 @@
 import { createManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database } from '../../../data/sqlite/sqlTypes';
 import { notifyChange } from '../../../data/changeNotifications';
-import { isModuleDeleted, ModuleDeletedError } from '../../../sync/liveRecords';
+import { isModuleLive, ModuleDeletedError } from '../../../sync/liveRecords';
 import { readLocalScope } from '../../../sync/localRecords';
 import { createRecordDocumentStore } from '../../../sync/recordDocumentStore';
 import type { RecordView } from '../../../sync/recordDocument';
@@ -111,7 +111,8 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
             mimeType, byteSize: contents.size, contentHash: { algorithm: 'sha256', value: hash }, contentRef,
             createdAt: new Date().toISOString() };
           await database.transaction(async tx => {
-            if (await isModuleDeleted(tx, scope, moduleId)) throw new ModuleDeletedError();
+            // A slow add can outlast this device's data being replaced, so the module must be in it.
+            if (!await isModuleLive(tx, scope, moduleId)) throw new ModuleDeletedError();
             await store.saveAllInTransaction(tx, [
               { requestId: `create:${id}`, type: 'attachment', id, command: { kind: 'create', record: attachment } },
               { requestId: `create:${version.id}`, type: 'attachmentVersion', id: version.id, command: { kind: 'create', record: version } },

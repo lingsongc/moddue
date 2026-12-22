@@ -67,3 +67,13 @@ A file version's contents are a separate Drive file in the app folder, named `<i
 - **Confirmation:** an upload counts as done only when Drive's size, and its SHA-256 when given, match the version.
 - **Download:** ranges of 8 MiB are added to whatever an earlier attempt left, then the whole is checked against the version's size and SHA-256. The contents and a done upload row are recorded in one transaction that checks the dataset and generation are still this device's. One download runs per content at a time.
 - **Duplicates:** two devices can upload the same contents. Any copy whose size and checksum match will do; a copy that doesn't is skipped and the next one tried, and when none matches the download reports that it couldn't be downloaded correctly.
+
+## Copies in My Drive
+
+Save to Google Drive writes ordinary files in My Drive, outside the app folder. Sync only lists the app folder, so it never sees them, and Moddue never changes a saved copy afterwards.
+
+- **Folders:** a folder tagged `moddueCopy=folder-v1` with `moddueFolder` set to `root`, `general` or the module's ID. They are found by tag, so renaming or moving one in Drive doesn't make a second.
+- **Files:** tagged `moddueCopy=file-v1` and `moddueCopyOf`, the version's content reference. A file whose copy is still in the folder, and not in Drive's bin, is skipped.
+- **Upload:** a resumable session in 8 MiB pieces after checking the local contents' SHA-256. The session isn't saved, so a save cut off partway starts that file again. A finished copy whose size or SHA-256 doesn't match is deleted by its ID, the only file Moddue ever deletes in My Drive. A browser lock lets one tab save at a time.
+- **Access:** a request Google refuses with 401 is reported to the account connection and sent once more if access was renewed for the same account. A 403 for a missing scope marks file access as not allowed on the access it refused, and isn't retried.
+- **Adding:** a picked file's name, type and size come from Drive and are checked before anything downloads; the contents then go through the same checks as a file added from the device.

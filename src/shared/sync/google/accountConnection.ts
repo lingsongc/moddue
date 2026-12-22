@@ -5,8 +5,12 @@ import { GoogleSignInError, type GoogleAccount, type GoogleCredentials, type Goo
 export type AccountState =
   | { status: 'loading' }
   | { status: 'disconnected'; error?: string }
-  | { status: 'connected'; account: GoogleAccount; error?: string }
+  // fileAccess: whether the user allowed the files they save to or pick from My Drive; left out when that isn't known.
+  | { status: 'connected'; account: GoogleAccount; fileAccess?: boolean; error?: string }
   | { status: 'reconnect'; account: GoogleAccount; error?: string };
+
+/** message is null when there is nothing to say, because the user disconnected meanwhile. */
+export type FileAccessAnswer = { allowed: true } | { allowed: false; message: string | null };
 
 export interface AccountConnection {
   getState(): AccountState;
@@ -14,6 +18,10 @@ export interface AccountConnection {
   load(): Promise<void>;
   connect(): Promise<void>;
   disconnect(): Promise<void>;
+  /** Asks Google again for file access. Anything but a yes leaves the connection as it was. Call it straight from a press: a window opened after a wait is blocked. */
+  allowFiles(): Promise<FileAccessAnswer>;
+  // Drive refused files to this access token; a newer grant than the one refused is kept as it is.
+  reportNoFileAccess(accessToken: string): void;
   grant(): GoogleGrant | null;
   // Google refused this access token; a newer grant than the one refused is kept.
   reportRejected(accessToken: string): Promise<void>;
@@ -38,6 +46,7 @@ const messages = {
   blocked: "Your browser blocked Google's sign-in window. Allow pop-ups for Moddue, then try again.",
   differentAccount: "That's a different Google account from the one connected here. Disconnect first to switch accounts.",
   disconnectFailed: "Couldn't disconnect. Try again.",
+  filesNotAllowed: 'File access wasn’t allowed. Try again and tick the box for Google Drive files.',
   loadFailed: "Couldn't check the Google account saved on this device. Try reopening the app.",
 };
 
@@ -52,6 +61,7 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
   let renewTimer: ReturnType<typeof setTimeout> | undefined;
   let pending: Promise<void> | null = null;
   let renewing: Promise<boolean> | null = null;
+  let allowing: Promise<FileAccessAnswer> | null = null;
   // Bumped at the start of a disconnect, so a sign-in or renewal still in flight is never accepted or saved.
   let epoch = 0;
 
@@ -91,7 +101,11 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
       renewTimer = setTimeout(() => { if (current === grant) void renewQuietly(grant.account, grant); },
         Math.max(0, grant.expiresAt - expiryMargin - renewLead - now()));
     }
-    setState({ status: 'connected', account: grant.account });
+    showConnected(grant);
+  }
+
+  function showConnected({ account, fileAccess }: GoogleGrant) {
+    setState({ status: 'connected', account, ...(fileAccess !== undefined && { fileAccess }) });
   }
 
   // Tries a silent renewal, sharing one in flight; a result for another account, or one arriving after a disconnect or a newer grant, is dropped.
@@ -115,6 +129,27 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
       return true;
     })().finally(() => { renewing = null; });
     return renewing;
+  }
+
+  async function askForFiles(): Promise<FileAccessAnswer> {
+    const refused = (message: string | null): FileAccessAnswer => ({ allowed: false, message });
+    if (!isOnline()) return refused(messages.offline);
+    const known = account();
+    const started = epoch;
+    try {
+      const grant = await credentials.signIn();
+      if (started !== epoch) return refused(null);
+      const same = known?.sub === grant.account.sub && await store.save(grant.account);
+      if (started !== epoch) return refused(null);
+      if (!same) {
+        await credentials.signOut().catch(() => {});
+        return refused(messages.differentAccount);
+      }
+      accept(grant);
+      return grant.fileAccess === false ? refused(messages.filesNotAllowed) : { allowed: true };
+    } catch (error) {
+      return refused(started !== epoch ? null : messages[error instanceof GoogleSignInError ? error.reason : 'failed']);
+    }
   }
 
   async function signIn() {
@@ -174,6 +209,17 @@ export function createAccountConnection(options: AccountConnectionOptions): Acco
     connect() {
       pending ??= signIn().finally(() => { pending = null; });
       return pending;
+    },
+
+    allowFiles() {
+      allowing ??= askForFiles().finally(() => { allowing = null; });
+      return allowing;
+    },
+
+    reportNoFileAccess(accessToken) {
+      if (state.status !== 'connected' || current?.accessToken !== accessToken || current.fileAccess === false) return;
+      current.fileAccess = false;
+      showConnected(current);
     },
 
     async disconnect() {

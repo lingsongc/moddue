@@ -7,7 +7,7 @@
     "directory": "./dist/web",
     // App paths such as /calendar get index.html.
     "not_found_handling": "single-page-application",
-    // Serve /connect.html at that address instead of redirecting it to /connect.
+    // Serve /connect.html and /pick.html at those addresses instead of redirecting them to /connect and /pick.
     "html_handling": "none",
     "run_worker_first": ["/api/*"]
   },

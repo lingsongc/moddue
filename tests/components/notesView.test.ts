@@ -26,8 +26,11 @@ const hook = registerHooks({ load(url, context, nextLoad) {
         props.name, createElement(Text, { slot: 'description' }, props.description)); }`);
   if (url.endsWith('/Button.tsx')) return mock('export function Button(props) { globalThis.notesPage.presses.set(props.children, props.onPress); return null; }');
   if (url.endsWith('/useFiles.ts')) return mock(`export function useAllFiles() { return { query: { status: "loaded", value: globalThis.notesPage.state.files }, retry() {} }; }
-    export function useFiles(moduleId) { return { query: { status: "loaded", value: { files: globalThis.notesPage.state.files.filter(file => file.attachment.moduleId === moduleId), availableOffline: false, connected: true } }, retry() {} }; }`);
+    export function useFiles(moduleId) { return { query: { status: "loaded", value: { name: "General", files: globalThis.notesPage.state.files.filter(file => file.attachment.moduleId === moduleId), availableOffline: false, connected: true } }, retry() {} }; }`);
   if (url.endsWith('/useSavedTimetable.ts')) return mock('export function useSavedTimetable() { return { status: globalThis.notesPage.state.timetableStatus, saved: globalThis.notesPage.state.timetable }; }');
+  if (url.endsWith('/driveCopyStore.ts')) return mock('export const driveJob = { progress: () => null, busy: () => false, subscribe: () => () => {} }; export const driveActions = {};');
+  if (url.endsWith('/useDriveActions.tsx')) return mock('export function useDriveActions() { return { dialog: null }; }');
+  if (url.endsWith('/accountConnectionStore.ts')) return mock('export const accountConnection = {};');
   if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {}; export const transferProgress = { get: () => null, waitingForWifi: () => false, noSpace: () => false, badDownload: () => false, subscribe: () => () => {} };');
   if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export async function openFile() {}');
   if (url.endsWith('/LinkToDialog.tsx')) return mock('export function LinkToDialog() { return null; }');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDriveTransport, DriveTransportError } from '../../src/shared/sync/drive/driveTransport';
+import { createDriveTransport, DriveTransportError, isMissingFileAccess } from '../../src/shared/sync/drive/driveTransport';
 
 const scope = { accountSub: 'account-a', appDataId: 'dataset-a', generation: 1 };
 
@@ -243,4 +243,92 @@ test('contents are found by their tags and downloaded by range, refusing a short
   assert.equal(header(calls[1].init, 'Range'), 'bytes=0-2');
   assert.equal(calls[1].url.searchParams.get('alt'), 'media');
   await assert.rejects(api.downloadRange('file-9', 3, 6));
+});
+
+test('a refusal for missing file access is told apart from other refusals', async () => {
+  const refused = async (body: unknown) => {
+    const { api } = await contentApi(() => Response.json(body, { status: 403 }));
+    return api.pickedFile('x').then(() => null, (error: unknown) => error);
+  };
+  for (const reason of ['insufficientPermissions', 'insufficientScopes']) {
+    assert.equal(isMissingFileAccess(await refused({ error: { errors: [{ reason }] } })), true, reason);
+  }
+  assert.equal(isMissingFileAccess(await refused({ error: { errors: [], details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } })), true);
+  assert.equal(isMissingFileAccess(await refused({ error: { errors: [{ reason: 'storageQuotaExceeded' }] } })), false);
+});
+
+const body = (init: RequestInit | undefined) => JSON.parse(String(init?.body));
+
+test('My Drive folders are found by tag, the oldest first, and made only when missing', async () => {
+  const replies: Response[] = [
+    Response.json({ files: [{ id: 'older' }, { id: 'newer' }] }),
+    Response.json({ files: [] }), Response.json({ ids: ['new-folder'] }), Response.json({ id: 'new-folder' }),
+  ];
+  const { api, calls } = await contentApi(() => replies.shift()!);
+  assert.equal(await api.ensureFolder({ name: 'Moddue', parentId: null }), 'older');
+  const search = calls[0].url.searchParams;
+  assert.equal(search.get('spaces'), 'drive');
+  assert.equal(search.get('orderBy'), 'createdTime');
+  assert.match(search.get('q')!, /trashed=false/);
+  assert.match(search.get('q')!, /key='moddueFolder' and value='root'/);
+  assert.doesNotMatch(search.get('q')!, /name/);
+  assert.equal(await api.ensureFolder({ name: 'CS2040S', parentId: 'older', moduleId: 'm1' }), 'new-folder');
+  assert.equal(calls[2].url.searchParams.get('space'), 'drive');
+  const created = body(calls[3].init);
+  assert.deepEqual([created.name, created.parents, created.mimeType], ['CS2040S', ['older'], 'application/vnd.google-apps.folder']);
+  assert.equal(created.appProperties.moddueFolder, 'm1');
+});
+
+test('General gets its own folder when the Moddue folder already exists', async () => {
+  const { api } = await contentApi(url => Response.json(url.pathname.endsWith('generateIds') ? { ids: ['general'] }
+    : url.searchParams.get('q')?.includes("value='root'") ? { files: [{ id: 'root' }] } : url.searchParams.has('q') ? { files: [] } : { id: 'general' }));
+  const root = await api.ensureFolder({ name: 'Moddue', parentId: null });
+  assert.equal(root, 'root');
+  assert.equal(await api.ensureFolder({ name: 'General', parentId: root, moduleId: null }), 'general');
+});
+
+test('a copy goes into its folder under the file’s name and is never marked as sync content', async () => {
+  const { api, calls } = await contentApi(url => url.pathname.endsWith('generateIds') ? Response.json({ ids: ['copy-1'] })
+    : new Response(null, { status: 200, headers: { Location: session.url } }));
+  assert.deepEqual(await api.startCopy('folder', { name: "Bob's.pdf", mimeType: 'application/pdf', size: 20, contentRef: 'ref-1' }), { fileId: 'copy-1', url: session.url });
+  const metadata = body(calls[1].init);
+  assert.deepEqual([metadata.name, metadata.parents], ["Bob's.pdf", ['folder']]);
+  assert.deepEqual(metadata.appProperties, { moddueCopy: 'file-v1', moddueCopyOf: 'ref-1' });
+});
+
+test('an existing copy counts only in its folder and out of the trash', async () => {
+  const replies = [Response.json({ files: [{ id: 'copy-1' }] }), Response.json({ files: [] })];
+  const { api, calls } = await contentApi(() => replies.shift()!);
+  assert.equal(await api.hasCopy('folder', 'ref-1'), true);
+  assert.equal(await api.hasCopy('folder', 'ref-2'), false);
+  const q = calls[0].url.searchParams.get('q')!;
+  assert.match(q, /trashed=false/);
+  assert.match(q, /'folder' in parents/);
+  assert.match(q, /key='moddueCopyOf' and value='ref-1'/);
+});
+
+test('a picked file is described, and one that is trashed or may not be downloaded is refused', async () => {
+  const picked = { id: 'p1', name: 'Slides.pdf', mimeType: 'application/pdf', size: '20', sha256Checksum: 'AB', capabilities: { canDownload: true } };
+  const replies = [picked, { ...picked, trashed: true }, { ...picked, capabilities: { canDownload: false } }, { ...picked, size: undefined, mimeType: 'application/vnd.google-apps.document' }];
+  const { api, calls } = await contentApi(() => Response.json(replies.shift()));
+  assert.deepEqual(await api.pickedFile('p1'), { id: 'p1', name: 'Slides.pdf', mimeType: 'application/pdf', size: 20, sha256: 'ab' });
+  assert.equal(calls[0].url.searchParams.get('supportsAllDrives'), 'true');
+  const gone = (error: unknown) => error instanceof DriveTransportError && error.status === 404;
+  await assert.rejects(api.pickedFile('p1'), gone);
+  await assert.rejects(api.pickedFile('p1'), gone);
+  assert.equal((await api.pickedFile('p1')).size, 0);
+});
+
+test('the space files use adds up every page of this dataset’s contents', async () => {
+  const replies = [{ files: [{ id: 'a', size: '20' }, { id: 'b', size: '5' }], nextPageToken: 'p2' }, { files: [{ id: 'c', size: '7' }] }];
+  const { api, calls } = await contentApi(() => Response.json(replies.shift()));
+  assert.equal(await api.contentBytes(scope), 32);
+  assert.match(calls[0].url.searchParams.get('q')!, /'dataset-a'/);
+  assert.equal(calls[1].url.searchParams.get('pageToken'), 'p2');
+});
+
+test('taking back a copy deletes only that file', async () => {
+  const { api, calls } = await contentApi(() => new Response(null, { status: 204 }));
+  await api.removeCopy('copy-1');
+  assert.deepEqual(calls.map(call => [call.init?.method, call.url.pathname]), [['DELETE', '/drive/v3/files/copy-1']]);
 });

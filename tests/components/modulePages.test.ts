@@ -22,7 +22,9 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/Button.tsx')) return mock('export function Button(props) { globalThis.modulePages.presses.set(props["aria-label"] ?? props.children, props.onPress); return null; }');
   if (url.endsWith('/useTaskList.ts')) return mock(`export function useTaskList() { return { query: { status: "loaded", value: globalThis.modulePages.entries }, retry() {} }; }
     export function useTaskDetails() {} export function useEntryDetails() {} export function useEventDetails() {}`);
-  if (url.endsWith('/useFiles.ts')) return mock('export function useFiles() { return { query: { status: "loaded", value: { files: [], availableOffline: false, connected: true } }, retry() {} }; }');
+  if (url.endsWith('/useFiles.ts')) return mock('export function useFiles() { return { query: { status: "loaded", value: { name: "General", files: [], availableOffline: false, connected: true } }, retry() {} }; }');
+  if (url.endsWith('/driveCopyStore.ts')) return mock('export const driveJob = { progress: () => null, busy: () => false, subscribe: () => () => {} }; export const driveActions = {};');
+  if (url.endsWith('/accountConnectionStore.ts')) return mock('export const accountConnection = {};');
   if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {}; export const transferProgress = { get: () => null, waitingForWifi: () => false, noSpace: () => false, badDownload: () => false, subscribe: () => () => {} };');
   if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export async function openFile() {}');
   if (url.endsWith('/LinkToDialog.tsx')) return mock('export function LinkToDialog() { return null; }');

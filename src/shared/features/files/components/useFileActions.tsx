@@ -56,8 +56,8 @@ export function useFileActions(presentation: Presentation) {
     {renaming && <RenameFileDialog presentation={presentation} file={renaming} onClose={() => setRenaming(null)} />}
     {linking && <LinkToDialog presentation={presentation} file={linking} onClose={() => setLinking(null)} />}
     <DownloadConfirmDialog presentation={presentation}
-      request={confirming?.file.version ? { name: confirming.file.attachment.filename, size: confirming.file.version.byteSize } : null}
-      onCancel={() => setConfirming(null)} onDownload={() => {
+      request={confirming?.file.version ? { direction: 'down', name: confirming.file.attachment.filename, size: confirming.file.version.byteSize } : null}
+      onCancel={() => setConfirming(null)} onConfirm={() => {
         const waiting = confirming;
         setConfirming(null);
         if (waiting?.action === 'open') void open(waiting.file, true);

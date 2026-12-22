@@ -71,6 +71,12 @@ test('adding to a deleted module fails and keeps no contents', async () => {
   assert.deepEqual(await contents.list(), []);
 });
 
+test('adding to a module this device’s data no longer has fails instead of hiding the file', async () => {
+  const { files, contents, listed } = await setup();
+  await assert.rejects(files.add({ id: 'f1', moduleId: 'from-replaced-data', filename: 'a.pdf', contents: pdf() }), ModuleDeletedError);
+  assert.deepEqual([await listed(), await contents.list()], [[], []]);
+});
+
 test('a failed save whose records were committed keeps its contents', async () => {
   let failAfterCommit = false;
   const { files, contents } = await setup(createMemoryContentStore(), db => ({

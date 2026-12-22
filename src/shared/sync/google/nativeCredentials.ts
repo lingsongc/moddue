@@ -1,7 +1,7 @@
 // Android Google credentials through the installed sign-in plugin, plus the app's own native plugin that forgets a rejected token and renews access silently.
 import { registerPlugin } from '@capacitor/core';
 import { SocialLogin } from '@capgo/capacitor-social-login';
-import { GoogleSignInError, googleScopes, googleWebClientId, readGoogleAccount, signInFailureReason, type GoogleCredentials } from './credentials';
+import { GoogleSignInError, googleScopes, googleWebClientId, probeFileAccess, readGoogleAccount, renewalScopes, signInFailureReason, type GoogleAccount, type GoogleCredentials } from './credentials';
 
 // The plugin reports no expiry; Google access tokens last about an hour, so the app assumes slightly less.
 const assumedLifetime = 55 * 60_000;
@@ -12,6 +12,7 @@ const authorization = registerPlugin<{
 
 export function createNativeCredentials(): GoogleCredentials {
   let initialized: Promise<void> | undefined;
+  const silently = (account: GoogleAccount) => (scopes: string[]) => authorization.authorizeSilently({ email: account.email, scopes });
   const logout = () => SocialLogin.logout({ provider: 'google' }).catch(() => {});
 
   return {
@@ -32,7 +33,9 @@ export function createNativeCredentials(): GoogleCredentials {
       }
       try {
         const expiresAt = Date.now() + assumedLifetime;
-        return { accessToken, expiresAt, account: await readGoogleAccount(accessToken) };
+        const account = await readGoogleAccount(accessToken);
+        const fileAccess = await probeFileAccess(silently(account));
+        return { accessToken, expiresAt, account, ...(fileAccess !== undefined && { fileAccess }) };
       } finally {
         await logout();
       }
@@ -43,15 +46,16 @@ export function createNativeCredentials(): GoogleCredentials {
       // Clearing the old token first makes Google issue a new one, so the assumed lifetime holds.
       if (previousToken) await authorization.clear({ token: previousToken }).catch(() => {});
       let accessToken: string;
+      let fileAccess: boolean;
       try {
-        ({ accessToken } = await authorization.authorizeSilently({ email: account.email, scopes: [...googleScopes] }));
+        ({ accessToken, fileAccess } = await renewalScopes(silently(account)));
       } catch {
         throw new GoogleSignInError(navigator.onLine === false ? 'offline' : 'failed');
       }
       const expiresAt = Date.now() + assumedLifetime;
       const renewed = await readGoogleAccount(accessToken);
       if (renewed.sub !== account.sub) throw new GoogleSignInError('failed');
-      return { accessToken, expiresAt, account: renewed };
+      return { accessToken, expiresAt, account: renewed, fileAccess };
     },
   };
 }

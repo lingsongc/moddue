@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { driveAppDataScope, GoogleSignInError } from '../../src/shared/sync/google/credentials';
+import { driveAppDataScope, driveFileScope, GoogleSignInError } from '../../src/shared/sync/google/credentials';
 import { createWebCredentials, helperChannelName, parseHelperMessage } from '../../src/shared/sync/google/webCredentials';
 
 const scope = `openid email ${driveAppDataScope}`;
@@ -54,7 +54,7 @@ test('signIn resolves with the account after a grant message', async () => {
   const signIn = createWebCredentials({ openWindow, send: verified, baseUrl: 'http://localhost' }).signIn();
   const expiresAt = Date.now() + 3_600_000;
   post(opened[0], { type: 'grant', accessToken: 'tok', expiresAt, scope });
-  assert.deepEqual(await signIn, { accessToken: 'tok', expiresAt, account: { sub: 's1', email: 'a@x.com' } });
+  assert.deepEqual(await signIn, { accessToken: 'tok', expiresAt, account: { sub: 's1', email: 'a@x.com' }, fileAccess: false });
 });
 
 test('signIn ignores messages on another nonce and times out as cancelled', async () => {
@@ -80,4 +80,17 @@ test('the opened helper URL is at the app root from any page and carries only th
   assert.match(url.hash, /^#[0-9a-f-]{36}$/);
   post(opened[0], { type: 'error', reason: 'cancelled' });
   await failureReason(signIn);
+});
+
+test('sign-in succeeds without file access but not without the hidden folder', () => {
+  const grant = { type: 'grant', accessToken: 't', expiresAt: 2_000 };
+  assert.equal(parseHelperMessage({ ...grant, scope }, 1_000)?.type, 'grant');
+  assert.equal(parseHelperMessage({ ...grant, scope: `openid email ${driveFileScope}` }, 1_000)?.type, 'error');
+});
+
+test('signIn says when file access was allowed', async () => {
+  const { opened, openWindow } = opener();
+  const signIn = createWebCredentials({ openWindow, send: verified, baseUrl: 'http://localhost' }).signIn();
+  post(opened[0], { type: 'grant', accessToken: 'tok', expiresAt: Date.now() + 60_000, scope: `${scope} ${driveFileScope}` });
+  assert.equal((await signIn).fileAccess, true);
 });

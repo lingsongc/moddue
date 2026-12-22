@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GoogleSignInError, lazyCredentials, readGoogleAccount, signInFailureReason, type GoogleCredentials } from '../../src/shared/sync/google/credentials';
+import { driveAppDataScope, driveFileScope, GoogleSignInError, googleScopes, lazyCredentials, readGoogleAccount, probeFileAccess, renewalScopes, signInFailureReason, type GoogleCredentials } from '../../src/shared/sync/google/credentials';
 
 function fakeFetch(respond: () => Response, seen: { auth?: string } = {}): typeof fetch {
   return (async (_url: string | URL | Request, init?: RequestInit) => {
@@ -67,4 +67,38 @@ test('lazily loaded credentials still offer silent renewal', async () => {
   assert.equal((await credentials.renewSilently(account, 'old')).accessToken, 'sub-1:old');
   await credentials.signOut();
   assert.equal(loads, 1);
+});
+
+const refusal = (code: string) => Object.assign(new Error('refused'), { code });
+
+test('sign-in asks for file access as well as the hidden folder', () => {
+  const scopes: readonly string[] = googleScopes;
+  assert.ok(scopes.includes(driveFileScope));
+  assert.ok(scopes.includes(driveAppDataScope));
+});
+
+test('renewal retries without file access when Google wants consent, and passes the token on', async () => {
+  const asked: string[][] = [];
+  const renewed = await renewalScopes(async scopes => {
+    asked.push(scopes);
+    if (scopes.includes(driveFileScope)) throw refusal('NEEDS_CONSENT');
+    return { accessToken: 'without-files' };
+  });
+  assert.deepEqual(renewed, { accessToken: 'without-files', fileAccess: false });
+  assert.equal((await renewalScopes(async () => ({ accessToken: 'all' }))).fileAccess, true);
+  assert.equal(asked.length, 2);
+  assert.ok(asked[1].includes(driveAppDataScope));
+  await assert.rejects(renewalScopes(async () => { throw refusal('NEEDS_CONSENT'); }));
+});
+
+test('renewal passes other failures on without giving up file access', async () => {
+  let attempts = 0;
+  await assert.rejects(renewalScopes(async () => { attempts++; throw refusal('FAILED'); }));
+  assert.equal(attempts, 1);
+});
+
+test('after an Android sign-in, only a clear answer settles whether file access was allowed', async () => {
+  assert.equal(await probeFileAccess(async () => ({ accessToken: 't' })), true);
+  assert.equal(await probeFileAccess(async () => { throw refusal('NEEDS_CONSENT'); }), false);
+  assert.equal(await probeFileAccess(async () => { throw refusal('FAILED'); }), undefined);
 });
