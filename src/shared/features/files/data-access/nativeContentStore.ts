@@ -42,8 +42,8 @@ export function createNativeContentStore(): AttachmentContentStore {
       if (!address || end <= start) return new Blob([]);
       const response = await fetch(address, { headers: { Range: `bytes=${start}-${end - 1}` } });
       const body = await response.blob();
-      // A server that ignores Range sends the whole file, which is still correct once sliced.
-      return response.status === 206 && body.size === end - start ? body : body.slice(start, end);
+      // Android answers a range from its start but on to the end of the file; a reply that ignores Range holds the whole file.
+      return response.status === 206 ? body.slice(0, end - start) : body.slice(start, end);
     },
     async digest(contentRef) {
       const address = await fileAddress(contentRef);

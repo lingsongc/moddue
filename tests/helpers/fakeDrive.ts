@@ -67,6 +67,9 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveCo
   contentFiles = new Map<string, { bytes: Uint8Array<ArrayBuffer>; scope: DriveScope; contentRef: string }>();
   sessions = new Map<string, { fileId: string; scope: DriveScope; tags: ContentTags; bytes: Uint8Array<ArrayBuffer>; received: number }>();
   sessionsStarted = 0;
+  // Sessions Google refuses in a way the browser reports like a dropped connection (status 0).
+  brokenSessions = new Set<string>();
+  dropNextStatus = false;
   pieces = 0;
   ranges: [number, number][] = [];
   // Drive keeps at most this many bytes of the next piece, as when a connection drops part-way through it.
@@ -102,6 +105,7 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveCo
   }
   async uploadStatus(session: UploadSession): Promise<UploadStep> {
     this.check();
+    if (this.dropNextStatus) { this.dropNextStatus = false; throw new DriveTransportError(0); }
     this.sessionFor(session);
     return this.step(session.url);
   }
@@ -160,6 +164,7 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveCo
     this.putContent(id, { accountSub: this.accountSub, appDataId: 'my-drive', generation: 1 }, id, bytes);
   }
   private sessionFor(session: UploadSession) {
+    if (this.brokenSessions.has(session.url)) throw new DriveTransportError(0);
     const open = this.sessions.get(session.url);
     if (!open) throw new DriveTransportError(404);
     return open;

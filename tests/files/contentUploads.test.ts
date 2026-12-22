@@ -79,6 +79,42 @@ test('a session Drive dropped starts again under a new file', async () => {
   assert.deepEqual(await transfer('f1'), { kind: 'done' });
 });
 
+test('a session Google keeps refusing starts again, and the files after it still upload', async () => {
+  const { files, drive, uploader, transfer } = await setup();
+  await files.add({ id: 'f1', moduleId: null, filename: 'Big.pdf', contents: pdf(20 * MiB) });
+  await uploader({ budgetBytes: 8 * MiB }).run();
+  await files.add({ id: 'f2', moduleId: null, filename: 'Notes.pdf', contents: pdf(1000) });
+  for (const url of drive.sessions.keys()) drive.brokenSessions.add(url);
+  await uploader().run();
+  assert.deepEqual(await transfer('f1'), { kind: 'done' });
+  assert.deepEqual(await transfer('f2'), { kind: 'done' });
+});
+
+test('a connection that drops while asking Drive keeps the session', async () => {
+  const { files, drive, uploader, transfer } = await setup();
+  await files.add({ id: 'f1', moduleId: null, filename: 'Big.pdf', contents: pdf(20 * MiB) });
+  await uploader({ budgetBytes: 8 * MiB }).run();
+  drive.offline = true;
+  assert.deepEqual(await uploader().run(), { uploaded: 0, more: false, waitingForWifi: false });
+  drive.offline = false;
+  drive.dropNextStatus = true;
+  await uploader().run();
+  assert.equal(drive.sessionsStarted, 1);
+  assert.deepEqual(await transfer('f1'), { kind: 'done' });
+});
+
+test('a piece this device reads short is never sent, and the file fails until Retry', async () => {
+  const { files, contents, drive, uploader, transfer } = await setup();
+  await files.add({ id: 'f1', moduleId: null, filename: 'Big.pdf', contents: pdf(20 * MiB) });
+  const short = { ...contents, readRange: async (ref: string, start: number, end: number) => start ? new Blob([]) : contents.readRange(ref, start, end) };
+  await uploader({ contents: short }).run();
+  assert.equal(drive.pieces, 1);
+  assert.deepEqual(await transfer('f1'), { kind: 'failed', quota: false });
+  await files.retryUpload('f1');
+  await uploader().run();
+  assert.deepEqual(await transfer('f1'), { kind: 'done' });
+});
+
 test('a full Drive fails the upload until Retry, and a dropped connection just waits', async () => {
   const { files, drive, uploader, transfer } = await setup();
   await files.add({ id: 'f1', moduleId: null, filename: 'Notes.pdf', contents: pdf(1000) });

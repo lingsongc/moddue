@@ -4,7 +4,7 @@
 // a dropped connection leaves it waiting, and a full Drive, refused access or changed local contents fail it until Retry.
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { createRecordDocumentStore } from '../../../sync/recordDocumentStore';
-import { DriveTransportError, type DriveContentTransport, type DriveScope, type StoredContent, type UploadSession } from '../../../sync/drive/driveTransport';
+import { DriveTransportError, type DriveContentTransport, type DriveScope, type StoredContent, type UploadSession, type UploadStep } from '../../../sync/drive/driveTransport';
 import { TransportSessionEndedError } from '../../../sync/drive/recordTransportStore';
 import type { AttachmentVersionRecord } from '../domain/attachment';
 import type { AttachmentContentStore } from '../data-access/attachmentContentStore';
@@ -76,6 +76,28 @@ export function createContentUploader(options: UploaderOptions) {
     return matches ? 'done' : 'failed';
   }
 
+  // What Drive holds of an earlier upload, or null when its session can't be used any more. Google can refuse a
+  // session without the headers a browser needs to show the reply, which looks the same as a dropped connection. So when
+  // no reply comes, another request shows whether Drive can be reached, and the session is asked once more.
+  async function savedSessionStatus(session: UploadSession, total: number): Promise<UploadStep | null> {
+    const ended = (error: unknown) => error instanceof DriveTransportError && [400, 404, 410].includes(error.status);
+    try {
+      return await transport.uploadStatus(session, total);
+    } catch (error) {
+      if (ended(error)) return null;
+      if (!(error instanceof DriveTransportError && error.status === 0)) throw error;
+    }
+    await guard();
+    await transport.generateIds(1);
+    await guard();
+    try {
+      return await transport.uploadStatus(session, total);
+    } catch (error) {
+      if (ended(error) || (error instanceof DriveTransportError && error.status === 0)) return null;
+      throw error;
+    }
+  }
+
   async function upload(item: Queued): Promise<Outcome> {
     const { version } = item;
     const { contentRef, byteSize: total } = version;
@@ -83,14 +105,10 @@ export function createContentUploader(options: UploaderOptions) {
     let received = 0;
     if (session) {
       await guard();
-      try {
-        const step = await transport.uploadStatus(session, total);
-        if (step.status === 'done') return confirm(version, session.fileId, step.stored);
-        received = step.received;
-      } catch (error) {
-        if (!(error instanceof DriveTransportError && (error.status === 404 || error.status === 410))) throw error;
-        session = item.session = null;
-      }
+      const step = await savedSessionStatus(session, total);
+      if (step?.status === 'done') return confirm(version, session.fileId, step.stored);
+      if (step) received = step.received;
+      else session = item.session = null;
     }
     if (!session) {
       if (await contents.digest(contentRef) !== version.contentHash.value) {
@@ -106,7 +124,9 @@ export function createContentUploader(options: UploaderOptions) {
     while (received < total) {
       if (sent >= budget) return 'budget';
       await guard();
-      const piece = await contents.readRange(contentRef, received, Math.min(received + uploadPieceBytes, total));
+      const end = Math.min(received + uploadPieceBytes, total);
+      const piece = await contents.readRange(contentRef, received, end);
+      if (piece.size !== end - received) throw new Error('Stored contents were read short');
       const step = await transport.uploadPiece(session, piece, received, total);
       sent += piece.size;
       if (step.status === 'done') return confirm(version, session.fileId, step.stored);
