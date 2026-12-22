@@ -1,13 +1,13 @@
 // Downloads file contents from Drive: on demand when a file that isn't on this device is opened, and in the sync run for
 // files kept available offline. It looks the contents up by their tags, takes them in 8 MiB ranges added to whatever
-// earlier attempts left, and checks the whole against the version's size and SHA-256 before recording them as on this
+// earlier attempts left, and checks the whole against the file's size and SHA-256 before recording them as on this
 // device. A copy with other bytes is removed and the next copy tried. Both kinds take the file's content lock, so an open
 // waits for a background download of the same file and then carries on from what it left.
 import type { Database } from '../../../data/sqlite/sqlTypes';
 import { DriveTransportError, type DriveContentTransport, type DriveScope } from '../../../sync/drive/driveTransport';
 import { StorageFullError, type AttachmentContentStore } from '../data-access/attachmentContentStore';
-import type { AttachmentVersionRecord } from '../domain/attachment';
-import { availableOfflineVersions } from './contentCache';
+import type { AttachmentRecord } from '../domain/attachment';
+import { availableOfflineFiles } from './contentCache';
 import { withContentLock } from './contentLocks';
 import type { TransferProgress } from './transferProgress';
 
@@ -28,26 +28,26 @@ class DatasetChangedError extends Error {}
 export function createContentDownloader(options: DownloaderOptions) {
   const { database, contents, progress } = options;
   const running = new Map<string, Promise<DownloadResult>>();
-  const fetchInto = (transport: DriveContentTransport, fileId: string, version: AttachmentVersionRecord) =>
-    fetchRanges({ transport, contents, progress, fileId, version });
-  const record = async (version: AttachmentVersionRecord, scope: DriveScope, fileId: string) => {
-    await recordDownload(database, version, scope, fileId);
+  const fetchInto = (transport: DriveContentTransport, fileId: string, attachment: AttachmentRecord) =>
+    fetchRanges({ transport, contents, progress, fileId, attachment });
+  const record = async (attachment: AttachmentRecord, scope: DriveScope, fileId: string) => {
+    await recordDownload(database, attachment, scope, fileId);
     options.onChange?.();
   };
 
-  async function download(version: AttachmentVersionRecord): Promise<DownloadResult> {
-    const { contentRef, byteSize, contentHash } = version;
+  async function download(attachment: AttachmentRecord): Promise<DownloadResult> {
+    const { contentRef, byteSize, sha256 } = attachment;
     try {
       const opened = await options.transport();
       if (!opened) return { status: 'not-connected' };
       const { transport, scope } = opened;
       const copies = (await transport.findContent(scope, contentRef))
-        .filter(copy => copy.size === byteSize && (copy.sha256 === null || copy.sha256 === contentHash.value));
+        .filter(copy => copy.size === byteSize && (copy.sha256 === null || copy.sha256 === sha256));
       if (!copies.length) return { status: 'not-uploaded' };
       for (const copy of copies) {
-        await fetchInto(transport, copy.id, version);
-        if (await contents.digest(contentRef) === contentHash.value) {
-          await record(version, scope, copy.id);
+        await fetchInto(transport, copy.id, attachment);
+        if (await contents.digest(contentRef) === sha256) {
+          await record(attachment, scope, copy.id);
           return { status: 'done' };
         }
         await contents.remove(contentRef);
@@ -65,11 +65,11 @@ export function createContentDownloader(options: DownloaderOptions) {
   }
 
   return {
-    download(version: AttachmentVersionRecord): Promise<DownloadResult> {
-      const current = running.get(version.contentRef);
+    download(attachment: AttachmentRecord): Promise<DownloadResult> {
+      const current = running.get(attachment.contentRef);
       if (current) return current;
-      const started = withContentLock(version.contentRef, () => download(version)).finally(() => running.delete(version.contentRef));
-      running.set(version.contentRef, started);
+      const started = withContentLock(attachment.contentRef, () => download(attachment)).finally(() => running.delete(attachment.contentRef));
+      running.set(attachment.contentRef, started);
       return started;
     },
   };
@@ -97,15 +97,15 @@ export function createOfflineDownloader(options: OfflineDownloaderOptions) {
   return {
     async run(): Promise<{ downloaded: number; more: boolean }> {
       const here = new Set((await database.query('SELECT content_ref FROM attachment_contents')).map(row => String(row.content_ref)));
-      const missing = (await availableOfflineVersions(database, scope)).filter(version => !here.has(version.contentRef));
+      const missing = (await availableOfflineFiles(database, scope)).filter(attachment => !here.has(attachment.contentRef));
       if (!missing.length) return { downloaded: 0, more: false };
       const allowed = await options.allowed();
       if (allowed === 'ask') progress?.setWaitingForWifi(true);
       if (allowed !== 'yes') return { downloaded: 0, more: false };
       const allowance = { remaining: options.budgetBytes ?? defaultBudget };
       let downloaded = 0;
-      for (const version of missing) {
-        const outcome = await withContentLock(version.contentRef, () => fetchOne(version));
+      for (const attachment of missing) {
+        const outcome = await withContentLock(attachment.contentRef, () => fetchOne(attachment));
         if (outcome === 'downloaded') downloaded++;
         else if (outcome === 'more') return { downloaded, more: true };
         else if (outcome === 'stop') return { downloaded, more: false };
@@ -113,21 +113,21 @@ export function createOfflineDownloader(options: OfflineDownloaderOptions) {
       return { downloaded, more: false };
 
       // Downloads one file unless an open got it here first; 'stop' ends the run, 'more' leaves the rest for the next one.
-      async function fetchOne(version: AttachmentVersionRecord): Promise<'downloaded' | 'skipped' | 'more' | 'stop'> {
-        const { contentRef, byteSize, contentHash } = version;
+      async function fetchOne(attachment: AttachmentRecord): Promise<'downloaded' | 'skipped' | 'more' | 'stop'> {
+        const { contentRef, byteSize, sha256 } = attachment;
         if (progress?.badDownload(contentRef)) return 'skipped';
         if ((await database.query('SELECT 1 FROM attachment_contents WHERE content_ref = ?', [contentRef])).length) return 'skipped';
         try {
           await guard();
           const copies = (await transport.findContent(scope, contentRef))
-            .filter(copy => copy.size === byteSize && (copy.sha256 === null || copy.sha256 === contentHash.value));
+            .filter(copy => copy.size === byteSize && (copy.sha256 === null || copy.sha256 === sha256));
           for (const copy of copies) {
             await guard();
-            const complete = await fetchRanges({ transport, contents, progress, fileId: copy.id, version, allowance, guard });
+            const complete = await fetchRanges({ transport, contents, progress, fileId: copy.id, attachment, allowance, guard });
             progress?.setNoSpace(contentRef, false);
             if (!complete) return 'more';
-            if (await contents.digest(contentRef) === contentHash.value) {
-              await recordDownload(database, version, scope, copy.id);
+            if (await contents.digest(contentRef) === sha256) {
+              await recordDownload(database, attachment, scope, copy.id);
               options.onChange?.();
               return 'downloaded';
             }
@@ -153,11 +153,11 @@ export function createOfflineDownloader(options: OfflineDownloaderOptions) {
 }
 
 // Adds ranges to what earlier attempts left until the contents are whole, or the allowance runs out (returning false).
-async function fetchRanges({ transport, contents, progress, fileId, version, allowance, guard }: {
+async function fetchRanges({ transport, contents, progress, fileId, attachment, allowance, guard }: {
   transport: DriveContentTransport; contents: AttachmentContentStore; progress?: TransferProgress; fileId: string;
-  version: AttachmentVersionRecord; allowance?: { remaining: number }; guard?: () => Promise<void>;
+  attachment: AttachmentRecord; allowance?: { remaining: number }; guard?: () => Promise<void>;
 }): Promise<boolean> {
-  const { contentRef, byteSize } = version;
+  const { contentRef, byteSize } = attachment;
   let have = await contents.size(contentRef) ?? 0;
   if (have > byteSize) {
     await contents.remove(contentRef);
@@ -176,13 +176,13 @@ async function fetchRanges({ transport, contents, progress, fileId, version, all
 }
 
 // Records the contents as on this device, and as already in Drive, only while this device holds the same dataset.
-async function recordDownload(database: Database, version: AttachmentVersionRecord, scope: DriveScope, fileId: string) {
+async function recordDownload(database: Database, attachment: AttachmentRecord, scope: DriveScope, fileId: string) {
   await database.transaction(async tx => {
     const [active] = await tx.query('SELECT id, generation FROM app_data');
     if (active?.id !== scope.appDataId || active.generation !== scope.generation) throw new DatasetChangedError();
     await tx.execute('INSERT OR REPLACE INTO attachment_contents (content_ref, byte_size, sha256, last_opened_at) VALUES (?, ?, ?, ?)',
-      [version.contentRef, version.byteSize, version.contentHash.value, Date.now()]);
+      [attachment.contentRef, attachment.byteSize, attachment.sha256, Date.now()]);
     await tx.execute(`INSERT OR REPLACE INTO attachment_uploads VALUES (?, ?, ?, ?, NULL, 'done', NULL)`,
-      [scope.appDataId, scope.generation, version.contentRef, fileId]);
+      [scope.appDataId, scope.generation, attachment.contentRef, fileId]);
   });
 }

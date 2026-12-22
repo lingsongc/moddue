@@ -30,7 +30,7 @@ async function setup({ connected = true } = {}) {
   const scope = await readLocalScope(db);
   const add = async (id: string, size: number, openedAt: number, { moduleId = 'm' as string | null, uploaded = 'done' as string | null } = {}) => {
     const file = await files.add({ id, moduleId, filename: `${id}.pdf`, contents: pdf(size) });
-    const ref = file.version!.contentRef;
+    const ref = file.attachment.contentRef;
     await db.execute('UPDATE attachment_contents SET last_opened_at = ? WHERE content_ref = ?', [openedAt, ref]);
     if (uploaded) await db.execute(`INSERT INTO attachment_uploads VALUES (?, ?, ?, 'drive-id', NULL, ?, NULL)`,
       [scope.appDataId, scope.generation, ref, uploaded]);

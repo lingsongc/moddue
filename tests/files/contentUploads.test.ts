@@ -137,7 +137,7 @@ test('a full Drive fails the upload until Retry, and a dropped connection just w
 test('contents that changed on this device are never sent', async () => {
   const { files, contents, drive, uploader, transfer } = await setup();
   const added = await files.add({ id: 'f1', moduleId: null, filename: 'Notes.pdf', contents: pdf(1000) });
-  await contents.write(added.version!.contentRef, pdf(1000, 9));
+  await contents.write(added.attachment.contentRef, pdf(1000, 9));
   await uploader().run();
   assert.deepEqual(await transfer('f1'), { kind: 'failed', quota: false });
   assert.equal(drive.sessionsStarted, 0);
@@ -181,13 +181,13 @@ test('one file Drive refuses or this device cannot read fails alone, and the fil
   const first = await files.add({ id: 'f1', moduleId: null, filename: 'A.pdf', contents: pdf(1000) });
   await files.add({ id: 'f2', moduleId: null, filename: 'B.pdf', contents: pdf(1000, 8) });
   await files.add({ id: 'f3', moduleId: null, filename: 'C.pdf', contents: pdf(1000, 9) });
-  const refusedRef = first.version!.contentRef;
+  const refusedRef = first.attachment.contentRef;
   const startUpload = drive.startUpload.bind(drive);
   drive.startUpload = async (fileId, source, tags) => {
     if (tags.contentRef === refusedRef) throw new DriveTransportError(400, 'badRequest');
     return startUpload(fileId, source, tags);
   };
-  const unreadable = (await files.list()).files.find(file => file.attachment.id === 'f2')!.version!.contentRef;
+  const unreadable = (await files.list()).files.find(file => file.attachment.id === 'f2')!.attachment.contentRef;
   const digest = contents.digest.bind(contents);
   contents.digest = async ref => { if (ref === unreadable) throw new Error('read failed'); return digest(ref); };
   await uploader().run();

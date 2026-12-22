@@ -4,7 +4,7 @@
 import type { MyDriveTransport, DriveContentTransport } from '../../../sync/drive/driveTransport';
 import type { AttachmentContentStore } from '../data-access/attachmentContentStore';
 import type { ListedFile } from '../data-access/attachmentRepository';
-import type { AttachmentVersionRecord } from '../domain/attachment';
+import type { AttachmentRecord } from '../domain/attachment';
 import { uploadPieceBytes } from './contentUploads';
 import { createCopyGuard, type CopyGuard, type CopyGuardOptions } from './copyGuard';
 import type { DriveJobRun } from './driveJob';
@@ -20,10 +20,10 @@ type DriveCopiesOptions = CopyGuardOptions & {
 };
 
 export function createDriveCopies({ contents, connect, ensure, ...allowed }: DriveCopiesOptions) {
-  async function upload(drive: CopyTransport, folderId: string, name: string, version: AttachmentVersionRecord, guard: CopyGuard): Promise<boolean> {
-    const { contentRef, byteSize: total, mimeType, contentHash } = version;
-    if (await contents.digest(contentRef) !== contentHash.value) return false;
-    const session = await drive.startCopy(folderId, { name, mimeType, size: total, contentRef });
+  async function upload(drive: CopyTransport, folderId: string, attachment: AttachmentRecord, guard: CopyGuard): Promise<boolean> {
+    const { contentRef, byteSize: total, mimeType, sha256 } = attachment;
+    if (await contents.digest(contentRef) !== sha256) return false;
+    const session = await drive.startCopy(folderId, { name: attachment.filename, mimeType, size: total, contentRef });
     let received = 0;
     for (;;) {
       await guard.beforeTransfer();
@@ -31,7 +31,7 @@ export function createDriveCopies({ contents, connect, ensure, ...allowed }: Dri
         ? await drive.uploadPiece(session, await contents.readRange(contentRef, received, Math.min(received + uploadPieceBytes, total)), received, total)
         : await drive.uploadStatus(session, total);
       if (step.status === 'done') {
-        if (step.stored.size === total && (step.stored.sha256 === null || step.stored.sha256 === contentHash.value)) return true;
+        if (step.stored.size === total && (step.stored.sha256 === null || step.stored.sha256 === sha256)) return true;
         // Left there, it would count as already saved next time.
         await drive.removeCopy(session.fileId);
         return false;
@@ -55,12 +55,12 @@ export function createDriveCopies({ contents, connect, ensure, ...allowed }: Dri
           if (!drive || drive.accountSub !== guard.account) throw new StoppedError('reconnect');
           folderId ??= await drive.ensureFolder({ name: folder.name, moduleId: folder.moduleId,
             parentId: await drive.ensureFolder({ name: 'Moddue', parentId: null }) });
-          const { version } = file;
-          if (version && await drive.hasCopy(folderId, version.contentRef)) result.already++;
+          const { attachment } = file;
+          if (await drive.hasCopy(folderId, attachment.contentRef)) result.already++;
           else {
-            const { outcome } = version ? await run.orCancel(ensure(file, { confirmed })) : { outcome: 'missing' };
+            const { outcome } = await run.orCancel(ensure(file, { confirmed }));
             if (outcome === 'full') result.deviceFull = true;
-            if (version && outcome === 'ok' && await upload(drive, folderId, file.attachment.filename, version, guard)) result.saved++;
+            if (outcome === 'ok' && await upload(drive, folderId, attachment, guard)) result.saved++;
             else result.failed++;
           }
         } catch (error) {

@@ -1,16 +1,15 @@
-// File storage: each file's details are synced attachment and version records, and its contents are kept on this device
+// File storage: each file's details are a synced attachment record, and its contents are kept on this device
 // in a content store. Adds, lists, renames, deletes and restores files, opens their contents, keeps files and folders
-// available offline on this device and clears contents that no version names.
+// available offline on this device and clears contents that no file names.
 import { createManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database } from '../../../data/sqlite/sqlTypes';
 import { notifyChange } from '../../../data/changeNotifications';
 import { isModuleLive, ModuleDeletedError } from '../../../sync/liveRecords';
 import { readLocalScope } from '../../../sync/localRecords';
 import { createRecordDocumentStore } from '../../../sync/recordDocumentStore';
-import type { RecordView } from '../../../sync/recordDocument';
 import { createModuleItemRepository, type ModuleItemRepositoryOptions } from '../../entries/data-access/moduleItemRepository';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
-import { fileMimeType, newFileError, type AttachmentRecord, type AttachmentVersionRecord } from '../domain/attachment';
+import { fileMimeType, newFileError, type AttachmentRecord } from '../domain/attachment';
 import { sha256Hex, type AttachmentContentStore } from './attachmentContentStore';
 import { liveLinkCounts } from './linkRepository';
 import * as v from 'valibot';
@@ -20,7 +19,7 @@ import * as v from 'valibot';
 export type FileTransfer = { kind: 'none' } | { kind: 'waiting' } | { kind: 'failed'; quota: boolean } | { kind: 'done' };
 /** availableOffline says whether the file is kept on this device by its own mark or its folder's; links counts the live tasks
  *  and events linked to it. */
-export type ListedFile = { attachment: AttachmentRecord; version: AttachmentVersionRecord | null; onDevice: boolean; createdAt: number;
+export type ListedFile = { attachment: AttachmentRecord; onDevice: boolean; createdAt: number;
   transfer: FileTransfer; availableOffline: 'file' | 'folder' | null; links: number };
 /** A folder is a module, or General (null). */
 export type OfflineTarget = { kind: 'file'; id: string } | { kind: 'folder'; moduleId: string | null };
@@ -42,7 +41,7 @@ export interface AttachmentRepository {
   retryUpload(id: string): Promise<void>;
   /** Keeps a file or folder available offline on this device, or stops; syncing is unchanged. */
   setAvailableOffline(target: OfflineTarget, on: boolean): Promise<void>;
-  /** Removes stored contents that no version names, returning how many were removed, and offline marks from earlier generations. */
+  /** Removes stored contents that no file names, returning how many were removed, and offline marks from earlier generations. */
   sweep(): Promise<number>;
   subscribe(listener: () => void): () => void;
   /** Hears this device's own changes to files (add, rename, delete, restore), so they can be synced. */
@@ -61,9 +60,9 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
   // Hear adds and upload retries; the record changes reach save listeners through the item repository.
   const addListeners = new Set<() => void>();
 
-  async function versionOf(database: Database, attachmentId: string): Promise<AttachmentVersionRecord | null> {
+  async function attachmentOf(database: Database, id: string): Promise<AttachmentRecord | null> {
     const store = await createRecordDocumentStore(database, await readLocalScope(database));
-    return newest(await store.list('attachmentVersion', attachmentId));
+    return (await store.read('attachment', id))?.view.record ?? null;
   }
 
   // How each file's contents stand on this device and with Drive, whether it is available offline and how many links it has.
@@ -76,17 +75,14 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
       [scope.appDataId, scope.generation])).map(row => [String(row.content_ref), row]));
     const marks = await offlineMarks(database, scope);
     const links = await liveLinkCounts(store);
-    const versions = new Map<string, RecordView<'attachmentVersion'>[]>();
-    for (const view of await store.list('attachmentVersion')) versions.set(view.record.attachmentId, [...versions.get(view.record.attachmentId) ?? [], view]);
     const files = records.map(item => {
-      const version = newest(versions.get(item.record.id) ?? []);
-      const here = version !== null && onDevice.has(version.contentRef);
-      const upload = version ? uploads.get(version.contentRef) : undefined;
+      const here = onDevice.has(item.record.contentRef);
+      const upload = uploads.get(item.record.contentRef);
       const transfer: FileTransfer = !connected || !here ? { kind: 'none' }
         : upload?.state === 'done' ? { kind: 'done' }
         : upload?.state === 'failed' ? { kind: 'failed', quota: upload.failure === 'quota' }
         : { kind: 'waiting' };
-      return { attachment: item.record, version, onDevice: here, createdAt: item.createdAt, transfer, availableOffline: marks.of(item.record),
+      return { attachment: item.record, onDevice: here, createdAt: item.createdAt, transfer, availableOffline: marks.of(item.record),
         links: links.get(item.record.id) ?? 0 } satisfies ListedFile;
     });
     return { files, offlineFolders: marks.folders, connected };
@@ -106,16 +102,13 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
         return await managedDatabase.run(async database => {
           const scope = await readLocalScope(database);
           const store = await createRecordDocumentStore(database, scope);
-          const attachment: AttachmentRecord = { schemaVersion: 1, id, appDataId: scope.appDataId, moduleId, filename: name };
-          const version: AttachmentVersionRecord = { schemaVersion: 1, id: crypto.randomUUID(), appDataId: scope.appDataId, attachmentId: id,
-            mimeType, byteSize: contents.size, contentHash: { algorithm: 'sha256', value: hash }, contentRef,
-            createdAt: new Date().toISOString() };
+          const attachment: AttachmentRecord = { schemaVersion: 1, id, appDataId: scope.appDataId, moduleId, filename: name,
+            mimeType, byteSize: contents.size, sha256: hash, contentRef, createdAt: new Date().toISOString() };
           await database.transaction(async tx => {
             // A slow add can outlast this device's data being replaced, so the module must be in it.
             if (!await isModuleLive(tx, scope, moduleId)) throw new ModuleDeletedError();
             await store.saveAllInTransaction(tx, [
               { requestId: `create:${id}`, type: 'attachment', id, command: { kind: 'create', record: attachment } },
-              { requestId: `create:${version.id}`, type: 'attachmentVersion', id: version.id, command: { kind: 'create', record: version } },
             ]);
             await tx.execute('INSERT OR REPLACE INTO attachment_contents (content_ref, byte_size, sha256, last_opened_at) VALUES (?, ?, ?, ?)',
               [contentRef, contents.size, hash, Date.now()]);
@@ -124,7 +117,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
           for (const listener of addListeners) listener();
           const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
           const marks = await offlineMarks(database, scope);
-          return { attachment, version, onDevice: true, createdAt: await store.creationTime('attachment', id),
+          return { attachment, onDevice: true, createdAt: await store.creationTime('attachment', id),
             transfer: connected ? { kind: 'waiting' } : { kind: 'none' }, availableOffline: marks.of(attachment), links: 0 } satisfies ListedFile;
         });
       } catch (error) {
@@ -179,13 +172,13 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
 
     async retryUpload(id) {
       await managedDatabase.run(async database => {
-        const version = await versionOf(database, id);
-        if (!version) return;
+        const attachment = await attachmentOf(database, id);
+        if (!attachment) return;
         const scope = await readLocalScope(database);
         // A kept Drive session lets the upload continue where it stopped.
         await database.execute(`UPDATE attachment_uploads SET state = 'uploading', failure = NULL
           WHERE app_data_id = ? AND generation = ? AND content_ref = ? AND state = 'failed'`,
-          [scope.appDataId, scope.generation, version.contentRef]);
+          [scope.appDataId, scope.generation, attachment.contentRef]);
       });
       notify();
       for (const listener of addListeners) listener();
@@ -207,21 +200,21 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
 
     contents(id) {
       return managedDatabase.run(async database => {
-        const version = await versionOf(database, id);
-        if (!version) return { status: 'missing' };
-        const [row] = await database.query('SELECT byte_size FROM attachment_contents WHERE content_ref=?', [version.contentRef]);
-        const size = row ? await contentStore.size(version.contentRef) : null;
+        const attachment = await attachmentOf(database, id);
+        if (!attachment) return { status: 'missing' };
+        const [row] = await database.query('SELECT byte_size FROM attachment_contents WHERE content_ref=?', [attachment.contentRef]);
+        const size = row ? await contentStore.size(attachment.contentRef) : null;
         if (size === null) return { status: 'missing' };
-        if (size !== version.byteSize) return { status: 'damaged' };
-        const uri = await contentStore.uri(version.contentRef);
+        if (size !== attachment.byteSize) return { status: 'damaged' };
+        const uri = await contentStore.uri(attachment.contentRef);
         if (uri) {
-          await database.execute('UPDATE attachment_contents SET last_opened_at = ? WHERE content_ref = ?', [Date.now(), version.contentRef]);
-          return { status: 'ok', mimeType: version.mimeType, source: { kind: 'path', uri } };
+          await database.execute('UPDATE attachment_contents SET last_opened_at = ? WHERE content_ref = ?', [Date.now(), attachment.contentRef]);
+          return { status: 'ok', mimeType: attachment.mimeType, source: { kind: 'path', uri } };
         }
-        await database.execute('UPDATE attachment_contents SET last_opened_at = ? WHERE content_ref = ?', [Date.now(), version.contentRef]);
-        const blob = await contentStore.read(version.contentRef);
+        await database.execute('UPDATE attachment_contents SET last_opened_at = ? WHERE content_ref = ?', [Date.now(), attachment.contentRef]);
+        const blob = await contentStore.read(attachment.contentRef);
         if (!blob) return { status: 'missing' };
-        return { status: 'ok', mimeType: version.mimeType, source: { kind: 'blob', blob: new Blob([blob], { type: version.mimeType }) } };
+        return { status: 'ok', mimeType: attachment.mimeType, source: { kind: 'blob', blob: new Blob([blob], { type: attachment.mimeType }) } };
       });
     },
 
@@ -232,8 +225,8 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
         await database.execute('DELETE FROM available_offline WHERE app_data_id = ? AND generation < ?', [scope.appDataId, scope.generation]);
       });
       const named = await managedDatabase.run(async database => new Set((await database.query(
-        "SELECT record_json FROM sync_record_views WHERE entity_type='attachmentVersion'"))
-        .map(row => (JSON.parse(String(row.record_json)) as AttachmentVersionRecord).contentRef)));
+        "SELECT record_json FROM sync_record_views WHERE entity_type='attachment'"))
+        .map(row => (JSON.parse(String(row.record_json)) as AttachmentRecord).contentRef)));
       const cutoff = Date.now() - sweepGraceMs;
       let removed = 0;
       for (const { contentRef, writtenAt } of await contentStore.list()) {
@@ -274,11 +267,6 @@ async function offlineMarks(database: Database, scope: { appDataId: string; gene
     of: (attachment: AttachmentRecord): 'file' | 'folder' | null =>
       folderSet.has(attachment.moduleId) ? 'folder' : files.has(attachment.id) ? 'file' : null,
   };
-}
-
-function newest(views: RecordView<'attachmentVersion'>[]): AttachmentVersionRecord | null {
-  const live = views.filter(view => !view.deleted).map(view => view.record);
-  return live.reduce<AttachmentVersionRecord | null>((latest, version) => !latest || version.createdAt > latest.createdAt ? version : latest, null);
 }
 
 async function openDefaultDatabase(name: string): Promise<Database> {

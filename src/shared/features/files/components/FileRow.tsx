@@ -33,13 +33,13 @@ export function FileGrid({ label, children, mode = 'list' }: { label: string; ch
 
 export function FileRow({ file, connected, menu, onOpen, onAction, mode = 'list' }: FileRowProps) {
   const details = [file.links > 0 ? `${file.links} ${file.links === 1 ? 'link' : 'links'}` : null,
-    file.version ? transferState(file, connected) : 'Not on this device'].filter(Boolean).join(' · ');
+    transferState(file, connected)].filter(Boolean).join(' · ');
   return <FileItem id={file.attachment.id} name={file.attachment.filename} mode={mode} onOpen={onOpen}
-    icon={file.version && fileKind(file.version.mimeType) === 'image' ? <Image size={mode === 'grid' ? 64 : 20} /> : <FileText size={mode === 'grid' ? 64 : 20} />}
-    description={describe(file, connected)} meta={mode === 'grid' ? (file.version ? addedDate.format(new Date(file.version.createdAt)) : '—') : <>
-        <span className={styles.size}>{file.version ? formatFileSize(file.version.byteSize) : '—'}</span>
+    icon={fileKind(file.attachment.mimeType) === 'image' ? <Image size={mode === 'grid' ? 64 : 20} /> : <FileText size={mode === 'grid' ? 64 : 20} />}
+    description={describe(file, connected)} meta={mode === 'grid' ? addedDate.format(new Date(file.attachment.createdAt)) : <>
+        <span className={styles.size}>{formatFileSize(file.attachment.byteSize)}</span>
         <span className={styles.separator}> · </span>
-        <span className={styles.added}>{file.version ? `Added ${addedDate.format(new Date(file.version.createdAt))}` : '—'}</span>
+        <span className={styles.added}>{`Added ${addedDate.format(new Date(file.attachment.createdAt))}`}</span>
         <span className={styles.separator}>{details || file.availableOffline ? ' · ' : ''}</span>
         <span className={styles.details}>{details}
           {file.availableOffline && <span className={styles.offline} role="img" aria-label="Available offline"><CircleArrowDown size={14} aria-hidden="true" /></span>}
@@ -50,9 +50,9 @@ export function FileRow({ file, connected, menu, onOpen, onAction, mode = 'list'
 }
 
 function describe(file: ListedFile, connected: boolean): string {
-  const parts = file.version ? [formatFileSize(file.version.byteSize), `Added ${addedDate.format(new Date(file.version.createdAt))}`] : [];
+  const parts = [formatFileSize(file.attachment.byteSize), `Added ${addedDate.format(new Date(file.attachment.createdAt))}`];
   if (file.links > 0) parts.push(`${file.links} ${file.links === 1 ? 'link' : 'links'}`);
-  const state = file.version ? transferState(file, connected) : 'Not on this device';
+  const state = transferState(file, connected);
   if (state) parts.push(state);
   if (file.availableOffline) parts.push('Available offline');
   return parts.join(' · ');
@@ -61,13 +61,13 @@ function describe(file: ListedFile, connected: boolean): string {
 // How the file's contents stand: downloading, waiting, out of space or badly downloaded when kept offline with Google
 // connected, or not here; or the upload's progress, wait or failure.
 function transferState(file: ListedFile, connected: boolean): string | null {
-  const live = file.version ? transferProgress.get(file.version.contentRef) : null;
+  const live = transferProgress.get(file.attachment.contentRef);
   const percent = live ? `${Math.round(live.fraction * 100)}%` : '';
   if (!file.onDevice) {
     if (live?.direction === 'down') return `Downloading ${percent}`;
-    if (!file.availableOffline || !file.version || !connected) return 'Not on this device';
-    if (transferProgress.noSpace(file.version.contentRef)) return 'Not enough space to keep offline';
-    if (transferProgress.badDownload(file.version.contentRef)) return 'Couldn’t download correctly';
+    if (!file.availableOffline || !connected) return 'Not on this device';
+    if (transferProgress.noSpace(file.attachment.contentRef)) return 'Not enough space to keep offline';
+    if (transferProgress.badDownload(file.attachment.contentRef)) return 'Couldn’t download correctly';
     return transferProgress.waitingForWifi() ? 'Waiting for Wi‑Fi' : 'Waiting to download';
   }
   const { transfer } = file;

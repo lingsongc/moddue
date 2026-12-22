@@ -26,21 +26,21 @@ async function setup(size = 1000) {
   const drive = new FakeDrive();
   const added = await files.add({ id: 'f1', moduleId: null, filename: 'Notes.pdf', contents: pdf(size) });
   await createContentUploader({ database: db, contents, transport: drive, scope, allowed: async () => 'yes' }).run();
-  const version = added.version!;
+  const attachment = added.attachment;
   await db.execute('DELETE FROM attachment_contents');
   await db.execute('DELETE FROM attachment_uploads');
-  await contents.remove(version.contentRef);
+  await contents.remove(attachment.contentRef);
   drive.ranges = [];
   const connection = { value: { transport: drive, scope } as { transport: FakeDrive; scope: typeof scope } | null };
   const downloader = () => createContentDownloader({ database: db, contents, transport: async () => connection.value });
   const listed = async () => (await files.list()).files[0];
-  return { db, contents, files, drive, scope, version, downloader, connection, listed };
+  return { db, contents, files, drive, scope, attachment, downloader, connection, listed };
 }
 
 test('a file that is not on this device downloads, opens with the same bytes and is never uploaded again', async () => {
-  const { files, version, downloader, listed } = await setup();
+  const { files, attachment, downloader, listed } = await setup();
   assert.equal((await listed()).onDevice, false);
-  assert.deepEqual(await downloader().download(version), { status: 'done' });
+  assert.deepEqual(await downloader().download(attachment), { status: 'done' });
   const file = await listed();
   assert.equal(file.onDevice, true);
   assert.deepEqual(file.transfer, { kind: 'done' });
@@ -50,53 +50,53 @@ test('a file that is not on this device downloads, opens with the same bytes and
 });
 
 test('a download that stopped continues from what is already on this device', async () => {
-  const { drive, version, downloader, listed } = await setup(20 * MiB);
+  const { drive, attachment, downloader, listed } = await setup(20 * MiB);
   drive.failRangeAfter = 1;
-  assert.deepEqual(await downloader().download(version), { status: 'failed' });
+  assert.deepEqual(await downloader().download(attachment), { status: 'failed' });
   assert.equal((await listed()).onDevice, false);
   drive.failRangeAfter = null;
   drive.ranges = [];
-  assert.deepEqual(await downloader().download(version), { status: 'done' });
+  assert.deepEqual(await downloader().download(attachment), { status: 'done' });
   assert.deepEqual(drive.ranges, [[8 * MiB, 16 * MiB], [16 * MiB, 20 * MiB]]);
 });
 
 test('a copy in Drive with the wrong bytes is skipped for a good one, and only bad copies mean damaged', async () => {
-  const { drive, scope, version, downloader, listed, contents } = await setup();
+  const { drive, scope, attachment, downloader, listed, contents } = await setup();
   drive.checksums = false;
   const good = drive.contentFiles.get([...drive.contentFiles.keys()][0])!;
   drive.contentFiles.clear();
-  drive.putContent('bad', scope, version.contentRef, new Uint8Array(1000).fill(9));
-  assert.deepEqual(await downloader().download(version), { status: 'damaged' });
-  assert.equal(await contents.size(version.contentRef), null);
+  drive.putContent('bad', scope, attachment.contentRef, new Uint8Array(1000).fill(9));
+  assert.deepEqual(await downloader().download(attachment), { status: 'damaged' });
+  assert.equal(await contents.size(attachment.contentRef), null);
   assert.equal((await listed()).onDevice, false);
-  drive.putContent('good', scope, version.contentRef, good.bytes);
-  assert.deepEqual(await downloader().download(version), { status: 'done' });
+  drive.putContent('good', scope, attachment.contentRef, good.bytes);
+  assert.deepEqual(await downloader().download(attachment), { status: 'done' });
 });
 
 test('contents not in Drive yet, no Google account and a full device each say so', async () => {
-  const { db, drive, version, downloader, connection } = await setup();
+  const { db, drive, attachment, downloader, connection } = await setup();
   const uploaded = new Map(drive.contentFiles);
   drive.contentFiles.clear();
-  assert.deepEqual(await downloader().download(version), { status: 'not-uploaded' });
+  assert.deepEqual(await downloader().download(attachment), { status: 'not-uploaded' });
   for (const [id, file] of uploaded) drive.contentFiles.set(id, file);
   const full = createContentDownloader({ database: db, contents: createMemoryContentStore({ capacity: 10 }), transport: async () => connection.value });
-  assert.deepEqual(await full.download(version), { status: 'full' });
+  assert.deepEqual(await full.download(attachment), { status: 'full' });
   connection.value = null;
-  assert.deepEqual(await downloader().download(version), { status: 'not-connected' });
+  assert.deepEqual(await downloader().download(attachment), { status: 'not-connected' });
 });
 
 test('opening twice while a file downloads makes one download', async () => {
-  const { drive, version, downloader } = await setup();
+  const { drive, attachment, downloader } = await setup();
   const once = downloader();
-  const [first, second] = await Promise.all([once.download(version), once.download(version)]);
+  const [first, second] = await Promise.all([once.download(attachment), once.download(attachment)]);
   assert.deepEqual(first, { status: 'done' });
   assert.deepEqual(second, { status: 'done' });
   assert.equal(drive.ranges.length, 1);
 });
 
 test('a download for a dataset this device has left records nothing', async () => {
-  const { db, version, downloader, listed } = await setup();
-  const download = downloader().download(version);
+  const { db, attachment, downloader, listed } = await setup();
+  const download = downloader().download(attachment);
   await db.execute("UPDATE app_data SET generation = generation + 1");
   assert.deepEqual(await download, { status: 'failed' });
   await db.execute("UPDATE app_data SET generation = generation - 1");
@@ -139,14 +139,14 @@ test('on mobile data under Wi‑Fi only they wait without asking', async () => {
 });
 
 test('a full device keeps the partial download, marks the file as out of space, and the run finishes', async () => {
-  const { run, version, progress, listed } = await offline(20 * MiB);
+  const { run, attachment, progress, listed } = await offline(20 * MiB);
   const small = createMemoryContentStore({ capacity: 10 * MiB });
   assert.deepEqual(await run({ contents: small }), { downloaded: 0, more: false });
-  assert.equal(await small.size(version.contentRef), 8 * MiB);
-  assert.equal(progress.noSpace(version.contentRef), true);
+  assert.equal(await small.size(attachment.contentRef), 8 * MiB);
+  assert.equal(progress.noSpace(attachment.contentRef), true);
   assert.equal((await listed()).onDevice, false);
   assert.deepEqual(await run(), { downloaded: 1, more: false });
-  assert.equal(progress.noSpace(version.contentRef), false);
+  assert.equal(progress.noSpace(attachment.contentRef), false);
 });
 
 test('a file that hasn’t finished uploading elsewhere is skipped until it has', async () => {
@@ -160,11 +160,11 @@ test('a file that hasn’t finished uploading elsewhere is skipped until it has'
 });
 
 test('opening a file while the sync run downloads it for offline use fetches each range once and both finish with the file', async () => {
-  const { run, downloader, version, drive, listed, files } = await offline(20 * MiB);
+  const { run, downloader, attachment, drive, listed, files } = await offline(20 * MiB);
   let opening: Promise<unknown> | null = null;
   const slowDrive = Object.assign(Object.create(drive), { async downloadRange(fileId: string, start: number, end: number) {
     const piece = await drive.downloadRange(fileId, start, end);
-    opening ??= downloader().download(version);
+    opening ??= downloader().download(attachment);
     await new Promise(resolve => setTimeout(resolve, 10));
     return piece;
   } });
@@ -177,14 +177,14 @@ test('opening a file while the sync run downloads it for offline use fetches eac
 });
 
 test('opening a file while Clear downloaded files removes it leaves it either on this device with its contents or not at all', async () => {
-  const { db, contents, version, downloader, listed, files } = await setup();
-  assert.deepEqual(await downloader().download(version), { status: 'done' });
+  const { db, contents, attachment, downloader, listed, files } = await setup();
+  assert.deepEqual(await downloader().download(attachment), { status: 'done' });
   let release = () => {};
   const gate = new Promise<void>(resolve => { release = resolve; });
   const slowRemove = { ...contents, remove: async (ref: string) => { await gate; await contents.remove(ref); } };
   const clearing = createContentCache({ database: db, contents: slowRemove }).clear();
   await new Promise(resolve => setTimeout(resolve, 10));
-  const opening = downloader().download(version);
+  const opening = downloader().download(attachment);
   await new Promise(resolve => setTimeout(resolve, 20));
   release();
   await Promise.all([clearing, opening]);
@@ -193,12 +193,12 @@ test('opening a file while Clear downloaded files removes it leaves it either on
 });
 
 test('an available-offline file whose only Drive copy has the wrong bytes is downloaded once, then says so instead of retrying', async () => {
-  const { run, drive, scope, version, progress } = await offline();
+  const { run, drive, scope, attachment, progress } = await offline();
   drive.checksums = false;
   drive.contentFiles.clear();
-  drive.putContent('bad', scope, version.contentRef, new Uint8Array(1000).fill(9));
+  drive.putContent('bad', scope, attachment.contentRef, new Uint8Array(1000).fill(9));
   assert.deepEqual(await run(), { downloaded: 0, more: false });
-  assert.equal(progress.badDownload(version.contentRef), true);
+  assert.equal(progress.badDownload(attachment.contentRef), true);
   drive.ranges = [];
   assert.deepEqual(await run(), { downloaded: 0, more: false });
   assert.deepEqual(drive.ranges, []);

@@ -140,6 +140,5 @@ export async function addFilesAndLink(chosen: readonly File[], moduleId: string 
 }
 
 function fileDetail(file: ListedFile): string {
-  if (!file.version) return 'Not on this device';
-  return `${fileKind(file.version.mimeType) === 'pdf' ? 'PDF' : 'Image'} · ${formatFileSize(file.version.byteSize)}`;
+  return `${fileKind(file.attachment.mimeType) === 'pdf' ? 'PDF' : 'Image'} · ${formatFileSize(file.attachment.byteSize)}`;
 }

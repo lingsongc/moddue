@@ -60,7 +60,7 @@ test('adding and opening a file record when it was last opened', async () => {
   const { db, files } = await setup();
   const added = await files.add({ id: 'a', moduleId: null, filename: 'A.pdf', contents: pdf() });
   const openedAt = async () => Number((await db.query('SELECT last_opened_at FROM attachment_contents WHERE content_ref = ?',
-    [added.version!.contentRef]))[0].last_opened_at);
+    [added.attachment.contentRef]))[0].last_opened_at);
   const afterAdd = await openedAt();
   assert.ok(afterAdd > 0);
   await db.execute('UPDATE attachment_contents SET last_opened_at = 1');

@@ -37,9 +37,9 @@ const { setTransferPreference } = await import('../../src/shared/shell/devicePre
 hook.deregister();
 
 const file = (filename: string, onDevice: boolean): ListedFile => ({
-  attachment: { schemaVersion: 1, id: 'f1', appDataId: 'data', moduleId: null, filename },
-  version: { schemaVersion: 1, id: 'v1', appDataId: 'data', attachmentId: 'f1', mimeType: 'application/pdf', byteSize: 697467,
-    contentHash: { algorithm: 'sha256', value: 'a'.repeat(64) }, contentRef: 'c1', createdAt: '2026-12-18T00:00:00Z' },
+  attachment: { schemaVersion: 1, id: 'f1', appDataId: 'data', moduleId: null, filename,
+    mimeType: 'application/pdf', byteSize: 697467,
+    sha256: 'a'.repeat(64), contentRef: 'c1', createdAt: '2026-12-18T00:00:00Z' },
   onDevice, createdAt: 1, transfer: { kind: 'none' }, availableOffline: null, links: 0,
 });
 

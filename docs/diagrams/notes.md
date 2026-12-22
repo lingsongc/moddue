@@ -26,12 +26,10 @@ classDiagram
         id
         filename
         moduleId
-    }
-    class AttachmentVersion {
-        id
         mimeType
         byteSize
-        contentHash
+        sha256
+        contentRef
         createdAt
     }
     Handbook "1" -- "0..*" Module : contains
@@ -42,5 +40,4 @@ classDiagram
     NoteFolder "0..1" -- "0..*" Note : organises
     Note "1" *-- "1" NoteDocument : has
     Note "0..*" -- "0..*" Attachment : references
-    Attachment "1" *-- "1..*" AttachmentVersion : has
 ```

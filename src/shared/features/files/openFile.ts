@@ -35,8 +35,7 @@ const downloadOutcomes: Record<Exclude<DownloadResult['status'], 'done'>, keyof 
  *  (confirmed: the person already agreed), never on the web view. */
 export async function ensureContents(file: ListedFile, { confirmed }: { confirmed: boolean }): Promise<
   { outcome: 'ok'; contents: Extract<FileContents, { status: 'ok' }> } | { outcome: 'confirm'; size: number } | { outcome: keyof typeof openFileMessages }> {
-  const { version } = file;
-  if (!version) return { outcome: 'missing' };
+  const { attachment } = file;
   if (file.onDevice) {
     const contents = await attachmentRepository.contents(file.attachment.id);
     if (contents.status === 'ok') return { outcome: 'ok', contents };
@@ -45,8 +44,8 @@ export async function ensureContents(file: ListedFile, { confirmed }: { confirme
   // Not here, or cleared since the file was listed.
   const allowed = transferAllowed(transferPreference(), await connectionType());
   if (allowed === 'offline') return { outcome: 'offline' };
-  if (allowed === 'ask' && !confirmed) return { outcome: 'confirm', size: version.byteSize };
-  const downloaded = await fileDownloads.download(version);
+  if (allowed === 'ask' && !confirmed) return { outcome: 'confirm', size: attachment.byteSize };
+  const downloaded = await fileDownloads.download(attachment);
   if (downloaded.status === 'not-connected' && file.onDevice) return { outcome: 'missing' };
   if (downloaded.status !== 'done') return { outcome: downloadOutcomes[downloaded.status] };
   const contents = await attachmentRepository.contents(file.attachment.id);
@@ -56,10 +55,8 @@ export async function ensureContents(file: ListedFile, { confirmed }: { confirme
 // A tab opened later than the press is blocked as a popup, so the web view opens it first and fills it in when ready.
 // confirmed: the person already agreed to download on mobile data.
 export async function openFile(file: ListedFile, { confirmed = false } = {}): Promise<OpenResult> {
-  const { version } = file;
-  if (!version) return { outcome: 'missing' };
   // Opened before any wait, while the press still counts; the web view never asks about mobile data.
-  const tab = !Capacitor.isNativePlatform() && fileKind(version.mimeType) === 'pdf' ? window.open('', '_blank') : null;
+  const tab = !Capacitor.isNativePlatform() && fileKind(file.attachment.mimeType) === 'pdf' ? window.open('', '_blank') : null;
   try {
     const ready = await ensureContents(file, { confirmed });
     if (ready.outcome !== 'ok') {

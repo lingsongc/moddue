@@ -3,18 +3,18 @@ import { test } from 'node:test';
 import type { ListedFile } from '../../src/shared/features/files/data-access/attachmentRepository';
 import { fileListView, formatFileSize } from '../../src/shared/features/files/fileListView';
 
-const file = (id: string, filename: string, mimeType: string | null, createdAt: number): ListedFile => ({
-  attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: null, filename },
-  version: mimeType ? { schemaVersion: 1, id: `${id}-v`, appDataId: 'data', attachmentId: id, mimeType, byteSize: 10,
-    contentHash: { algorithm: 'sha256', value: 'a'.repeat(64) }, contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' } : null,
+const file = (id: string, filename: string, mimeType: string, createdAt: number): ListedFile => ({
+  attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: null, filename,
+    mimeType, byteSize: 10,
+    sha256: 'a'.repeat(64), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' },
   onDevice: true, createdAt, transfer: { kind: 'none' }, availableOffline: null,
 });
 const files = [file('a', 'Week 1 slides.pdf', 'application/pdf', 1), file('b', 'Whiteboard.png', 'image/png', 3),
-  file('c', 'week 2 SLIDES.pdf', 'application/pdf', 2), file('d', 'Arriving.pdf', null, 4)];
+  file('c', 'week 2 SLIDES.pdf', 'application/pdf', 2)];
 const ids = (list: ListedFile[]) => list.map(item => item.attachment.id);
 
 test('files are listed newest first', () => {
-  assert.deepEqual(ids(fileListView(files, { query: '', kinds: [] })), ['d', 'b', 'c', 'a']);
+  assert.deepEqual(ids(fileListView(files, { query: '', kinds: [] })), ['b', 'c', 'a']);
 });
 
 test('search matches the name without regard to case', () => {
@@ -27,7 +27,7 @@ test('type filters allow either kind, both kinds or no restriction', () => {
   assert.deepEqual(ids(fileListView(files, { query: '', kinds: ['pdf'] })), ['c', 'a']);
   assert.deepEqual(ids(fileListView(files, { query: '', kinds: ['pdf', 'image'] })), ['b', 'c', 'a']);
   assert.deepEqual(ids(fileListView(files, { query: 'slides', kinds: ['pdf', 'image'] })), ['c', 'a']);
-  assert.deepEqual(ids(fileListView(files, { query: '', kinds: [] })), ['d', 'b', 'c', 'a']);
+  assert.deepEqual(ids(fileListView(files, { query: '', kinds: [] })), ['b', 'c', 'a']);
 });
 
 test('sizes read in KB or MB', () => {

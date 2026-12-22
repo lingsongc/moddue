@@ -18,7 +18,6 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [Note](note.schema.json) | Authored-note metadata: title, notebook, folder and document reference. |
 | [NoteDocument](note-document.schema.json) | Reference to separately stored, mergeable note content. |
 | [Attachment](attachment.schema.json) | A logical uploaded file, its filename and the module it belongs to. |
-| [AttachmentVersion](attachment-version.schema.json) | One immutable file version, including content reference, hash and size. |
 | [ContentLink](content-link.schema.json) | A connection from a task, event or note to a file, or between other records, that copies and owns nothing. |
 | [Common](common.schema.json) | Reusable definitions for IDs, dates, times and timezones. |
 | [Sync contracts](sync-contracts.md) | How synced data is identified, stored and sent. |
@@ -51,7 +50,7 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 - Each handbook has one timetable. Each slot names its timetable through `timetableId`, and its module belongs to that timetable's handbook. The timetable stores no slot list, so slots added on different devices never overwrite each other.
 - `moduleId: null` on a task or event means intentionally unassigned (General). A non-null ID that is temporarily unresolved during partial sync is a different state and must not be cleared.
 - Each module has one notebook. Each dataset has one general notebook (`moduleId: null`), which is outside handbook filtering. Folders and their notes belong to the same notebook; reject folder cycles. `Note.folderId: null` places a note at the notebook root. Each note owns one note document.
-- Each attachment is created with one version, which may still be waiting to upload; during partial sync an attachment can arrive before its version and is shown without contents. Versions are immutable and never change attachment. The SHA-256 is computed from the bytes when a version is created, and the stored byte size is checked against it before contents are opened. Re-importing an annotated PDF creates a new version.
+- An attachment holds its file's type, size, SHA-256 and content reference. They never change, because a file's contents never change; only its name and module do. The contents may still be waiting to upload. The SHA-256 is computed from the bytes when a file is added, and the stored byte size is checked before contents are opened.
 - `moduleId: null` on an attachment means it belongs to General, as on a task.
 - Content links connect modules, tasks, notes and attachments through typed `{ type, id }` references. Their endpoints must exist (or stay visibly unresolved during partial sync). Reject self-links and duplicate directed pairs. Links confer no ownership and no cascading deletion.
 
@@ -79,7 +78,7 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 
 ### Content references
 
-- `contentRef` on note documents and attachment versions identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
+- `contentRef` on note documents and attachments identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
 - Automerge record documents (tasks, events, Handbooks, modules, timetables and slots) use their record schema plus the `trashed` flag; they are separate from JSON exports. Note content, generation changes, backup packages, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
 - An export/restore package needs referenced content and its own versioned manifest in addition to AppData.
 

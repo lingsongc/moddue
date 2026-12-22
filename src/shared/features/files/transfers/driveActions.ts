@@ -76,7 +76,7 @@ export function createDriveActions({ job, grant, allowFiles, online, oneTab, all
         const access = grant();
         if (!access) return failureMessage('reconnect');
         if (access.fileAccess === false) return needsFileAccess;
-        const size = files.reduce((sum, file) => sum + (file.version?.byteSize ?? 0), 0);
+        const size = files.reduce((sum, file) => sum + file.attachment.byteSize, 0);
         const agreed = await agree(run, ask, { direction: 'up', name, size });
         if (!agreed) return null;
         const result = await oneTab(() => copies.save(run, files, folder, agreed.confirmed));

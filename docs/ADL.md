@@ -175,9 +175,14 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 **Constraints:**
 
 - Allow only formatting that survives the visual-to-Markdown round trip. Markdown follows CommonMark with GFM tables and task lists, plus `$…$`/`$$…$$` maths.
-- Conversion and recovery safeguards follow the [note recovery contract](CONFLICT.md#7-notes-and-binary-versions).
+- Conversion and recovery safeguards follow the [note recovery contract](CONFLICT.md#7-notes-and-files).
 - Note bodies are stored separately from note metadata ([data model rules](schemas/README.md#content-references)). Pasted images become attachments referenced as `attachment:<id>`, never inline base64.
-- Revision triggers and garbage-collection policy are owned by the [note recovery contract](CONFLICT.md#7-notes-and-binary-versions).
+- Revision triggers and garbage-collection policy are owned by the [note recovery contract](CONFLICT.md#7-notes-and-files).
+- **Storage and sending:** each note's text is one Yjs document, stored in SQLite as updates. Each upload to Drive is a new, never-changed file holding the note's full text, so a lost, late or repeated file does no harm. With edits-only files, one missing file would block that device's later edits. Small edit files plus occasional full copies are an option if Drive space or upload size becomes a problem.
+- **History:** the uploaded files are the note's version history on every device, so no separate history is stored.
+- **Markdown source mode** compares top-level blocks with the live document and applies each change to it, with word-level replacements for plain paragraphs. A copy is kept when a block also changed on another device.
+- **Unknown content:** rendering a Yjs document removes any node the editor's schema doesn't have, even in a read-only editor. Every note carries a content version, and a note newer than the app is shown only from a throwaway copy.
+- KaTeX stays on a version `@tiptap/extension-mathematics` accepts.
 
 **Implementation notes from the spike:**
 
@@ -190,7 +195,6 @@ Repositories, transactions and migrations are shared code above a thin driver ad
   - `\$x\$` typed in Markdown;
   - `$E = mc^2$` becoming an equation and back.
 - **Data URLs:** `allowBase64: false` covers only HTML paste. A small ProseMirror plugin must also strip `data:` images from pasted slices and from every transaction, which covers Markdown import.
-- **Source-mode merge candidate:** diff top-level blocks against the live document, apply each change as its own transaction, and use word-level replacements for plain paragraphs. Keep a recovery copy when a block also changed remotely. It passed five scenarios in the spike but is not yet selected.
 - **Android input:** Gboard checks passed in Chrome. Still to check in the app WebView: the typing line staying above the keyboard, real composition-language input, Samsung Keyboard and screen readers.
 
 <a id="adl-011"></a>
@@ -317,8 +321,8 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 **Constraints:**
 
 - Contents are saved before the records, under a new content reference; `attachment_contents` records, in the same transaction as the records, which contents are on the device. If that transaction fails, the contents are removed only when the row is missing, because a commit whose reply was lost must keep them.
-- Contents no version names are removed the first time files are listed after the app opens, except those written in the last hour, which may belong to an add still running in another tab. Contents a deleted version names are kept ([CONFLICT §9](CONFLICT.md#9-retention-and-cleanup-boundary)).
-- The SHA-256 hash is computed once, when a file is added. Opening checks the stored size against the version, so a large file is never read just to open it.
+- Contents no file names are removed the first time files are listed after the app opens, except those written in the last hour, which may belong to an add still running in another tab. Contents a deleted file names are kept ([CONFLICT §9](CONFLICT.md#9-retention-and-cleanup-boundary)).
+- The SHA-256 hash is computed once, when a file is added. Opening checks the stored size against the record, so a large file is never read just to open it.
 - On the web, contents are written by a worker through synchronous access handles, in 1 MiB pieces; Android writes them in 1 MiB base64 pieces, so a large file never crosses the native bridge as one string.
 - A PDF opens in a tab the press opens at once, filled in when the contents are ready, because a tab opened later is blocked as a popup; if the tab is blocked anyway, the PDF downloads under its name.
 - Contents travel through Drive as separate, never-changed files in the app folder, found by tag rather than by a Drive ID in the synced records, with resumable uploads and downloads ([file contents](schemas/drive-transport.md#file-contents)).
@@ -330,6 +334,6 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 - **Production Google credentials:** persistent sign-in and automatic renewal on web and Android, replacing the interim sign-in in ADL-008. Decide during release preparation. The browser token model can't renew unattended; a server-assisted authorization-code flow is one candidate.
 - **Generations and rebuilding:** how a device rebuilds its data from scratch, and how datasets switch generation during replacement, tested with several simulated devices. Decide together with the Replace choices; Merge stays within one generation.
 - **Recovery storage:** how bin expiry and Empty bin are coordinated across devices, when sync history can be trimmed safely, and how bin copies are stored. Purging a file must delete its contents from Drive, because the hidden folder is the only place that space can be freed. The user-facing rules are decided in [CONFLICT.md](CONFLICT.md).
-- **Note storage:** how Yjs note data is stored and sent over Drive, how Markdown source mode merges with Yjs, and how note history is kept.
 - **Backup format:** the file format, version label and checks for portable backups, and how attached files are included. What a backup contains is decided in [CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards).
+- **PDF annotation library:** which library shows PDFs and supplies the annotation tools on web and Android. EmbedPDF (Apache-2.0) is the candidate: it lets the app supply its own interface, edits annotations already in a PDF, and exports annotations separately from the file. Pen pressure and palm rejection on Android are unconfirmed. Annotations are stored as synced records, not inside the PDF.
 - **Study city:** confirm SVG performance on Android with representative artwork and scene size, and define the record and reward mechanics for convergent automatic growth and concurrent offline edits. Gameplay questions are in [PRODUCT](PRODUCT.md#study-city).

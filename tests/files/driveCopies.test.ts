@@ -20,9 +20,9 @@ async function setup(sizes: number[]) {
     const id = `f${index + 1}`;
     const bytes = new Blob([new Uint8Array(size).fill(index + 1)]);
     await contents.write(`${id}-c`, bytes);
-    files.push({ attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: 'm1', filename: `${id}.pdf` },
-      version: { schemaVersion: 1, id: `${id}-v`, appDataId: 'data', attachmentId: id, mimeType: 'application/pdf', byteSize: size,
-        contentHash: { algorithm: 'sha256', value: await sha256Hex(bytes) }, contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' },
+    files.push({ attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: 'm1', filename: `${id}.pdf`,
+        mimeType: 'application/pdf', byteSize: size,
+        sha256: await sha256Hex(bytes), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' },
       onDevice: true, createdAt: 1, transfer: { kind: 'none' }, availableOffline: null, links: 0 });
   }
   const allowed = { account: drive.accountSub as string | null, reason: null as DriveCopyFailure | null };

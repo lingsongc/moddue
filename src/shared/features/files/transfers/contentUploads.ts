@@ -1,12 +1,12 @@
-// Uploads file contents to Drive during a sync run: every version on this device that a record in the dataset names,
-// deleted files included, each as one never-changed Drive file sent through a resumable session in 8 MiB pieces. A run
+// Uploads file contents to Drive during a sync run: the contents on this device of every file in the dataset, deleted
+// ones included, each as one never-changed Drive file sent through a resumable session in 8 MiB pieces. A run
 // sends up to its byte budget and reports whether more is left. An interrupted upload continues from what Drive holds;
 // a dropped connection leaves it waiting, and a full Drive, refused access or changed local contents fail it until Retry.
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { createRecordDocumentStore } from '../../../sync/recordDocumentStore';
 import { DriveTransportError, type DriveContentTransport, type DriveScope, type StoredContent, type UploadSession, type UploadStep } from '../../../sync/drive/driveTransport';
 import { TransportSessionEndedError } from '../../../sync/drive/recordTransportStore';
-import type { AttachmentVersionRecord } from '../domain/attachment';
+import type { AttachmentRecord } from '../domain/attachment';
 import type { AttachmentContentStore } from '../data-access/attachmentContentStore';
 import type { TransferProgress } from './transferProgress';
 
@@ -22,7 +22,7 @@ type UploaderOptions = {
   guard?: () => Promise<void>;
   onChange?: () => void;
 };
-type Queued = { version: AttachmentVersionRecord; session: UploadSession | null };
+type Queued = { attachment: AttachmentRecord; session: UploadSession | null };
 type Outcome = 'done' | 'failed' | 'budget';
 
 const MiB = 1024 * 1024;
@@ -56,23 +56,23 @@ export function createContentUploader(options: UploaderOptions) {
 
   async function queue(): Promise<Queued[]> {
     const store = await createRecordDocumentStore(database, { appDataId: scope.appDataId, generation: scope.generation });
-    const versions = new Map((await store.list('attachmentVersion')).map(view => [view.record.contentRef, view.record]));
+    const attachments = new Map((await store.list('attachment')).map(view => [view.record.contentRef, view.record]));
     const rows = await database.query(
       `SELECT c.content_ref, u.drive_file_id, u.session_url FROM attachment_contents c
        LEFT JOIN attachment_uploads u ON u.content_ref = c.content_ref AND u.app_data_id = ? AND u.generation = ?
        WHERE u.state IS NULL OR u.state = 'uploading' ORDER BY c.content_ref`, key);
     return rows.flatMap(row => {
-      const version = versions.get(String(row.content_ref));
-      if (!version) return [];
+      const attachment = attachments.get(String(row.content_ref));
+      if (!attachment) return [];
       const session = row.session_url ? { fileId: String(row.drive_file_id), url: String(row.session_url) } : null;
-      return [{ version, session }];
+      return [{ attachment, session }];
     });
   }
 
-  // Confirms what Drive stored against the version; contents Drive holds differently fail rather than count as uploaded.
-  async function confirm(version: AttachmentVersionRecord, fileId: string, stored: StoredContent): Promise<Outcome> {
-    const matches = stored.size === version.byteSize && (stored.sha256 === null || stored.sha256 === version.contentHash.value);
-    await finish(version.contentRef, matches ? 'done' : 'failed', matches ? null : 'damaged', { fileId, url: '' });
+  // Confirms what Drive stored against the file; contents Drive holds differently fail rather than count as uploaded.
+  async function confirm(attachment: AttachmentRecord, fileId: string, stored: StoredContent): Promise<Outcome> {
+    const matches = stored.size === attachment.byteSize && (stored.sha256 === null || stored.sha256 === attachment.sha256);
+    await finish(attachment.contentRef, matches ? 'done' : 'failed', matches ? null : 'damaged', { fileId, url: '' });
     return matches ? 'done' : 'failed';
   }
 
@@ -99,25 +99,25 @@ export function createContentUploader(options: UploaderOptions) {
   }
 
   async function upload(item: Queued): Promise<Outcome> {
-    const { version } = item;
-    const { contentRef, byteSize: total } = version;
+    const { attachment } = item;
+    const { contentRef, byteSize: total } = attachment;
     let session = item.session;
     let received = 0;
     if (session) {
       await guard();
       const step = await savedSessionStatus(session, total);
-      if (step?.status === 'done') return confirm(version, session.fileId, step.stored);
+      if (step?.status === 'done') return confirm(attachment, session.fileId, step.stored);
       if (step) received = step.received;
       else session = item.session = null;
     }
     if (!session) {
-      if (await contents.digest(contentRef) !== version.contentHash.value) {
+      if (await contents.digest(contentRef) !== attachment.sha256) {
         await finish(contentRef, 'failed', 'damaged', null);
         return 'failed';
       }
       await guard();
       const [fileId] = await transport.generateIds(1);
-      session = await transport.startUpload(fileId, scope, { contentRef, mimeType: version.mimeType, size: total });
+      session = await transport.startUpload(fileId, scope, { contentRef, mimeType: attachment.mimeType, size: total });
       item.session = session;
       await saveSession(contentRef, session);
     }
@@ -129,13 +129,13 @@ export function createContentUploader(options: UploaderOptions) {
       if (piece.size !== end - received) throw new Error('Stored contents were read short');
       const step = await transport.uploadPiece(session, piece, received, total);
       sent += piece.size;
-      if (step.status === 'done') return confirm(version, session.fileId, step.stored);
+      if (step.status === 'done') return confirm(attachment, session.fileId, step.stored);
       received = step.received;
       progress?.set(contentRef, { direction: 'up', fraction: received / total });
     }
     await guard();
     const step = await transport.uploadStatus(session, total);
-    return step.status === 'done' ? confirm(version, session.fileId, step.stored) : 'budget';
+    return step.status === 'done' ? confirm(attachment, session.fileId, step.stored) : 'budget';
   }
 
   return {
@@ -156,9 +156,9 @@ export function createContentUploader(options: UploaderOptions) {
             if (error instanceof DriveTransportError && transient(error)) return { uploaded, more: false, waitingForWifi: false };
             throw error;
           }
-          await finish(item.version.contentRef, 'failed', failure, item.session);
+          await finish(item.attachment.contentRef, 'failed', failure, item.session);
         } finally {
-          progress?.set(item.version.contentRef, null);
+          progress?.set(item.attachment.contentRef, null);
         }
       }
       return { uploaded, more: false, waitingForWifi: false };

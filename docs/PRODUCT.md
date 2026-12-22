@@ -11,10 +11,10 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ## Priorities
 
-1. **Core:** sync and conflict handling, timetable parsing, tasks, the deadline calendar, per-module organisation and notes, plus the file and offline support they need.
+1. **Core:** sync and conflict handling, timetable parsing, tasks, the deadline calendar, per-module organisation and notes, plus the file, PDF annotation and offline support they need.
 2. **After the core release:** recurring assignments and reminders.
 3. **Lower priority:** GPA, study sessions and internship tracking.
-4. **Roadmap:** syllabus assessment-weight extraction, Home customisation, in-app PDF annotation, semantic search over the user's own notes, and campus shuttle-bus information.
+4. **Roadmap:** syllabus assessment-weight extraction, Home customisation, semantic search over the user's own notes, and campus shuttle-bus information.
 
 ## Accounts and offline use
 
@@ -179,11 +179,14 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 
 ## Notes
 
-- Each module has a notebook with nested folders, and there is one general notebook. Tags and backlinks can come later.
+- Each module has a notebook with nested folders, and there is one general notebook. Folders hold notes and files together. Notes and files can move to any folder or module; a folder moves within its module. Tags and backlinks can come later.
+- A note opens on its own page at every width, and Back returns to its folder. It saves on the device as you type.
 - The editor supports visual editing and optional raw Markdown, including tables, code blocks, equations, images and checklists. Formatting is limited to what survives the Markdown round trip; advanced table formatting is left out at first ([ADL-010](ADL.md#adl-010)).
-- Multi-device note editing and history follow the [note recovery contract](CONFLICT.md#7-notes-and-binary-versions).
+- Multi-device note editing and history follow the [note recovery contract](CONFLICT.md#7-notes-and-files).
 - Notes can be read and edited on a phone, though long writing is mainly in the web view on a computer.
-- Pasted images become managed attachments.
+- Folders, notes and files are selected and moved as in Google Drive or File Explorer. With a mouse, click selects, Ctrl or Shift click selects several and double-click opens; on touch, tap opens and long press selects. Selected items can be dragged together onto a folder, or moved, deleted and more from a bar. Everything that can be dragged can also be moved without dragging. Selected items can also be cut, copied and pasted; a copy is independent of the original.
+- Version history, in the note's menu, shows earlier versions from the last 30 days, from all your devices, with a preview and Restore.
+- Pasted images become managed attachments. They show only in their notes, not in file lists.
 - Core search covers note titles, metadata and downloaded content by keyword.
 
 ## Files
@@ -191,7 +194,7 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - Notes shows the open Handbook's module folders, each with its file count, above unassigned files in one browser. There is no General folder or separate Files heading in the overview. Adding a file there assigns it to General; without a Handbook the files and Add file remain available directly. Opening a module folder shows its files under the folder's name. Existing General folder links remain available, and module and General pages show the same files as their Notes locations. Notes join these locations when they are built.
 - The Notes overview has one Grid/List choice for its folders and unassigned files in both web and app views, starting in Grid. The choice is remembered on this device, shared with its other tabs, and does not sync through Drive. Switching views keeps the same items, order, destinations, search and open dialogs. Overview search covers unassigned filenames only; the overview has no file-type filter.
 - Inside General and module folders, a separate file Grid/List choice starts in List and is shared across those folders on this device. Switching preserves search, type filters, file order, available actions and open dialogs. File grids use file-type icons; switching modes does not download files. Files on module pages and linked files in task/event details retain their lists.
-- A file belongs to the folder it was added in: a module, or General. Add file takes one or more files from the file picker, and the web view also accepts files dropped on the folder. Each file is listed with its name, its size and the day it was added, newest first, with a name search and independently selectable PDFs and Images filters; selecting neither shows every file. Choosing a file opens it; its menu also offers Download, Link to…, Rename and Delete. A file linked to tasks or events says how many in its row, such as 2 links. Delete moves it to the bin and offers Restore. A refused file says why: Moddue can add PDF, PNG, JPEG and WebP files; files can be up to 50 MB; an empty file can't be added; or the device has no room. A file whose contents aren't on this device says so in its row and when opened, and contents that no longer match the file say they are damaged.
+- A file belongs to the folder it was added in: a module, or General. Add file takes one or more files from the file picker, and the web view also accepts files dropped on the folder. Each file is listed with its name, its size and the day it was added, newest first, with a name search and independently selectable PDFs and Images filters; selecting neither shows every file. Opening a file shows its contents; its menu also offers Download, Link to…, Rename and Delete. A file linked to tasks or events says how many in its row, such as 2 links. Delete moves it to the bin and offers Restore. A refused file says why: Moddue can add PDF, PNG, JPEG and WebP files; files can be up to 50 MB; an empty file can't be added; or the device has no room. A file whose contents aren't on this device says so in its row and when opened, and contents that no longer match the file say they are damaged.
 - With a Google account connected, each file's contents upload to Google Drive after it is added, and count against that account's Drive storage. The row says Waiting to upload, Uploading with how far it has got, or Upload failed; on Android it says Waiting for Wi‑Fi while File transfers is Wi‑Fi only and the device is on mobile data. An upload that stops, including when the app closes, continues where it left off. A failed upload, such as when Drive storage is full (the row then says so), stays failed until Retry upload in its menu. Deleted files' contents upload too, so Restore works on every device. Without a Google account, files stay on the device.
 - File contents download on demand: opening a file that isn't on this device downloads it, with its progress in the row, and then opens it, offline afterwards. On Android with File transfers set to Wi‑Fi only, opening it on mobile data first asks Download on mobile data?, giving the file's name and size, with Cancel and Download. Downloads use any connection on the web. A download that stops continues from where it left off. Opening explains what's wrong instead: the device is offline, Google isn't connected, the file hasn't finished uploading from another device, the download didn't match the file, it couldn't be downloaded, or the device has no room.
 - Opened and downloaded files are kept on the device as a cache. Once cached copies pass 1 GB, the ones opened longest ago are cleared and read Not on this device again; they download again when opened. Only copies already safely in Google Drive are cleared, never one opened in the last 10 minutes, and never contents that exist only on this device.
@@ -201,8 +204,8 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - With a Google account connected, a file's menu and a folder's menu offer Save to Google Drive, which puts an ordinary copy in a Moddue folder in My Drive that the user then owns; changing or deleting it never affects Moddue. Copies go in Moddue, then a folder named after the module, or General; saving again skips files whose copy is still in that folder. The folder's menu next to Add file also offers Add from Google Drive, which copies files chosen in Google's file picker into the folder and names those that couldn't be added. One save or add runs at a time: every file list shows how far it has got, with Cancel, which keeps the files already done. On mobile data with File transfers set to Wi‑Fi only, it asks once with the total size; a copy that began on Wi‑Fi stops if the device moves to mobile data. Moddue asks for access to these files at sign-in; without it syncing still works, these actions offer to allow it, and the Account page's Storage group shows Drive file access as not allowed, which asks Google again when pressed. Allowing it later keeps the account connected; the user then chooses the action again. Moddue's own copies stay hidden in the app's Drive storage, and the Account page's Storage group shows how much Google Drive space Moddue's files use.
 - Files are PDF, PNG, JPEG or WebP, up to 50 MB each. Images open in an in-app preview; PDFs open in the browser's own PDF viewer on the web and in the device's PDF viewer on Android.
 - Files are separate from notes, and one file can be linked to several tasks, events or notes without duplicating it; it is still listed only in its own folder. Files can be renamed, deleted, searched and filtered.
-- File replacement/version recovery follows [binary version rules](CONFLICT.md#7-notes-and-binary-versions).
-- PDFs are annotated in an external app and re-imported under the [binary version rules](CONFLICT.md#7-notes-and-binary-versions). Saving back from every external editor is not promised. The browser uses download, edit and re-upload.
+- PDFs are annotated inside Moddue. Annotations are a layer over the PDF: they stay editable, sync between devices by themselves, and never change the original file. An annotated PDF can be exported as an ordinary PDF for other apps. How annotations from several devices combine is in [notes and files](CONFLICT.md#7-notes-and-files).
+- A file's contents aren't replaced. A PDF changed in another app is added as a separate file.
 
 ## Navigation
 
@@ -247,7 +250,6 @@ What Moddue does and how its workflows behave. Technical decisions are in the [A
 - **Internship tracking:** company, role, link, location, deadline, stage, applied date, next action and notes. Multiple interviews and actions per application, with linked résumé and cover-letter versions. Entry is manual at first.
 - **Syllabus parsing:** extract assessment components and weights for review, with source references. Never rescale totals that don't add up to 100%. Scores are stored separately from weights, and manual entry stays available.
 - **GPA and study tracking:** explicit grading schemes (including S/U), never assuming NUS rules elsewhere. A study timer and history that survive backgrounding, and the optional [study city](#study-city).
-- **In-app PDF annotation.**
 - **Semantic search:** covers the user's own authored notes across modules and Handbooks. Attached PDFs, OCR and generated answers are not assumed to be included. Keep stable note IDs and a clean text-extraction boundary, without adding a vector service early.
 - **Campus shuttle buses:** NUS is the first candidate provider. Confirm API access before promising live arrivals. Never present cached estimates as live, and never sync arrival data through personal Drive storage.
 

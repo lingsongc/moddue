@@ -7,7 +7,7 @@ import type { ModuleRecord } from '../../src/shared/features/academic/domain/aca
 
 const base = { schemaVersion: 1 as const, appDataId: 'data' };
 const module = (id: string, code: string): ModuleRecord => ({ ...base, id, handbookId: 'hb', code, name: 'Algorithms', colour: 'sky' });
-const attached = (id: string, moduleId: string | null) => ({ attachment: { ...base, id, moduleId, filename: `${id}.pdf` }, version: null, onDevice: false, transfer: { kind: 'local' }, createdAt: 1 });
+const attached = (id: string, moduleId: string | null) => ({ attachment: { ...base, id, moduleId, filename: `${id}.pdf`, mimeType: 'application/pdf', byteSize: 10, createdAt: '2026-12-01T00:00:00Z' }, onDevice: false, transfer: { kind: 'local' }, createdAt: 1 });
 const presses = new Map<string, () => void>();
 const state = { timetable: null as object | null, files: [attached('a', null), attached('b', 'cs'), attached('c', 'cs')],
   folderMode: 'list' as 'grid' | 'list', fileMode: 'list' as 'grid' | 'list', timetableStatus: 'loaded' };

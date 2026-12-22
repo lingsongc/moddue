@@ -5,7 +5,7 @@
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { readLocalScope } from '../../../sync/localRecords';
 import type { AttachmentContentStore } from '../data-access/attachmentContentStore';
-import type { AttachmentRecord, AttachmentVersionRecord } from '../domain/attachment';
+import type { AttachmentRecord } from '../domain/attachment';
 import { withContentLock } from './contentLocks';
 
 /** onlyHereBytes: copies not available offline that Clear can't free yet, because they aren't confirmed in Google Drive. */
@@ -101,25 +101,21 @@ export function createContentCache(options: CacheOptions) {
 }
 
 async function keptRefs(executor: SqlExecutor, scope: { appDataId: string; generation: number }): Promise<Set<string>> {
-  return new Set((await availableOfflineVersions(executor, scope)).map(version => version.contentRef));
+  return new Set((await availableOfflineFiles(executor, scope)).map(file => file.contentRef));
 }
 
-/** Live versions of files kept available offline, by their own mark or their folder's; a file counts as deleted while its module is. */
-export async function availableOfflineVersions(executor: SqlExecutor, scope: { appDataId: string; generation: number }): Promise<AttachmentVersionRecord[]> {
+/** Live files kept available offline, by their own mark or their folder's; a file counts as deleted while its module is. */
+export async function availableOfflineFiles(executor: SqlExecutor, scope: { appDataId: string; generation: number }): Promise<AttachmentRecord[]> {
   const marks = await executor.query('SELECT kind, target_id FROM available_offline WHERE app_data_id = ? AND generation = ?',
     [scope.appDataId, scope.generation]);
   if (!marks.length) return [];
   const files = new Set(marks.filter(row => row.kind === 'file').map(row => String(row.target_id)));
   const folders = new Set(marks.filter(row => row.kind === 'folder').map(row => String(row.target_id)));
   const views = await executor.query(`SELECT entity_type, entity_id, record_json, deleted FROM sync_record_views
-    WHERE app_data_id = ? AND generation = ? AND entity_type IN ('attachment', 'attachmentVersion', 'module')`, [scope.appDataId, scope.generation]);
+    WHERE app_data_id = ? AND generation = ? AND entity_type IN ('attachment', 'module')`, [scope.appDataId, scope.generation]);
   const deletedModules = new Set(views.filter(row => row.entity_type === 'module' && Number(row.deleted) === 1).map(row => String(row.entity_id)));
-  const keptFiles = new Set(views.filter(row => row.entity_type === 'attachment' && Number(row.deleted) === 0)
+  return views.filter(row => row.entity_type === 'attachment' && Number(row.deleted) === 0)
     .map(row => JSON.parse(String(row.record_json)) as AttachmentRecord)
     .filter(file => !(file.moduleId && deletedModules.has(file.moduleId)))
-    .filter(file => files.has(file.id) || folders.has(file.moduleId ?? ''))
-    .map(file => file.id));
-  return views.filter(row => row.entity_type === 'attachmentVersion' && Number(row.deleted) === 0)
-    .map(row => JSON.parse(String(row.record_json)) as AttachmentVersionRecord)
-    .filter(version => keptFiles.has(version.attachmentId));
+    .filter(file => files.has(file.id) || folders.has(file.moduleId ?? ''));
 }

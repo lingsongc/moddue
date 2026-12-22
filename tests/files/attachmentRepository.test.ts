@@ -34,8 +34,8 @@ test('an added PDF is listed on this device and opens with the same bytes', asyn
   const { files } = await setup();
   const added = await files.add({ id: 'f1', moduleId: 'm', filename: 'Lecture 1.pdf', contents: pdf() });
   assert.equal(added.attachment.filename, 'Lecture 1.pdf');
-  assert.equal(added.version?.mimeType, 'application/pdf');
-  assert.equal(added.version?.byteSize, 9);
+  assert.equal(added.attachment.mimeType, 'application/pdf');
+  assert.equal(added.attachment.byteSize, 9);
   assert.equal(added.onDevice, true);
   const opened = await files.contents('f1');
   assert.equal(opened.status, 'ok');
@@ -123,27 +123,20 @@ test('deleting a module counts its files', async () => {
   assert.equal(moduleDeletionMessage({ classes: 0, tasks: 1, events: 0, files: 2 }), '1 task and 2 files will move to the bin with it.');
 });
 
-test('details from another device without a version or contents are listed as not on this device', async () => {
+test('a file from another device whose contents have not arrived is listed as not on this device', async () => {
   const { files, store, appDataId } = await setup();
   await (await store()).save({ requestId: 'x', type: 'attachment', id: 'remote',
-    command: { kind: 'create', record: { schemaVersion: 1, id: 'remote', appDataId, moduleId: 'm', filename: 'Remote.pdf' } } });
+    command: { kind: 'create', record: { schemaVersion: 1, id: 'remote', appDataId, moduleId: 'm', filename: 'Remote.pdf',
+      mimeType: 'application/pdf', byteSize: 4, sha256: 'a'.repeat(64), contentRef: 'not-here', createdAt: '2026-12-01T00:00:00Z' } } });
   const [listed] = (await files.list()).files;
-  assert.equal(listed.version, null);
   assert.equal(listed.onDevice, false);
-  assert.equal((await files.contents('remote')).status, 'missing');
-  await (await store()).save({ requestId: 'y', type: 'attachmentVersion', id: 'remote-v', command: { kind: 'create', record: {
-    schemaVersion: 1, id: 'remote-v', appDataId, attachmentId: 'remote', mimeType: 'application/pdf', byteSize: 4,
-    contentHash: { algorithm: 'sha256', value: 'a'.repeat(64) }, contentRef: 'not-here', createdAt: '2026-12-01T00:00:00Z' } } });
-  const [withVersion] = (await files.list()).files;
-  assert.equal(withVersion.version?.id, 'remote-v');
-  assert.equal(withVersion.onDevice, false);
   assert.equal((await files.contents('remote')).status, 'missing');
 });
 
-test('contents whose size differs from the version are reported as damaged', async () => {
+test('contents whose size differs from the record are reported as damaged', async () => {
   const { files, contents } = await setup();
   const added = await files.add({ id: 'f1', moduleId: 'm', filename: 'a.pdf', contents: pdf() });
-  await contents.write(added.version!.contentRef, new Blob(['short']));
+  await contents.write(added.attachment.contentRef, new Blob(['short']));
   assert.equal((await files.contents('f1')).status, 'damaged');
 });
 
@@ -165,7 +158,7 @@ test('cleanup removes old unnamed contents only, and a deleted file keeps its co
 test('a file the browser gives no type is added by its name, and an unknown name is still refused', async () => {
   const { files } = await setup();
   const added = await files.add({ id: 'f1', moduleId: 'm', filename: 'Scan.PDF', contents: new Blob(['pdf bytes']) });
-  assert.equal(added.version?.mimeType, 'application/pdf');
+  assert.equal(added.attachment.mimeType, 'application/pdf');
   const opened = await files.contents('f1');
   assert.equal(opened.status === 'ok' && opened.mimeType, 'application/pdf');
   await assert.rejects(files.add({ id: 'f2', moduleId: 'm', filename: 'notes', contents: new Blob(['x']) }),

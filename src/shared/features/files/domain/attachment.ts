@@ -1,4 +1,4 @@
-// Attachment and attachment version record schemas, matching docs/schemas, and the rules for which files can be added.
+// The attachment record schema, matching docs/schemas, and the rules for which files can be added.
 import * as v from 'valibot';
 import { nonBlank } from '../../tasks/domain/task';
 
@@ -12,20 +12,18 @@ export const attachmentFieldsSchema = v.strictObject({
   filename: nonBlank('Enter a file name.'),
   moduleId: v.nullable(nonBlank('Invalid module ID')),
 });
-export const attachmentRecordSchema = v.strictObject({ ...base, ...attachmentFieldsSchema.entries }, 'Invalid file');
-
-export const attachmentVersionRecordSchema = v.strictObject({
-  ...base,
-  attachmentId: nonBlank('Invalid file ID'),
+/** What describes a file's contents, which never change once it is added. */
+const contentFields = {
   mimeType: v.pipe(v.string(), v.regex(/^[^\s/]+\/[^\s/]+$/, 'Invalid file type')),
   byteSize: v.pipe(v.number(), v.integer(), v.minValue(0, 'Invalid file size')),
-  contentHash: v.strictObject({ algorithm: v.literal('sha256'), value: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/, 'Invalid file hash')) }),
+  sha256: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/, 'Invalid file hash')),
   contentRef: nonBlank('Invalid content reference'),
   createdAt: v.pipe(v.string(), v.isoTimestamp('Invalid time')),
-}, 'Invalid file version');
+};
+export const attachmentFixedFields = Object.keys(contentFields);
+export const attachmentRecordSchema = v.strictObject({ ...base, ...attachmentFieldsSchema.entries, ...contentFields }, 'Invalid file');
 
 export type AttachmentRecord = v.InferOutput<typeof attachmentRecordSchema>;
-export type AttachmentVersionRecord = v.InferOutput<typeof attachmentVersionRecordSchema>;
 export type FileKind = 'pdf' | 'image' | 'other';
 
 export function newFileError(file: { type: string; size: number }): string | null {

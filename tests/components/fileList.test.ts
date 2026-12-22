@@ -6,11 +6,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { ListedFile } from '../../src/shared/features/files/data-access/attachmentRepository';
 import { setNotesFileView } from '../../src/shared/shell/devicePreferences';
 
-const file = (id: string, filename: string, mimeType: string | null, byteSize: number, onDevice = true, transfer: ListedFile['transfer'] = { kind: 'none' },
+const file = (id: string, filename: string, mimeType: string, byteSize: number, onDevice = true, transfer: ListedFile['transfer'] = { kind: 'none' },
   availableOffline: ListedFile['availableOffline'] = null): ListedFile => ({
-  attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: 'm', filename },
-  version: mimeType ? { schemaVersion: 1, id: `${id}-v`, appDataId: 'data', attachmentId: id, mimeType, byteSize,
-    contentHash: { algorithm: 'sha256', value: 'a'.repeat(64) }, contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' } : null,
+  attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: 'm', filename,
+    mimeType, byteSize,
+    sha256: 'a'.repeat(64), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' },
   onDevice, createdAt: 1_796_000_000, transfer, availableOffline, links: 0,
 });
 const state = { files: [] as ListedFile[], progress: new Map<string, { direction: 'up' | 'down'; fraction: number }>(), waitingForWifi: false,
@@ -97,7 +97,7 @@ test('Notes folders offer named Grid/List icon tabs while ordinary file sections
 
 test('both file modes retain one collection, full descriptions, unavailable content and the same actions', () => {
   const files = [file('a', 'Lecture.pdf', 'application/pdf', 500, true, { kind: 'failed', quota: true }, 'file'),
-    file('b', 'Arriving.png', null, 0, false)];
+    file('b', 'Arriving.png', 'image/png', 10, false)];
   try {
     for (const mode of ['grid', 'list'] as const) {
       setNotesFileView(mode);
@@ -114,7 +114,6 @@ test('both file modes retain one collection, full descriptions, unavailable cont
 
 test('a file whose contents are not here says so', () => {
   assert.match(render([file('a', 'Remote.pdf', 'application/pdf', 10, false)]), /Not on this device/);
-  assert.match(render([file('b', 'Arriving.pdf', null, 0, false)]), /Not on this device/);
 });
 
 test('the folder offers Add file, and search and type filters once it has files', () => {

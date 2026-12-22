@@ -6,7 +6,7 @@ import { createDriveActions, type TransferRequest } from '../../src/shared/featu
 import { createDriveJob } from '../../src/shared/features/files/transfers/driveJob';
 
 const picked = (name: string, size = 10) => ({ id: name, name, mimeType: 'application/pdf', size, sha256: null });
-const file = (byteSize: number) => ({ attachment: { filename: 'A.pdf' }, version: { byteSize } }) as unknown as ListedFile;
+const file = (byteSize: number) => ({ attachment: { filename: 'A.pdf', byteSize } }) as unknown as ListedFile;
 const folder = { moduleId: 'm1', name: 'CS2040S' };
 const settle = () => new Promise(resolve => setTimeout(resolve, 5));
 

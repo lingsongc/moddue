@@ -2,18 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as v from 'valibot';
 import {
-  attachmentRecordSchema, attachmentVersionRecordSchema, fileKind, newFileError,
-  type AttachmentRecord, type AttachmentVersionRecord,
+  attachmentRecordSchema, fileKind, newFileError,
+  type AttachmentRecord,
 } from '../../src/shared/features/files/domain/attachment';
 import { createRecordDocumentStore } from '../../src/shared/sync/recordDocumentStore';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { createDatabase } from '../../src/shared/data/sqlite/database';
 import { createTestDriver } from '../helpers/sqliteDriver';
 
-const attachment: AttachmentRecord = { schemaVersion: 1, id: 'attachment-1', appDataId: 'app-data-1', moduleId: null, filename: 'lecture-1.pdf' };
-const version: AttachmentVersionRecord = {
-  schemaVersion: 1, id: 'attachment-version-1', appDataId: 'app-data-1', attachmentId: 'attachment-1', mimeType: 'application/pdf',
-  byteSize: 1024, contentHash: { algorithm: 'sha256', value: 'a'.repeat(64) }, contentRef: 'binary-1', createdAt: '2026-11-17T02:00:00Z',
+const attachment: AttachmentRecord = {
+  schemaVersion: 1, id: 'attachment-1', appDataId: 'app-data-1', moduleId: null, filename: 'lecture-1.pdf', mimeType: 'application/pdf',
+  byteSize: 1024, sha256: 'a'.repeat(64), contentRef: 'binary-1', createdAt: '2026-11-17T02:00:00Z',
 };
 const limit = 52_428_800;
 
@@ -33,27 +32,27 @@ test('file kind comes from the MIME type', () => {
   assert.equal(fileKind('text/plain'), 'other');
 });
 
-test('attachment and version records follow their schemas', () => {
+test('attachment records follow their schema', () => {
   assert.ok(v.is(attachmentRecordSchema, attachment));
   assert.ok(v.is(attachmentRecordSchema, { ...attachment, moduleId: 'module-1' }));
   assert.ok(!v.is(attachmentRecordSchema, { ...attachment, filename: '  ' }));
-  assert.ok(v.is(attachmentVersionRecordSchema, version));
-  assert.ok(!v.is(attachmentVersionRecordSchema, { ...version, contentHash: { algorithm: 'sha256', value: 'xyz' } }));
-  assert.ok(!v.is(attachmentVersionRecordSchema, { ...version, byteSize: -1 }));
+  assert.ok(!v.is(attachmentRecordSchema, { ...attachment, sha256: 'xyz' }));
+  assert.ok(!v.is(attachmentRecordSchema, { ...attachment, byteSize: -1 }));
 });
 
-test('the record store keeps attachments and versions, and a version never changes file', async () => {
+test('a stored file can be renamed and moved, but what describes its contents never changes', async () => {
   const db = createDatabase(createTestDriver());
   await migrateDatabase(db);
   const [{ id: appDataId }] = await db.query('SELECT id FROM app_data') as { id: string }[];
   const store = await createRecordDocumentStore(db, { appDataId, generation: 1 });
-  await store.saveAll([
-    { requestId: 'a', type: 'attachment', id: attachment.id, command: { kind: 'create', record: { ...attachment, appDataId } } },
-    { requestId: 'b', type: 'attachmentVersion', id: version.id, command: { kind: 'create', record: { ...version, appDataId } } },
-  ]);
-  assert.deepEqual((await store.list('attachmentVersion', attachment.id)).map(view => view.record.id), [version.id]);
-  const stored = await store.read('attachmentVersion', version.id);
-  await assert.rejects(store.save({ requestId: 'c', type: 'attachmentVersion', id: version.id,
-    command: { kind: 'change', context: stored!.bytes, edit: { kind: 'patch', fields: { attachmentId: 'other' } } } }));
+  await store.save({ requestId: 'a', type: 'attachment', id: attachment.id, command: { kind: 'create', record: { ...attachment, appDataId } } });
+  const change = async (requestId: string, fields: Partial<AttachmentRecord>) => store.save({ requestId, type: 'attachment', id: attachment.id,
+    command: { kind: 'change', context: (await store.read('attachment', attachment.id))!.bytes, edit: { kind: 'patch', fields } } });
+  await change('b', { filename: 'renamed.pdf', moduleId: 'module-1' });
+  for (const fields of [{ contentRef: 'other' }, { byteSize: 1 }, { sha256: 'b'.repeat(64) }, { mimeType: 'image/png' }]) {
+    await assert.rejects(change(`c-${Object.keys(fields)[0]}`, fields));
+  }
+  assert.deepEqual((await store.list('attachment')).map(view => view.record),
+    [{ ...attachment, appDataId, filename: 'renamed.pdf', moduleId: 'module-1' }]);
   await db.close();
 });

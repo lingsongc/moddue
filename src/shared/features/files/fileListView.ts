@@ -10,7 +10,7 @@ export function fileListView(files: readonly ListedFile[], { query, kinds }: Fil
   const search = query.trim().toLocaleLowerCase();
   return files
     .filter(file => !search || file.attachment.filename.toLocaleLowerCase().includes(search))
-    .filter(file => kinds.length === 0 || kinds.some(kind => file.version !== null && fileKind(file.version.mimeType) === kind))
+    .filter(file => kinds.length === 0 || kinds.some(kind => fileKind(file.attachment.mimeType) === kind))
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 

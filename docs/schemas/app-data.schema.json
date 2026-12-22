@@ -101,13 +101,6 @@
       },
       "uniqueItems": true
     },
-    "attachmentVersions": {
-      "type": "array",
-      "items": {
-        "$ref": "attachment-version.schema.json"
-      },
-      "uniqueItems": true
-    },
     "contentLinks": {
       "type": "array",
       "items": {
@@ -130,7 +123,6 @@
     "notes",
     "noteDocuments",
     "attachments",
-    "attachmentVersions",
     "contentLinks"
   ],
   "examples": [
@@ -257,21 +249,10 @@
           "id": "attachment-1",
           "appDataId": "app-data-1",
           "moduleId": null,
-          "filename": "lecture-1.pdf"
-        }
-      ],
-      "attachmentVersions": [
-        {
-          "schemaVersion": 1,
-          "id": "attachment-version-1",
-          "appDataId": "app-data-1",
-          "attachmentId": "attachment-1",
+          "filename": "lecture-1.pdf",
           "mimeType": "application/pdf",
           "byteSize": 1024,
-          "contentHash": {
-            "algorithm": "sha256",
-            "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-          },
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "contentRef": "binary-1",
           "createdAt": "2026-11-17T02:00:00Z"
         }

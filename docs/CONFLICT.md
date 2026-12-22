@@ -55,13 +55,14 @@ Field merging uses Automerge's own history and conflict tracking. Moddue does no
 
 ### Containers and shared files
 
+- A folder holds notes, files and other folders, and stays in its module; notes and files can move anywhere. If two devices move folders into each other, the folder with the lowest ID is shown at the module's top level on every device.
 - Deleting a container (such as a folder) moves it and everything it owns, at every level, into the bin. Restoring it brings back what that deletion moved, with the same IDs and merged data.
-- Ownership follows the data model (a module owns its classes, tasks, events, files and notes; a folder owns its subfolders and notes; a note owns its document). Content links and other references don't count.
+- Ownership follows the data model (a module owns its classes, tasks, events, files and notes; a folder owns its subfolders, notes and files; a note owns its text). Content links and other references don't count.
 - Restoring a container only reverses its own deletion. Items deleted separately before it stay deleted, and so does anything another active deletion still covers.
-- Deleting a module is one deletion, of the module itself. Its classes, tasks, events, files and notes count as deleted for as long as the module is, without being changed themselves. Anything added to the module on another device that hadn't seen the deletion is therefore in the bin too, and comes back with the module.
-- One task, event, file or note can be restored on its own from a deleted module. It moves to General and stays there if the module is restored later. An item that was also deleted separately is restored the same way.
+- Deleting a module is one deletion, of the module itself. Its classes, tasks, events, files and notes count as deleted for as long as the module is, without being changed themselves. Anything added to the module on another device that hadn't seen the deletion is therefore in the bin too, and comes back with the module. Deleting a folder works the same way for everything inside it.
+- One task, event, file or note can be restored on its own from a deleted module. It moves to General and stays there if the module is restored later. An item that was also deleted separately is restored the same way. A note or file restored on its own from a deleted folder moves to its module's top level.
 - Nothing can be saved into a module this device knows is deleted: say so, keep what was entered, and let the user choose another module for a task or restore the module in the timetable editor.
-- A file shared with an item outside the deleted container stays available through that item. Deleting the container never removes the file or its versions from the other item. The container keeps its link to the file for restoring, without copying the file.
+- A file shared with an item outside the deleted container stays available through that item. Deleting the container never removes the file from the other item. The container keeps its link to the file for restoring, without copying the file.
 - A link between a file and a task or event owns nothing. Deleting the task or event leaves the file alone and keeps the link, so Restore brings it back. Deleting the file hides it from every task and event it is linked to until it is restored. The same file linked to the same task on two devices is one link, and removing it removes every device's copy; a link added on one device while another removes it stays.
 - Deleting a container is as quiet as deleting one item: no separate copies and no notice for each child. Moving to the bin doesn't erase note text, file contents or sync history.
 - Exact ownership for unclear links, simultaneous moves and records that arrive in pieces needs testing for each record type before it is built. The rule above is agreed; tasks come first.
@@ -92,7 +93,7 @@ Each task has a true/false `trashed` field alongside its other fields. How task 
 
 ## 6. Basic recovery bin
 
-- Deleted items and replaced copies go into the same bin and are removed automatically after 30 days (section 9). Replaced file versions and workspace copies kept before a merge or replacement use this bin too; restoring a workspace still goes through the merge/replace choices in section 8.
+- Deleted items and replaced copies go into the same bin and are removed automatically after 30 days (section 9). Workspace copies kept before a merge or replacement use this bin too; restoring a workspace still goes through the merge/replace choices in section 8.
 - Each entry shows what it contains, whether it was deleted or replaced, when it expires, and Restore. Copies that exist only on this device are labelled. **Empty bin** is in the first release and asks for confirmation that those items can no longer be recovered. There is no per-item permanent delete in the first release.
 - One entry per deleted record, using its ID and merged values. Receiving the deletion twice or two devices deleting it still gives one entry.
 - Late or simultaneous edits update that entry quietly, with no warnings, extra copies, review prompts or unread markers.
@@ -101,13 +102,16 @@ Each task has a true/false `trashed` field alongside its other fields. How task 
 - Saving a form for a task the device knows is deleted gets the message and kept draft from section 5. That answer to a save is different from an unprompted sync warning.
 - Field conflicts on live tasks, sign-out warnings and other error messages follow their own rules. The bin's controls are decided; its web and app view layouts still need designing. Expiry follows section 9.
 
-## 7. Notes and binary versions
+## 7. Notes and files
 
-- Note text merges through Yjs, one Yjs document per note. Never "last save wins" for the whole note, and no home-made text merging. Note details such as title and folder follow the field rules above; how note deletion and updates are sent still needs its own contract.
-- Leave Yjs garbage collection on. Save a full revision before switching to Markdown source mode, before a restore, and at most once an hour while editing. Keep supported visual/Markdown round trips lossless; if a conversion can't be done safely, keep the previous revision and tell the user instead of losing content.
+- Note text merges through Yjs, one Yjs document per note. Never "last save wins" for the whole note, and no home-made text merging. Note details such as title and folder follow the field rules above.
+- Leave Yjs garbage collection on. Save a full version before switching to Markdown source mode, before a restore, before a Markdown edit replaces a block another device changed, and at most once an hour while editing without uploading. Keep supported visual/Markdown round trips lossless; if a conversion can't be done safely, keep the previous revision and tell the user instead of losing content.
 - Renaming notes or moving folders keeps note links and history working, even while someone else is typing.
-- Markdown source mode must keep edits merged in from other devices. How it merges, and how note history is shown, is still open. The block-diff approach in [ADL-010](ADL.md#adl-010) is a candidate, not a decision.
-- PDF and image files aren't text-merged; conflicting versions are both kept. Replacing a file, or re-importing a PDF annotated in another app, creates a new version and keeps the old one for recovery.
+- Markdown source mode merges block by block and keeps other devices' edits to other blocks. If the same block changed on another device, the Markdown edit is applied and the other text is kept as a version.
+- A note's history belongs to the note and is the same on every device. Every uploaded copy is a version; the list shows about one an hour, plus every version saved before a risky change. Each device keeps the versions it lists, so previews work offline. Offline or without Google, the versions on this device are shown, and those not yet uploaded upload later.
+- Restoring a version adds its text as a new edit, which syncs like any other, and never removes what came after it from the history.
+- A file's contents never change after it is added, so they never conflict. A PDF changed in another app is added as a separate file.
+- PDF annotations are kept apart from the PDF, each as its own record. Annotations made on different devices are all kept; changes to the same annotation follow the field and deletion rules above. Deleting a PDF hides its annotations with it, and Restore brings them back.
 - Freeing downloaded copies to save space is not deleting a file. A file may be unavailable offline; recovery and export must never claim missing contents are present.
 
 ## 8. Connection, replacement and account safeguards
@@ -135,7 +139,7 @@ Each task has a true/false `trashed` field alongside its other fields. How task 
 
 ## 9. Retention and cleanup boundary
 
-Deleted items and replaced copies stay in the bin for **30 days** and are then removed automatically, unless the user confirms **Empty bin** sooner. This is decided. The same 30 days covers kept conflicting values, workspace copies from merges and replacements, and note revisions. Work that a device receives late gets its own 30 days from when it arrives, even if the edit or deletion is older. Receiving the same work again doesn't restart the clock.
+Deleted items and replaced copies stay in the bin for **30 days** and are then removed automatically, unless the user confirms **Empty bin** sooner. This is decided. The same 30 days covers kept conflicting values, workspace copies from merges and replacements, and note revisions. Work that a device receives late gets its own 30 days from when it arrives, even if the edit or deletion is older. Receiving the same work again doesn't restart the clock. Note versions are the exception: each stops being shown 30 days after it was saved, on every device, without coordination. Deleting their Drive files belongs to history trimming.
 
 Low storage never shortens the 30 days. In the first release, free space by removing downloaded copies that can be fetched again, keeping anything unsent, available offline or needed for recovery. A copy can be fetched again only while a Google account is connected and its upload to the current dataset and generation is confirmed done. Automatic trimming keeps cached copies under 1 GB, clearing the least recently opened first and skipping any opened in the last 10 minutes, which another app may still be showing; Clear downloaded files skips that wait. Contents a deleted file names are cleared on the same terms, because Restore can fetch them again. If that isn't enough, explain the storage problem and ask the user to free space. A replacement that needs a backup copy stops without changing anything if the copy can't be saved. Never report a save as successful if storage couldn't keep it.
 
