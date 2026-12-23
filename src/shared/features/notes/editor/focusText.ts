@@ -1,15 +1,22 @@
-// Puts the cursor back in a note's text after a menu or dialog. The page takes no focus until those have closed, and they
-// then return it to the button that opened them, so the text waits for both.
+// Puts focus into a note after a menu or dialog. The page takes no focus until those have closed, and they then return it
+// to the button that opened them, so this waits for both.
 import type { Editor } from '@tiptap/core';
 
 const longestWait = 2_000;
 
-export function focusText(editor: Editor): void {
+/** Runs once the element can keep focus; the returned function cancels. */
+export function whenReachable(element: Element, run: () => void): () => void {
   const started = performance.now();
+  let frame = 0;
   const wait = () => {
-    if (editor.isDestroyed) return;
-    if (editor.view.dom.closest('[inert], [aria-hidden="true"]') && performance.now() - started < longestWait) requestAnimationFrame(wait);
-    else requestAnimationFrame(() => requestAnimationFrame(() => { if (!editor.isDestroyed) editor.view.focus(); }));
+    if (element.closest('[inert], [aria-hidden="true"]') && performance.now() - started < longestWait) frame = requestAnimationFrame(wait);
+    else frame = requestAnimationFrame(() => { frame = requestAnimationFrame(run); });
   };
-  requestAnimationFrame(wait);
+  frame = requestAnimationFrame(wait);
+  return () => cancelAnimationFrame(frame);
+}
+
+export function focusText(editor: Editor): void {
+  if (editor.isDestroyed) return;
+  whenReachable(editor.view.dom, () => { if (!editor.isDestroyed) editor.view.focus(); });
 }

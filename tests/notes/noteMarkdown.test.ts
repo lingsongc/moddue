@@ -121,3 +121,8 @@ test('blocks that Markdown can’t hold one for one give no result', () => {
   const twoLists = doc(list('bulletList', item(p('a'))), list('bulletList', item(p('b'))));
   assert.equal(throughMarkdown(markdown, twoLists), null);
 });
+
+test('an equation left empty in the math field writes nothing', () => {
+  assert.equal(markdown.serialize(doc(p('a', math(''), 'b'))), 'ab');
+  assert.equal(markdown.serialize(doc(p('a'), { type: 'blockMath', attrs: { latex: '' } })).trim(), 'a');
+});

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getSchema, type JSONContent } from '@tiptap/core';
+import * as Y from 'yjs';
 import { EditorState } from '@tiptap/pm/state';
-import { insertBlocks, insertInline } from '../../src/shared/features/notes/editor/noteInsertion';
+import { equationChange, holdElement, insertBlocks, insertInline } from '../../src/shared/features/notes/editor/noteInsertion';
+import { element } from '../helpers/noteDocs';
 import { noteExtensions } from '../../src/shared/features/notes/editor/noteExtensions';
 
 const schema = getSchema(noteExtensions());
@@ -46,4 +48,32 @@ test('an image inserted in a table or code goes below it, leaving it whole', () 
   assert.deepEqual(insertAt([{ type: 'table', content: [row('tableHeader', 'Term'), row('tableCell', 'Meaning')] }, paragraph('after')], 'Term', 2).blocks,
     ['TermMeaning', 'image', 'after']);
   assert.deepEqual(insertAt([{ type: 'codeBlock', content: [{ type: 'text', text: 'let a' }] }], 'let a', 2).blocks, ['let a', 'image', '']);
+});
+
+test('an equation moves between the text and its own line, keeping its source', () => {
+  const doc = schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'ab' }, { type: 'inlineMath', attrs: { latex: 'x' } }] }] });
+  const state = EditorState.create({ doc });
+  const own = equationChange(state, 3, doc.nodeAt(3), 'x', true);
+  own.tr.doc.check();
+  assert.deepEqual(own.tr.doc.children.map(node => node.type.name), ['paragraph', 'blockMath', 'paragraph']);
+  let position = 0;
+  own.tr.doc.descendants((node, at) => { if (node === own.node) position = at; });
+  const back = equationChange(EditorState.create({ doc: own.tr.doc }), position, own.node, 'x', false);
+  back.tr.doc.check();
+  assert.equal(back.node.type.name, 'inlineMath');
+  assert.equal(back.node.attrs.latex, 'x');
+});
+
+test('a held equation is still found after text is typed right before it, and not once it is deleted', () => {
+  const equation = element('inlineMath');
+  const root = new Y.Doc().getXmlFragment('note');
+  root.insert(0, [element('paragraph', ['ab', equation])]);
+  const text = (value: string) => schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph',
+    content: [{ type: 'text', text: value }, { type: 'inlineMath', attrs: { latex: 'x' } }] }] });
+  const held = holdElement(root, text('ab'), 3);
+  const paragraphElement = root.get(0) as Y.XmlElement;
+  (paragraphElement.get(0) as Y.XmlText).insert(2, 'cd');
+  assert.equal(held(root, text('abcd')), 5);
+  paragraphElement.delete(1);
+  assert.equal(held(root, schema.nodeFromJSON({ type: 'doc', content: [paragraph('abcd')] })), null);
 });

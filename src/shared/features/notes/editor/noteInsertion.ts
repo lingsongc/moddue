@@ -4,6 +4,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { insertPoint } from '@tiptap/pm/transform';
 import { absolutePositionToRelativePosition, relativePositionToAbsolutePosition, ySyncPluginKey } from '@tiptap/y-tiptap';
+import * as Y from 'yjs';
 
 /** Where the held place is now, or null when what it was in is gone. */
 export type HeldPosition = (state: EditorState) => number | null;
@@ -16,6 +17,61 @@ export function holdPosition(state: EditorState, position: number): HeldPosition
     const found = relativePositionToAbsolutePosition(sync.doc, sync.type, held, sync.binding.mapping);
     return found === null || found < 0 || found > current.doc.content.size ? null : found;
   };
+}
+
+/** Holds one node, such as an equation, rather than a place: a place held before it stays in front of text typed there. */
+export function holdNode(state: EditorState, position: number): HeldPosition {
+  const held = holdElement(syncOf(state).type, state.doc, position);
+  return current => held(syncOf(current).type, current.doc);
+}
+
+/** Follows the shared text's own element for the node at a position; null once it is deleted. */
+export function holdElement(root: Y.XmlFragment, doc: ProseMirrorNode, position: number): (root: Y.XmlFragment, doc: ProseMirrorNode) => number | null {
+  const place = doc.resolve(position);
+  let element: Y.XmlElement | undefined;
+  let parent: Y.XmlFragment = root;
+  for (let depth = 0; depth <= place.depth; depth++) {
+    element = childElements(parent, place.node(depth)).find(child => child.index === place.index(depth))?.element;
+    if (!element) return () => null;
+    parent = element;
+  }
+  const held = element!;
+  return (currentRoot, currentDoc) => {
+    const chain: Y.XmlElement[] = [];
+    for (let item: unknown = held; item !== currentRoot; item = (item as Y.XmlElement).parent) {
+      if (!(item instanceof Y.XmlElement) || item._item?.deleted) return null;
+      chain.unshift(item);
+    }
+    let fragment = currentRoot;
+    let node = currentDoc;
+    let start = 0;
+    for (const [depth, next] of chain.entries()) {
+      const found = childElements(fragment, node).find(child => child.element === next);
+      if (!found) return null;
+      start += found.offset;
+      if (depth === chain.length - 1) break;
+      start += 1;
+      fragment = next;
+      node = node.child(found.index);
+    }
+    return start;
+  };
+}
+
+// Pairs the shared text's elements with the editor's nodes: one text there covers a run of text nodes here.
+function childElements(fragment: Y.XmlFragment, node: ProseMirrorNode) {
+  const found: { element: Y.XmlElement; index: number; offset: number }[] = [];
+  let index = 0;
+  let offset = 0;
+  const step = () => { offset += node.child(index).nodeSize; index++; };
+  for (const element of fragment.toArray()) {
+    if (element instanceof Y.XmlText) while (index < node.childCount && node.child(index).isText) step();
+    else if (element instanceof Y.XmlElement && index < node.childCount) {
+      found.push({ element, index, offset });
+      step();
+    }
+  }
+  return found;
 }
 
 function syncOf(state: EditorState) {
@@ -70,4 +126,22 @@ export function insertBlocks(state: EditorState, position: number, blocks: reado
   const end = from + blocks.reduce((size, block) => size + block.nodeSize, 0);
   if (!tr.doc.resolve(end).nodeAfter) tr.insert(end, schema.nodes.paragraph.create());
   return tr.setSelection(Selection.near(tr.doc.resolve(end))).scrollIntoView();
+}
+
+/** Puts an equation at a place, or changes the one there, moving it between text and its own block as asked. */
+export function equationChange(state: EditorState, position: number, saved: ProseMirrorNode | null, latex: string, block: boolean): { tr: Transaction; node: ProseMirrorNode } {
+  const { inlineMath, blockMath, paragraph } = state.schema.nodes;
+  const type = block ? blockMath : inlineMath;
+  if (saved?.type === type) {
+    const tr = state.tr.setNodeMarkup(position, null, { ...saved.attrs, latex });
+    return { tr, node: tr.doc.nodeAt(position)! };
+  }
+  const node = type.create({ latex });
+  if (!block) {
+    return { node, tr: saved ? state.tr.replaceWith(position, position + saved.nodeSize, paragraph.create(null, node)) : insertInline(state, position, node) };
+  }
+  if (!saved) return { node, tr: insertBlocks(state, position, [node]) };
+  const change = state.tr.delete(position, position + saved.nodeSize);
+  insertBlocks(state.apply(state.tr.delete(position, position + saved.nodeSize)), position, [node]).steps.forEach(step => change.step(step));
+  return { node, tr: change.scrollIntoView() };
 }

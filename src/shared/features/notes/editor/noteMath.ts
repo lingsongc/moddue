@@ -23,6 +23,8 @@ export const NoteInlineMath = InlineMath.extend({
   },
   renderMarkdown: node => {
     const latex = String(node.attrs?.latex ?? '');
+    // One still empty in the math field has nothing to write.
+    if (!latex.trim()) return '';
     const simple = !node.attrs?.quoted && readInlineMath(`$${latex}$`);
     return simple && simple.latex === latex && !latex.includes('\n') ? `$${latex}$` : `$\`${latex}\`$`;
   },
@@ -38,6 +40,9 @@ export const NoteBlockMath = BlockMath.extend({
       const line = source.indexOf('\n$$');
       return line < 0 ? -1 : line + 1;
     },
+  },
+  renderMarkdown(node, helpers, context) {
+    return String(node.attrs?.latex ?? '').trim() ? this.parent?.(node, helpers, context) ?? '' : '';
   },
   addInputRules: () => [],
 });

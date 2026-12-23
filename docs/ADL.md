@@ -185,6 +185,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 - **Markdown source mode** compares top-level blocks with the live document and applies each change to it, with word-level replacements for plain paragraphs. A copy is kept when a block also changed on another device.
 - **Unknown content:** rendering a Yjs document removes any node the editor's schema doesn't have, even in a read-only editor. Every note carries a content version, and a note newer than the app is shown only from a throwaway copy.
 - KaTeX stays on a version `@tiptap/extension-mathematics` accepts.
+- **Equation editing:** MathLive (MIT) edits one equation at a time, in its place; KaTeX draws all the others. MathLive loads on the first edit, uses the KaTeX fonts, and never gets a source with link, class, style, data or definition commands.
 
 **Implementation notes from the spike:**
 

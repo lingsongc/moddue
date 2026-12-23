@@ -14,10 +14,12 @@ import { announceNoteText, noteTextStore, onNoteTextChange } from '../data-acces
 import { openNoteSession, type NoteSession } from '../editor/noteSession';
 import { noteViewExtensions } from '../editor/noteViews';
 import type { Place } from '../../../sync/placement';
+import { useEditingMark } from '../editor/editingMark';
 import { withEquationViews } from '../editor/EquationView';
 import { NoteEditingContext } from '../editor/noteEditing';
 import { withImageView } from '../editor/NoteImageView';
 import { withChecklistView } from './ChecklistItemView';
+import { MathToolbar } from './MathToolbar';
 import { NoteToolbar } from './NoteToolbar';
 import { useNoteEditingTools, type NoteInput } from './useNoteEditingTools';
 import styles from './NoteEditor.module.css';
@@ -62,6 +64,8 @@ function SessionEditor({ ref, session, place, isDeleted, presentation }: Omit<No
   const { save, readOnly } = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const [ready, setReady] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useEditingMark(root);
   const canEdit = ready && !readOnly && !isDeleted;
   const input = useRef<NoteInput | null>(null);
   const extensions = useMemo(() => [...withImageView(withEquationViews(withChecklistView(noteViewExtensions()))),
@@ -74,7 +78,7 @@ function SessionEditor({ ref, session, place, isDeleted, presentation }: Omit<No
       handleKeyDown: (_, event) => input.current?.keyDown(event) ?? false,
       scrollThreshold: toolbarClearance, scrollMargin: toolbarClearance, attributes: { class: styles.text, role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note text' } } }, [extensions]);
   useEffect(() => { editor?.setEditable(canEdit, false); }, [editor, canEdit]);
-  const { editing, insert, dialogs } = useNoteEditingTools({ editor, canEdit, place, presentation, input });
+  const { editing, math, insert, dialogs } = useNoteEditingTools({ editor, canEdit, place, presentation, input });
   // Tiptap's own focus command waits for the next frame, and keys typed before it would still go to the title.
   useImperativeHandle(ref, () => ({ focus: () => {
     if (!editor) return;
@@ -95,13 +99,13 @@ function SessionEditor({ ref, session, place, isDeleted, presentation }: Omit<No
     };
   }, []);
 
-  return <div className={styles.editor} data-note-editor>
+  return <div ref={root} className={styles.editor} data-note-editor>
     {readOnly && <InlineNotice tone="info">This note was edited in a newer version of Moddue. Update to edit it.</InlineNotice>}
     {save === 'failed' && <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={() => { session.retry().catch(() => {}); }}>Try again</Button>}>
       Couldn’t save. Your text is still here.
     </InlineNotice>}
     <NoteEditingContext value={editing}><EditorContent editor={editor} className={styles.content} /></NoteEditingContext>
-    {editor && !readOnly && !isDeleted && <div ref={bar} className={styles.bar}><NoteToolbar editor={editor} isDisabled={!canEdit} presentation={presentation} insert={insert} /></div>}
+    {editor && !readOnly && !isDeleted && <div ref={bar} className={styles.bar}>{math ? <MathToolbar math={math} /> : <NoteToolbar editor={editor} isDisabled={!canEdit} presentation={presentation} insert={insert} />}</div>}
     {dialogs}
   </div>;
 }

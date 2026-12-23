@@ -2,13 +2,12 @@
 // cell holds one paragraph, so a table or divider can't go in one; code takes only an image, which goes below it.
 import { useRef } from 'react';
 import { Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
-import { ChevronDown } from '@keyline-icons/react';
+import { Plus } from '@keyline-icons/react';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import menuStyles from '../../../components/ActionMenu/ActionMenu.module.css';
 import { ToolbarButton } from '../../../components/Toolbar/Toolbar';
 import { focusText } from '../editor/focusText';
-import styles from './NoteToolbar.module.css';
 
 export type InsertActions = { images(files: readonly File[]): void; chooseImage(): void; equation(): void };
 
@@ -34,7 +33,7 @@ export function InsertMenu({ editor, isDisabled, actions }: { editor: Editor; is
   };
   return <>
     <MenuTrigger>
-      <ToolbarButton className={styles.insert} label="Insert" isDisabled={isDisabled}>Insert<ChevronDown size={16} aria-hidden="true" /></ToolbarButton>
+      <ToolbarButton label="Insert" icon={<Plus />} isDisabled={isDisabled} />
       <Popover className={menuStyles.popover} placement="top start">
         <Menu className={menuStyles.menu} aria-label="Insert" disabledKeys={unavailable} onAction={key => act(key as Parameters<typeof act>[0])}>
           {choices.map(({ id, label }) => <MenuItem key={id} id={id} className={menuStyles.item}>{label}</MenuItem>)}

@@ -10,8 +10,8 @@
 :global(html):has(.bar) { --bottom-clearance: calc(108px + env(safe-area-inset-bottom, 0px)); --toast-bottom: var(--bottom-clearance); }
 
 /* Typing in a note gives the bar's space to the text. */
-:global(:root):has([data-note-editor] :is(:focus, [aria-expanded='true'])) { --bottom-clearance: calc(8px + env(safe-area-inset-bottom, 0px)); }
-:global(:root):has([data-note-editor] :is(:focus, [aria-expanded='true'])) .bar { display: none; }
+:global(:root):has([data-note-editor][data-editing]) { --bottom-clearance: calc(8px + env(safe-area-inset-bottom, 0px)); }
+:global(:root):has([data-note-editor][data-editing]) .bar { display: none; }
 
 .bar::after {
   content: '';
