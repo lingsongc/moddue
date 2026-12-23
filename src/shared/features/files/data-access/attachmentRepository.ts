@@ -33,7 +33,7 @@ export interface AttachmentRepository {
   /** Every live file except pasted images. offlineFolders lists the modules kept available offline on this device, with null
    *  for General, and offlineNoteFolders the folders inside them; connected says whether a Google account is connected. */
   list(): Promise<{ files: ListedFile[]; modules: ModuleRecord[]; offlineFolders: (string | null)[]; offlineNoteFolders: string[]; connected: boolean }>;
-  /** The live files with these IDs wherever they are, even in a deleted module or folder, for the tasks and events they are linked to. */
+  /** The live files with these IDs wherever they are, even in a deleted module or folder, for the tasks, events and notes they are linked to. */
   listByIds(ids: readonly string[]): Promise<{ files: ListedFile[]; connected: boolean }>;
   rename(id: string, filename: string, requestId: string): Promise<AttachmentRecord>;
   remove(id: string): Promise<void>;
@@ -76,7 +76,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
     const uploads = new Map((await database.query('SELECT content_ref, state, failure FROM attachment_uploads WHERE app_data_id = ? AND generation = ?',
       [scope.appDataId, scope.generation])).map(row => [String(row.content_ref), row]));
     const marks = await offlineMarks(database, scope);
-    const links = await liveLinkCounts(store);
+    const links = await liveLinkCounts(store, await readPlacement(database, scope));
     const files = records.map(item => {
       const here = onDevice.has(item.record.contentRef);
       const upload = uploads.get(item.record.contentRef);

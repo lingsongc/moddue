@@ -1,5 +1,5 @@
-// A task's or event's Files section: the files linked to it as file rows that open, download or are removed from it (which
-// only removes the link), and Add file, a checklist of its folder's and General's files with New file to add and link one.
+// The Files section of a task, event or note: the files linked to it as file rows that open, download or are removed from it (which
+// only removes the link), and Add file, a checklist of its module's and General's files with New file to add and link one.
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import { Plus } from '@keyline-icons/react';
@@ -9,6 +9,7 @@ import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { attachmentRepository, linkRepository, transferProgress } from '../data-access/attachmentStore';
 import type { ListedFile } from '../data-access/attachmentRepository';
 import { attachmentMimeTypes, fileKind } from '../domain/attachment';
+import type { Place } from '../../../sync/placement';
 import type { LinkSource } from '../domain/contentLink';
 import { addFileProblem, formatFileSize } from '../fileListView';
 import { saveCopyLabel } from '../saveFileCopy';
@@ -19,11 +20,12 @@ import { FileGrid, FileRow } from './FileRow';
 import { useFileActions } from './useFileActions';
 import styles from './FileList.module.css';
 
-type LinkedFilesProps = { source: LinkSource; moduleId: string | null; presentation: Presentation; isDisabled: boolean };
-type AddFilesDialogProps = { source: LinkSource; moduleId: string | null; presentation: Presentation; linked: ReadonlySet<string>; onClose(): void };
+/** A new file goes to the source's own place: folderId is null at the module's top level. */
+type LinkedFilesProps = { source: LinkSource; moduleId: string | null; folderId?: string | null; presentation: Presentation; isDisabled: boolean };
+type AddFilesDialogProps = { source: LinkSource; moduleId: string | null; folderId?: string | null; presentation: Presentation; linked: ReadonlySet<string>; onClose(): void };
 const linkProblem = 'Couldn’t change links. Try again.';
 
-export function LinkedFiles({ source, moduleId, presentation, isDisabled }: LinkedFilesProps) {
+export function LinkedFiles({ source, moduleId, folderId, presentation, isDisabled }: LinkedFilesProps) {
   const { query, retry } = useLinkedFiles(source);
   const actions = useFileActions(presentation);
   const [adding, setAdding] = useState(false);
@@ -74,12 +76,12 @@ export function LinkedFiles({ source, moduleId, presentation, isDisabled }: Link
         }} />)}
     </FileGrid>}
     {actions.dialogs}
-    {adding && <AddFilesDialog source={source} moduleId={moduleId} presentation={presentation}
+    {adding && <AddFilesDialog source={source} moduleId={moduleId} folderId={folderId} presentation={presentation}
       linked={new Set(files.map(file => file.attachment.id))} onClose={() => setAdding(false)} />}
   </section>;
 }
 
-export function AddFilesDialog({ source, moduleId, presentation, linked, onClose }: AddFilesDialogProps) {
+export function AddFilesDialog({ source, moduleId, folderId, presentation, linked, onClose }: AddFilesDialogProps) {
   const folder = useFiles(moduleId).query;
   const general = useFiles(null).query;
   const [problem, setProblem] = useState<string | null>(null);
@@ -104,7 +106,7 @@ export function AddFilesDialog({ source, moduleId, presentation, linked, onClose
     setCreating(true);
     setProblem(null);
     try {
-      setProblem(await addFilesAndLink(chosen, moduleId, source));
+      setProblem(await addFilesAndLink(chosen, { moduleId, folderId }, source));
     } finally {
       busy.current = false;
       setCreating(false);
@@ -122,11 +124,11 @@ export function AddFilesDialog({ source, moduleId, presentation, linked, onClose
 
 /** Adds each file to the folder and links it, returning what went wrong, if anything. A file added but not linked says so,
  *  since adding it again would make a second copy. */
-export async function addFilesAndLink(chosen: readonly File[], moduleId: string | null, source: LinkSource): Promise<string | null> {
+export async function addFilesAndLink(chosen: readonly File[], place: Place, source: LinkSource): Promise<string | null> {
   for (const file of chosen) {
     let id: string;
     try {
-      id = (await attachmentRepository.add({ id: crypto.randomUUID(), moduleId, filename: file.name, contents: file })).attachment.id;
+      id = (await attachmentRepository.add({ id: crypto.randomUUID(), ...place, filename: file.name, contents: file })).attachment.id;
     } catch (error) {
       return addFileProblem(error);
     }

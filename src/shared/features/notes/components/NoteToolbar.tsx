@@ -10,10 +10,12 @@ import { NameDialog } from '../../../components/Dialog/NameDialog';
 import { Toolbar, ToolbarButton, ToolbarSeparator, ToolbarToggle } from '../../../components/Toolbar/Toolbar';
 import menuStyles from '../../../components/ActionMenu/ActionMenu.module.css';
 import { isAllowedLink } from '../editor/noteExtensions';
+import { TableControls } from '../editor/TableControls';
+import { InsertMenu, type InsertActions } from './InsertMenu';
 import styles from './NoteToolbar.module.css';
 
 type Tool = { id: string; label: string; icon: ReactNode; run(chain: ChainedCommands): ChainedCommands };
-type NoteToolbarProps = { editor: Editor; isDisabled: boolean; presentation: Presentation };
+type NoteToolbarProps = { editor: Editor; isDisabled: boolean; presentation: Presentation; insert: InsertActions };
 
 const marks: Tool[] = [
   { id: 'bold', label: 'Bold', icon: <Bold />, run: chain => chain.toggleBold() },
@@ -33,7 +35,7 @@ const blocks: Tool[] = [
 const textStyles = ['Text', 'Heading 1', 'Heading 2', 'Heading 3'];
 const levels = [1, 2, 3] as const;
 
-export function NoteToolbar({ editor, isDisabled, presentation }: NoteToolbarProps) {
+export function NoteToolbar({ editor, isDisabled, presentation, insert }: NoteToolbarProps) {
   const [linking, setLinking] = useState<string | null>(null);
   const state = useEditorState({ editor, selector: ({ editor: current }) => ({
     active: [...marks, ...lists, ...blocks].filter(tool => current.isActive(tool.id)).map(tool => tool.id),
@@ -70,6 +72,8 @@ export function NoteToolbar({ editor, isDisabled, presentation }: NoteToolbarPro
           </Menu>
         </Popover>
       </MenuTrigger>
+      <InsertMenu editor={editor} isDisabled={isDisabled} actions={insert} />
+      <TableControls editor={editor} isDisabled={isDisabled} />
       <ToolbarSeparator />
       {marks.map(toggle)}
       <ToolbarSeparator />

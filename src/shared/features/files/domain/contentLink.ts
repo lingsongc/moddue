@@ -1,5 +1,5 @@
 // The content link record schema, matching docs/schemas: a connection from one record to another that copies and owns
-// nothing. Moddue writes links from a task or event to a file.
+// nothing. Moddue writes links from a task, event or note to a file.
 import * as v from 'valibot';
 import { nonBlank } from '../../tasks/domain/task';
 
@@ -14,5 +14,5 @@ export const contentLinkRecordSchema = v.strictObject({
 }, 'Invalid link');
 
 export type ContentLinkRecord = v.InferOutput<typeof contentLinkRecordSchema>;
-/** The task or event a file is linked to. */
-export type LinkSource = { type: 'task' | 'event'; id: string };
+/** The task, event or note a file is linked to. */
+export type LinkSource = { type: 'task' | 'event' | 'note'; id: string };

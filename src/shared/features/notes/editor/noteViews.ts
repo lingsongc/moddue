@@ -1,18 +1,16 @@
-// How notes behave on screen, on top of what they can hold: images are never loaded from the web, equations show their
-// source when they can't be drawn, and a paragraph can always be added below a final table, code block or image.
+// How notes behave on screen, on top of what they can hold: an image's address is never written where the browser would load
+// it, and a paragraph can always be added below a final table, code block or image. The editor adds the views that need React.
 import { Extension, type Editor, type Extensions } from '@tiptap/core';
 import { Image } from '@tiptap/extension-image';
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { attachmentScheme } from '../../../sync/notes/noteText';
-import { isAllowedLink, noteExtensions } from './noteExtensions';
+import { noteExtensions } from './noteExtensions';
 
 const heldSource = 'data-note-src';
 
 // A note is drawn as plain HTML before its views take over, and copied as HTML, so there too the address is only held in a
 // data attribute, which the browser doesn't load.
-const NoteImageView = Image.extend({
+const HeldImage = Image.extend({
   addAttributes() {
     return { ...this.parent?.(), src: { default: null,
       parseHTML: (element: HTMLElement) => element.getAttribute(heldSource) ?? element.getAttribute('src'),
@@ -21,35 +19,11 @@ const NoteImageView = Image.extend({
   parseHTML() {
     return [...this.parent?.() ?? [], { tag: `img[${heldSource}]` }];
   },
-  addNodeView: () => ({ node }) => ({ dom: imageView(node) }),
 }).configure({ allowBase64: false });
 
-/** Every note node and mark, with its view. */
+/** Every note node and mark, as they behave on screen. */
 export function noteViewExtensions(): Extensions {
-  return [...noteExtensions().map(extension => {
-    if (extension.name === 'image') return NoteImageView;
-    if (extension.name === 'inlineMath' || extension.name === 'blockMath') return extension.configure({ katexOptions: { throwOnError: false } });
-    return extension;
-  }), ParagraphBelow];
-}
-
-/** An image from a web address is a link, because loading it would tell the site the note was opened. */
-export function imageView({ attrs }: Pick<ProseMirrorNode, 'attrs'>): HTMLElement {
-  const source = String(attrs.src ?? '');
-  const name = String(attrs.alt ?? '').trim();
-  const box = document.createElement('div');
-  box.dataset.noteImage = '';
-  if (isAllowedLink(source)) {
-    const link = document.createElement('a');
-    link.href = source;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = name ? `${name} (${source})` : source;
-    box.append(link);
-  } else {
-    box.textContent = source.startsWith(attachmentScheme) && name ? `Image: ${name}` : 'Image';
-  }
-  return box;
+  return [...noteExtensions().map(extension => extension.name === 'image' ? HeldImage : extension), ParagraphBelow];
 }
 
 const closedBlocks = new Set(['table', 'codeBlock', 'image', 'blockMath']);

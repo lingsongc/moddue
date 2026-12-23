@@ -13,15 +13,22 @@ import { noteFragment } from '../../../sync/notes/noteText';
 import { announceNoteText, noteTextStore, onNoteTextChange } from '../data-access/noteStore';
 import { openNoteSession, type NoteSession } from '../editor/noteSession';
 import { noteViewExtensions } from '../editor/noteViews';
+import type { Place } from '../../../sync/placement';
+import { withEquationViews } from '../editor/EquationView';
+import { NoteEditingContext } from '../editor/noteEditing';
+import { withImageView } from '../editor/NoteImageView';
 import { withChecklistView } from './ChecklistItemView';
 import { NoteToolbar } from './NoteToolbar';
+import { useNoteEditingTools, type NoteInput } from './useNoteEditingTools';
 import styles from './NoteEditor.module.css';
 
 export type NoteEditorHandle = { focus(): void };
 const toolbarClearance = { top: 16, right: 0, bottom: 180, left: 0 };
-type NoteEditorProps = { ref?: Ref<NoteEditorHandle>; noteId: string; isDeleted: boolean; presentation: Presentation };
+type NoteEditorProps = { ref?: Ref<NoteEditorHandle>; noteId: string;
+  /** Where the note is, so its pasted images are kept with it. */
+  place: Place; isDeleted: boolean; presentation: Presentation };
 
-export function NoteEditor({ ref, noteId, isDeleted, presentation }: NoteEditorProps) {
+export function NoteEditor({ ref, noteId, place, isDeleted, presentation }: NoteEditorProps) {
   const [session, setSession] = useState<NoteSession | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -48,20 +55,26 @@ export function NoteEditor({ ref, noteId, isDeleted, presentation }: NoteEditorP
   if (failed) return <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={() => { setFailed(false); setAttempt(count => count + 1); }}>Try again</Button>}>
     Couldn’t open this note’s text.
   </InlineNotice>;
-  return session ? <SessionEditor ref={ref} session={session} isDeleted={isDeleted} presentation={presentation} /> : <p role="status">Loading note…</p>;
+  return session ? <SessionEditor ref={ref} session={session} place={place} isDeleted={isDeleted} presentation={presentation} /> : <p role="status">Loading note…</p>;
 }
 
-function SessionEditor({ ref, session, isDeleted, presentation }: Omit<NoteEditorProps, 'noteId'> & { session: NoteSession }) {
+function SessionEditor({ ref, session, place, isDeleted, presentation }: Omit<NoteEditorProps, 'noteId'> & { session: NoteSession }) {
   const { save, readOnly } = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const [ready, setReady] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   const canEdit = ready && !readOnly && !isDeleted;
-  const extensions = useMemo(() => [...withChecklistView(noteViewExtensions()),
+  const input = useRef<NoteInput | null>(null);
+  const extensions = useMemo(() => [...withImageView(withEquationViews(withChecklistView(noteViewExtensions()))),
     Collaboration.configure({ document: session.doc, field: noteFragment, onFirstRender: () => setReady(true) })], [session]);
   const editor = useEditor({ extensions, editable: false, shouldRerenderOnTransaction: false,
     // The cursor is kept scrolled clear of the floating toolbar.
-    editorProps: { scrollThreshold: toolbarClearance, scrollMargin: toolbarClearance, attributes: { class: styles.text, role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note text' } } }, [extensions]);
+    editorProps: {
+      handlePaste: (_, event) => input.current?.paste(event) ?? false,
+      handleDrop: (_, event, __, moved) => !moved && (input.current?.drop(event) ?? false),
+      handleKeyDown: (_, event) => input.current?.keyDown(event) ?? false,
+      scrollThreshold: toolbarClearance, scrollMargin: toolbarClearance, attributes: { class: styles.text, role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note text' } } }, [extensions]);
   useEffect(() => { editor?.setEditable(canEdit, false); }, [editor, canEdit]);
+  const { editing, insert, dialogs } = useNoteEditingTools({ editor, canEdit, place, presentation, input });
   // Tiptap's own focus command waits for the next frame, and keys typed before it would still go to the title.
   useImperativeHandle(ref, () => ({ focus: () => {
     if (!editor) return;
@@ -87,7 +100,8 @@ function SessionEditor({ ref, session, isDeleted, presentation }: Omit<NoteEdito
     {save === 'failed' && <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={() => { session.retry().catch(() => {}); }}>Try again</Button>}>
       Couldn’t save. Your text is still here.
     </InlineNotice>}
-    <EditorContent editor={editor} className={styles.content} />
-    {editor && !readOnly && !isDeleted && <div ref={bar} className={styles.bar}><NoteToolbar editor={editor} isDisabled={!canEdit} presentation={presentation} /></div>}
+    <NoteEditingContext value={editing}><EditorContent editor={editor} className={styles.content} /></NoteEditingContext>
+    {editor && !readOnly && !isDeleted && <div ref={bar} className={styles.bar}><NoteToolbar editor={editor} isDisabled={!canEdit} presentation={presentation} insert={insert} /></div>}
+    {dialogs}
   </div>;
 }

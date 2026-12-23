@@ -1,4 +1,4 @@
-// The files a task or event links to, by name, and whether a Google account is connected, refreshed whenever saved data
+// The files a task, event or note links to, by name, and whether a Google account is connected, refreshed whenever saved data
 // changes. A file in a deleted module stays available here; a deleted file is left out until restored.
 import { useLocalQuery } from '../../data/localQueries';
 import { attachmentRepository, linkRepository } from './data-access/attachmentStore';

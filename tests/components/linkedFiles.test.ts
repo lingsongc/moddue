@@ -11,14 +11,14 @@ const file = (id: string, filename: string, moduleId: string | null = 'm'): List
     sha256: 'a'.repeat(64), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z', folderId: null, embedded: false },
   onDevice: true, createdAt: 1, transfer: { kind: 'none' }, availableOffline: null, links: 1,
 });
-const state = { linked: [] as ListedFile[], folders: new Map<string | null, ListedFile[]>(), added: [] as string[], linkFails: false };
+const state = { linked: [] as ListedFile[], folders: new Map<string | null, ListedFile[]>(), added: [] as string[], folderId: null as string | null, linkFails: false };
 Object.assign(globalThis, { linkedState: state });
 const hook = registerHooks({ load(url, context, nextLoad) {
   const mock = (source: string) => ({ format: 'module' as const, shortCircuit: true, source });
   if (url.endsWith('.css')) return mock('export default {}');
   if (url.endsWith('/useLinkedFiles.ts')) return mock('export function useLinkedFiles() { return { query: { status: "loaded", value: { files: globalThis.linkedState.linked, connected: true } }, retry() {} }; }');
   if (url.endsWith('/useFiles.ts')) return mock('export function useFiles(moduleId) { return { query: { status: "loaded", value: { files: globalThis.linkedState.folders.get(moduleId) ?? [], availableOffline: false, connected: true } }, retry() {} }; }');
-  if (url.endsWith('/attachmentStore.ts')) return mock(`export const attachmentRepository = { add: async ({ id, filename }) => { globalThis.linkedState.added.push(filename); return { attachment: { id } }; } };
+  if (url.endsWith('/attachmentStore.ts')) return mock(`export const attachmentRepository = { add: async ({ id, filename, folderId }) => { globalThis.linkedState.added.push(filename); globalThis.linkedState.folderId = folderId; return { attachment: { id } }; } };
     export const linkRepository = { link: async () => { if (globalThis.linkedState.linkFails) throw new Error('The record is deleted.'); } };
     export const transferProgress = { get: () => null, waitingForWifi: () => false, noSpace: () => false, badDownload: () => false, subscribe: () => () => {} };`);
   if (url.endsWith('/useFileActions.tsx')) return mock('export function useFileActions() { return { problem: null, setProblem() {}, open() {}, saveCopy() {}, dialogs: null }; }');
@@ -68,11 +68,17 @@ test('New file that is added but can’t be linked says so, so trying again does
   const pdf = new File(['pdf'], 'Brief.pdf', { type: 'application/pdf' });
   state.added = [];
   state.linkFails = false;
-  assert.equal(await addFilesAndLink([pdf], 'm', { type: 'task', id: 'x' }), null);
+  assert.equal(await addFilesAndLink([pdf], { moduleId: 'm' }, { type: 'task', id: 'x' }), null);
   state.linkFails = true;
-  assert.equal(await addFilesAndLink([pdf], 'm', { type: 'task', id: 'x' }),
+  assert.equal(await addFilesAndLink([pdf], { moduleId: 'm' }, { type: 'task', id: 'x' }),
     'Brief.pdf was added to the folder, but couldn’t be linked. Add it from the list instead.');
   assert.deepEqual(state.added, ['Brief.pdf', 'Brief.pdf']);
+});
+
+test('New file from a note goes in the note’s own folder', async () => {
+  state.linkFails = false;
+  await addFilesAndLink([new File(['pdf'], 'Slides.pdf', { type: 'application/pdf' })], { moduleId: 'm', folderId: 'week' }, { type: 'note', id: 'x' });
+  assert.equal(state.folderId, 'week');
 });
 
 test('linked files are a grid named Linked files, one row per file', () => {

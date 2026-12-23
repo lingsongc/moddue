@@ -1,11 +1,11 @@
-// Links between files and the tasks and events they belong to, kept as synced content link records that copy and own
+// Links between files and the tasks, events and notes they belong to, kept as synced content link records that copy and own
 // nothing. Each device creates its own records, so one pair can have several; a pair is linked while any live record joins
 // it, and unlinking deletes them all.
 import { createManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { notifyChange } from '../../../data/changeNotifications';
 import { placeOf, RecordDeletedError } from '../../../sync/liveRecords';
-import { readPlacement, type Place } from '../../../sync/placement';
+import { readPlacement, type Place, type Placement } from '../../../sync/placement';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import { createRecordDocumentStore, type RecordDocumentStore, type RecordSaveRequest } from '../../../sync/recordDocumentStore';
 import type { RecordView } from '../../../sync/recordDocument';
@@ -13,13 +13,13 @@ import type { ModuleItemRepositoryOptions } from '../../entries/data-access/modu
 import type { ContentLinkRecord, LinkSource } from '../domain/contentLink';
 
 export interface LinkRepository {
-  /** Links the file to the task or event unless a live link joins them; refuses a missing or deleted file, task or event. */
+  /** Links the file to the source unless a live link joins them; refuses a missing or deleted file or source. */
   link(source: LinkSource, attachmentId: string): Promise<void>;
   /** Deletes every live link record joining them. */
   unlink(source: LinkSource, attachmentId: string): Promise<void>;
-  /** The files the task or event links to, once each, whatever state the task or event is in. */
+  /** The files the source links to, once each, whatever state the source is in. */
   filesOf(source: LinkSource): Promise<string[]>;
-  /** The live tasks and events (not deleted, module not deleted) the file links to, once each. */
+  /** The live tasks, events and notes (not deleted, nor in a deleted module or folder) linked to the file, once each. */
   sourcesOf(attachmentId: string): Promise<LinkSource[]>;
   subscribeSaves(listener: () => void): () => void;
 }
@@ -79,8 +79,8 @@ export function createLinkRepository(databaseName = 'moddue', options: ModuleIte
     },
 
     sourcesOf(attachmentId) {
-      return read(async store => {
-        const live = await liveSources(store);
+      return read(async (store, scope, database) => {
+        const live = await liveSources(store, await readPlacement(database, scope));
         const keys = unique((await store.list('contentLink'))
           .filter(view => !view.deleted && view.record.target.type === 'attachment' && view.record.target.id === attachmentId)
           .map(view => `${view.record.source.type}:${view.record.source.id}`)
@@ -99,9 +99,9 @@ export function createLinkRepository(databaseName = 'moddue', options: ModuleIte
   };
 }
 
-/** For each file, how many live tasks and events link to it. */
-export async function liveLinkCounts(store: RecordDocumentStore): Promise<Map<string, number>> {
-  const live = await liveSources(store);
+/** For each file, how many live tasks, events and notes link to it. */
+export async function liveLinkCounts(store: RecordDocumentStore, placement: Placement): Promise<Map<string, number>> {
+  const live = await liveSources(store, placement);
   const sources = new Map<string, Set<string>>();
   for (const view of await store.list('contentLink')) {
     const { source, target } = view.record;
@@ -112,19 +112,18 @@ export async function liveLinkCounts(store: RecordDocumentStore): Promise<Map<st
   return new Map([...sources].map(([id, keys]) => [id, keys.size]));
 }
 
-// Tasks and events that are neither deleted nor in a deleted module, as "type:id".
-async function liveSources(store: RecordDocumentStore): Promise<Set<string>> {
-  const deletedModules = new Set((await store.list('module')).filter(view => view.deleted).map(view => view.record.id));
+// Tasks, events and notes that are neither deleted nor in a deleted module or folder, as "type:id".
+async function liveSources(store: RecordDocumentStore, placement: Placement): Promise<Set<string>> {
   const keys = new Set<string>();
-  for (const type of ['task', 'event'] as const) {
+  for (const type of ['task', 'event', 'note'] as const) {
     for (const view of await store.list(type)) {
-      if (!view.deleted && !(view.record.moduleId && deletedModules.has(view.record.moduleId))) keys.add(`${type}:${view.record.id}`);
+      if (!view.deleted && !placement.isDeleted(placeOf(view.record))) keys.add(`${type}:${view.record.id}`);
     }
   }
   return keys;
 }
 
-async function isLive(tx: SqlExecutor, scope: RecordScope, type: 'attachment' | 'task' | 'event', id: string): Promise<boolean> {
+async function isLive(tx: SqlExecutor, scope: RecordScope, type: 'attachment' | LinkSource['type'], id: string): Promise<boolean> {
   const [row] = await tx.query(`SELECT record_json, deleted FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type=? AND entity_id=?`,
     [scope.appDataId, scope.generation, type, id]);
   if (!row || Number(row.deleted) === 1) return false;

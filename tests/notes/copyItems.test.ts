@@ -50,6 +50,19 @@ test('a copied note keeps its images when the original’s are gone', async () =
   assert.equal((await files.contents(imageId)).status, 'ok');
 });
 
+test('a copied note is linked to the same files, once each', async () => {
+  const { mover, noteNamed, links, files, pdf } = await setup();
+  await files.add({ id: 'gone', moduleId: 'm', filename: 'gone.pdf', contents: pdf() });
+  await links.link({ type: 'note', id: 'n' }, 'f');
+  await links.link({ type: 'note', id: 'n' }, 'gone');
+  await files.remove('gone');
+  await mover.copy([ref('note', 'n')], { moduleId: 'other' });
+  const copy = { type: 'note', id: (await noteNamed('Note')).id } as const;
+  assert.deepEqual(await links.filesOf(copy), ['f']);
+  await links.unlink(copy, 'f');
+  assert.deepEqual(await links.sourcesOf('f'), [{ type: 'note', id: 'n' }]);
+});
+
 test('a copied file names the contents already stored, so it opens without another upload', async () => {
   const { mover, files, fileNamed, contents } = await setup();
   await mover.copy([ref('attachment', 'f')], { moduleId: 'other' });

@@ -188,7 +188,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
 
 **Implementation notes from the spike:**
 
-- **Extensions:** `StarterKit` (with `underline: false` and `undoRedo: false`, because Yjs undo is used instead), `Markdown`, `TableKit` (`resizable: false`), `TaskList`, `TaskItem` (`nested: true`), `Image` (`allowBase64: false`, plus a node view that resolves attachment references), `BlockMath` with KaTeX, `FileHandler` and `Collaboration`.
+- **Extensions:** `StarterKit` (with `underline: false` and `undoRedo: false`, because Yjs undo is used instead), `Markdown`, `TableKit` (`resizable: false`), `TaskList`, `TaskItem` (`nested: true`), `Image` (`allowBase64: false`, plus a node view that resolves attachment references), `BlockMath` with KaTeX, and `Collaboration`. Pasted and dropped files are handled by the editor's own paste and drop events.
 - **Yjs initial render:** the binding renders its first state on a timer, so edits made immediately after creating the editor can be overwritten.
 - **Inline maths:** replace `InlineMath`'s tokenizer with the Pandoc rule `/^\$(?![\s$])((?:\\\$|[^$])*?[^\s\\])\$(?![\d$])/`, so `$5 and $10` stays text.
 - **Escaping `$`:** when writing Markdown, escape a `$` as `\$` only where it would otherwise start or end maths. Round-trip tests must cover:

@@ -52,6 +52,13 @@ export async function ensureContents(file: ListedFile, { confirmed }: { confirme
   return contents.status === 'ok' ? { outcome: 'ok', contents } : { outcome: contents.status };
 }
 
+/** An address an image element can show; release it once the image is no longer shown. */
+export function imageAddress(source: Extract<FileContents, { status: 'ok' }>['source']): { src: string; release(): void } {
+  if (source.kind === 'path') return { src: Capacitor.convertFileSrc(source.uri), release() {} };
+  const src = URL.createObjectURL(source.blob);
+  return { src, release: () => URL.revokeObjectURL(src) };
+}
+
 // A tab opened later than the press is blocked as a popup, so the web view opens it first and fills it in when ready.
 // confirmed: the person already agreed to download on mobile data.
 export async function openFile(file: ListedFile, { confirmed = false } = {}): Promise<OpenResult> {
@@ -66,9 +73,7 @@ export async function openFile(file: ListedFile, { confirmed = false } = {}): Pr
     const { source, mimeType } = ready.contents;
     if (fileKind(mimeType) === 'image') {
       tab?.close();
-      if (source.kind === 'path') return { outcome: 'preview', src: Capacitor.convertFileSrc(source.uri), release() {} };
-      const src = URL.createObjectURL(source.blob);
-      return { outcome: 'preview', src, release: () => URL.revokeObjectURL(src) };
+      return { outcome: 'preview', ...imageAddress(source) };
     }
     if (source.kind === 'path') {
       await FileOpener.open({ filePath: source.uri, contentType: mimeType });

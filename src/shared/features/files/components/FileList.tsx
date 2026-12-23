@@ -1,7 +1,7 @@
 // What is in a folder: its subfolders, notes and files in one list, with creation actions, a search
 // and kind filters. Items are selected, dragged, moved, cut, copied and pasted as in a computer's file explorer; while any
 // are selected, a bar replaces the search. The web view also adds files dropped on it. A file's row shows whether it is
-// available offline, how many tasks and events link to it and how its upload or download stands.
+// available offline, how many tasks, events and notes link to it and how its upload or download stands.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { DropZone, FileTrigger, isFileDropItem, type DropItem, type Key } from 'react-aria-components';
 import { Plus } from '@keyline-icons/react';

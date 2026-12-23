@@ -1,4 +1,4 @@
-// A note on its own page: a way back to its folder, its title, its text and Delete. The title is saved when the user leaves
+// A note on its own page: a way back to its folder, its title, its text, the files linked to it and Delete. The title is saved when the user leaves
 // it, not while typing, because each save is a change that syncs. A note deleted while open can be restored here.
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowLeft } from '@keyline-icons/react';
@@ -10,6 +10,7 @@ import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { go, openedNewNote, pathFor, placePath } from '../../../shell/navigation';
 import { ModuleDeletedError } from '../../../sync/liveRecords';
 import { useSavedTimetable } from '../../academic/useSavedTimetable';
+import { LinkedFiles } from '../../files/components/LinkedFiles';
 import { noteRepository } from '../data-access/noteStore';
 import { noteTitle } from '../domain/note';
 import { removeItems } from '../itemCommands';
@@ -102,6 +103,7 @@ function LoadedNote({ open: { note, deleted, folder }, className, presentation }
           editor.current?.focus();
         }} />
     </div>
-    <NoteEditor ref={editor} noteId={note.id} isDeleted={deleted} presentation={presentation} />
+    <NoteEditor ref={editor} noteId={note.id} place={{ moduleId: note.moduleId, folderId: folder?.id ?? null }} isDeleted={deleted} presentation={presentation} />
+    <LinkedFiles source={{ type: 'note', id: note.id }} moduleId={note.moduleId} folderId={folder?.id ?? null} presentation={presentation} isDisabled={deleted} />
   </article>;
 }

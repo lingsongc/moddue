@@ -1,5 +1,6 @@
 // Copies folders, notes and files in the caller's transaction. Each copy is a new record of its own: a file's names the same
-// stored contents, so nothing is stored or uploaded twice, and a note's starts from the same text with its own images.
+// stored contents, so nothing is stored or uploaded twice, and a note's starts from the same text and file links
+// with its own images.
 import type { SqlExecutor } from '../../data/sqlite/sqlTypes';
 import { placeOf, readLiveRecords, RecordDeletedError } from '../../sync/liveRecords';
 import type { RecordScope } from '../../sync/localRecords';
@@ -8,6 +9,7 @@ import { appendTextIn, readSavedText } from '../../sync/notes/noteTextStore';
 import type { Place, Placement } from '../../sync/placement';
 import type { RecordDocumentStore } from '../../sync/recordDocumentStore';
 import type { AttachmentRecord } from '../files/domain/attachment';
+import type { ContentLinkRecord } from '../files/domain/contentLink';
 import { noteTitle, type FolderRecord, type NoteRecord } from './domain/note';
 import type { ItemRef } from './folderContents';
 
@@ -28,8 +30,19 @@ export async function copyItemsIn(tx: SqlExecutor, store: RecordDocumentStore, s
   const copyFile = (file: AttachmentRecord, place: NewPlace, filename: string) =>
     create('attachment', { ...file, ...place, id: crypto.randomUUID(), filename, createdAt: new Date().toISOString() });
 
+  const copyLinks = async (from: string, id: string) => {
+    const linked = live.flatMap(({ type, record }) => type === 'contentLink' ? [record as ContentLinkRecord] : [])
+      .filter(({ source, target }) => source.type === 'note' && source.id === from && target.type === 'attachment');
+    for (const fileId of new Set(linked.map(link => link.target.id))) {
+      const record: ContentLinkRecord = { schemaVersion: 1, id: crypto.randomUUID(), appDataId: scope.appDataId,
+        source: { type: 'note', id }, target: { type: 'attachment', id: fileId } };
+      await store.saveAllInTransaction(tx, [{ requestId: `link:${record.id}`, type: 'contentLink', id: record.id, command: { kind: 'create', record } }]);
+    }
+  };
+
   const copyNote = async (note: NoteRecord, place: NewPlace, title: string) => {
     const copy = await create('note', { ...note, ...place, id: crypto.randomUUID(), title });
+    await copyLinks(note.id, copy.id);
     const { update, contentVersion } = await readSavedText(tx, scope, note.id);
     if (!update) return copy;
     const images = new Map<string, string>();

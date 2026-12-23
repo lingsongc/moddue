@@ -1,5 +1,5 @@
 // Asks for a name in a dialog (web view) or bottom sheet (app view): naming a new folder, or renaming a folder, note or
-// file. A blank name is refused and a failed save keeps the draft.
+// file. A blank name is refused unless it is optional, and a failed save keeps the draft.
 import { useState } from 'react';
 import { Button } from '../Button/Button';
 import { TextField } from '../Fields/TextField';
@@ -11,6 +11,8 @@ type NameDialogProps = {
   label: string;
   initialName?: string;
   saveLabel?: string;
+  /** The name can be cleared. */
+  isOptional?: boolean;
   /** Shown when onSave fails, unless problemOf has something more exact. */
   failure: string;
   problemOf?(error: unknown): string | null;
@@ -18,13 +20,13 @@ type NameDialogProps = {
   onClose(): void;
 };
 
-export function NameDialog({ presentation, title, label, initialName = '', saveLabel = 'Save', failure, problemOf, onSave, onClose }: NameDialogProps) {
+export function NameDialog({ presentation, title, label, initialName = '', saveLabel = 'Save', isOptional = false, failure, problemOf, onSave, onClose }: NameDialogProps) {
   const [name, setName] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const save = async () => {
     if (saving) return;
-    if (!name.trim()) { setError(`Enter a ${label.toLowerCase()}.`); return; }
+    if (!isOptional && !name.trim()) { setError(`Enter a ${label.toLowerCase()}.`); return; }
     setSaving(true);
     try {
       await onSave(name.trim());
@@ -40,7 +42,7 @@ export function NameDialog({ presentation, title, label, initialName = '', saveL
       <Button isPending={saving} onPress={() => { void save(); }}>{saveLabel}</Button>
     </>}>
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
-      <TextField label={label} autoFocus value={name} errorMessage={error ?? undefined} isInvalid={error !== null}
+      <TextField label={label} isRequired={!isOptional} autoFocus value={name} errorMessage={error ?? undefined} isInvalid={error !== null}
         onChange={text => { setName(text); setError(null); }} />
     </form>
   </DialogOrSheet>;
