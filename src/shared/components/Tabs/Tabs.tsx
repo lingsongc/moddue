@@ -33,6 +33,7 @@ type TabsProps = {
   onSelectionChange?: (key: Key) => void;
   toolbarStart?: ReactNode;
   toolbarEnd?: ReactNode;
+  toolbarBottom?: ReactNode;
   align?: 'start' | 'end';
 } & (
   | { iconOnly?: false; items: TabItem[]; /** Every tab as wide as the longest, filling the row in a narrow container. */ equalWidth?: boolean }
@@ -41,7 +42,7 @@ type TabsProps = {
 );
 export function Tabs({
   'aria-label': ariaLabel, items, selectedKey, defaultSelectedKey,
-  onSelectionChange, iconOnly, equalWidth, toolbarStart, toolbarEnd, align = 'start',
+  onSelectionChange, iconOnly, equalWidth, toolbarStart, toolbarEnd, toolbarBottom, align = 'start',
 }: TabsProps) {
   const firstEnabled = items.find((item) => !item.isDisabled)?.id;
   const normalizeSelection = (key: Key | null | undefined) =>
@@ -92,6 +93,7 @@ export function Tabs({
           <TextContext.Provider value={{}}><Text elementType="div" className={styles.toolbarSlot}>{toolbarEnd}</Text></TextContext.Provider>
         </div>
         : tabList}
+      {toolbarBottom && <TextContext.Provider value={{}}><Text elementType="div" className={styles.toolbarBottom}>{toolbarBottom}</Text></TextContext.Provider>}
       {items.map((item) => (
         <TabPanel key={item.id} id={item.id} className={styles.panel}>{item.children}</TabPanel>
       ))}

@@ -14,9 +14,10 @@ type DialogOrSheetProps = {
   footer?: ReactNode;
   headerActions?: ReactNode;
   size?: 'small' | 'large';
+  contentPadding?: 'default' | 'vertical';
   preventDismissal?: boolean;
 };
 
-export function DialogOrSheet({ presentation, size, ...props }: DialogOrSheetProps) {
-  return presentation === 'dialog' ? <Dialog {...props} size={size} /> : <BottomSheet {...props} />;
+export function DialogOrSheet({ presentation, size, contentPadding, ...props }: DialogOrSheetProps) {
+  return presentation === 'dialog' ? <Dialog {...props} size={size} contentPadding={contentPadding} /> : <BottomSheet {...props} />;
 }

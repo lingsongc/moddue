@@ -5,35 +5,40 @@ import {
   MenuItem,
   MenuTrigger,
   Popover,
+  Separator,
+  SubmenuTrigger,
 } from 'react-aria-components';
-import { MoreHorizontal } from '@keyline-icons/react';
+import { ChevronRight, MoreHorizontal } from '@keyline-icons/react';
 import { Button } from '../Button/Button';
 import styles from './ActionMenu.module.css';
 
-type ActionMenuItem = {
+export type ActionMenuItem = {
   id: string;
   label: string;
   icon?: ReactNode;
   isDisabled?: boolean;
   isDestructive?: boolean;
   isAttention?: boolean;
+  separatorBefore?: boolean;
+  children?: ActionMenuItem[];
 };
 
 type ActionMenuProps = {
   items: ActionMenuItem[];
   onAction(id: string): void;
   triggerLabel: string;
-  triggerStyle?: 'tonal' | 'plain';
+  triggerStyle?: 'primary' | 'tonal' | 'plain';
+  triggerIcon?: ReactNode;
   triggerSize?: 'default' | 'compact' | 'small';
   isDisabled?: boolean;
   /** Shows the attention dot; say why in the trigger label. */
   isMarked?: boolean;
 };
-export function ActionMenu({ items, onAction, triggerLabel, triggerStyle = 'tonal', triggerSize = 'default', isDisabled = false, isMarked }: ActionMenuProps) {
+export function ActionMenu({ items, onAction, triggerLabel, triggerStyle = 'tonal', triggerIcon = <MoreHorizontal />, triggerSize = 'default', isDisabled = false, isMarked }: ActionMenuProps) {
   return (
     <MenuTrigger>
       <Button variant={triggerStyle} color={triggerStyle === 'plain' ? 'var(--text-secondary)' : undefined}
-        height={triggerSize === 'compact' ? 28 : triggerSize === 'small' ? 32 : undefined} iconOnly icon={<><MoreHorizontal />{isMarked && <span className={styles.dot} />}</>} expandTouchTarget
+        height={triggerSize === 'compact' ? 28 : triggerSize === 'small' ? 32 : undefined} iconOnly icon={<>{triggerIcon}{isMarked && <span className={styles.dot} />}</>} expandTouchTarget
         aria-label={triggerLabel} isDisabled={isDisabled} className={triggerSize === 'default' ? styles.trigger : undefined} />
       <Popover className={styles.popover}>
         <ActionList items={items} label={triggerLabel} onAction={onAction} />
@@ -57,8 +62,8 @@ export function ContextMenu({ at, label, items, onAction, onClose }: ContextMenu
 
 function ActionList({ items, label, onAction }: { items: ActionMenuItem[]; label: string; onAction(id: string): void }) {
   return <Menu aria-label={label} className={styles.menu} autoFocus="first" onAction={(key) => onAction(String(key))}>
-    {items.map((item) => (
-      <MenuItem
+    {items.flatMap((item, index) => {
+      const entry = <MenuItem
         key={item.id}
         id={item.id}
         isDisabled={item.isDisabled}
@@ -69,7 +74,17 @@ function ActionList({ items, label, onAction }: { items: ActionMenuItem[]; label
       >
         {item.icon && <span className={styles.icon} aria-hidden="true">{item.icon}</span>}
         <span className={styles.label}>{item.label}</span>
-      </MenuItem>
-    ))}
+        {item.children && <ChevronRight className={styles.submenuArrow} size={16} aria-hidden="true" />}
+      </MenuItem>;
+      return [
+        ...item.separatorBefore && index > 0 ? [<Separator key={`${item.id}-separator`} className={styles.separator} />] : [],
+        item.children ? <SubmenuTrigger key={item.id}>
+          {entry}
+          <Popover className={styles.popover}>
+            <ActionList items={item.children} label={item.label} onAction={onAction} />
+          </Popover>
+        </SubmenuTrigger> : entry,
+      ];
+    })}
   </Menu>;
 }

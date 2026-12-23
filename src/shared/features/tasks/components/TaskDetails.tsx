@@ -13,7 +13,7 @@ type TaskDetailsFooterProps = DetailsFooterProps & { taskId: string };
 type TaskDetailsProps = TaskDetailsFooterProps & Omit<TaskDetailsBodyProps, 'onBack'>;
 
 export function TaskDetails(props: TaskDetailsProps) {
-  return <DialogOrSheet presentation={props.presentation} title="Task details" size="large" isOpen
+  return <DialogOrSheet presentation={props.presentation} title="Task details" size="large" contentPadding="vertical" isOpen
     onOpenChange={open => { if (!open) props.onClose(); }} footer={<TaskDetailsFooter {...props} />}><TaskDetailsBody {...props} /></DialogOrSheet>;
 }
 

@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ModuleRecord } from '../../src/shared/features/academic/domain/academicRecords';
 import type { ListedFile } from '../../src/shared/features/files/data-access/attachmentRepository';
-import { itemMenu, selectionMenu, type ItemMenuContext } from '../../src/shared/features/notes/itemMenus';
+import { groupItemActions, itemMenu, selectionMenu, type ItemMenuContext, type ItemMenuOption } from '../../src/shared/features/notes/itemMenus';
 import type { ListedItem } from '../../src/shared/features/notes/folderContents';
 import { offlineState } from '../../src/shared/features/notes/useNotes';
 import { folderRecord, listedNote, notesLibrary } from '../helpers/notesLibrary';
@@ -21,7 +21,7 @@ const folder: ListedItem = { type: 'folder', folder: folderRecord('w3', 'cs', 'W
 const note: ListedItem = { type: 'note', note: listedNote('n', 'cs', 'Summary') };
 const file: ListedItem = { type: 'attachment', file: attachment };
 const context: ItemMenuContext = { linked: true, copying: false, offlineOf: () => null };
-const labels = (entries: { label: string }[]) => entries.map(entry => entry.label);
+const labels = (entries: readonly ItemMenuOption[]) => entries.flatMap(entry => [entry.label, ...'children' in entry ? entry.children.map(child => child.label) : []]);
 
 test('the bar says how many are selected and offers its actions by name', () => {
   const html = renderToStaticMarkup(createElement(SelectionBar, { count: 3, actions: selectionMenu([folder, note, file], context), onAction() {}, onClear() {} }));
@@ -48,6 +48,27 @@ test('every item can be opened, moved, cut, copied, renamed and deleted from its
     const offered = labels(itemMenu(item, context));
     for (const label of ['Open', 'Move to…', 'Cut', 'Copy', 'Rename', 'Delete']) assert.ok(offered.includes(label), `${item.type}: ${label}`);
   }
+});
+
+test('item dropdowns group organisation actions and end with a separated Delete', () => {
+  for (const item of [folder, note, file]) {
+    const menu = itemMenu(item, context);
+    const organise = menu.find(entry => entry.id === 'organise');
+    assert.ok(organise && 'children' in organise);
+    assert.deepEqual(organise.children.map(entry => entry.id), item.type === 'attachment' ? ['move', 'cut', 'copy', 'link'] : ['move', 'cut', 'copy']);
+    assert.ok(menu.every(entry => !['move', 'cut', 'copy', 'link'].includes(entry.id)));
+    assert.deepEqual(menu.at(-1), { id: 'delete', label: 'Delete', isDestructive: true, separatorBefore: true });
+  }
+});
+
+test('the multi-item context menu groups actions while the selection toolbar keeps its direct actions', () => {
+  const direct = selectionMenu([folder, note], context);
+  assert.deepEqual(direct.slice(0, 3).map(entry => entry.id), ['move', 'cut', 'copy']);
+  const menu = groupItemActions(direct);
+  const organise = menu.find(entry => entry.id === 'organise');
+  assert.ok(organise && 'children' in organise);
+  assert.deepEqual(organise.children.map(entry => entry.id), ['move', 'cut', 'copy']);
+  assert.equal(menu.at(-1)?.id, 'delete');
 });
 
 const module = (id: string, code: string): ModuleRecord => ({ schemaVersion: 1, appDataId: 'data', id, handbookId: 'hb', code, name: null, colour: 'sky' }) as unknown as ModuleRecord;

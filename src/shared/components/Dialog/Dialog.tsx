@@ -19,10 +19,11 @@ type DialogProps = {
   footer?: ReactNode;
   headerActions?: ReactNode;
   size?: 'small' | 'large';
+  contentPadding?: 'default' | 'vertical';
   /** Keeps the dialog open on Escape and backdrop clicks, so only its own actions close it. */
   preventDismissal?: boolean;
 };
-export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer, headerActions, size = 'small', preventDismissal = false }: DialogProps) {
+export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer, headerActions, size = 'small', contentPadding = 'default', preventDismissal = false }: DialogProps) {
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={onOpenChange} isDismissable={!preventDismissal} isKeyboardDismissDisabled={preventDismissal}
       className={styles.overlay}
@@ -36,7 +37,7 @@ export function Dialog({ isOpen, onOpenChange, onExited, title, children, footer
             <Heading slot="title" className={styles.title}>{title}</Heading>
             {headerActions}
           </header>
-          <div className={styles.content}>{children}</div>
+          <div className={styles.content} data-padding={contentPadding}>{children}</div>
           {footer && <footer className={styles.footer}>{footer}</footer>}
         </AriaDialog>
       </Modal>

@@ -2,6 +2,7 @@
   color-scheme: light dark;
   --page-gutter: clamp(16px, 4vw, 24px);
   --list-row-min-height: 56px;
+  --field-height: 48px;
   --background: light-dark(#f7f7f8, #18181a);
   --surface: light-dark(#ffffff, #222225);
   --surface-raised: light-dark(#ffffff, #2b2b2f);

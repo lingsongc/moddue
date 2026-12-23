@@ -71,11 +71,11 @@ export function ComponentPreview() {
     <PreviewRow label="Switch" target="[aria-hidden='true'] > span"><Switch defaultSelected>Switch</Switch></PreviewRow>
     <PreviewRow label="Radio group" target="label [aria-hidden='true'] > span"><RadioGroup label="Radio Group"
       defaultValue="one" orientation="horizontal" options={[{ value: 'one', label: 'First' }, { value: 'two', label: 'Second' }]} /></PreviewRow>
-    <PreviewRow label="Tabs" target="[role='tab']"><Tabs aria-label="Tabs" items={[
+    <PreviewRow label="Tabs" target="[role='tablist']"><Tabs aria-label="Tabs" items={[
       { id: 'one', label: 'First', tone: 'error', children: null }, { id: 'two', label: 'Second', tone: 'info', children: null },
       { id: 'three', label: 'Third', tone: 'success', children: null },
     ]} /></PreviewRow>
-    <PreviewRow label="Tabs · equal width" target="[role='tab']"><Tabs aria-label="Equal tabs" equalWidth items={[
+    <PreviewRow label="Tabs · equal width" target="[role='tablist']"><Tabs aria-label="Equal tabs" equalWidth items={[
       { id: 'one', label: 'All', children: null }, { id: 'two', label: 'Pending', children: null }, { id: 'three', label: 'Done', children: null },
     ]} /></PreviewRow>
     <PreviewRow label="Icon tabs" target="[role='tablist']"><Tabs iconOnly aria-label="Icon tabs" items={[

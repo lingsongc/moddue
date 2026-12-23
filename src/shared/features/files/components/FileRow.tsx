@@ -5,7 +5,7 @@ import { GridList, type GridListProps } from 'react-aria-components';
 import type { ReactNode } from 'react';
 import { CircleArrowDown } from '@keyline-icons/react';
 import { Image, FileText } from '@keyline-icons/react/fill';
-import { ActionMenu } from '../../../components/ActionMenu/ActionMenu';
+import { ActionMenu, type ActionMenuItem } from '../../../components/ActionMenu/ActionMenu';
 import { transferProgress } from '../data-access/attachmentStore';
 import type { ListedFile } from '../data-access/attachmentRepository';
 import { fileKind } from '../domain/attachment';
@@ -14,7 +14,7 @@ import type { NotesDisplayMode } from '../../../shell/devicePreferences';
 import { FileItem } from './FileItem';
 import styles from './FileList.module.css';
 
-export type FileMenuItem = { id: string; label: string; isDestructive?: boolean; isDisabled?: boolean };
+export type FileMenuItem = ActionMenuItem;
 type FileRowProps = {
   /** Its key in the list, when it isn't the file's ID. */
   id?: string;

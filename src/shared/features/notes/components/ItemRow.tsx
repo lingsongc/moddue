@@ -7,14 +7,14 @@ import type { NotesDisplayMode } from '../../../shell/devicePreferences';
 import { FileItem } from '../../files/components/FileItem';
 import styles from '../../files/components/FileList.module.css';
 import { itemKey, itemsLabel, nameOf, refOf, type ListedItem } from '../folderContents';
-import type { ItemMenuEntry } from '../itemMenus';
+import type { ItemMenuOption } from '../itemMenus';
 
 type ItemRowProps = {
   item: Exclude<ListedItem, { type: 'attachment' }>;
   /** How many notes and files a folder holds. */
   count: number;
   availableOffline: boolean;
-  menu: ItemMenuEntry[];
+  menu: ItemMenuOption[];
   mode: NotesDisplayMode;
   isCut: boolean;
   onOpen(): void;

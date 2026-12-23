@@ -99,13 +99,14 @@ test('a deleted folder offers Restore, and one that isn’t here says so', () =>
   assert.match(folder('unknown'), /This folder isn’t on this device\./);
 });
 
-test('one Notes view switch controls the overview without a separate Files heading or type chips', () => {
+test('one Notes view switch controls the overview with kind filters and no separate Files heading', () => {
   for (const mode of ['grid', 'list'] as const) {
     state.folderMode = mode;
     const html = renderToStaticMarkup(createElement(NotesView, { presentation: 'dialog', onOpenFolder() {} }));
     assert.match(html, /role="tablist"[^>]*aria-label="Notes view"|aria-label="Notes view"[^>]*role="tablist"/);
     assert.equal((html.match(/role="tablist"/g) ?? []).length, 1);
     assert.doesNotMatch(html, /aria-label="File type"|<h2[^>]*>Files<\/h2>/);
+    assert.match(html, /aria-label="Kind"/);
     assert.match(html, /aria-label="Grid"/);
     assert.match(html, /aria-label="List"/);
     assert.equal((html.match(/aria-label="Folders"/g) ?? []).length, 1);

@@ -35,7 +35,9 @@ const hook = registerHooks({ load(url, context, nextLoad) {
     export const driveActions = {};`);
   if (url.endsWith('/accountConnectionStore.ts')) return mock('export const accountConnection = {};');
   if (url.endsWith('/ActionMenu.tsx')) return mock(`import { createElement } from 'react';
-    export function ActionMenu({ triggerLabel, items }) { return createElement('menu', { 'aria-label': triggerLabel }, items.map(item => createElement('li', { key: item.id, 'aria-disabled': item.isDisabled || undefined }, item.label))); }
+    const entries = items => items.map(item => createElement('li', { key: item.id, 'aria-disabled': item.isDisabled || undefined }, item.label,
+      item.children && createElement('ul', { 'aria-label': item.label }, entries(item.children))));
+    export function ActionMenu({ triggerLabel, items }) { return createElement('menu', { 'aria-label': triggerLabel }, entries(items)); }
     export function ContextMenu() { return null; }`);
   if (url.endsWith('/DialogOrSheet.tsx')) return mock(`import { createElement } from 'react';
     export function DialogOrSheet({ title, children, footer, isOpen }) { return isOpen === false ? null : createElement('section', { 'aria-label': title }, createElement('h2', null, title), children, footer); }`);
@@ -62,26 +64,44 @@ test('each file shows its name, size and added date without a repeated type labe
   assert.match(html, /aria-label="Actions for Board\.png"/);
 });
 
-test('a Notes toolbar offers search, type filters, view choice and actions once in reading order', () => {
+test('a Notes toolbar offers search, type filters, view choice and creation actions once', () => {
   const html = render([file('a', 'Lecture.pdf', 'application/pdf', 500)], true);
   assert.equal((html.match(/aria-label="Search notes and files"/g) ?? []).length, 1);
   assert.equal((html.match(/aria-label="Kind"/g) ?? []).length, 1, (html.match(/<[^>]*aria-label="Kind"[^>]*>/g) ?? []).join('\n'));
   assert.equal((html.match(/aria-label="File view"/g) ?? []).length, 1);
-  assert.ok(html.indexOf('Search notes and files') < html.indexOf('aria-label="Kind"'));
-  assert.ok(html.indexOf('aria-label="Kind"') < html.indexOf('File view'));
-  assert.ok(html.indexOf('File view') < html.indexOf('Add file'));
+  assert.match(menu(html, 'Add to notes'), /New note.*Add file.*New folder/);
+  assert.doesNotMatch(html, /aria-label="Folder actions"/);
 });
 
-test('the overview offers one view choice and file search above folders without type chips', () => {
+test('the overview offers one view choice, file search and kind filters', () => {
   state.files = [{ ...file('a', 'Lecture.pdf', 'application/pdf', 500), attachment: { ...file('a', 'Lecture.pdf', 'application/pdf', 500).attachment, moduleId: null } }];
   const html = renderToStaticMarkup(createElement(FileList, { moduleId: null, presentation: 'sheet', viewChoice: true,
     overview: () => createElement('section', { 'aria-label': 'Folders' }, 'Course folders') }));
   assert.equal((html.match(/role="tablist"/g) ?? []).length, 1);
   assert.match(html, /aria-label="Notes view"/);
-  assert.doesNotMatch(html, /aria-label="Kind"|<h2/);
-  assert.ok(html.indexOf('Search notes and files') < html.indexOf('Course folders'));
-  assert.ok(html.indexOf('Course folders') < html.indexOf('Lecture.pdf'));
+  assert.match(html, /aria-label="Kind"/);
+  assert.doesNotMatch(html, /<h2/);
+  assert.match(html, /Course folders/);
+  assert.match(html, /Lecture.pdf/);
   assert.match(html, /aria-label="Search notes and files"/);
+});
+
+test('every Notes folder keeps creation and kind filters available when empty, in either mode', () => {
+  try {
+    for (const mode of ['grid', 'list'] as const) {
+      setNotesFileView(mode);
+      for (const folderId of [null, 'inner']) {
+        state.files = [];
+        const html = renderToStaticMarkup(createElement(FileList, { moduleId: 'm', folderId, presentation: 'sheet', viewChoice: true }));
+        assert.match(html, /aria-label="Search notes and files"/);
+        assert.match(html, /aria-label="Kind"/);
+        const add = menu(html, 'Add to notes');
+        assert.equal((add.match(/<li/g) ?? []).length, 3);
+        assert.match(add, /New note.*Add file.*New folder/);
+        assert.doesNotMatch(html, /aria-label="Folder actions"/);
+      }
+    }
+  } finally { setNotesFileView('list'); }
 });
 
 test('kind chips are independent toggles with no All option', () => {
@@ -115,7 +135,7 @@ test('both file modes retain one collection, full descriptions, unavailable cont
       assert.match(html, /Upload failed · Drive storage is full/);
       assert.match(html, /Available offline/);
       assert.match(html, /Not on this device/);
-      assert.match(menu(html, 'Actions for Lecture\\.pdf'), /Open.*Download.*Link to….*Retry upload.*Rename.*Delete/);
+      assert.match(menu(html, 'Actions for Lecture\\.pdf'), /Open.*Download.*Retry upload.*Rename.*Organise.*Link to….*Delete/);
     }
   } finally { setNotesFileView('list'); }
 });

@@ -17,7 +17,9 @@ User-visible workflows belong in [PRODUCT](PRODUCT.md), technical choices in [AD
 
 ### Rounded geometry
 
-- Use the **3/8 rule** for fixed-height controls and square account pictures: corner radius = visible height × 3/8. A 40px control has 15px corners; a 52px control has 19.5px corners.
+- Use the **3/8 rule** for fixed-height controls and square account pictures: corner radius = visible height × 3/8. A 40px control has 15px corners; a 48px control has 18px corners.
+- Form fields use a 48px border-box height, including their 2px borders; multiline fields grow with their rows. Inset field buttons are 40px squares, 4px from the outer edge, with concentric corners. Search icons have equal space above, below and to the leading edge. Menu and selector rows have a 40px minimum height and grow when their content wraps. Popover content starts 8px from the outer edge, including its 2px border.
+- Text and icon tabs share a continuous background rail and a rounded selection thumb; selected tabs retain their semantic colour options. All segments use the same concentric corner shape.
 - Prefer rounded squares to circles for controls and account pictures. Small semantic marks and icon artwork may retain their own geometry.
 - Keep nested corners **concentric**. An inner radius is the outer radius minus the distance between their curved edges, including padding and borders. Conversely, derive a surrounding surface's radius from the inner control and its inset.
 - Content-sized surfaces take their corners from the controls and insets they contain; do not apply 3/8 to an arbitrarily tall card or dialog.
@@ -85,6 +87,7 @@ The web and app builds each have a narrow and a wide layout. A narrow web window
 - Safe-area insets and persistent navigation must not cover content. Full-screen setup follows the same layout gutters; onboarding can use its own composition.
 - Prefer natural growth and wrapping; use horizontal scrolling for genuinely continuous content such as a schedule or a compact option rail.
 - The bar for selected items covers the search and filters without changing their space, so rows never move under the pointer between two clicks.
+- Notes browsing toolbars place search first, an icon-only add menu next and the Grid/List switch at the right edge. Kind filter chips sit on a second row below search, in both display modes and every Notes folder.
 - Internal scroll areas can fade at edges with more content. No fade is needed when content fits, and the whole page does not fade. Web scrollbars remain usable; app layouts can hide them while retaining scrolling and clear content cues.
 
 ## Accessibility and input

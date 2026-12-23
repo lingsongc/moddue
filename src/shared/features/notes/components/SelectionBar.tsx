@@ -14,10 +14,10 @@ const icons: Partial<Record<ItemAction, ReactNode>> = { move: <FolderArrowRight 
 
 export function SelectionBar({ count, actions, onAction, onClear }: SelectionBarProps) {
   return <Toolbar className={styles.bar} aria-label="Selected items">
-    <Tooltip label="Clear"><Button variant="plain" iconOnly icon={<X />} aria-label="Clear" onPress={onClear} /></Tooltip>
+    <Tooltip label="Clear"><Button className={styles.action} variant="plain" color="var(--on-primary)" iconOnly icon={<X />} aria-label="Clear" onPress={onClear} /></Tooltip>
     <span className={styles.count} role="status">{count} selected</span>
     {actions.map(({ id, label, isDisabled, isDestructive }) => <Tooltip key={id} label={label}>
-      <Button variant="plain" color={isDestructive ? 'var(--error)' : undefined} iconOnly icon={icons[id]} aria-label={label} isDisabled={isDisabled}
+      <Button className={styles.action} variant="plain" color={isDestructive ? 'var(--error)' : 'var(--on-primary)'} iconOnly icon={icons[id]} aria-label={label} isDisabled={isDisabled}
         onPress={() => onAction(id)} />
     </Tooltip>)}
   </Toolbar>;

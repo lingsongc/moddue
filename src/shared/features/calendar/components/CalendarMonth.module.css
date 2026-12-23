@@ -21,12 +21,12 @@
 }
 .assistiveView { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 .assistiveView:focus-within { z-index: 3; inset-block-start: 0; inset-inline-end: 48px; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; background: var(--surface); border-radius: 12px; }
-.viewPopover { z-index: 1100; padding: 4px; border: 2px solid var(--border); border-radius: 16px; background: var(--surface-raised); color: var(--text-primary); }
+.viewPopover { --view-menu-radius: 16px; --view-menu-padding: 6px; z-index: 1100; padding: var(--view-menu-padding); border: 2px solid var(--border); border-radius: var(--view-menu-radius); background: var(--surface-raised); color: var(--text-primary); }
 .viewOptions { outline: none; }
 .viewTrigger { display: inline-flex; align-items: center; justify-content: center; inline-size: 40px; block-size: 40px; padding: 0; border: 0; border-radius: 15px; background: transparent; color: var(--primary-foreground); cursor: pointer; }
 .viewTrigger[data-hovered], .viewTrigger[data-pressed] { background: var(--primary-subtle); }
 .viewTrigger[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-.viewOption { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 12px; border-radius: 12px; font: var(--type-button); outline: none; cursor: pointer; }
+.viewOption { box-sizing: border-box; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 12px; border-radius: max(0px, calc(var(--view-menu-radius) - var(--view-menu-padding) - 2px)); font: var(--type-button); outline: none; cursor: pointer; }
 .viewOption[data-focused] { background: var(--primary-subtle); }
 .viewOption[data-selected] { background: var(--primary-container); color: var(--primary-foreground); }
 .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center; gap: 8px; margin-block-end: 24px; }

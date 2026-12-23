@@ -1,4 +1,4 @@
-// What is in a folder: its subfolders, notes and files in one list, with New note, Add file and the folder's menu, a search
+// What is in a folder: its subfolders, notes and files in one list, with creation actions, a search
 // and kind filters. Items are selected, dragged, moved, cut, copied and pasted as in a computer's file explorer; while any
 // are selected, a bar replaces the search. The web view also adds files dropped on it. A file's row shows whether it is
 // available offline, how many tasks and events link to it and how its upload or download stands.
@@ -22,7 +22,7 @@ import { folderRepository, noteRepository } from '../../notes/data-access/noteSt
 import { countWithin, filesWithin, folderContents, itemKey, nameOf, refOf, shownItems, type FolderContents, type ItemFilter, type ItemKind, type ListedItem } from '../../notes/folderContents';
 import { itemClipboard } from '../../notes/itemClipboard';
 import { holdItems, moveItems, pasteItems, removeItems, type NamedPlace } from '../../notes/itemCommands';
-import { itemMenu, selectionMenu, type ItemAction, type ItemMenuContext } from '../../notes/itemMenus';
+import { groupItemActions, itemMenu, selectionMenu, type ItemAction, type ItemMenuContext } from '../../notes/itemMenus';
 import { holdsItems, useItemDragging } from '../../notes/useItemDragging';
 import { moduleName, offlineState, placeName, useNotesLibrary, type NotesLibrary } from '../../notes/useNotes';
 import { attachmentRepository, transferProgress } from '../data-access/attachmentStore';
@@ -80,10 +80,19 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   useEffect(() => transferProgress.subscribe(redraw), []);
   // A second choice made while files are still saving is ignored, so one press never adds a file twice.
   const busy = useRef(false);
-  // The last shown row takes the list away with it, so focus then moves to New note. React Aria handles the other rows.
+  // When the last row leaves, focus returns to the creation control. React Aria handles the other rows.
   const removing = useRef(false);
   const section = useRef<HTMLElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const canDrop = presentation === 'dialog';
+
+  // React doesn't expose the native file picker's cancel event.
+  useEffect(() => {
+    const input = fileInput.current;
+    const focusAdd = () => section.current?.querySelector<HTMLElement>('[aria-label="Add to notes"]')?.focus();
+    input?.addEventListener('cancel', focusAdd);
+    return () => input?.removeEventListener('cancel', focusAdd);
+  }, [viewChoice]);
 
   const selection = shown.filter(item => chosen.has(itemKey(refOf(item))));
   // Whatever stops being shown leaves the selection for good, so nothing hidden is ever moved or deleted.
@@ -95,8 +104,8 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
     if (!removing.current || shown.length > 0) return;
     removing.current = false;
     if (document.activeElement && document.activeElement !== document.body) return;
-    section.current?.querySelector<HTMLElement>('[data-new-note]')?.focus();
-  }, [shown]);
+    section.current?.querySelector<HTMLElement>(viewChoice ? '[aria-label="Add to notes"]' : '[data-new-note]')?.focus();
+  }, [shown, viewChoice]);
 
   const addTo = async (files: readonly File[], to: Place) => {
     if (busy.current || files.length === 0) return;
@@ -247,7 +256,21 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
 
   const folderOffline = library && offlineState(place, library);
   const allFiles = library ? filesWithin(place, library) : [];
-  const folderActions = <div className={styles.actions}>
+  const folderActions = viewChoice ? <>
+    <ActionMenu triggerLabel="Add to notes" triggerStyle="primary" triggerIcon={<Plus />} isDisabled={!library}
+      items={[{ id: 'new-note', label: 'New note' }, { id: 'add-file', label: 'Add file', isDisabled: adding }, { id: 'new-folder', label: 'New folder' }]}
+      onAction={action => {
+        if (action === 'new-note') void newNote();
+        else if (action === 'add-file') fileInput.current?.click();
+        else setNaming({ item: null });
+      }} />
+    <input ref={fileInput} type="file" hidden multiple accept={[...attachmentMimeTypes, '.pdf', '.png', '.jpg', '.jpeg', '.webp'].join(',')}
+      onChange={event => {
+        void add([...event.currentTarget.files ?? []]);
+        event.currentTarget.value = '';
+        section.current?.querySelector<HTMLElement>('[aria-label="Add to notes"]')?.focus();
+      }} />
+  </> : <div className={styles.actions}>
     <Button icon={<Plus />} isDisabled={!library} onPress={() => { void newNote(); }} data-new-note>New note</Button>
     <FileTrigger acceptedFileTypes={[...attachmentMimeTypes, '.pdf', '.png', '.jpg', '.jpeg', '.webp']} allowsMultiple onSelect={list => { void add(list ? [...list] : []); }}>
       <Button variant="tonal" icon={<Plus />} isPending={adding}>Add file</Button>
@@ -267,16 +290,19 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   </div>;
 
   const isEmpty = contents.folders.length + contents.notes.length + contents.files.length === 0;
+  const kindFilters = <div className={styles.kindFilters} inert={selection.length > 0}>
+    <FilterChips label="Kind" selectionMode="multiple" selectedKeys={filter.kinds}
+      onSelectionChange={keys => setFilter(current => ({ ...current,
+        kinds: [...keys].filter((key): key is ItemKind => kindOptions.some(option => option.id === key)) }))} options={kindOptions} />
+  </div>;
   // The bar covers the search and filters, which keep their space, so rows never move under the pointer between two clicks.
-  const controls = library && !isEmpty ? <div className={styles.controls} data-toolbar={viewChoice || undefined}>
+  const controls = library && (viewChoice || !isEmpty) ? <div className={styles.controls} data-toolbar={viewChoice || undefined}>
     {selection.length > 0 && <SelectionBar count={selection.length} actions={selectionMenu(selection, menuContext)} onAction={action => act(action, selection)} onClear={clearSelection} />}
     <div className={styles.filters} inert={selection.length > 0}>
       <div className={styles.search}>
         <SearchBar placeholder="Search notes and files" value={filter.query} onChange={text => setFilter(current => ({ ...current, query: text }))} />
       </div>
-      {!overview && <FilterChips label="Kind" selectionMode="multiple" selectedKeys={filter.kinds}
-        onSelectionChange={keys => setFilter(current => ({ ...current,
-          kinds: [...keys].filter((key): key is ItemKind => kindOptions.some(option => option.id === key)) }))} options={kindOptions} />}
+      {!viewChoice && kindFilters}
     </div>
   </div> : null;
   const isCut = (item: ListedItem) => held?.mode === 'cut' && held.items.some(ref => itemKey(ref) === itemKey(refOf(item)));
@@ -304,11 +330,11 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   const content = <section ref={section} className={styles.files} aria-label={overview ? 'Notes browser' : title ?? 'Notes and files'}
     onContextMenu={rightClick} onClick={clickAway}>
     {problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
-    <DriveCopyStatus returnFocus={() => section.current?.querySelector<HTMLElement>('[aria-label="Folder actions"]')?.focus()} />
+    <DriveCopyStatus returnFocus={() => section.current?.querySelector<HTMLElement>(viewChoice ? '[aria-label="Add to notes"]' : '[aria-label="Folder actions"]')?.focus()} />
     {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Try again</Button>}>Couldn’t load notes and files.</InlineNotice>}
     {viewChoice ? <>
       {title && <h2>{title}</h2>}
-      <NotesViewTabs label={overview ? 'Notes view' : 'File view'} mode={mode} onModeChange={overview ? setNotesFolderView : setNotesFileView} controls={controls} actions={folderActions} continuous={Boolean(overview)}>{body}</NotesViewTabs>
+      <NotesViewTabs label={overview ? 'Notes view' : 'File view'} mode={mode} onModeChange={overview ? setNotesFolderView : setNotesFileView} controls={controls} actions={folderActions} filters={library && kindFilters} continuous={Boolean(overview)}>{body}</NotesViewTabs>
     </> : <>
       <div className={styles.heading}>{title && <h2>{title}</h2>}{folderActions}</div>
       {body}
@@ -327,7 +353,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
       }} />}
     {menu && <ContextMenu at={menu} label={menu.items.length === 1 ? `Actions for ${nameOf(menu.items[0])}` : menu.items.length ? 'Actions for selected items' : 'Folder actions'}
       items={menu.items.length === 0 ? [{ id: 'new-note', label: 'New note' }, { id: 'new-folder', label: 'New folder' }, { id: 'paste', label: 'Paste', isDisabled: !held }]
-        : menu.items.length === 1 ? itemMenu(menu.items[0], menuContext) : selectionMenu(menu.items, menuContext)}
+        : menu.items.length === 1 ? itemMenu(menu.items[0], menuContext) : groupItemActions(selectionMenu(menu.items, menuContext))}
       onClose={() => setMenu(null)} onAction={id => {
         if (id === 'new-note') void newNote();
         else if (id === 'new-folder') setNaming({ item: null });
