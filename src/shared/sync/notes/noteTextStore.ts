@@ -14,8 +14,9 @@ export interface NoteTextStore {
   append(noteId: string, update: Uint8Array, contentVersion: number): Promise<void>;
   /** Merges the note's saved edits into the newest one, so a tab that read before still finds what it lacks. */
   compact(noteId: string): Promise<void>;
-  /** Uploads this note's waiting text on the next run. */
+  /** Uploads this note's waiting text on the next run, and tells subscribers when there is any. */
   release(noteId: string): Promise<void>;
+  subscribeReleases(listener: () => void): () => void;
 }
 type NoteTextOptions = { now?: () => number; /** Read for every call, because connecting an account can change the dataset. */
   scope?: (executor: SqlExecutor) => Promise<RecordScope> };
@@ -23,6 +24,7 @@ type NoteTextOptions = { now?: () => number; /** Read for every call, because co
 const maxRows = 200;
 
 export function createNoteTextStore(database: Database, { now = Date.now, scope = readLocalScope }: NoteTextOptions = {}): NoteTextStore {
+  const releaseListeners = new Set<() => void>();
   const compact = (noteId: string) => database.transaction(async tx => {
     const key = [...partition(await scope(tx)), noteId];
     const rows = await textRows(tx, key, 0);
@@ -45,27 +47,42 @@ export function createNoteTextStore(database: Database, { now = Date.now, scope 
     },
 
     append(noteId, update, contentVersion) {
-      return database.transaction(async tx => appendTextIn(tx, await scope(tx), noteId, update, contentVersion, now()));
+      return database.transaction(async tx => appendTextIn(tx, await scope(tx), noteId, update, contentVersion, { savedAt: now() }));
     },
 
     compact,
 
     async release(noteId) {
-      await database.execute(`UPDATE note_bodies SET upload_now = 1
-        WHERE app_data_id = ? AND generation = ? AND note_id = ? AND local_edits > uploaded_edits`, [...partition(await scope(database)), noteId]);
+      const waiting = await database.transaction(async tx => {
+        const key = [...partition(await scope(tx)), noteId];
+        const where = 'app_data_id = ? AND generation = ? AND note_id = ? AND local_edits > uploaded_edits';
+        if ((await tx.query(`SELECT 1 FROM note_bodies WHERE ${where}`, key)).length === 0) return false;
+        await tx.execute(`UPDATE note_bodies SET upload_now = 1 WHERE ${where}`, key);
+        return true;
+      });
+      if (!waiting) return;
+      for (const listener of releaseListeners) {
+        try { listener(); } catch { /* A listener cannot undo the release. */ }
+      }
+    },
+
+    subscribeReleases(listener) {
+      releaseListeners.add(listener);
+      return () => { releaseListeners.delete(listener); };
     },
   };
 }
 
-/** Saves an edit in the caller's transaction, to upload later. */
+/** Saves an edit in the caller's transaction, to upload later, or on the next run when nobody is typing in the note. */
 export async function appendTextIn(tx: SqlExecutor, scope: RecordScope, noteId: string, update: Uint8Array, contentVersion: number,
-  savedAt = Date.now()): Promise<void> {
+  { savedAt = Date.now(), uploadNow = false }: { savedAt?: number; uploadNow?: boolean } = {}): Promise<void> {
   const key = [...partition(scope), noteId];
   await tx.execute('INSERT INTO note_updates (app_data_id, generation, note_id, body) VALUES (?, ?, ?, ?)', [...key, encodeBytes(update)]);
-  await tx.execute(`INSERT INTO note_bodies (app_data_id, generation, note_id, content_version, edited_at, local_edits, pending_since)
-    VALUES (?, ?, ?, ?, ?, 1, ?) ON CONFLICT (app_data_id, generation, note_id) DO UPDATE SET
+  await tx.execute(`INSERT INTO note_bodies (app_data_id, generation, note_id, content_version, edited_at, local_edits, pending_since, upload_now)
+    VALUES (?, ?, ?, ?, ?, 1, ?, ?) ON CONFLICT (app_data_id, generation, note_id) DO UPDATE SET
     content_version = max(content_version, excluded.content_version), edited_at = excluded.edited_at,
-    local_edits = local_edits + 1, pending_since = coalesce(pending_since, excluded.pending_since)`, [...key, contentVersion, savedAt, savedAt]);
+    local_edits = local_edits + 1, pending_since = coalesce(pending_since, excluded.pending_since),
+    upload_now = max(upload_now, excluded.upload_now)`, [...key, contentVersion, savedAt, savedAt, uploadNow ? 1 : 0]);
 }
 
 /** The note's text after seq and how many rows held it; usable inside a transaction. */

@@ -1,20 +1,21 @@
-// One bounded Drive sync run over every synced record kind: publish pending record versions, then discover and apply
-// other devices' files.
+// One bounded Drive sync run over every synced record kind and, when given, notes' text: publish what is pending, then
+// discover and apply other devices' files.
 import type { Database } from '../../data/sqlite/sqlTypes';
 import { canonicalJson, sha256Hex } from '../encoding';
+import type { NoteSyncRun, NoteVersionSync } from '../notes/noteVersionSync';
 import type { RecordDocumentStore } from '../recordDocumentStore';
 import {
-  DriveContentError, DriveTransportError, ResponseLimitError, transportMarker,
-  type DriveFile, type DriveScope, type DriveTransport,
+  DriveContentError, DriveTransportError, ResponseLimitError, noteVersionMarker, transportMarker,
+  type DriveFile, type DriveFileSubject, type DriveScope, type DriveTransport,
 } from './driveTransport';
 import { decodeRecordSnapshot, encodeRecordSnapshot, SnapshotError, type SnapshotLimits, type ValidatedRecordSnapshot } from './recordSnapshot';
 import { createRecordTransportStore, TransportSessionEndedError, type Progress, type SkipReason } from './recordTransportStore';
 
 export async function createManualRecordSync(options: {
   database: Database; records: RecordDocumentStore; transport: DriveTransport; scope: DriveScope;
-  limits: SnapshotLimits; onRemoteCommit?: () => void; workBudget?: number;
+  limits: SnapshotLimits; notes?: NoteVersionSync; onRemoteCommit?: () => void; workBudget?: number;
 }) {
-  const { database, records, transport } = options;
+  const { database, records, transport, notes } = options;
   const scope = { ...options.scope }, limits = { ...options.limits };
   if (transport.accountSub !== scope.accountSub) throw new Error('Drive account scope mismatch');
   const state = await createRecordTransportStore(database, records, scope);
@@ -27,8 +28,7 @@ export async function createManualRecordSync(options: {
     if (!active || transport.accountSub !== scope.accountSub) throw new TransportSessionEndedError();
     await state.guard();
   }
-  const matches = (properties: Record<string, unknown>) => properties.moddueTransport === transportMarker
-    && properties.appDataId === scope.appDataId && properties.generation === String(scope.generation);
+  const inScope = (properties: Record<string, unknown>) => properties.appDataId === scope.appDataId && properties.generation === String(scope.generation);
 
   async function ensureProgress(): Promise<void> {
     if (await state.progress()) return;
@@ -36,13 +36,24 @@ export async function createManualRecordSync(options: {
     await state.setProgress(null, { phase: 'listing', baseline, token: null });
   }
 
-  // Uploads each pending record version as a new file under a fresh ID, checks what Drive stored (size and checksum, or
-  // the bytes when Drive reports no checksum), then acknowledges that version. A failed or unclear upload leaves it
+  // Uploads a new file and checks what Drive stored: size and checksum, or the bytes when Drive reports no checksum.
+  async function upload(fileId: string, body: string, subject: DriveFileSubject): Promise<void> {
+    const stored = await transport.create(fileId, scope, body, subject);
+    const same = stored.size === new TextEncoder().encode(body).length && (stored.sha256 !== null
+      ? stored.sha256 === await sha256Hex(body)
+      : await transport.download(fileId, limits.envelopeBytes) === body);
+    if (!same) throw new Error('Drive publication bytes differ; local work remains pending');
+  }
+  const noteRun: NoteSyncRun = {
+    run: state.run, generateIds: count => transport.generateIds(count), upload: (fileId, body, noteId) => upload(fileId, body, { noteId }),
+  };
+
+  // Uploads each pending record version as a new file under a fresh ID, then acknowledges that version. A failed or unclear upload leaves it
   // pending, so the next run uploads it again as another file; receiving a duplicate changes nothing. A record over the
   // size limit stays pending and is counted, and the run carries on with the others.
-  async function publishPending(): Promise<{ published: number; tooLarge: number }> {
+  async function publishPending(): Promise<{ published: number; tooLarge: number; attempted: number }> {
     const pending = (await records.pending()).slice(0, budget);
-    if (!pending.length) return { published: 0, tooLarge: 0 };
+    if (!pending.length) return { published: 0, tooLarge: 0, attempted: 0 };
     const ids = await transport.generateIds(pending.length);
     let published = 0, tooLarge = 0;
     for (const [index, candidate] of pending.entries()) {
@@ -57,15 +68,11 @@ export async function createManualRecordSync(options: {
         continue;
       }
       if (candidate.token !== canonicalJson(snapshot.view.heads)) throw new Error('Pending record head token mismatch');
-      const stored = await transport.create(fileId, scope, body, key);
-      const same = stored.size === new TextEncoder().encode(body).length && (stored.sha256 !== null
-        ? stored.sha256 === await sha256Hex(body)
-        : await transport.download(fileId, limits.envelopeBytes) === body);
-      if (!same) throw new Error('Drive publication bytes differ; local work remains pending');
+      await upload(fileId, body, key);
       await state.acknowledge(key, candidate.token);
       published++;
     }
-    return { published, tooLarge };
+    return { published, tooLarge, attempted: pending.length };
   }
 
   // Lists matching files first, then follows Changes from the saved baseline. The position moves past a page only once
@@ -109,10 +116,11 @@ export async function createManualRecordSync(options: {
   // Downloads, checks and merges one file, or records why it was set aside. Returns true when local data changed.
   async function handleFile(file: DriveFile): Promise<boolean> {
     if (file.removed) return false;
-    let body: string;
+    let body: string, holdsNote: boolean;
     try {
       const metadata = await transport.metadata(file.id);
-      if (!matches(metadata.properties)) return false;
+      holdsNote = notes !== undefined && metadata.properties.moddueTransport === noteVersionMarker;
+      if (!inScope(metadata.properties) || (!holdsNote && metadata.properties.moddueTransport !== transportMarker)) return false;
       if (metadata.size > limits.envelopeBytes) return skip(file.id, 'oversize');
       body = await transport.download(file.id, limits.envelopeBytes);
     } catch (error) {
@@ -123,6 +131,7 @@ export async function createManualRecordSync(options: {
     }
     let snapshot: ValidatedRecordSnapshot;
     try {
+      if (holdsNote) return await notes!.receive(noteRun, file.id, body);
       snapshot = await decodeRecordSnapshot(body, file.id, scope, limits);
     } catch (error) {
       if (!(error instanceof SnapshotError)) throw error;
@@ -148,12 +157,13 @@ export async function createManualRecordSync(options: {
       try {
         await current();
         await ensureProgress();
-        const { published, tooLarge } = await publishPending();
+        const sent = await publishPending();
+        const sentNotes = await notes?.publish(noteRun, budget - sent.attempted) ?? { published: 0, tooLarge: [] };
         const { applied, complete } = await discover();
         const attention = await state.attention();
-        // Records too large to upload stay pending but don't need another run.
-        const more = !complete || (await records.pending()).length > tooLarge;
-        return { published, applied, attention, tooLarge, more };
+        // What is too large to upload stays pending, and text still being typed waits, without needing another run.
+        const more = !complete || (await records.pending()).length > sent.tooLarge || await notes?.hasMore(noteRun, sentNotes.tooLarge) === true;
+        return { published: sent.published + sentNotes.published, applied, attention, tooLarge: sent.tooLarge + sentNotes.tooLarge.length, more };
       } finally { running = false; }
     },
   };

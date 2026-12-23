@@ -172,6 +172,17 @@ test('listing records pages through files and counts unlabelled ones', async () 
   assert.equal(calls.at(-1)?.url.searchParams.get('pageToken'), 'p2');
 });
 
+test('note versions are listed with records and tagged with their note, but not counted as records', async () => {
+  const calls: { url: URL; init?: RequestInit }[] = [];
+  const api = await stubbedTransport([{ id: 'file-1', size: '2' }, { files: [] }, { files: [] }], calls);
+  await api.create('file-1', scope, '{}', { noteId: 'n' });
+  assert.match(String(calls.at(-1)!.init?.body), /"moddueTransport":"note-version-v1","noteId":"n"/);
+  await api.list(scope);
+  assert.match(calls.at(-1)!.url.searchParams.get('q')!, /\([^()]*record-snapshot-v1[^()]* or [^()]*note-version-v1[^()]*\)/);
+  await api.listRecords(scope);
+  assert.doesNotMatch(calls.at(-1)!.url.searchParams.get('q')!, /note-version-v1/);
+});
+
 test('a failing record listing throws instead of reporting none', async () => {
   const api = await stubbedTransport([new Response('server', { status: 500 })]);
   await assert.rejects(api.listRecords(scope), DriveTransportError);

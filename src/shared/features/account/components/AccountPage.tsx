@@ -112,7 +112,7 @@ function SyncRows({ canSync, disconnecting, connecting, onDisconnect }: {
   return <>
     <ListGroup title="Sync" headingRef={heading}>
       {!offering && <ListRow icon={<RefreshCw size={20} />} label="Sync now" value={canSync ? undefined : 'Reconnect to sync'}
-        isPending={state.status === 'running'} isDisabled={!canSync} onPress={() => void syncNow.sync()} />}
+        isPending={state.status === 'running'} isDisabled={!canSync} onPress={() => void syncNow.syncAll()} />}
       <ListRow icon={<LogOut size={20} />} label={disconnecting ? 'Syncing before disconnecting…' : 'Disconnect'} tone="destructive"
         isPending={disconnecting} isDisabled={connecting} onPress={onDisconnect} />
     </ListGroup>

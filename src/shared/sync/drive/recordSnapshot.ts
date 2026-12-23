@@ -36,7 +36,7 @@ export async function encodeRecordSnapshot(publicationId: string, scope: DriveSc
   const body = canonicalJson({
     version: 1, entity: key.type, encoding: 'automerge-3.5.0', applicationVersion: 1,
     publicationId, appDataId: scope.appDataId, generation: scope.generation, entityId: key.id,
-    heads: view.heads, nativeLength: bytes.length, digest: await digest(bytes), native: encodeBytes(bytes),
+    heads: view.heads, nativeLength: bytes.length, digest: await bytesDigest(bytes), native: encodeBytes(bytes),
   });
   checkSize(new TextEncoder().encode(body).length, limits.envelopeBytes);
   return body;
@@ -53,7 +53,7 @@ export async function decodeRecordSnapshot(body: string, fileId: string, scope: 
   let bytes: Uint8Array;
   try { bytes = decodeBytes(value.native); } catch { throw new SnapshotError('invalid'); }
   checkSize(bytes.length, limits.nativeBytes);
-  if (value.nativeLength !== bytes.length || value.digest !== await digest(bytes)) throw new SnapshotError('invalid');
+  if (value.nativeLength !== bytes.length || value.digest !== await bytesDigest(bytes)) throw new SnapshotError('invalid');
   const key = { type: value.entity, id: value.entityId };
   const view = await validateNative(bytes, scope, key, limits);
   if (canonicalJson(value.heads) !== canonicalJson(view.heads)) throw new SnapshotError('invalid');
@@ -70,12 +70,12 @@ async function validateNative(bytes: Uint8Array, scope: DriveScope, key: RecordK
   return view;
 }
 
-function checkSize(size: number, limit: number): void {
+export function checkSize(size: number, limit: number): void {
   if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Invalid snapshot limit');
   if (size > limit) throw new SnapshotError('oversize');
 }
 
-async function digest(bytes: Uint8Array): Promise<string> {
+export async function bytesDigest(bytes: Uint8Array): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer);
   return new Uint8Array(hash).toHex();
 }

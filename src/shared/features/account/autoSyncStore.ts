@@ -1,11 +1,15 @@
-// Starts the page's automatic sync: on open, on (re)connecting Google, when the app returns to the foreground, comes back online or joins Wi‑Fi, when File transfers changes, and after local task, event, Handbook, timetable, file, folder and note saves; an open merge offer or a cancelled merge holds it until the user acts, and disconnecting clears the pause.
+// Starts the page's automatic sync: on open, on (re)connecting Google, when the app returns to the foreground, comes back online or joins Wi‑Fi, when File transfers changes, and after local task, event, Handbook, timetable, file, folder and note saves, and once a note's text is due to upload or the note is left; an open merge offer or a cancelled merge holds it until the user acts, and disconnecting clears the pause.
+import { appDatabase } from '../../data/appDatabase';
 import { subscribeTransferPreference } from '../../shell/devicePreferences';
 import { createAutoSync } from '../../sync/drive/autoSync';
+import { countWaitingNotes } from '../../sync/localRecords';
+import { uploadIdleMs, uploadMaxWaitMs } from '../../sync/notes/noteVersionStore';
 import { onConnectionChange } from '../files/transfers/connection';
 import { academicRepository } from '../academic/data-access/academicStore';
 import { eventRepository } from '../events/data-access/eventStore';
 import { attachmentRepository, linkRepository } from '../files/data-access/attachmentStore';
-import { folderRepository, itemMover, noteRepository } from '../notes/data-access/noteStore';
+import { folderRepository, itemMover, noteRepository, noteTextStore, onNoteTextChange } from '../notes/data-access/noteStore';
+import { createNoteSyncTimer } from '../notes/noteSyncTimer';
 import { taskRepository } from '../tasks/data-access/taskStore';
 import { accountConnection } from './accountConnectionStore';
 import { syncNow } from './syncNowStore';
@@ -33,6 +37,13 @@ export function startAutoSync(): () => void {
   const unsubscribeFolderSaves = folderRepository.subscribeSaves(autoSync.requestAfterSave);
   const unsubscribeMoves = itemMover.subscribeSaves(autoSync.requestAfterSave);
   const unsubscribeNoteSaves = noteRepository.subscribeSaves(autoSync.requestAfterSave);
+  // Every tab hears saved and received text, so a tab closed while typing leaves another to ask; only waiting text needs a run.
+  const whenTextWaits = (action: () => void) => { void appDatabase.run(countWaitingNotes).then(count => { if (count > 0) action(); }).catch(() => {}); };
+  const noteTimer = createNoteSyncTimer({ request: () => whenTextWaits(autoSync.request), idleMs: uploadIdleMs, maxWaitMs: uploadMaxWaitMs });
+  const unsubscribeText = onNoteTextChange(noteTimer.edited);
+  const unsubscribeReleases = noteTextStore.subscribeReleases(autoSync.request);
+  // Text typed just before the app was last closed isn't due when it opens.
+  whenTextWaits(noteTimer.edited);
   // Coming back may also let Android renew access that lapsed while the app was away or offline.
   const resume = () => { void accountConnection.renewIfNeeded(); autoSync.request(); };
   const foreground = () => { if (document.visibilityState === 'visible') resume(); };
@@ -45,6 +56,9 @@ export function startAutoSync(): () => void {
 
   return () => {
     autoSync.stop();
+    noteTimer.stop();
+    unsubscribeText();
+    unsubscribeReleases();
     unsubscribeAccount();
     unsubscribeSaves();
     unsubscribeEventSaves();

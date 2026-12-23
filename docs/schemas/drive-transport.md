@@ -1,6 +1,6 @@
 # Drive record transport
 
-How the sync in `src/shared/sync/drive` uploads and downloads records of every synced kind (tasks, events, Handbooks, modules, timetables, slots, attachments and content links) and the [contents of files](#file-contents). Replacement, renewing sign-in and trimming history are not part of it. The wider rules are in the [sync contracts](sync-contracts.md) and [CONFLICT.md](../CONFLICT.md).
+How the sync in `src/shared/sync/drive` uploads and downloads records of every synced kind (tasks, events, Handbooks, modules, timetables, slots, attachments and content links), [notes' text](#note-text) and the [contents of files](#file-contents). Replacement, renewing sign-in and trimming history are not part of it. The wider rules are in the [sync contracts](sync-contracts.md) and [CONFLICT.md](../CONFLICT.md).
 
 ## File format and checks
 
@@ -38,7 +38,7 @@ Disconnecting cancels the running sync's outstanding Drive requests and ends its
 ## Publication
 
 1. Each run asks Drive for one batch of new file IDs, one per pending record version it will upload, and builds each snapshot file from the pending version under its new ID.
-2. Upload it as a file in the hidden `appDataFolder`, tagged with this format (`record-snapshot-v1`), dataset, generation, record kind and record ID. The kind and ID tags let a device count the account's records without downloading them. Runs start from Sync now or from the automatic triggers (open, reconnect, foreground, coming online, shortly after a local save), one at a time; a failed run is not retried until the next trigger.
+2. Upload it as a file in the hidden `appDataFolder`, tagged `moddueTransport` with this format (`record-snapshot-v1`), dataset, generation, record kind and record ID. The kind and ID tags let a device count the account's records without downloading them. Runs start from Sync now or from the automatic triggers (open, reconnect, foreground, coming online, shortly after a local save, or when [note text](#note-text) is due), one at a time; a failed run is not retried until the next trigger.
 3. The upload reply gives the stored size and Drive's SHA-256 checksum, which must match the file sent. If Drive reports no checksum, download the contents and compare them instead.
 4. Clear the matching pending version. A newer pending version is kept. The "task saved" notices on screen are separate.
 
@@ -57,6 +57,19 @@ Files for other accounts, datasets or generations are ignored. A notice that a f
 Receiving a record doesn't queue it for upload. If the record also has local unsent changes, the pending version is updated to include what was received, so local edits aren't lost. Screens are told to refresh after a received change is saved; a failing listener never affects saved data.
 
 Each run does a limited amount of work and reports whether another run is needed. Files set aside are counted across runs. Catching up with Drive doesn't mean other devices won't upload more afterwards.
+
+## Note text
+
+A note's text travels as versions: each file holds the note's whole text and is never changed. A lost, late or repeated file does no harm, because any later one includes it. The files are also the note's [version history](../CONFLICT.md#7-notes-and-files).
+
+- **File:** version 1 of the format is the [note version schema](note-version-file.schema.json): the note ID, the version's own ID, when and why it was saved, the content version, and the text as one Yjs v2 update in base64 with its length and SHA-256. It is tagged `moddueTransport=note-version-v1`, `appDataId`, `generation` and `noteId`.
+- **When:** a waiting note is due once it has been unedited for 60 seconds or has waited 5 minutes. Leaving the note, hiding the app, Sync now, disconnecting, copying a note and merging into an account make it due at once. Text that isn't due doesn't ask for another run.
+- **Upload:** after the records in the same run, within the same work limit and session checks. The run saves each due note's text as a version, then uploads every version Drive doesn't have, oldest first, checking what Drive stored as for records. The upload clears only the edits that version holds, so text typed meanwhile keeps waiting. A failed or unclear upload is sent again as a new file with the same version ID.
+- **Checks on receipt:** as for records: no unexpected fields, matching file ID, dataset, generation, length and hash, and text that includes every edit it depends on. Another format version is set aside as unsupported. A higher content version is accepted, since only [showing the note](../ADL.md#adl-010) depends on it.
+- **Applying:** record files and versions share one listing and one position in Drive's change list. In one transaction, the text is merged into the saved text and the version is added. A version ID already on the device changes nothing. Text can arrive before its note's record and is kept. Received text isn't queued for upload.
+- **Limits:** 1 MiB of Yjs data and 2 MiB for the whole file. A larger note stays on the device, keeps waiting and is reported as too large to sync; other notes carry on.
+- **Merging into an account's data** copies each live note's current text, not its earlier versions. It merges with any text the account's data already has for that note.
+- **Counting records** for a merge offer ignores note versions.
 
 ## File contents
 

@@ -20,7 +20,8 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [Common](common.schema.json) | Reusable definitions for IDs, dates, times and timezones. |
 | [Sync contracts](sync-contracts.md) | How synced data is identified, stored and sent. |
 | [Record snapshot](record-snapshot.schema.json) | Version 1 file format for one record of any synced kind uploaded to Drive. |
-| [Drive record transport](drive-transport.md) | How the Drive sync uploads, finds and applies record files. |
+| [Note version file](note-version-file.schema.json) | Version 1 file format for one full copy of a note's text uploaded to Drive. |
+| [Drive record transport](drive-transport.md) | How the Drive sync uploads, finds and applies record files, note text and file contents. |
 | [Conflict and recovery contracts](../CONFLICT.md) | What happens on conflicts, deletion, restore, the bin and account changes. |
 
 Each JSON file retains its validation keywords and examples. The app enforces these contracts with Valibot schemas in `src` ([ADL-012](../ADL.md#adl-012)); a contract change updates both. The [diagrams](../diagrams/README.md) show the relationships.
@@ -78,7 +79,7 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 ### Content references
 
 - `contentRef` on attachments identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
-- Automerge record documents (tasks, events, Handbooks, modules, timetables, slots, folders, notes, attachments and links) use their record schema plus the `trashed` flag; they are separate from JSON exports. Note content, generation changes, backup packages, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
+- Automerge record documents (tasks, events, Handbooks, modules, timetables, slots, folders, notes, attachments and links) use their record schema plus the `trashed` flag; they are separate from JSON exports. Generation changes, backup packages, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
 - An export/restore package needs referenced content and its own versioned manifest in addition to AppData.
 
 ### Queries

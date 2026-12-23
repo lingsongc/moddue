@@ -10,6 +10,7 @@ import { connectionType, transferAllowed } from '../files/transfers/connection';
 import { createOfflineDownloader } from '../files/transfers/contentDownloads';
 import { createContentUploader } from '../files/transfers/contentUploads';
 import { eventRepository } from '../events/data-access/eventStore';
+import { announceNoteText } from '../notes/data-access/noteStore';
 import { taskRepository } from '../tasks/data-access/taskStore';
 import { accountConnection } from './accountConnectionStore';
 
@@ -19,6 +20,7 @@ export const syncNow = createSyncNow({
   countRecords: async () => ({ tasks: await taskRepository.count(), events: await eventRepository.count(),
     handbooks: await academicRepository.countHandbooks() }),
   onRemoteCommit: () => notifyChange(appDatabaseName, 'sync'),
+  onNoteText: announceNoteText,
   // Uploads go first; available-offline downloads take the run's next budget only once uploads have nothing more to send.
   async uploadFiles({ database, transport, scope, guard }) {
     const shared = {

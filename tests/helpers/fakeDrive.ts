@@ -1,11 +1,11 @@
-import { DriveTransportError, transportMarker, type ClaimFile, type ContentTags, type DatasetClaim, type DatasetClaimTransport, type DriveContentTransport, type DriveRecordKey, type DriveScope, type DriveTransport, type MyDriveTransport, type PickedFile, type UploadSession, type UploadStep } from '../../src/shared/sync/drive/driveTransport';
+import { DriveTransportError, noteVersionMarker, transportMarker, type ClaimFile, type ContentTags, type DatasetClaim, type DatasetClaimTransport, type DriveContentTransport, type DriveFileSubject, type DriveRecordKey, type DriveScope, type DriveTransport, type MyDriveTransport, type PickedFile, type UploadSession, type UploadStep } from '../../src/shared/sync/drive/driveTransport';
 import { sha256Hex } from '../../src/shared/sync/encoding';
 
 // In-memory Drive for sync tests: objects, a Changes log, dataset claims, file contents with resumable upload sessions,
 // the user's own My Drive copies and picked files, and switchable failures.
 export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveContentTransport, MyDriveTransport {
   constructor(public accountSub = 'account-a') {}
-  objects = new Map<string, { body: string; scope: DriveScope; record?: DriveRecordKey }>();
+  objects = new Map<string, { body: string; scope: DriveScope; record?: DriveRecordKey; noteId?: string }>();
   events: { id: string; removed: boolean }[] = [];
   creates: string[] = [];
   downloads = 0;
@@ -20,10 +20,10 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveCo
   check() { if (this.offline) throw new DriveTransportError(0); }
   async generateId() { this.check(); return `file-${++this.ids}`; }
   async generateIds(count: number) { this.check(); return Array.from({ length: count }, () => `file-${++this.ids}`); }
-  async create(id: string, source: DriveScope, body: string, record?: DriveRecordKey) {
+  async create(id: string, source: DriveScope, body: string, subject?: DriveFileSubject) {
     this.check(); this.creates.push(id);
     if (this.objects.has(id)) throw new DriveTransportError(409);
-    this.objects.set(id, { body, scope: source, record }); this.events.push({ id, removed: false });
+    this.objects.set(id, { body, scope: source, ...subject && 'noteId' in subject ? { noteId: subject.noteId } : { record: subject } }); this.events.push({ id, removed: false });
     await this.afterCreate?.();
     if (this.loseReply) { this.loseReply = false; this.offline = true; throw new DriveTransportError(0); }
     return this.stored(this.objects.get(id)!.body);
@@ -32,7 +32,7 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveCo
     this.check(); const item = this.objects.get(id);
     if (!item) throw new DriveTransportError(404);
     return {
-      properties: { moddueTransport: transportMarker, appDataId: item.scope.appDataId, generation: String(item.scope.generation) },
+      properties: { moddueTransport: item.noteId ? noteVersionMarker : transportMarker, appDataId: item.scope.appDataId, generation: String(item.scope.generation) },
       ...await this.stored(item.body),
     };
   }
@@ -48,7 +48,7 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveCo
   }
   async listRecords(source: DriveScope) {
     this.check();
-    const files = [...this.objects.values()].filter(value => value.scope.appDataId === source.appDataId && value.scope.generation === source.generation);
+    const files = [...this.objects.values()].filter(value => !value.noteId && value.scope.appDataId === source.appDataId && value.scope.generation === source.generation);
     const records = new Map(files.flatMap(file => file.record ? [[`${file.record.type}:${file.record.id}`, file.record] as const] : []));
     return { records: [...records.values()], unlabelled: files.filter(file => !file.record).length };
   }

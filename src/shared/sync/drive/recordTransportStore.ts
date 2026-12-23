@@ -50,6 +50,8 @@ export async function createRecordTransportStore(database: Database, records: Re
 
   return {
     async guard() { await database.transaction(guard); },
+    /** Runs other sync work in a transaction that writes nothing once this session has ended. */
+    run<T>(work: (tx: SqlExecutor) => Promise<T>) { return database.transaction(async tx => { await guard(tx); return work(tx); }); },
     async disconnect() {
       await database.execute('UPDATE drive_bindings SET session_id=NULL WHERE app_data_id=? AND generation=? AND session_id=?', [scope.appDataId, scope.generation, session]);
     },

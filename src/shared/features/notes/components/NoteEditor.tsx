@@ -30,13 +30,14 @@ export function NoteEditor({ ref, noteId, isDeleted, presentation }: NoteEditorP
     let left = false;
     const opening = openNoteSession(noteId, { store: noteTextStore, onTextChange: onNoteTextChange, announce: announceNoteText });
     opening.then(opened => { if (!left) setSession(opened); }, () => { if (!left) setFailed(true); });
-    const flush = () => { void opening.then(opened => opened.flush()).catch(() => {}); };
-    const hide = () => { if (document.visibilityState === 'hidden') flush(); };
-    addEventListener('pagehide', flush);
+    // The app may not come back, so its text is saved and uploads without waiting.
+    const leave = () => { void opening.then(async opened => { await opened.flush(); await noteTextStore.release(noteId); }).catch(() => {}); };
+    const hide = () => { if (document.visibilityState === 'hidden') leave(); };
+    addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', hide);
     return () => {
       left = true;
-      removeEventListener('pagehide', flush);
+      removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', hide);
       setSession(null);
       setFailed(false);

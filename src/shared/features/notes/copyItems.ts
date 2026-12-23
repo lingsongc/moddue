@@ -37,7 +37,7 @@ export async function copyItemsIn(tx: SqlExecutor, store: RecordDocumentStore, s
       const image = find<AttachmentRecord>({ type: 'attachment', id });
       if (image?.embedded) images.set(id, (await copyFile(image, place, image.filename)).id);
     }
-    await appendTextIn(tx, scope, copy.id, replaceImages(update, images), contentVersion);
+    await appendTextIn(tx, scope, copy.id, replaceImages(update, images), contentVersion, { uploadNow: true });
     return copy;
   };
 

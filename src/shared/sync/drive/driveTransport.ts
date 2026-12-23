@@ -1,5 +1,5 @@
 // Drive HTTP adapter: verifies the signed-in account and caps every response it reads. In the hidden appDataFolder it
-// carries record snapshots, dataset claims and, through resumable uploads and ranged downloads, file contents. In My Drive
+// carries record snapshots, note versions, dataset claims and, through resumable uploads and ranged downloads, file contents. In My Drive
 // it makes the user's own copies of files and reads the files they picked.
 import { canonicalJson } from '../encoding';
 import { recordTypes, type RecordType } from '../recordKinds';
@@ -8,15 +8,18 @@ export type DriveScope = { accountSub: string; appDataId: string; generation: nu
 type DriveGrant = { accessToken: string; expiresAt: number };
 export type DriveFile = { id: string; removed: boolean };
 export type DriveRecordKey = { type: RecordType; id: string };
+/** What a synced file holds: one record, or one version of a note's text. */
+export type DriveFileSubject = DriveRecordKey | { noteId: string };
 // What Drive stored: the content size and its hex SHA-256 checksum, or null when Drive doesn't report one.
 export type StoredContent = { size: number; sha256: string | null };
 export interface DriveTransport {
   readonly accountSub: string;
   generateIds(count: number): Promise<string[]>;
-  create(id: string, scope: DriveScope, body: string, record: DriveRecordKey): Promise<StoredContent>;
+  create(id: string, scope: DriveScope, body: string, subject: DriveFileSubject): Promise<StoredContent>;
   metadata(id: string): Promise<StoredContent & { properties: Record<string, unknown> }>;
   download(id: string, maxBytes: number): Promise<string>;
   startCursor(): Promise<string>;
+  /** Record files and note versions together. */
   list(scope: DriveScope, page?: string): Promise<{ files: string[]; next: string | null }>;
   listRecords(scope: DriveScope): Promise<{ records: DriveRecordKey[]; unlabelled: number }>;
   changes(cursor: string): Promise<{ files: DriveFile[]; next: string | null; cursor: string | null }>;
@@ -60,6 +63,7 @@ export interface MyDriveTransport {
 }
 
 export const transportMarker = 'record-snapshot-v1';
+export const noteVersionMarker = 'note-version-v1';
 export const claimMarker = 'dataset-claim-v1';
 export type DatasetClaim = { appDataId: string; generation: number };
 export type ClaimFile = DatasetClaim & { id: string; createdTime: string };
@@ -205,10 +209,11 @@ export async function createDriveTransport(
     return result.files.map(value => text(object(value).id));
   }
 
-  // One page of this dataset's record files, with their properties.
-  async function listPage(scope: DriveScope, page?: string): Promise<{ files: Record<string, unknown>[]; next: string | null }> {
+  // One page of this dataset's synced files of the given formats, with their properties.
+  async function listPage(scope: DriveScope, markers: string[], page?: string): Promise<{ files: Record<string, unknown>[]; next: string | null }> {
     checkAccount(scope);
-    const q = `trashed=false and appProperties has { key='moddueTransport' and value='${transportMarker}' }`
+    const formats = markers.map(marker => `appProperties has { key='moddueTransport' and value='${marker}' }`).join(' or ');
+    const q = `trashed=false and (${formats})`
       + ` and appProperties has { key='appDataId' and value='${escape(scope.appDataId)}' }`
       + ` and appProperties has { key='generation' and value='${scope.generation}' }`;
     const params = new URLSearchParams({ spaces: 'appDataFolder', q, pageSize: '100', fields: 'nextPageToken,files(id,appProperties)' });
@@ -224,11 +229,12 @@ export async function createDriveTransport(
     generateId: async () => (await generateIds(1))[0],
     generateIds: count => generateIds(count),
 
-    async create(id, scope, body, record) {
+    async create(id, scope, body, subject) {
       checkAccount(scope);
       return upload(id, {
-        moddueTransport: transportMarker, appDataId: scope.appDataId, generation: String(scope.generation),
-        entityType: record.type, entityId: text(record.id),
+        appDataId: scope.appDataId, generation: String(scope.generation),
+        ...'noteId' in subject ? { moddueTransport: noteVersionMarker, noteId: text(subject.noteId) }
+          : { moddueTransport: transportMarker, entityType: subject.type, entityId: text(subject.id) },
       }, body);
     },
 
@@ -276,7 +282,7 @@ export async function createDriveTransport(
     },
 
     async list(scope, page) {
-      const result = await listPage(scope, page);
+      const result = await listPage(scope, [transportMarker, noteVersionMarker], page);
       return { files: result.files.map(file => text(file.id)), next: result.next };
     },
 
@@ -286,7 +292,7 @@ export async function createDriveTransport(
       let unlabelled = 0;
       let page: string | null = null;
       do {
-        const result = await listPage(scope, page ?? undefined);
+        const result = await listPage(scope, [transportMarker], page ?? undefined);
         if (result.next && result.next === page) throw new Error('Drive listing repeated its page token');
         for (const file of result.files) {
           const { entityType, entityId } = object(file.appProperties ?? {});

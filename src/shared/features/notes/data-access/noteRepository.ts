@@ -12,7 +12,7 @@ import { createRecordDocumentStore, type RecordDocumentStore } from '../../../sy
 import { createModuleItemRepository, type ModuleItemRepositoryOptions } from '../../entries/data-access/moduleItemRepository';
 import type { NoteRecord } from '../domain/note';
 
-/** editedAt is when the text last changed on this device, or when the note was created, in milliseconds. */
+/** editedAt is when the text last changed, here or in a version received, or when the note was created, in milliseconds. */
 export type ListedNote = { note: NoteRecord; editedAt: number };
 export type NotePlace = Pick<NoteRecord, 'moduleId' | 'folderId'>;
 export type NewNote = NotePlace & { id: string; title: string };

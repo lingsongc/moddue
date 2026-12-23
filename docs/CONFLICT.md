@@ -151,7 +151,7 @@ Still to design or test (the product rules above are decided):
 
 - The bin's web and app view layouts, using the controls in section 6.
 - How 30-day expiry is coordinated across devices, storage limits, and when trimming sync history becomes safe. Low storage never shortens the 30 days.
-- How the container and shared-file rules map onto notes and content links, including simultaneous moves and records that arrive in pieces.
+- How the container and shared-file rules map onto content links, including links whose ends arrive in pieces.
 - How replacement, merging across generations, backup packages, missing files, disconnect downloads, device removal and Empty bin work in detail: formats, storage locations and screens.
 - Restoring with an unsaved draft is deferred and doesn't block current work.
 - How a record is resolved when changes to different fields combine into an invalid record, such as one device moving a class's start and another its end so that it ends before it starts. Until this is decided, the other device's file is set aside and each device keeps its own version.

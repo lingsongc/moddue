@@ -21,6 +21,24 @@ export function joinUpdates(updates: readonly Uint8Array[]): Uint8Array | null {
   }
 }
 
+/** Both texts as one, and whether the incoming one added or deleted anything. A Yjs state vector doesn't show deletions. */
+export function mergeText(current: Uint8Array | null, incoming: Uint8Array): { text: Uint8Array; changed: boolean } {
+  const doc = new Y.Doc();
+  try {
+    if (current) Y.applyUpdateV2(doc, current);
+    const before = Y.snapshot(doc);
+    Y.applyUpdateV2(doc, incoming);
+    return { text: Y.encodeStateAsUpdateV2(doc), changed: !Y.equalSnapshots(before, Y.snapshot(doc)) };
+  } finally {
+    doc.destroy();
+  }
+}
+
+/** Whether both hold exactly the same edits and deletions. */
+export function sameText(first: Uint8Array, second: Uint8Array): boolean {
+  return !mergeText(first, second).changed && !mergeText(second, first).changed;
+}
+
 export function readUpdate(update: Uint8Array | null): { text: string; imageIds: string[] } {
   const doc = new Y.Doc();
   try {
