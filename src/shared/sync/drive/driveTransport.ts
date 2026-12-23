@@ -48,8 +48,9 @@ const folderMimeType = 'application/vnd.google-apps.folder';
 export type PickedFile = { id: string; name: string; mimeType: string; size: number; sha256: string | null };
 export interface MyDriveTransport {
   readonly accountSub: string;
-  /** The oldest live folder with this tag, or a new one. moduleId undefined means the Moddue folder, null General. */
-  ensureFolder(folder: { name: string; parentId: string | null; moduleId?: string | null }): Promise<string>;
+  /** The oldest live folder with this tag, or a new one. moduleId undefined means the Moddue folder, null General, and
+   *  folderId a folder inside a module. */
+  ensureFolder(folder: { name: string; parentId: string | null; moduleId?: string | null; folderId?: string }): Promise<string>;
   hasCopy(folderId: string, contentRef: string): Promise<boolean>;
   startCopy(folderId: string, copy: { name: string; mimeType: string; size: number; contentRef: string }): Promise<UploadSession>;
   /** Deletes a copy this device has just made, by its ID. */
@@ -335,8 +336,8 @@ export async function createDriveTransport(
       return bytes;
     },
 
-    async ensureFolder({ name, parentId, moduleId }) {
-      const tag = moduleId === undefined ? 'root' : moduleId ?? 'general';
+    async ensureFolder({ name, parentId, moduleId, folderId }) {
+      const tag = folderId ? `folder:${folderId}` : moduleId === undefined ? 'root' : moduleId ?? 'general';
       const [existing] = await findInMyDrive(`trashed=false and mimeType='${folderMimeType}'${tagged('moddueCopy', copyFolderMarker)}${tagged('moddueFolder', tag)}`);
       if (existing) return existing;
       const [id] = await generateIds(1, 'drive');

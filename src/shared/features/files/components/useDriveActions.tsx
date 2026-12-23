@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { showToast } from '../../../components/Toast/toastQueue';
 import type { ListedFile } from '../data-access/attachmentRepository';
-import type { DriveAction, DriveQuestions, TransferRequest } from '../transfers/driveActions';
+import type { DriveAction, DriveFolder, DriveQuestions, TransferRequest } from '../transfers/driveActions';
 import { driveActions } from '../transfers/driveCopyStore';
 import { failureMessage } from '../transfers/driveMessages';
 import { FileAccessDialog } from './FileAccessDialog';
 import { DownloadConfirmDialog } from './DownloadConfirmDialog';
 
-export function useDriveActions(presentation: Presentation, folder: { moduleId: string | null; name: string }) {
+export function useDriveActions(presentation: Presentation, folder: DriveFolder) {
   const [asking, setAsking] = useState<TransferRequest | null>(null);
   const [needsAccess, setNeedsAccess] = useState<DriveAction | null>(null);
   // Answers the open question; the copy waits for it, so leaving the page must answer too.
@@ -36,8 +36,8 @@ export function useDriveActions(presentation: Presentation, folder: { moduleId: 
   const reply = (agreed: boolean) => { setAsking(null); answer.current?.(agreed); };
 
   return {
-    saveFile: (file: ListedFile) => { void driveActions.save([file], file.attachment.filename, folder, ask); },
-    saveFolder: (files: readonly ListedFile[]) => { void driveActions.save(files, null, folder, ask); },
+    /** name is the file's when a single file is saved, and null for several or a folder. */
+    saveFiles: (files: readonly ListedFile[], name: string | null) => { void driveActions.save(files, name, folder, ask); },
     addFromDrive: () => { void driveActions.add(folder, ask); },
     dialog: <>
       <DownloadConfirmDialog presentation={presentation} request={asking} onCancel={() => reply(false)} onConfirm={() => reply(true)} />

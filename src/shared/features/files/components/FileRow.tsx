@@ -1,7 +1,7 @@
 // One file's row in a React Aria GridList: its icon, name and meta (size, when added, links, and how its upload or
 // download stands), opening the file when pressed or on Enter, with its menu beside it. The folder's list and a task's or
 // event's Files section share it, through FileGrid.
-import { GridList } from 'react-aria-components';
+import { GridList, type GridListProps } from 'react-aria-components';
 import type { ReactNode } from 'react';
 import { CircleArrowDown } from '@keyline-icons/react';
 import { Image, FileText } from '@keyline-icons/react/fill';
@@ -16,6 +16,9 @@ import styles from './FileList.module.css';
 
 export type FileMenuItem = { id: string; label: string; isDestructive?: boolean; isDisabled?: boolean };
 type FileRowProps = {
+  /** Its key in the list, when it isn't the file's ID. */
+  id?: string;
+  isCut?: boolean;
   file: ListedFile;
   connected: boolean;
   menu: FileMenuItem[];
@@ -25,16 +28,19 @@ type FileRowProps = {
 };
 const addedDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
+type FileGridProps = { label: string; children: ReactNode; mode?: NotesDisplayMode }
+  & Pick<GridListProps<object>, 'selectionMode' | 'selectionBehavior' | 'selectedKeys' | 'onSelectionChange' | 'dragAndDropHooks'>;
+
 /** The grid that holds file rows: one Tab stop, Up and Down between rows. React Aria moves focus to the next row, or the
  *  previous one, when the focused row goes; the lists only handle the last row going. */
-export function FileGrid({ label, children, mode = 'list' }: { label: string; children: ReactNode; mode?: NotesDisplayMode }) {
-  return <GridList className={styles.list} aria-label={label} data-view={mode} layout={mode === 'grid' ? 'grid' : 'stack'}>{children}</GridList>;
+export function FileGrid({ label, children, mode = 'list', ...grid }: FileGridProps) {
+  return <GridList {...grid} className={styles.list} aria-label={label} data-view={mode} layout={mode === 'grid' ? 'grid' : 'stack'}>{children}</GridList>;
 }
 
-export function FileRow({ file, connected, menu, onOpen, onAction, mode = 'list' }: FileRowProps) {
+export function FileRow({ id, isCut, file, connected, menu, onOpen, onAction, mode = 'list' }: FileRowProps) {
   const details = [file.links > 0 ? `${file.links} ${file.links === 1 ? 'link' : 'links'}` : null,
     transferState(file, connected)].filter(Boolean).join(' · ');
-  return <FileItem id={file.attachment.id} name={file.attachment.filename} mode={mode} onOpen={onOpen}
+  return <FileItem id={id ?? file.attachment.id} isCut={isCut} name={file.attachment.filename} mode={mode} onOpen={onOpen}
     icon={fileKind(file.attachment.mimeType) === 'image' ? <Image size={mode === 'grid' ? 64 : 20} /> : <FileText size={mode === 'grid' ? 64 : 20} />}
     description={describe(file, connected)} meta={mode === 'grid' ? addedDate.format(new Date(file.attachment.createdAt)) : <>
         <span className={styles.size}>{formatFileSize(file.attachment.byteSize)}</span>

@@ -2,6 +2,7 @@
 // file. A file is held in memory until its size and checksum match, so nothing partial is ever added.
 import type { DriveContentTransport, MyDriveTransport, PickedFile } from '../../../sync/drive/driveTransport';
 import { ModuleDeletedError } from '../../../sync/liveRecords';
+import { FolderDeletedError } from '../../../sync/placement';
 import { sha256Hex, StorageFullError } from '../data-access/attachmentContentStore';
 import { newFileError } from '../domain/attachment';
 import { createCopyGuard, type CopyGuardOptions } from './copyGuard';
@@ -12,8 +13,9 @@ type PickTransport = MyDriveTransport & Pick<DriveContentTransport, 'downloadRan
 type DriveImportsOptions = CopyGuardOptions & {
   /** Null without usable Google access. */
   connect(signal: AbortSignal): Promise<PickTransport | null>;
-  add(file: { moduleId: string | null; filename: string; contents: Blob }): Promise<unknown>;
+  add(file: NewPlace & { filename: string; contents: Blob }): Promise<unknown>;
 };
+type NewPlace = { moduleId: string | null; folderId: string | null };
 export type CheckedFiles = { files: PickedFile[]; refused: RefusedFile[]; stopped: Stopped };
 
 const rangeBytes = 8 * 1024 * 1024;
@@ -45,7 +47,7 @@ export function createDriveImports({ connect, add, ...allowed }: DriveImportsOpt
     },
 
     /** confirmed: the user agreed to mobile data for all of these files. */
-    async run(run: DriveJobRun, files: readonly PickedFile[], moduleId: string | null, confirmed: boolean): Promise<ImportResult> {
+    async run(run: DriveJobRun, files: readonly PickedFile[], place: NewPlace, confirmed: boolean): Promise<ImportResult> {
       const result: ImportResult = { added: 0, refused: [], stopped: null };
       const guard = createCopyGuard(allowed, run, confirmed);
       for (const [index, file] of files.entries()) {
@@ -64,14 +66,15 @@ export function createDriveImports({ connect, add, ...allowed }: DriveImportsOpt
           guard.stillAllowed();
           if (!intact) result.refused.push({ name: file.name, reason: 'Try again.' });
           else {
-            await add({ moduleId, filename: file.name, contents });
+            await add({ ...place, filename: file.name, contents });
             result.added++;
           }
         } catch (error) {
           const stopped = run.cancelled() ? 'cancelled' : stopReason(error);
-          if (stopped || error instanceof ModuleDeletedError || error instanceof StorageFullError) {
+          const placeDeleted = error instanceof ModuleDeletedError || error instanceof FolderDeletedError;
+          if (stopped || placeDeleted || error instanceof StorageFullError) {
             result.stopped = stopped ?? 'failed';
-            const reason = error instanceof StorageFullError ? error.message : error instanceof ModuleDeletedError ? 'The folder was deleted.' : '';
+            const reason = error instanceof StorageFullError ? error.message : placeDeleted ? 'The folder was deleted.' : '';
             for (const left of files.slice(index)) result.refused.push({ name: left.name, reason });
             return result;
           }

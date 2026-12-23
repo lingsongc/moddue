@@ -1,0 +1,6 @@
+.list { display: grid; max-block-size: min(60dvh, 480px); overflow-y: auto; outline: none; }
+.choice { display: flex; align-items: center; gap: 12px; min-block-size: 48px; box-sizing: border-box; padding: 8px 12px; border-radius: 12px; font: var(--type-body); cursor: pointer; outline: none; overflow-wrap: anywhere; }
+.choice > svg { flex: none; }
+.choice[data-hovered], .choice[data-focused] { background: var(--primary-subtle); }
+.choice[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.choice[data-disabled] { color: var(--text-secondary); cursor: default; }

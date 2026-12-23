@@ -23,6 +23,7 @@
 
 /* Headings use the workspace width while fields and their actions share a centred column. */
 .page[data-width='form'] { --page-content-width: 688px; }
+.page[data-width='note'] { --page-content-width: 800px; }
 .page[data-width='wide-form'] { --page-content-width: 1080px; }
 .page > :not(.header):not(.ownHeading):not(.setupWarning), .ownHeading > :not(header):not(h1) {
   box-sizing: border-box;

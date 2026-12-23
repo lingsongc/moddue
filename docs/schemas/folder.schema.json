@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://modulo.example/schemas/v1/notebook.schema.json",
-  "title": "Notebook",
+  "$id": "https://modulo.example/schemas/v1/folder.schema.json",
+  "title": "Folder",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -24,6 +24,16 @@
         }
       ]
     },
+    "parentFolderId": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "name": {
       "type": "string",
       "minLength": 1,
@@ -35,15 +45,17 @@
     "id",
     "appDataId",
     "moduleId",
+    "parentFolderId",
     "name"
   ],
   "examples": [
     {
       "schemaVersion": 1,
-      "id": "notebook-1",
+      "id": "folder-1",
       "appDataId": "app-data-1",
       "moduleId": "module-1",
-      "name": "CS2030S notes"
+      "parentFolderId": null,
+      "name": "Lectures"
     }
   ]
 }

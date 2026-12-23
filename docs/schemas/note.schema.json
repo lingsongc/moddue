@@ -14,8 +14,15 @@
     "appDataId": {
       "$ref": "common.schema.json#/$defs/id"
     },
-    "notebookId": {
-      "$ref": "common.schema.json#/$defs/id"
+    "moduleId": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "folderId": {
       "anyOf": [
@@ -27,9 +34,6 @@
         }
       ]
     },
-    "documentId": {
-      "$ref": "common.schema.json#/$defs/id"
-    },
     "title": {
       "type": "string"
     }
@@ -38,9 +42,8 @@
     "schemaVersion",
     "id",
     "appDataId",
-    "notebookId",
+    "moduleId",
     "folderId",
-    "documentId",
     "title"
   ],
   "examples": [
@@ -48,9 +51,8 @@
       "schemaVersion": 1,
       "id": "note-1",
       "appDataId": "app-data-1",
-      "notebookId": "notebook-1",
-      "folderId": "note-folder-1",
-      "documentId": "note-document-1",
+      "moduleId": "module-1",
+      "folderId": "folder-1",
       "title": "Lecture 1"
     }
   ]

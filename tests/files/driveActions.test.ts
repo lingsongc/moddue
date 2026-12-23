@@ -7,7 +7,7 @@ import { createDriveJob } from '../../src/shared/features/files/transfers/driveJ
 
 const picked = (name: string, size = 10) => ({ id: name, name, mimeType: 'application/pdf', size, sha256: null });
 const file = (byteSize: number) => ({ attachment: { filename: 'A.pdf', byteSize } }) as unknown as ListedFile;
-const folder = { moduleId: 'm1', name: 'CS2040S' };
+const folder = { moduleId: 'm1', folderId: 'w3', name: 'CS2040S', foldersOf: () => [] };
 const settle = () => new Promise(resolve => setTimeout(resolve, 5));
 
 function setup() {
@@ -55,7 +55,7 @@ test('mobile data is asked about once with the total size, and declining copies 
   await save([file(30), file(12)]);
   await add();
   assert.deepEqual(asked, [{ direction: 'up', name: null, size: 42 }, { direction: 'down', name: 'A.pdf', size: 10 }]);
-  assert.deepEqual(calls, [['save', 2, true], ['pick'], ['add', 1, 'm1', true]]);
+  assert.deepEqual(calls, [['save', 2, true], ['pick'], ['add', 1, { moduleId: 'm1', folderId: 'w3' }, true]]);
   state.agree = false;
   calls.length = said.length = 0;
   await save([file(30)]);
@@ -72,7 +72,7 @@ test('nothing else can start while the picker is open, and that is said rather t
   assert.match(said[0], /still/);
   choose(['A.pdf', 'B.pdf']);
   await adding;
-  assert.deepEqual(calls, [['pick'], ['add', 2, 'm1', false]]);
+  assert.deepEqual(calls, [['pick'], ['add', 2, { moduleId: 'm1', folderId: 'w3' }, false]]);
   assert.equal(said[1], 'Added 2 files from Google Drive.');
 });
 

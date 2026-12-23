@@ -79,11 +79,12 @@ The web and app builds each have a narrow and a wide layout. A narrow web window
 - One shared **840px** window boundary distinguishes narrow and wide arrangements. Inside a page, components respond to their available container width instead of introducing independent window breakpoints. The boundary remains subject to device review under Open questions.
 - The narrow web navigation menu is modal and overlays the page rather than pushing it. Closing it returns focus to its trigger.
 - Standalone page titles span the full available width inside the page padding in both views. Form bodies stay centred, and Save, Cancel and equivalent form actions align with the form rather than the full-width title.
-- Forms use a readable content column; collections, schedules and dashboards use available space. Long reading content limits its own line length.
+- Forms use a readable content column; collections, schedules and dashboards use available space. Long reading content limits its own line length: a note's title, toolbar and text share one centred reading column, and the toolbar stays at the top while the text scrolls.
 - Dialog and sheet headings belong inside their own surface. Full-screen onboarding may have a separate composition.
 - Keep visible control sizes consistent across layouts. Enlarge touch hit areas rather than enlarging every control on a tablet.
 - Safe-area insets and persistent navigation must not cover content. Full-screen setup follows the same layout gutters; onboarding can use its own composition.
 - Prefer natural growth and wrapping; use horizontal scrolling for genuinely continuous content such as a schedule or a compact option rail.
+- The bar for selected items covers the search and filters without changing their space, so rows never move under the pointer between two clicks.
 - Internal scroll areas can fade at edges with more content. No fade is needed when content fits, and the whole page does not fade. Web scrollbars remain usable; app layouts can hide them while retaining scrolling and clear content cues.
 
 ## Accessibility and input
@@ -92,6 +93,7 @@ The web and app builds each have a narrow and a wide layout. A narrow web window
 - Keyboard focus is always visible with a 2px ring. Maintain logical focus order, predictable dismissal and focus return after temporary surfaces close.
 - Use native or accessible component semantics, meaningful labels and useful error announcements. Give icon-only actions accessible names and hide decorative artwork from assistive technology.
 - Colour is never the only way to communicate status, selection or identity. Keep readable labels or another accessible cue.
+- Selected rows are filled, cut and dragged rows fade, and a place that accepts a drop is outlined. Anything that can be dragged also has a command that does the same.
 - Respect browser text sizing and zoom. Use rem-based typography; do not fix the root font size to 16px. Let layouts adapt before hiding information.
 - Truncation is for space-constrained summaries. Keep the full text available to assistive technology and through the relevant detail view.
 - Failed actions retain the user's input and explain how to recover. Pending controls communicate progress and prevent accidental repeated submission.
@@ -192,7 +194,7 @@ Use one cohesive illustration style that sits comfortably alongside the interfac
 
 ## Open questions
 
-- The second pane for Notes and tasks in the wide layouts: what shows before an item is chosen, what opens beside the list, and what Back does.
+- The second pane for tasks, and for a list beside an open note, in the wide layouts: what shows before an item is chosen, what opens beside the list, and what Back does.
 - The 840px boundary between the narrow and wide layouts, to be reviewed on devices.
 
 - Layouts for the bin, backup/restore and account screens. Their behaviour is in [CONFLICT.md](CONFLICT.md).

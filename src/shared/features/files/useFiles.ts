@@ -11,8 +11,3 @@ export function useFiles(moduleId: string | null) {
     return { name: moduleId === null ? 'General' : module?.code ?? module?.name ?? 'Module', files: files.filter(file => file.attachment.moduleId === moduleId), availableOffline: offlineFolders.includes(moduleId), connected };
   });
 }
-
-/** Every listed file, for folder counts. */
-export function useAllFiles() {
-  return useLocalQuery<ListedFile[]>(['attachments'], async () => (await attachmentRepository.list()).files);
-}

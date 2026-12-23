@@ -131,9 +131,9 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveCo
   picked = new Map<string, { file: PickedFile; bytes: Uint8Array<ArrayBuffer> }>();
   missingFileAccess = false;
   private checkMyDrive() { this.check(); if (this.missingFileAccess) throw new DriveTransportError(403, 'insufficientPermissions'); }
-  async ensureFolder({ name, parentId, moduleId }: { name: string; parentId: string | null; moduleId?: string | null }) {
+  async ensureFolder({ name, parentId, moduleId, folderId }: { name: string; parentId: string | null; moduleId?: string | null; folderId?: string }) {
     this.checkMyDrive();
-    const tag = moduleId === undefined ? 'root' : moduleId ?? 'general';
+    const tag = folderId ? `folder:${folderId}` : moduleId === undefined ? 'root' : moduleId ?? 'general';
     if (!this.folders.has(tag)) this.folders.set(tag, { id: `folder-${tag}`, name, parentId });
     return this.folders.get(tag)!.id;
   }

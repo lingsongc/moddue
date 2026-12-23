@@ -13,11 +13,9 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [Task](task.schema.json) | Completable work with an optional module and deadline. |
 | [Event](event.schema.json) | Something to attend, with an optional module and its dates. |
 | [Deadline](deadline.schema.json) | An instant with its original timezone and entered date/time; embedded in a task as its deadline and in a timed event as its start and end. |
-| [Notebook](notebook.schema.json) | A module's note collection, or the general notebook. |
-| [NoteFolder](note-folder.schema.json) | A named folder within a notebook, optionally nested. |
-| [Note](note.schema.json) | Authored-note metadata: title, notebook, folder and document reference. |
-| [NoteDocument](note-document.schema.json) | Reference to separately stored, mergeable note content. |
-| [Attachment](attachment.schema.json) | A logical uploaded file, its filename and the module it belongs to. |
+| [Folder](folder.schema.json) | A named folder of notes, files and other folders in one module, or in General. |
+| [Note](note.schema.json) | A note's title, module and folder; its text is stored separately under its ID. |
+| [Attachment](attachment.schema.json) | A logical uploaded file, its filename and the module and folder it belongs to. |
 | [ContentLink](content-link.schema.json) | A connection from a task, event or note to a file, or between other records, that copies and owns nothing. |
 | [Common](common.schema.json) | Reusable definitions for IDs, dates, times and timezones. |
 | [Sync contracts](sync-contracts.md) | How synced data is identified, stored and sent. |
@@ -34,8 +32,8 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 ### Representation
 
 - AppData has `schemaVersion: 1` and an `id`. Every child record carries `appDataId`, which refers to the enclosing AppData: the complete local/account dataset across all handbooks, not a handbook or Google account ID.
-- Optional values are explicit `null`, and empty lists are `[]`. `description` on tasks and events may also be absent, which means the same as `null`. Every AppData collection is required, including the single general notebook.
-- AppData holds flat typed collections. Module tasks and general-inbox tasks share `tasks`, and module events and General events share `events`; module notebooks and the general notebook share `notebooks`. Relationships use IDs, never nested duplicates, and resolved query results are not stored.
+- Optional values are explicit `null`, and empty lists are `[]`. `description` on tasks and events may also be absent, which means the same as `null`. Every AppData collection is required.
+- AppData holds flat typed collections. Module tasks and general-inbox tasks share `tasks`, and module events and General events share `events`; folders, notes and files do the same. Relationships use IDs, never nested duplicates, and resolved query results are not stored.
 - AppData is a collection model. It is not a load/upload unit, not a Drive file layout, not a database index plan and not a complete backup. It excludes separately stored note bodies and file bytes, as well as sync and recovery history.
 - Schemas reject unknown properties and unknown versions. Keep unsupported incoming payloads separately and ask for a compatible app version; never strip fields and overwrite newer data.
 - Schema validation does not fill defaults, check references or persist anything. Those checks belong at explicit domain/storage boundaries.
@@ -49,9 +47,10 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 - Handbook `startDate` and `endDate` describe its full academic period. `teachingPeriod` runs from Week 1 through the last day of finals and lies inside the Handbook period; it is the timetable's active range ([PRODUCT.md](../PRODUCT.md#timetable)). `specialWeeks` lists the breaks inside the teaching period (`recess`, `reading`, `finals`, `march-holidays`, `june-holidays`, `september-holidays`), each kind at most once, in date order and not overlapping each other; they may overlap teaching weeks. A Handbook with no teaching period has no special weeks. Each value is written whole, so a merge never combines parts of two versions.
 - Each handbook has one timetable. Each slot names its timetable through `timetableId`, and its module belongs to that timetable's handbook. The timetable stores no slot list, so slots added on different devices never overwrite each other.
 - `moduleId: null` on a task or event means intentionally unassigned (General). A non-null ID that is temporarily unresolved during partial sync is a different state and must not be cleared.
-- Each module has one notebook. Each dataset has one general notebook (`moduleId: null`), which is outside handbook filtering. Folders and their notes belong to the same notebook; reject folder cycles. `Note.folderId: null` places a note at the notebook root. Each note owns one note document.
-- An attachment holds its file's type, size, SHA-256 and content reference. They never change, because a file's contents never change; only its name and module do. The contents may still be waiting to upload. The SHA-256 is computed from the bytes when a file is added, and the stored byte size is checked before contents are opened.
-- `moduleId: null` on an attachment means it belongs to General, as on a task.
+- Folders, notes and attachments name their module directly, and `moduleId: null` means General, which is outside handbook filtering. The app shows each module's notes and files as its notebook; there is no notebook record. `parentFolderId: null` or `folderId: null` means the module's top level.
+- A folder's module never changes. An item whose folder is missing, or belongs to another module, counts as being at its module's top level. Refuse a move that would put a folder inside itself; when two devices' moves make a loop, the folder in it with the lowest ID counts as being at the top level, and nothing is rewritten.
+- A note's text is one Yjs document stored under the note's ID. A note's title may be empty.
+- An attachment holds its file's type, size, SHA-256 and content reference. They never change, because a file's contents never change; only its name, module and folder do. `embedded` is true for an image pasted into a note, never changes, and keeps the file out of file lists. The contents may still be waiting to upload. The SHA-256 is computed from the bytes when a file is added, and the stored byte size is checked before contents are opened.
 - Content links connect modules, tasks, notes and attachments through typed `{ type, id }` references. Their endpoints must exist (or stay visibly unresolved during partial sync). Reject self-links and duplicate directed pairs. Links confer no ownership and no cascading deletion.
 
 ### Tasks and deadlines
@@ -78,8 +77,8 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 
 ### Content references
 
-- `contentRef` on note documents and attachments identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
-- Automerge record documents (tasks, events, Handbooks, modules, timetables and slots) use their record schema plus the `trashed` flag; they are separate from JSON exports. Note content, generation changes, backup packages, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
+- `contentRef` on attachments identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
+- Automerge record documents (tasks, events, Handbooks, modules, timetables, slots, folders, notes, attachments and links) use their record schema plus the `trashed` flag; they are separate from JSON exports. Note content, generation changes, backup packages, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
 - An export/restore package needs referenced content and its own versioned manifest in addition to AppData.
 
 ### Queries

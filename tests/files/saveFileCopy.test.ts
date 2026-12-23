@@ -39,7 +39,7 @@ hook.deregister();
 const file = (filename: string, onDevice: boolean): ListedFile => ({
   attachment: { schemaVersion: 1, id: 'f1', appDataId: 'data', moduleId: null, filename,
     mimeType: 'application/pdf', byteSize: 697467,
-    sha256: 'a'.repeat(64), contentRef: 'c1', createdAt: '2026-12-18T00:00:00Z' },
+    sha256: 'a'.repeat(64), contentRef: 'c1', createdAt: '2026-12-18T00:00:00Z', folderId: null, embedded: false },
   onDevice, createdAt: 1, transfer: { kind: 'none' }, availableOffline: null, links: 0,
 });
 

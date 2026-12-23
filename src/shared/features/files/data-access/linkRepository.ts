@@ -4,7 +4,8 @@
 import { createManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { notifyChange } from '../../../data/changeNotifications';
-import { RecordDeletedError } from '../../../sync/liveRecords';
+import { placeOf, RecordDeletedError } from '../../../sync/liveRecords';
+import { readPlacement, type Place } from '../../../sync/placement';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import { createRecordDocumentStore, type RecordDocumentStore, type RecordSaveRequest } from '../../../sync/recordDocumentStore';
 import type { RecordView } from '../../../sync/recordDocument';
@@ -127,11 +128,7 @@ async function isLive(tx: SqlExecutor, scope: RecordScope, type: 'attachment' | 
   const [row] = await tx.query(`SELECT record_json, deleted FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type=? AND entity_id=?`,
     [scope.appDataId, scope.generation, type, id]);
   if (!row || Number(row.deleted) === 1) return false;
-  const { moduleId } = JSON.parse(String(row.record_json)) as { moduleId: string | null };
-  if (moduleId === null) return true;
-  const [module] = await tx.query(`SELECT deleted FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type='module' AND entity_id=?`,
-    [scope.appDataId, scope.generation, moduleId]);
-  return Number(module?.deleted ?? 0) === 0;
+  return !(await readPlacement(tx, scope)).isDeleted(placeOf(JSON.parse(String(row.record_json)) as Place));
 }
 
 function joining(views: RecordView<'contentLink'>[], source: LinkSource, attachmentId: string): RecordView<'contentLink'>[] {

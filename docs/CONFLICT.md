@@ -6,7 +6,7 @@ This document is the single source for what happens when devices disagree: mergi
 
 Everything below is agreed unless it is marked as open or deferred.
 
-The rules apply to every kind of Moddue record: handbooks, modules, notebooks, folders, tasks, notes and files. Tasks are built first. Notes and files have extra rules in section 7.
+The rules apply to every kind of Moddue record: handbooks, modules, folders, tasks, notes and files. Tasks are built first. Notes and files have extra rules in section 7.
 
 ### Terms
 

@@ -1,11 +1,12 @@
-// Save to Google Drive: puts ordinary copies of files in the module's subfolder of a Moddue folder in My Drive, in the
-// same pieces sync uploads use. A copy already there is left alone and skipped, so repeating a save that stopped finishes
+// Save to Google Drive: puts ordinary copies of files in the module's subfolder of a Moddue folder in My Drive, inside
+// folders like the ones they are in, in the same pieces sync uploads use. A copy already there is left alone and skipped, so repeating a save that stopped finishes
 // it. Whether it may go on is checked before every piece.
 import type { MyDriveTransport, DriveContentTransport } from '../../../sync/drive/driveTransport';
 import type { AttachmentContentStore } from '../data-access/attachmentContentStore';
 import type { ListedFile } from '../data-access/attachmentRepository';
 import type { AttachmentRecord } from '../domain/attachment';
 import { uploadPieceBytes } from './contentUploads';
+import type { DriveFolder } from './driveActions';
 import { createCopyGuard, type CopyGuard, type CopyGuardOptions } from './copyGuard';
 import type { DriveJobRun } from './driveJob';
 import { StoppedError, stopReason, type SaveResult } from './driveMessages';
@@ -43,18 +44,29 @@ export function createDriveCopies({ contents, connect, ensure, ...allowed }: Dri
 
   return {
     /** confirmed: the user agreed to mobile data for the whole save. */
-    async save(run: DriveJobRun, files: readonly ListedFile[], folder: { moduleId: string | null; name: string }, confirmed: boolean): Promise<SaveResult> {
+    async save(run: DriveJobRun, files: readonly ListedFile[], folder: Pick<DriveFolder, 'moduleId' | 'name' | 'foldersOf'>, confirmed: boolean): Promise<SaveResult> {
       const result: SaveResult = { saved: 0, already: 0, failed: 0, stopped: null };
       const guard = createCopyGuard(allowed, run, confirmed);
-      let folderId: string | null = null;
+      // Found or made once for the whole save.
+      const driveFolders = new Map<string, string>();
+      const folderFor = async (drive: CopyTransport, file: ListedFile): Promise<string> => {
+        let parentId: string | null = null;
+        for (const step of [{ name: 'Moddue' }, { name: folder.name, moduleId: folder.moduleId },
+          ...folder.foldersOf(file).map(({ id, name }) => ({ name, moduleId: folder.moduleId, folderId: id }))]) {
+          const key = 'folderId' in step ? step.folderId : 'moduleId' in step ? 'module' : 'root';
+          const id: string = driveFolders.get(key) ?? await drive.ensureFolder({ ...step, parentId });
+          driveFolders.set(key, id);
+          parentId = id;
+        }
+        return parentId!;
+      };
       for (const [index, file] of files.entries()) {
         run.step('save', index + 1, files.length);
         try {
           await guard.beforeTransfer();
           const drive = await connect(run.signal);
           if (!drive || drive.accountSub !== guard.account) throw new StoppedError('reconnect');
-          folderId ??= await drive.ensureFolder({ name: folder.name, moduleId: folder.moduleId,
-            parentId: await drive.ensureFolder({ name: 'Moddue', parentId: null }) });
+          const folderId = await folderFor(drive, file);
           const { attachment } = file;
           if (await drive.hasCopy(folderId, attachment.contentRef)) result.already++;
           else {

@@ -127,7 +127,7 @@ test('a file from another device whose contents have not arrived is listed as no
   const { files, store, appDataId } = await setup();
   await (await store()).save({ requestId: 'x', type: 'attachment', id: 'remote',
     command: { kind: 'create', record: { schemaVersion: 1, id: 'remote', appDataId, moduleId: 'm', filename: 'Remote.pdf',
-      mimeType: 'application/pdf', byteSize: 4, sha256: 'a'.repeat(64), contentRef: 'not-here', createdAt: '2026-12-01T00:00:00Z' } } });
+      mimeType: 'application/pdf', byteSize: 4, sha256: 'a'.repeat(64), contentRef: 'not-here', createdAt: '2026-12-01T00:00:00Z', folderId: null, embedded: false } } });
   const [listed] = (await files.list()).files;
   assert.equal(listed.onDevice, false);
   assert.equal((await files.contents('remote')).status, 'missing');

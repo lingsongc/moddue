@@ -1,9 +1,10 @@
-// Storage shared by tasks and events, which belong to a module or to General: scoped list and detail queries, atomic
+// Storage shared by tasks, events, files and notes, which belong to a module or to General: scoped list and detail queries, atomic
 // record edits, restoring and save notifications.
 import { notifyChange, subscribeToChanges } from '../../../data/changeNotifications';
 import { createManagedDatabase, type ManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
-import { isModuleDeleted, ModuleDeletedError, readLiveRecords } from '../../../sync/liveRecords';
+import { checkPlaceLive, placeOf, readLiveRecords } from '../../../sync/liveRecords';
+import { readPlacement, type Place } from '../../../sync/placement';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import type { RecordEdit, RecordView } from '../../../sync/recordDocument';
 import { createRecordDocumentStore, type RecordDocumentStore } from '../../../sync/recordDocumentStore';
@@ -12,15 +13,15 @@ import type { SyncedRecords } from '../../../sync/recordKinds';
 import * as v from 'valibot';
 import { moduleRecordSchema, type ModuleRecord } from '../../academic/domain/academicRecords';
 
-export type ModuleItemType = 'task' | 'event' | 'attachment';
-const itemNames: Record<ModuleItemType, string> = { task: 'Task', event: 'Event', attachment: 'File' };
+export type ModuleItemType = 'task' | 'event' | 'attachment' | 'note';
+const itemNames: Record<ModuleItemType, string> = { task: 'Task', event: 'Event', attachment: 'File', note: 'Note' };
 export type ListedItem<T extends ModuleItemType> = {
   record: SyncedRecords[T];
   createdAt: number;
   /** Every value of each field that devices changed differently; absent when nothing conflicts. */
   conflicts?: RecordView['conflicts'];
 };
-// An item counts as deleted while it, or the module it belongs to, is deleted.
+// An item counts as deleted while it, its module or a folder above it is deleted.
 export type EditableItem<T extends ModuleItemType> = ListedItem<T> & { context: Uint8Array;
   deleted: boolean;
   /** The conflicting values grouped by device; absent when nothing conflicts. */
@@ -47,7 +48,7 @@ export interface ModuleItemRepository<T extends ModuleItemType, NewItem> {
 
 const defaultDatabaseName = 'moddue';
 
-export function createModuleItemRepository<T extends ModuleItemType, NewItem extends { id: string; moduleId: string | null }>(
+export function createModuleItemRepository<T extends ModuleItemType, NewItem extends { id: string; moduleId: string | null; folderId?: string | null }>(
   type: T, newItemSchema: v.GenericSchema<NewItem, NewItem>, databaseName = defaultDatabaseName,
   options: ModuleItemRepositoryOptions = {}): ModuleItemRepository<T, NewItem> {
   const managedDatabase = options.managedDatabase
@@ -82,7 +83,7 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
         const scope = await readLocalScope(database);
         const store = await createRecordDocumentStore(database, scope);
         const [saved] = await database.transaction(async tx => {
-          if (await isModuleDeleted(tx, scope, record.moduleId)) throw new ModuleDeletedError();
+          checkPlaceLive(await readPlacement(tx, scope), record);
           return store.saveAllInTransaction(tx, [{
             requestId: `create:${record.id}`, type, id: record.id,
             command: { kind: 'create', record: { schemaVersion: 1, appDataId: scope.appDataId, ...record } as unknown as SyncedRecords[T] },
@@ -104,7 +105,8 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
         const modules = (await store.list('module')).filter(view => !view.deleted && view.record.handbookId === current?.handbook_id)
           .map(view => v.parse(moduleRecordSchema, view.record));
         const moduleIds = new Set(modules.map(module => module.id));
-        const views = (await store.list(type)).filter(view => !view.deleted
+        const placement = await readPlacement(database, scope);
+        const views = (await store.list(type)).filter(view => !view.deleted && !placement.isDeleted(placeOf(view.record))
           && (view.record.moduleId === null || moduleIds.has(view.record.moduleId)));
         const items: ListedItem<T>[] = [];
         for (const view of views) {
@@ -123,7 +125,7 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
         const { record, deleted } = stored.view;
         const versions = await readRecordVersions(database, scope, type, stored.bytes);
         return { record, ...conflictsIn(stored.view), ...(versions.length > 0 && { versions }), context: stored.bytes, createdAt: await creationTime(store, scope, id),
-          deleted: deleted || await isModuleDeleted(database, scope, record.moduleId) };
+          deleted: deleted || (await readPlacement(database, scope)).isDeleted(placeOf(record)) };
       });
     },
 
@@ -133,8 +135,7 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
         const store = await createRecordDocumentStore(database, scope);
         const [result] = await database.transaction(async tx => {
           if (edit.kind === 'patch') {
-            const moduleId = 'moduleId' in edit.fields ? edit.fields.moduleId as string | null : await storedModuleId(tx, scope, type, item.record.id);
-            if (await isModuleDeleted(tx, scope, moduleId)) throw new ModuleDeletedError();
+            checkPlaceLive(await readPlacement(tx, scope), { ...await storedPlace(tx, scope, type, item.record.id), ...edit.fields });
           }
           return store.saveAllInTransaction(tx, [{ requestId, type, id: item.record.id,
             command: { kind: 'change', context: item.context, edit } }]);
@@ -144,7 +145,8 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
       });
     },
 
-    // Restores the latest stored version, and moves it to General when its module is still deleted. An item that is already
+    // Restores the latest stored version, and moves it out of what is still deleted: to its module's top level, or to
+    // General when the module is deleted. An item that is already
     // live is left as it is, so a restore that failed between the two saves can simply be retried.
     restore(id) {
       return managedDatabase.run(async database => {
@@ -160,10 +162,13 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
           await store.save({ requestId: crypto.randomUUID(), type, id, command: { kind: 'change', context: stored.bytes, edit } });
           stored = await read();
         };
-        const orphaned = await isModuleDeleted(database, scope, stored.view.record.moduleId);
+        const place = placeOf(stored.view.record);
+        const placement = await readPlacement(database, scope);
+        const orphaned = placement.isDeleted(place);
         if (!stored.view.deleted && !orphaned) return stored.view.record;
         if (stored.view.deleted) await change({ kind: 'restore' });
-        if (orphaned) await change({ kind: 'patch', fields: { moduleId: null } });
+        if (orphaned) await change({ kind: 'patch', fields: { ...placement.isModuleDeleted(place.moduleId) && { moduleId: null },
+          ...place.folderId !== undefined && { folderId: null } } });
         notifySaved();
         return stored.view.record;
       });
@@ -215,10 +220,10 @@ function conflictsIn({ conflicts }: RecordView): Pick<ListedItem<ModuleItemType>
   return Object.keys(conflicts).length > 0 ? { conflicts } : {};
 }
 
-async function storedModuleId(executor: SqlExecutor, scope: RecordScope, type: ModuleItemType, id: string): Promise<string | null> {
+async function storedPlace(executor: SqlExecutor, scope: RecordScope, type: ModuleItemType, id: string): Promise<Place> {
   const [row] = await executor.query(`SELECT record_json FROM sync_record_views
     WHERE app_data_id=? AND generation=? AND entity_type=? AND entity_id=?`, [scope.appDataId, scope.generation, type, id]);
-  return row ? (JSON.parse(String(row.record_json)) as { moduleId: string | null }).moduleId : null;
+  return row ? placeOf(JSON.parse(String(row.record_json)) as Place) : { moduleId: null };
 }
 
 async function openDefaultDatabase(name: string): Promise<Database> {

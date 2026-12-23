@@ -2,10 +2,11 @@
 // in a content store. Adds, lists, renames, deletes and restores files, opens their contents, keeps files and folders
 // available offline on this device and clears contents that no file names.
 import { createManagedDatabase } from '../../../data/sqlite/managedDatabase';
-import type { Database } from '../../../data/sqlite/sqlTypes';
+import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { notifyChange } from '../../../data/changeNotifications';
-import { isModuleLive, ModuleDeletedError } from '../../../sync/liveRecords';
-import { readLocalScope } from '../../../sync/localRecords';
+import { checkPlaceTakesItems } from '../../../sync/liveRecords';
+import { readPlacement, type Place } from '../../../sync/placement';
+import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import { createRecordDocumentStore } from '../../../sync/recordDocumentStore';
 import { createModuleItemRepository, type ModuleItemRepositoryOptions } from '../../entries/data-access/moduleItemRepository';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
@@ -17,21 +18,22 @@ import * as v from 'valibot';
 // Where a file's contents stand with Drive: nothing to show without a Google account or contents here, then waiting,
 // failed (until Retry) or done.
 export type FileTransfer = { kind: 'none' } | { kind: 'waiting' } | { kind: 'failed'; quota: boolean } | { kind: 'done' };
-/** availableOffline says whether the file is kept on this device by its own mark or its folder's; links counts the live tasks
+/** availableOffline says whether the file is kept on this device by its own mark or that of a folder or module above it; links counts the live tasks
  *  and events linked to it. */
 export type ListedFile = { attachment: AttachmentRecord; onDevice: boolean; createdAt: number;
   transfer: FileTransfer; availableOffline: 'file' | 'folder' | null; links: number };
-/** A folder is a module, or General (null). */
-export type OfflineTarget = { kind: 'file'; id: string } | { kind: 'folder'; moduleId: string | null };
+/** A 'folder' is a module, or General (null); a 'note-folder' is a folder inside one. Each covers everything beneath it. */
+export type OfflineTarget = { kind: 'file'; id: string } | { kind: 'folder'; moduleId: string | null } | { kind: 'note-folder'; id: string };
 export type FileContents = { status: 'ok'; mimeType: string; source: { kind: 'blob'; blob: Blob } | { kind: 'path'; uri: string } }
   | { status: 'missing' } | { status: 'damaged' };
-export type NewFile = { id: string; moduleId: string | null; filename: string; contents: Blob };
+/** embedded marks an image pasted into a note, which no file list shows. */
+export type NewFile = { id: string; moduleId: string | null; folderId?: string | null; embedded?: boolean; filename: string; contents: Blob };
 export interface AttachmentRepository {
   add(file: NewFile): Promise<ListedFile>;
-  /** offlineFolders lists the folders kept available offline on this device, with null for General; connected says whether a
-   *  Google account is connected. */
-  list(): Promise<{ files: ListedFile[]; modules: ModuleRecord[]; offlineFolders: (string | null)[]; connected: boolean }>;
-  /** The live files with these IDs wherever they are, even in a deleted module, for the tasks and events they are linked to. */
+  /** Every live file except pasted images. offlineFolders lists the modules kept available offline on this device, with null
+   *  for General, and offlineNoteFolders the folders inside them; connected says whether a Google account is connected. */
+  list(): Promise<{ files: ListedFile[]; modules: ModuleRecord[]; offlineFolders: (string | null)[]; offlineNoteFolders: string[]; connected: boolean }>;
+  /** The live files with these IDs wherever they are, even in a deleted module or folder, for the tasks and events they are linked to. */
   listByIds(ids: readonly string[]): Promise<{ files: ListedFile[]; connected: boolean }>;
   rename(id: string, filename: string, requestId: string): Promise<AttachmentRecord>;
   remove(id: string): Promise<void>;
@@ -85,11 +87,11 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
       return { attachment: item.record, onDevice: here, createdAt: item.createdAt, transfer, availableOffline: marks.of(item.record),
         links: links.get(item.record.id) ?? 0 } satisfies ListedFile;
     });
-    return { files, offlineFolders: marks.folders, connected };
+    return { files, offlineFolders: marks.modules, offlineNoteFolders: marks.folders, connected };
   }
 
   return {
-    async add({ id, moduleId, filename, contents }) {
+    async add({ id, moduleId, folderId = null, embedded = false, filename, contents }) {
       const mimeType = fileMimeType(filename, contents.type);
       const refused = newFileError({ type: mimeType, size: contents.size });
       if (refused) throw new Error(refused);
@@ -102,11 +104,11 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
         return await managedDatabase.run(async database => {
           const scope = await readLocalScope(database);
           const store = await createRecordDocumentStore(database, scope);
-          const attachment: AttachmentRecord = { schemaVersion: 1, id, appDataId: scope.appDataId, moduleId, filename: name,
-            mimeType, byteSize: contents.size, sha256: hash, contentRef, createdAt: new Date().toISOString() };
+          const attachment: AttachmentRecord = { schemaVersion: 1, id, appDataId: scope.appDataId, moduleId, folderId, filename: name,
+            mimeType, byteSize: contents.size, sha256: hash, contentRef, createdAt: new Date().toISOString(), embedded };
           await database.transaction(async tx => {
-            // A slow add can outlast this device's data being replaced, so the module must be in it.
-            if (!await isModuleLive(tx, scope, moduleId)) throw new ModuleDeletedError();
+            // A slow add can outlast this device's data being replaced, so its place must be in it.
+            await checkPlaceTakesItems(tx, scope, { moduleId, folderId });
             await store.saveAllInTransaction(tx, [
               { requestId: `create:${id}`, type: 'attachment', id, command: { kind: 'create', record: attachment } },
             ]);
@@ -130,8 +132,8 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
     async list() {
       const { items: listed, modules } = await items.list();
       return managedDatabase.run(async database => {
-        const { files, offlineFolders, connected } = await describeFiles(database, listed);
-        return { files, modules, offlineFolders, connected };
+        const { files, ...rest } = await describeFiles(database, listed.filter(item => !item.record.embedded));
+        return { files, modules, ...rest };
       });
     },
 
@@ -188,7 +190,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
       await managedDatabase.run(async database => {
         const scope = await readLocalScope(database);
         const kind = target.kind;
-        const targetId = target.kind === 'file' ? target.id : target.moduleId ?? '';
+        const targetId = target.kind === 'folder' ? target.moduleId ?? '' : target.id;
         await database.execute(on
           ? 'INSERT OR IGNORE INTO available_offline VALUES (?, ?, ?, ?)'
           : 'DELETE FROM available_offline WHERE app_data_id = ? AND generation = ? AND kind = ? AND target_id = ?',
@@ -255,17 +257,22 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
   }
 }
 
-// This device's available-offline marks in a dataset: a file's own mark comes before its folder's.
-async function offlineMarks(database: Database, scope: { appDataId: string; generation: number }) {
-  const rows = await database.query('SELECT kind, target_id FROM available_offline WHERE app_data_id = ? AND generation = ?',
+/** This device's available-offline marks in a dataset. A mark on a module or folder covers everything beneath it and comes
+ *  before a file's own. */
+export async function offlineMarks(executor: SqlExecutor, scope: RecordScope) {
+  const rows = await executor.query('SELECT kind, target_id FROM available_offline WHERE app_data_id = ? AND generation = ?',
     [scope.appDataId, scope.generation]);
-  const files = new Set(rows.filter(row => row.kind === 'file').map(row => String(row.target_id)));
-  const folders = rows.filter(row => row.kind === 'folder').map(row => String(row.target_id) || null);
-  const folderSet = new Set(folders);
+  const marked = (kind: OfflineTarget['kind']) => rows.filter(row => row.kind === kind).map(row => String(row.target_id));
+  const files = new Set(marked('file'));
+  const modules = marked('folder').map(id => id || null);
+  const folders = marked('note-folder');
+  const placement = await readPlacement(executor, scope);
+  const covers = (place: Place) => modules.includes(place.moduleId) || placement.path(place).some(folder => folders.includes(folder.id));
   return {
+    any: rows.length > 0,
+    modules,
     folders,
-    of: (attachment: AttachmentRecord): 'file' | 'folder' | null =>
-      folderSet.has(attachment.moduleId) ? 'folder' : files.has(attachment.id) ? 'file' : null,
+    of: (attachment: AttachmentRecord): 'file' | 'folder' | null => covers(attachment) ? 'folder' : files.has(attachment.id) ? 'file' : null,
   };
 }
 

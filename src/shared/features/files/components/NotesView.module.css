@@ -1,9 +1,10 @@
-.folders { display: grid; margin: 0; padding: 0; list-style: none; }
+.folders { display: grid; margin: 0; padding: 0; outline: none; }
 .foldersSection { display: contents; }
-.folders > li { display: grid; }
+.folders { outline: none; }
 .folders[data-view='grid'] { grid-template-columns: repeat(auto-fill, minmax(min(176px, 100%), 176px)); gap: 16px; margin-block-end: 16px; }
 .folderButton { position: relative; display: flex; flex-direction: column; align-items: center; inline-size: 100%; min-inline-size: 0; padding: 0;
   border: 0; background: transparent; color: var(--text-primary); font: inherit; cursor: pointer; }
+.folderButton[data-drop-target] { background: var(--primary-subtle); outline: 2px solid var(--primary); }
 .folderButton[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .artwork { position: relative; display: grid; grid-template-columns: 18% minmax(0, 1fr) 18%; grid-template-rows: 35% minmax(0, 1fr) auto 20%;
   inline-size: 100%; max-inline-size: 13.75rem; aspect-ratio: 1; }
@@ -13,5 +14,6 @@
 .fileCount { position: relative; grid-area: 3 / 2; justify-self: end; color: var(--on-module); font: var(--type-support); }
 .folderCode { position: relative; margin-block-start: -9%; padding-block-end: 4px; font: var(--type-heading); overflow-wrap: anywhere; }
 .page { display: grid; gap: 24px; }
+.folderHeader { display: grid; gap: 4px; }
 .page h1 { margin: 0; font: var(--type-page); overflow-wrap: anywhere; outline: none; }
 .missing { display: grid; gap: 16px; }

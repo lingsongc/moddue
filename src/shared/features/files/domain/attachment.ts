@@ -7,18 +7,20 @@ export const maxAttachmentBytes = 50 * 1024 * 1024;
 
 const base = { schemaVersion: v.literal(1, 'Unsupported record version'), id: nonBlank('Invalid record ID'), appDataId: nonBlank('Invalid dataset ID') };
 
-/** The editable attachment fields: its name and the module it belongs to (null for General). */
+/** The editable attachment fields: its name, the module it belongs to (null for General) and its folder there (null for the top level). */
 export const attachmentFieldsSchema = v.strictObject({
   filename: nonBlank('Enter a file name.'),
   moduleId: v.nullable(nonBlank('Invalid module ID')),
+  folderId: v.nullable(nonBlank('Invalid folder ID')),
 });
-/** What describes a file's contents, which never change once it is added. */
+/** What describes a file's contents, which never change once it is added. An embedded file is an image pasted into a note, left out of file lists. */
 const contentFields = {
   mimeType: v.pipe(v.string(), v.regex(/^[^\s/]+\/[^\s/]+$/, 'Invalid file type')),
   byteSize: v.pipe(v.number(), v.integer(), v.minValue(0, 'Invalid file size')),
   sha256: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/, 'Invalid file hash')),
   contentRef: nonBlank('Invalid content reference'),
   createdAt: v.pipe(v.string(), v.isoTimestamp('Invalid time')),
+  embedded: v.boolean('Invalid file'),
 };
 export const attachmentFixedFields = Object.keys(contentFields);
 export const attachmentRecordSchema = v.strictObject({ ...base, ...attachmentFieldsSchema.entries, ...contentFields }, 'Invalid file');

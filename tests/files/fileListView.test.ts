@@ -6,7 +6,7 @@ import { fileListView, formatFileSize } from '../../src/shared/features/files/fi
 const file = (id: string, filename: string, mimeType: string, createdAt: number): ListedFile => ({
   attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: null, filename,
     mimeType, byteSize: 10,
-    sha256: 'a'.repeat(64), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' },
+    sha256: 'a'.repeat(64), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z', folderId: null, embedded: false },
   onDevice: true, createdAt, transfer: { kind: 'none' }, availableOffline: null,
 });
 const files = [file('a', 'Week 1 slides.pdf', 'application/pdf', 1), file('b', 'Whiteboard.png', 'image/png', 3),

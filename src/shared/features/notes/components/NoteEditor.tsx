@@ -1,0 +1,90 @@
+// A note's text: opens its saved text, edits it with the toolbar and keeps it saved. It accepts typing only once the saved
+// text has been drawn, and never while the note is deleted or holds content from a newer version of Moddue.
+import 'katex/dist/katex.min.css';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Ref } from 'react';
+import { Collaboration } from '@tiptap/extension-collaboration';
+import { Selection } from '@tiptap/pm/state';
+import { EditorContent, useEditor } from '@tiptap/react';
+import { Button } from '../../../components/Button/Button';
+import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
+import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
+import { showToast } from '../../../components/Toast/toastQueue';
+import { noteFragment } from '../../../sync/notes/noteText';
+import { announceNoteText, noteTextStore, onNoteTextChange } from '../data-access/noteStore';
+import { openNoteSession, type NoteSession } from '../editor/noteSession';
+import { noteViewExtensions } from '../editor/noteViews';
+import { NoteToolbar } from './NoteToolbar';
+import styles from './NoteEditor.module.css';
+
+export type NoteEditorHandle = { focus(): void };
+type NoteEditorProps = { ref?: Ref<NoteEditorHandle>; noteId: string; isDeleted: boolean; presentation: Presentation };
+
+export function NoteEditor({ ref, noteId, isDeleted, presentation }: NoteEditorProps) {
+  const [session, setSession] = useState<NoteSession | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let left = false;
+    const opening = openNoteSession(noteId, { store: noteTextStore, onTextChange: onNoteTextChange, announce: announceNoteText });
+    opening.then(opened => { if (!left) setSession(opened); }, () => { if (!left) setFailed(true); });
+    const flush = () => { void opening.then(opened => opened.flush()).catch(() => {}); };
+    const hide = () => { if (document.visibilityState === 'hidden') flush(); };
+    addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      left = true;
+      removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', hide);
+      setSession(null);
+      setFailed(false);
+      opening.then(opened => opened.close().catch(() => showToast({ message: 'Couldn’t save your last changes to a note.', tone: 'error' })), () => {});
+    };
+  }, [noteId, attempt]);
+
+  if (failed) return <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={() => { setFailed(false); setAttempt(count => count + 1); }}>Try again</Button>}>
+    Couldn’t open this note’s text.
+  </InlineNotice>;
+  return session ? <SessionEditor ref={ref} session={session} isDeleted={isDeleted} presentation={presentation} /> : <p role="status">Loading note…</p>;
+}
+
+function SessionEditor({ ref, session, isDeleted, presentation }: Omit<NoteEditorProps, 'noteId'> & { session: NoteSession }) {
+  const { save, readOnly } = useSyncExternalStore(session.subscribe, session.getState, session.getState);
+  const [ready, setReady] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  const canEdit = ready && !readOnly && !isDeleted;
+  const extensions = useMemo(() => [...noteViewExtensions(),
+    Collaboration.configure({ document: session.doc, field: noteFragment, onFirstRender: () => setReady(true) })], [session]);
+  const editor = useEditor({ extensions, editable: false, shouldRerenderOnTransaction: false,
+    editorProps: { attributes: { class: styles.text, role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note text' } } }, [extensions]);
+  useEffect(() => { editor?.setEditable(canEdit, false); }, [editor, canEdit]);
+  // Tiptap's own focus command waits for the next frame, and keys typed before it would still go to the title.
+  useImperativeHandle(ref, () => ({ focus: () => {
+    if (!editor) return;
+    editor.commands.setTextSelection(Selection.atStart(editor.state.doc));
+    editor.view.focus();
+  } }), [editor]);
+
+  // The on-screen keyboard can push the top of the page out of sight, and the toolbar follows what is still seen.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const follow = () => bar.current?.style.setProperty('--hidden-above', `${viewport.offsetTop}px`);
+    viewport.addEventListener('resize', follow);
+    viewport.addEventListener('scroll', follow);
+    return () => {
+      viewport.removeEventListener('resize', follow);
+      viewport.removeEventListener('scroll', follow);
+    };
+  }, []);
+
+  return <div className={styles.editor}>
+    {readOnly && <InlineNotice tone="info">This note was edited in a newer version of Moddue. Update to edit it.</InlineNotice>}
+    {save === 'failed' && <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={() => { session.retry().catch(() => {}); }}>Try again</Button>}>
+      Couldn’t save. Your text is still here.
+    </InlineNotice>}
+    {editor && !readOnly && !isDeleted && <div ref={bar} className={styles.bar}><NoteToolbar editor={editor} isDisabled={!canEdit} presentation={presentation} /></div>}
+    <EditorContent editor={editor} />
+    {!readOnly && save !== 'failed' && <p className={styles.state}>{save === 'saving' ? 'Saving…' : 'Saved on this device'}</p>}
+  </div>;
+}

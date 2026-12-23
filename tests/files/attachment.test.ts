@@ -12,7 +12,7 @@ import { createTestDriver } from '../helpers/sqliteDriver';
 
 const attachment: AttachmentRecord = {
   schemaVersion: 1, id: 'attachment-1', appDataId: 'app-data-1', moduleId: null, filename: 'lecture-1.pdf', mimeType: 'application/pdf',
-  byteSize: 1024, sha256: 'a'.repeat(64), contentRef: 'binary-1', createdAt: '2026-11-17T02:00:00Z',
+  byteSize: 1024, sha256: 'a'.repeat(64), contentRef: 'binary-1', createdAt: '2026-11-17T02:00:00Z', folderId: null, embedded: false,
 };
 const limit = 52_428_800;
 

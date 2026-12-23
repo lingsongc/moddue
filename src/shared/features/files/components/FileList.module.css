@@ -7,13 +7,12 @@
 .heading h3 { margin: 0; color: var(--text-secondary); font: var(--type-label); }
 .heading:not(:has(h2, h3)) { justify-content: flex-end; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.controls { display: grid; gap: 12px; }
-.controls[data-toolbar] { display: contents; }
-.search { min-inline-size: 0; }
-.controls[data-toolbar] .search { flex: 1 1 15rem; }
-@container file-section (max-width: 760px) {
-  .controls[data-toolbar] .search { flex-basis: 100%; }
-}
+.controls { display: grid; min-inline-size: 0; }
+.controls > * { grid-area: 1 / 1; min-inline-size: 0; }
+.controls[data-toolbar] { flex: 1 1 32rem; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.filters[inert] { visibility: hidden; }
+.search { flex: 1 1 15rem; min-inline-size: 0; }
 .empty { margin: 0; color: var(--text-secondary); }
 .list { container: file-list / inline-size; display: grid; margin: 0; padding: 0; outline: none; }
 .row { position: relative; display: flex; align-items: center; gap: 16px; cursor: pointer; }
@@ -47,3 +46,14 @@
 .row[data-view='grid'] .meta { grid-column: 1 / -1; grid-row: 3; text-align: center; line-height: 1.4; }
 .extension { white-space: nowrap; }
 .row[data-view='grid'] .fileMenu { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; min-inline-size: 0; z-index: 1; }
+.row[data-selected] { background-color: var(--primary-container); }
+.row[data-view='list'][data-selected] { border-radius: 12px; }
+.row[data-drop-target] { background-color: var(--primary-subtle); outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 12px; }
+.row[data-view='grid']:is([data-selected], [data-drop-target]) { border-radius: 20px; }
+.row[data-cut] :is(.open, .icon, .name, .meta) { opacity: .5; }
+.row[data-dragging] { opacity: .6; }
+.row { user-select: none; -webkit-touch-callout: none; }
+/* The keyboard's way to drag; a mouse or finger drags the row itself. */
+.dragButton { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; z-index: 1; display: grid; place-items: center; inline-size: 28px; block-size: 28px; padding: 0;
+  border: 0; border-radius: 8px; background: var(--surface-raised); color: var(--text-primary); opacity: 0; pointer-events: none; }
+.dragButton[data-focus-visible] { opacity: 1; outline: 2px solid var(--focus-ring); }

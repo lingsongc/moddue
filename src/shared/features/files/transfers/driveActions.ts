@@ -17,7 +17,8 @@ export type AskTransfer = (request: TransferRequest) => Promise<boolean>;
 export type DriveAction = 'save' | 'add';
 /** What the page the user pressed on can ask. fileAccess offers to allow Drive files; the user then presses again. */
 export type DriveQuestions = { transfer: AskTransfer; fileAccess(action: DriveAction): void };
-type Folder = { moduleId: string | null; name: string };
+/** The open folder; name is its module's, or General. foldersOf lists the folders above a file, outermost first. */
+export type DriveFolder = { moduleId: string | null; folderId: string | null; name: string; foldersOf(file: ListedFile): readonly { id: string; name: string }[] };
 type DriveActionsOptions = {
   job: DriveJob;
   grant(): GoogleGrant | null;
@@ -70,7 +71,7 @@ export function createDriveActions({ job, grant, allowFiles, online, oneTab, all
     allowFiles,
 
     /** name is the file's when a single file is saved, and null for a folder. */
-    save(files: readonly ListedFile[], name: string | null, folder: Folder, ask: DriveQuestions): Promise<void> {
+    save(files: readonly ListedFile[], name: string | null, folder: DriveFolder, ask: DriveQuestions): Promise<void> {
       return start('save', ask, async run => {
         if (!online()) return failureMessage('offline');
         const access = grant();
@@ -86,7 +87,7 @@ export function createDriveActions({ job, grant, allowFiles, online, oneTab, all
     },
 
     /** Call it straight from a press: a picker window opened after a wait is blocked. */
-    add(folder: Folder, ask: DriveQuestions): Promise<void> {
+    add(folder: DriveFolder, ask: DriveQuestions): Promise<void> {
       return start('add', ask, async run => {
         if (!online()) return failureMessage('offline');
         const access = grant();
@@ -109,7 +110,7 @@ export function createDriveActions({ job, grant, allowFiles, online, oneTab, all
         const size = files.reduce((sum, file) => sum + file.size, 0);
         const agreed = await agree(run, ask, { direction: 'down', name: files.length === 1 ? files[0].name : null, size });
         if (!agreed) return null;
-        const result = await imports.run(run, files, folder.moduleId, agreed.confirmed);
+        const result = await imports.run(run, files, { moduleId: folder.moduleId, folderId: folder.folderId }, agreed.confirmed);
         if (result.stopped === 'not-allowed' && !result.added) return needsFileAccess;
         return importMessage({ ...result, refused: [...refused, ...result.refused] });
       });

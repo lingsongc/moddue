@@ -69,7 +69,7 @@ export function LinkedFiles({ source, moduleId, presentation, isDisabled }: Link
         menu={[{ id: 'open', label: 'Open' }, { id: 'download', label: saveCopyLabel }, { id: 'remove', label: `Remove from ${source.type}` }]}
         onAction={action => {
           if (action === 'open') void actions.open(file);
-          else if (action === 'download') void actions.saveCopy(file);
+          else if (action === 'download') void actions.saveCopies([file]);
           else void removeLink(file);
         }} />)}
     </FileGrid>}

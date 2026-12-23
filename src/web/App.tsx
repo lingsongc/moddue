@@ -3,8 +3,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
 import { useWebLayout } from './layout/useWebLayout';
-import { notesFolderPath, pages, readWebRoute, webPathFor, type PageId, type WebRoute } from './pages';
-import { go, pathFor } from '../shared/shell/navigation';
+import { pages, readWebRoute, webPathFor, type PageId, type WebRoute } from './pages';
+import { go, notesFolderPath, pathFor } from '../shared/shell/navigation';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
@@ -35,6 +35,7 @@ const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimeta
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
 const NotesView = lazy(() => import('../shared/features/files/components/NotesView').then(module => ({ default: module.NotesView })));
 const NotesFolderView = lazy(() => import('../shared/features/files/components/NotesFolderView').then(module => ({ default: module.NotesFolderView })));
+const NotePage = lazy(() => import('../shared/features/notes/components/NotePage').then(module => ({ default: module.NotePage })));
 const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
 const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
 const AccountPage = lazy(() => import('../shared/features/account/components/AccountPage').then(module => ({ default: module.AccountPage })));
@@ -173,7 +174,11 @@ export default function App() {
             <NotesView presentation="dialog" onOpenFolder={moduleId => go(notesFolderPath(moduleId))} />
           </Suspense>}
           {currentPage === 'notes-folder' && <Suspense fallback={<p role="status">Loading notes…</p>}>
-            <NotesFolderView key={route.notesModuleId ?? 'general'} className={styles.ownHeading} moduleId={route.notesModuleId} presentation="dialog" onOpenNotes={() => navigate('notes')} />
+            <NotesFolderView key={route.notesFolderId ?? route.notesModuleId ?? 'general'} className={styles.ownHeading} moduleId={route.notesModuleId} folderId={route.notesFolderId}
+              presentation="dialog" onOpenNotes={() => navigate('notes')} />
+          </Suspense>}
+          {currentPage === 'note' && route.noteId && <Suspense fallback={<p role="status">Loading note…</p>}>
+            <NotePage key={route.noteId} className={styles.ownHeading} noteId={route.noteId} presentation="dialog" />
           </Suspense>}
           {currentPage === 'general' && <Suspense fallback={<p role="status">Loading General…</p>}>
             <GeneralView className={styles.ownHeading} presentation="dialog" onAdd={() => openTask()} />
@@ -199,6 +204,6 @@ function sidebarPage(page: PageId): PageId {
   if (page === 'handbook-edit') return 'handbooks';
   if (page === 'manual-timetable' || page === 'timetable-setup') return 'timetable';
   if (page === 'module' || page === 'general') return 'modules';
-  if (page === 'notes-folder') return 'notes';
+  if (page === 'notes-folder' || page === 'note') return 'notes';
   return page;
 }

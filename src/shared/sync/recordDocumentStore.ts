@@ -33,6 +33,7 @@ const saveRequestSchema = v.object({
 
 export interface RecordDocumentStore {
   read<T extends RecordType>(type: T, id: string): Promise<{ bytes: Uint8Array; view: RecordView<T> } | null>;
+  readInTransaction<T extends RecordType>(tx: SqlExecutor, type: T, id: string): Promise<{ bytes: Uint8Array; view: RecordView<T> } | null>;
   creationTime(type: RecordType, id: string): Promise<number>;
   list<T extends RecordType>(type: T, parentId?: string): Promise<RecordView<T>[]>;
   save<T extends RecordType>(request: RecordSaveRequest<T>): Promise<RecordView<T>>;
@@ -60,6 +61,11 @@ export async function createRecordDocumentStore(db: Database, scope: RecordScope
     const doc = loadRecordDocument(type, decodeBytes(String(row.body)));
     checkIdentity(doc, id);
     return doc;
+  }
+
+  async function readInTransaction<T extends RecordType>(tx: SqlExecutor, type: T, id: string): Promise<{ bytes: Uint8Array; view: RecordView<T> } | null> {
+    const doc = await load(tx, type, id);
+    return doc ? { bytes: saveRecordDocument(type, doc), view: projectRecordDocument(type, doc) } : null;
   }
 
   function checkIdentity(doc: RecordDocument, id: string): void {
@@ -152,10 +158,8 @@ export async function createRecordDocumentStore(db: Database, scope: RecordScope
   }
 
   return {
-    async read(type, id) {
-      const doc = await load(db, type, id);
-      return doc ? { bytes: saveRecordDocument(type, doc), view: projectRecordDocument(type, doc) } : null;
-    },
+    read: (type, id) => readInTransaction(db, type, id),
+    readInTransaction,
 
     // When the record's first change was made, in seconds; 0 when the record is missing.
     async creationTime(type, id) {

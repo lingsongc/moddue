@@ -4,22 +4,28 @@ import { registerHooks } from 'node:module';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ListedFile } from '../../src/shared/features/files/data-access/attachmentRepository';
+import type { ListedNote } from '../../src/shared/features/notes/data-access/noteRepository';
+import type { FolderRecord } from '../../src/shared/features/notes/domain/note';
+import { folderRecord, listedNote, notesLibrary } from '../helpers/notesLibrary';
 import { setNotesFileView } from '../../src/shared/shell/devicePreferences';
 
 const file = (id: string, filename: string, mimeType: string, byteSize: number, onDevice = true, transfer: ListedFile['transfer'] = { kind: 'none' },
   availableOffline: ListedFile['availableOffline'] = null): ListedFile => ({
   attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: 'm', filename,
     mimeType, byteSize,
-    sha256: 'a'.repeat(64), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' },
+    sha256: 'a'.repeat(64), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z', folderId: null, embedded: false },
   onDevice, createdAt: 1_796_000_000, transfer, availableOffline, links: 0,
 });
-const state = { files: [] as ListedFile[], progress: new Map<string, { direction: 'up' | 'down'; fraction: number }>(), waitingForWifi: false,
+const state = { files: [] as ListedFile[], folders: [] as FolderRecord[], notes: [] as ListedNote[], progress: new Map<string, { direction: 'up' | 'down'; fraction: number }>(), waitingForWifi: false,
   folderOffline: false, job: null as { kind: 'save' | 'add'; current: number; total: number } | null, noSpace: new Set<string>(), badDownload: new Set<string>(), connected: true };
 Object.assign(globalThis, { fileListState: state });
+Object.assign(globalThis, { fileListQuery: () => notesLibrary({ files: state.files, folders: state.folders, notes: state.notes, connected: state.connected,
+  offlineModules: state.folderOffline ? ['m'] : [] }) });
 const hook = registerHooks({ load(url, context, nextLoad) {
   const mock = (source: string) => ({ format: 'module' as const, shortCircuit: true, source });
   if (url.endsWith('.css')) return mock('export default {}');
-  if (url.endsWith('/useFiles.ts')) return mock('export function useFiles() { return { query: { status: "loaded", value: { files: globalThis.fileListState.files, availableOffline: globalThis.fileListState.folderOffline, connected: globalThis.fileListState.connected } }, retry() {} }; }');
+  if (url.endsWith('/localQueries.ts') || url.endsWith('/localQueries.tsx')) return mock('export function useLocalQuery([key]) { return { query: { status: "loaded", value: globalThis.fileListQuery(key) }, retry() {} }; }');
+  if (url.endsWith('/noteStore.ts')) return mock('export const folderRepository = {}, noteRepository = {}, itemMover = {};');
   if (url.endsWith('/attachmentStore.ts')) return mock(`export const attachmentRepository = {};
     export const transferProgress = { get: ref => globalThis.fileListState.progress.get(ref) ?? null,
       waitingForWifi: () => globalThis.fileListState.waitingForWifi, noSpace: ref => globalThis.fileListState.noSpace.has(ref),
@@ -29,7 +35,8 @@ const hook = registerHooks({ load(url, context, nextLoad) {
     export const driveActions = {};`);
   if (url.endsWith('/accountConnectionStore.ts')) return mock('export const accountConnection = {};');
   if (url.endsWith('/ActionMenu.tsx')) return mock(`import { createElement } from 'react';
-    export function ActionMenu({ triggerLabel, items }) { return createElement('menu', { 'aria-label': triggerLabel }, items.map(item => createElement('li', { key: item.id, 'aria-disabled': item.isDisabled || undefined }, item.label))); }`);
+    export function ActionMenu({ triggerLabel, items }) { return createElement('menu', { 'aria-label': triggerLabel }, items.map(item => createElement('li', { key: item.id, 'aria-disabled': item.isDisabled || undefined }, item.label))); }
+    export function ContextMenu() { return null; }`);
   if (url.endsWith('/DialogOrSheet.tsx')) return mock(`import { createElement } from 'react';
     export function DialogOrSheet({ title, children, footer, isOpen }) { return isOpen === false ? null : createElement('section', { 'aria-label': title }, createElement('h2', null, title), children, footer); }`);
   if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export async function openFile() {}');
@@ -43,7 +50,7 @@ hook.deregister();
 
 const render = (files: ListedFile[], viewChoice = false) => {
   state.files = files;
-  return renderToStaticMarkup(createElement(FileList, { moduleId: 'm', presentation: 'sheet', title: 'Files', viewChoice }));
+  return renderToStaticMarkup(createElement(FileList, { moduleId: 'm', presentation: 'sheet', title: 'Notes and files', viewChoice }));
 };
 
 test('each file shows its name, size and added date without a repeated type label', () => {
@@ -57,29 +64,30 @@ test('each file shows its name, size and added date without a repeated type labe
 
 test('a Notes toolbar offers search, type filters, view choice and actions once in reading order', () => {
   const html = render([file('a', 'Lecture.pdf', 'application/pdf', 500)], true);
-  assert.equal((html.match(/aria-label="Search files"/g) ?? []).length, 1);
-  assert.equal((html.match(/aria-label="File type"/g) ?? []).length, 1, (html.match(/<[^>]*aria-label="File type"[^>]*>/g) ?? []).join('\n'));
+  assert.equal((html.match(/aria-label="Search notes and files"/g) ?? []).length, 1);
+  assert.equal((html.match(/aria-label="Kind"/g) ?? []).length, 1, (html.match(/<[^>]*aria-label="Kind"[^>]*>/g) ?? []).join('\n'));
   assert.equal((html.match(/aria-label="File view"/g) ?? []).length, 1);
-  assert.ok(html.indexOf('Search files') < html.indexOf('File type'));
-  assert.ok(html.indexOf('File type') < html.indexOf('File view'));
+  assert.ok(html.indexOf('Search notes and files') < html.indexOf('aria-label="Kind"'));
+  assert.ok(html.indexOf('aria-label="Kind"') < html.indexOf('File view'));
   assert.ok(html.indexOf('File view') < html.indexOf('Add file'));
 });
 
 test('the overview offers one view choice and file search above folders without type chips', () => {
-  state.files = [file('a', 'Lecture.pdf', 'application/pdf', 500)];
+  state.files = [{ ...file('a', 'Lecture.pdf', 'application/pdf', 500), attachment: { ...file('a', 'Lecture.pdf', 'application/pdf', 500).attachment, moduleId: null } }];
   const html = renderToStaticMarkup(createElement(FileList, { moduleId: null, presentation: 'sheet', viewChoice: true,
     overview: () => createElement('section', { 'aria-label': 'Folders' }, 'Course folders') }));
   assert.equal((html.match(/role="tablist"/g) ?? []).length, 1);
   assert.match(html, /aria-label="Notes view"/);
-  assert.doesNotMatch(html, /aria-label="File type"|<h2[^>]*>Files<\/h2>/);
-  assert.ok(html.indexOf('Search files') < html.indexOf('Course folders'));
+  assert.doesNotMatch(html, /aria-label="Kind"|<h2/);
+  assert.ok(html.indexOf('Search notes and files') < html.indexOf('Course folders'));
   assert.ok(html.indexOf('Course folders') < html.indexOf('Lecture.pdf'));
-  assert.match(html, /aria-label="Search files"/);
+  assert.match(html, /aria-label="Search notes and files"/);
 });
 
-test('file type chips are independent toggles with no All option', () => {
+test('kind chips are independent toggles with no All option', () => {
   const html = render([file('a', 'a.pdf', 'application/pdf', 10)]);
-  assert.equal((html.match(/aria-pressed="false"/g) ?? []).length, 2);
+  assert.equal((html.match(/aria-pressed="false"/g) ?? []).length, 3);
+  assert.match(html, />Notes</);
   assert.match(html, />PDFs</);
   assert.match(html, />Images</);
   assert.doesNotMatch(html, />All</);
@@ -92,7 +100,7 @@ test('Notes folders offer named Grid/List icon tabs while ordinary file sections
   assert.match(notes, /aria-label="File view"/);
   assert.match(notes, /aria-label="Grid"/);
   assert.match(notes, /aria-label="List"/);
-  assert.match(notes, /No files yet/);
+  assert.match(notes, /No notes or files yet/);
 });
 
 test('both file modes retain one collection, full descriptions, unavailable content and the same actions', () => {
@@ -116,14 +124,15 @@ test('a file whose contents are not here says so', () => {
   assert.match(render([file('a', 'Remote.pdf', 'application/pdf', 10, false)]), /Not on this device/);
 });
 
-test('the folder offers Add file, and search and type filters once it has files', () => {
+test('the folder offers New note and Add file, and search and type filters once it has files', () => {
   const empty = render([]);
+  assert.match(empty, /New note/);
   assert.match(empty, /Add file/);
-  assert.match(empty, /No files yet/);
-  assert.doesNotMatch(empty, /Search files/);
+  assert.match(empty, /No notes or files yet/);
+  assert.doesNotMatch(empty, /Search notes and files/);
   const full = render([file('a', 'a.pdf', 'application/pdf', 10)]);
-  assert.match(full, /Search files/);
-  assert.match(full, /aria-label="File type"/);
+  assert.match(full, /Search notes and files/);
+  assert.match(full, /aria-label="Kind"/);
 });
 
 test('uploads read as waiting, in progress, waiting for Wi‑Fi or failed, and a failed one offers Retry upload', () => {
@@ -219,13 +228,19 @@ test('a file with links says how many, and its menu offers Link to…', () => {
   assert.match(menu(render([linked(0)]), 'Actions for a\\.pdf'), /Download.*Link to…/);
 });
 
-test('the files are a grid named Files with one row per file, each holding its actions', () => {
-  const html = render([file('a', 'a.pdf', 'application/pdf', 10), file('b', 'b.pdf', 'application/pdf', 10)]);
-  assert.match(html, /role="grid"[^>]*aria-label="Files"|aria-label="Files"[^>]*role="grid"/);
+test('folders, notes and files are one grid with a row each, holding its actions', () => {
+  state.folders = [folderRecord('w3', 'm', 'Week 3')];
+  state.notes = [listedNote('n', 'm', 'Lecture note', 'w3'), listedNote('n2', 'm', 'Summary')];
+  const html = render([file('a', 'a.pdf', 'application/pdf', 10)]);
+  state.folders = [];
+  state.notes = [];
+  assert.equal((html.match(/role="grid"/g) ?? []).length, 1);
   const rows = [...html.matchAll(/<div[^>]*role="row"[^>]*>(.*?)<\/menu>/g)].map(match => match[1]);
-  assert.equal(rows.length, 2);
-  assert.match(rows[0], /a\.pdf/);
-  assert.match(rows[0], /aria-label="Actions for a\.pdf"/);
+  assert.equal(rows.length, 3);
+  assert.match(rows[0], /Week 3.*Folder · 1 item.*aria-label="Actions for Week 3"/);
+  assert.match(rows[1], /Summary.*aria-label="Actions for Summary"/);
+  assert.match(rows[2], /a\.pdf.*aria-label="Actions for a\.pdf"/);
+  assert.doesNotMatch(html, /Lecture note/);
 });
 
 test('each row is described by its size, date and upload state, so screen readers hear more than the name', () => {

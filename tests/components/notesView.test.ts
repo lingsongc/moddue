@@ -3,15 +3,21 @@ import { beforeEach, test } from 'node:test';
 import { registerHooks } from 'node:module';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { ListedFile } from '../../src/shared/features/files/data-access/attachmentRepository';
+import type { FolderRecord } from '../../src/shared/features/notes/domain/note';
+import { folderRecord, notesLibrary } from '../helpers/notesLibrary';
 import type { ModuleRecord } from '../../src/shared/features/academic/domain/academicRecords';
 
 const base = { schemaVersion: 1 as const, appDataId: 'data' };
 const module = (id: string, code: string): ModuleRecord => ({ ...base, id, handbookId: 'hb', code, name: 'Algorithms', colour: 'sky' });
-const attached = (id: string, moduleId: string | null) => ({ attachment: { ...base, id, moduleId, filename: `${id}.pdf`, mimeType: 'application/pdf', byteSize: 10, createdAt: '2026-12-01T00:00:00Z' }, onDevice: false, transfer: { kind: 'local' }, createdAt: 1 });
+const attached = (id: string, moduleId: string | null) => ({ attachment: { ...base, id, moduleId, filename: `${id}.pdf`, mimeType: 'application/pdf', byteSize: 10, createdAt: '2026-12-01T00:00:00Z', folderId: null, embedded: false }, onDevice: false, links: 0, availableOffline: null, transfer: { kind: 'none' }, createdAt: 1 });
 const presses = new Map<string, () => void>();
 const state = { timetable: null as object | null, files: [attached('a', null), attached('b', 'cs'), attached('c', 'cs')],
-  folderMode: 'list' as 'grid' | 'list', fileMode: 'list' as 'grid' | 'list', timetableStatus: 'loaded' };
+  folderMode: 'list' as 'grid' | 'list', fileMode: 'list' as 'grid' | 'list', timetableStatus: 'loaded',
+  folders: [] as FolderRecord[], deletedFolders: [] as string[] };
 Object.assign(globalThis, { notesPage: { presses, state } });
+Object.assign(globalThis, { notesPageQuery: () => notesLibrary({ files: state.files as unknown as ListedFile[], folders: state.folders,
+  deleted: state.deletedFolders, modules: [module('cs', 'CS2040S')] }) });
 const hook = registerHooks({ load(url, context, nextLoad) {
   const mock = (source: string) => ({ format: 'module' as const, shortCircuit: true, source });
   if (url.endsWith('.css')) return mock('export default {}');
@@ -25,8 +31,8 @@ const hook = registerHooks({ load(url, context, nextLoad) {
       return createElement(GridListItem, { id: props.id, textValue: props.name, onAction: props.onOpen },
         props.name, createElement(Text, { slot: 'description' }, props.description)); }`);
   if (url.endsWith('/Button.tsx')) return mock('export function Button(props) { globalThis.notesPage.presses.set(props.children, props.onPress); return null; }');
-  if (url.endsWith('/useFiles.ts')) return mock(`export function useAllFiles() { return { query: { status: "loaded", value: globalThis.notesPage.state.files }, retry() {} }; }
-    export function useFiles(moduleId) { return { query: { status: "loaded", value: { name: "General", files: globalThis.notesPage.state.files.filter(file => file.attachment.moduleId === moduleId), availableOffline: false, connected: true } }, retry() {} }; }`);
+  if (url.endsWith('/localQueries.ts') || url.endsWith('/localQueries.tsx')) return mock('export function useLocalQuery([key]) { return { query: { status: "loaded", value: globalThis.notesPageQuery(key) }, retry() {} }; }');
+  if (url.endsWith('/noteStore.ts')) return mock('export const folderRepository = {}, noteRepository = {}, itemMover = {};');
   if (url.endsWith('/useSavedTimetable.ts')) return mock('export function useSavedTimetable() { return { status: globalThis.notesPage.state.timetableStatus, saved: globalThis.notesPage.state.timetable }; }');
   if (url.endsWith('/driveCopyStore.ts')) return mock('export const driveJob = { progress: () => null, busy: () => false, subscribe: () => () => {} }; export const driveActions = {};');
   if (url.endsWith('/useDriveActions.tsx')) return mock('export function useDriveActions() { return { dialog: null }; }');
@@ -44,12 +50,13 @@ hook.deregister();
 
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 const timetable = (modules: ModuleRecord[]) => ({ handbook: { educationLevel: 'university' }, modules: modules.map(record => ({ record })), slots: [] });
-beforeEach(() => { presses.clear(); state.timetable = timetable([module('cs', 'CS2040S')]); state.folderMode = 'list'; state.timetableStatus = 'loaded'; });
+beforeEach(() => { presses.clear(); state.timetable = timetable([module('cs', 'CS2040S')]); state.folderMode = 'list'; state.timetableStatus = 'loaded';
+  state.folders = []; state.deletedFolders = []; });
 
 test('Notes lists module folders above unassigned files, and opens the chosen module', () => {
   const opened: (string | null)[] = [];
   const html = text(renderToStaticMarkup(createElement(NotesView, { presentation: 'dialog', onOpenFolder: id => opened.push(id) })));
-  assert.match(html, /CS2040S Algorithms.*2 files.*a.pdf/);
+  assert.match(html, /CS2040S Algorithms.*2 items.*a.pdf/);
   assert.doesNotMatch(html, /General, 1 file|b.pdf|c.pdf/);
   presses.get('CS2040S Algorithms')!();
   assert.deepEqual(opened, ['cs']);
@@ -65,10 +72,31 @@ test('Notes without a Handbook shows unassigned files directly', () => {
 test('a folder names its module, and a deleted module says so', () => {
   const folder = (moduleId: string | undefined) => renderToStaticMarkup(createElement(NotesFolderView,
     { moduleId, presentation: 'dialog', onOpenNotes() {} }));
-  assert.match(folder('cs'), /<h1[^>]*>CS2040S<\/h1>.*aria-label="Files"/);
-  assert.match(folder(undefined), /<h1[^>]*>General<\/h1>.*aria-label="Files"/);
+  assert.match(folder('cs'), /<h1[^>]*>CS2040S<\/h1>.*aria-label="Notes and files"/);
+  assert.match(folder(undefined), /<h1[^>]*>General<\/h1>.*aria-label="Notes and files"/);
   assert.match(folder('cs'), /aria-label="File view"/);
   assert.match(text(folder('gone')), /This (module|class) was deleted\./);
+});
+
+test('a folder inside a module shows its path and what is in it', () => {
+  state.folders = [folderRecord('week3', 'cs', 'Week 3'), folderRecord('slides', 'cs', 'Slides', 'week3')];
+  const html = text(renderToStaticMarkup(createElement(NotesFolderView, { moduleId: undefined, folderId: 'slides', presentation: 'dialog', onOpenNotes() {} })));
+  assert.match(html, /Notes CS2040S Week 3 Slides/);
+  const outer = renderToStaticMarkup(createElement(NotesFolderView, { moduleId: undefined, folderId: 'week3', presentation: 'dialog', onOpenNotes() {} }));
+  assert.match(outer, /<h1[^>]*>Week 3<\/h1>/);
+  assert.ok(presses.has('Slides'));
+});
+
+test('a deleted folder offers Restore, and one that isn’t here says so', () => {
+  const folder = (folderId: string) => text(renderToStaticMarkup(createElement(NotesFolderView, { moduleId: undefined, folderId, presentation: 'dialog', onOpenNotes() {} })));
+  state.folders = [folderRecord('week3', 'cs', 'Week 3'), folderRecord('slides', 'cs', 'Slides', 'week3')];
+  state.deletedFolders = ['week3'];
+  for (const id of ['week3', 'slides']) {
+    presses.clear();
+    assert.match(folder(id), /This folder was deleted\./);
+    assert.ok(presses.has('Restore'));
+  }
+  assert.match(folder('unknown'), /This folder isn’t on this device\./);
 });
 
 test('one Notes view switch controls the overview without a separate Files heading or type chips', () => {
@@ -83,7 +111,7 @@ test('one Notes view switch controls the overview without a separate Files headi
     assert.equal((html.match(/aria-label="Folders"/g) ?? []).length, 1);
     assert.doesNotMatch(html, /aria-label="General, 1 file"|General, 1 file/);
     assert.match(html, /a.pdf/);
-    assert.match(text(html) + html, /CS2040S Algorithms.*2 files/);
+    assert.match(text(html) + html, /CS2040S Algorithms.*2 items/);
     assert.ok(html.indexOf('Notes view') < html.indexOf('aria-label="Folders"'));
     const selected = html.match(/<[^>]*role="tab"[^>]*>/g)?.find(tag => tag.includes('aria-selected="true"')) ?? '';
     assert.match(selected, new RegExp(`aria-label="${mode === 'grid' ? 'Grid' : 'List'}"`));
@@ -94,7 +122,7 @@ test('Grid retains a title-only module’s full accessible name and follows Hand
   state.folderMode = 'grid';
   state.timetable = timetable([{ ...module('art', 'unused'), code: null, name: 'A very long course title with no code' }]);
   const render = () => renderToStaticMarkup(createElement(NotesView, { presentation: 'dialog', onOpenFolder() {} }));
-  assert.match(render(), /aria-label="A very long course title with no code, 0 files"/);
+  assert.match(render(), /<div[^>]*role="row"[^>]*aria-label="A very long course title with no code"/);
   state.timetable = null;
   assert.doesNotMatch(render(), /A very long course title/);
   assert.match(render(), /a.pdf/);

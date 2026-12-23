@@ -8,7 +8,7 @@ import type { ListedFile } from '../../src/shared/features/files/data-access/att
 const file = (id: string, filename: string, moduleId: string | null = 'm'): ListedFile => ({
   attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId, filename,
     mimeType: 'application/pdf', byteSize: 2048,
-    sha256: 'a'.repeat(64), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z' },
+    sha256: 'a'.repeat(64), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z', folderId: null, embedded: false },
   onDevice: true, createdAt: 1, transfer: { kind: 'none' }, availableOffline: null, links: 1,
 });
 const state = { linked: [] as ListedFile[], folders: new Map<string | null, ListedFile[]>(), added: [] as string[], linkFails: false };

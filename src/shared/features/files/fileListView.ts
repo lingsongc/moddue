@@ -1,6 +1,8 @@
 // Which of a folder's files are shown for a search and type filter, newest first, which file takes focus after one is
 // removed, how a file's size reads, and what to say when adding a file fails.
 import type { ListedFile } from './data-access/attachmentRepository';
+import { FolderDeletedError } from '../../sync/placement';
+import { ModuleDeletedError } from '../../sync/liveRecords';
 import { StorageFullError } from './data-access/attachmentContentStore';
 import { fileKind } from './domain/attachment';
 
@@ -23,6 +25,7 @@ export function formatFileSize(bytes: number): string {
 
 export function addFileProblem(error: unknown): string {
   if (error instanceof StorageFullError) return error.message;
+  if (error instanceof ModuleDeletedError || error instanceof FolderDeletedError) return 'This folder was deleted, so nothing can be added to it.';
   if (error instanceof Error && /^(Moddue can add|Files can be up to|This file is empty)/.test(error.message)) return error.message;
   return 'Couldn’t add this file. Try again.';
 }

@@ -1,6 +1,7 @@
-// Shared collection row for files and folders, with one open action and an optional menu.
+// Shared collection row for files, notes and folders, with one open action and an optional menu.
 import { Fragment, type ReactNode } from 'react';
-import { GridListItem, Text, VisuallyHidden } from 'react-aria-components';
+import { Button, GridListItem, Text, VisuallyHidden } from 'react-aria-components';
+import { Move } from '@keyline-icons/react';
 import type { NotesDisplayMode } from '../../../shell/devicePreferences';
 import rowStyles from '../../../components/ListRow/RowInteraction.module.css';
 import styles from './FileList.module.css';
@@ -8,23 +9,32 @@ import styles from './FileList.module.css';
 type FileItemProps = {
   id: string;
   name: string;
+  /** What a folder or note is, for screen readers; a file's name already says. */
+  kind?: 'folder' | 'note';
   icon: ReactNode;
   description: string;
   meta: ReactNode;
   menu?: ReactNode;
   mode?: NotesDisplayMode;
+  /** Cut, and faded until it is pasted. */
+  isCut?: boolean;
   onOpen(): void;
 };
 
-export function FileItem({ id, name, icon, description, meta, menu, mode = 'list', onOpen }: FileItemProps) {
-  return <GridListItem id={id} textValue={name} className={`${styles.row} ${mode === 'grid' ? `${rowStyles.surface} ${rowStyles.tile}` : rowStyles.listRow}`} data-view={mode} onAction={onOpen}>
-    <span className={styles.open}>
-      <span className={styles.icon} aria-hidden="true">{icon}</span>
-      <span className={`${styles.name} ${mode === 'list' ? rowStyles.primaryText : ''}`}>{mode === 'grid' ? wrappedFilename(name) : name}</span>
-      <VisuallyHidden><Text slot="description">{description}</Text></VisuallyHidden>
-      <span className={styles.meta} aria-hidden="true">{meta}</span>
-    </span>
-    <span className={styles.fileMenu}>{menu}</span>
+export function FileItem({ id, name, kind, icon, description, meta, menu, mode = 'list', isCut, onOpen }: FileItemProps) {
+  const spoken = [kind && { folder: 'Folder', note: 'Note' }[kind], description, isCut && 'Cut'].filter(Boolean).join(' · ');
+  return <GridListItem id={id} textValue={name} className={`${styles.row} ${mode === 'grid' ? `${rowStyles.surface} ${rowStyles.tile}` : rowStyles.listRow}`} data-view={mode}
+    data-cut={isCut || undefined} onAction={onOpen}>
+    {({ allowsDragging }) => <>
+      {allowsDragging && <Button slot="drag" className={styles.dragButton}><Move size={16} aria-hidden="true" /></Button>}
+      <span className={styles.open}>
+        <span className={styles.icon} aria-hidden="true">{icon}</span>
+        <span className={`${styles.name} ${mode === 'list' ? rowStyles.primaryText : ''}`}>{mode === 'grid' ? wrappedFilename(name) : name}</span>
+        <VisuallyHidden><Text slot="description">{spoken}</Text></VisuallyHidden>
+        <span className={styles.meta} aria-hidden="true">{meta}</span>
+      </span>
+      <span className={styles.fileMenu}>{menu}</span>
+    </>}
   </GridListItem>;
 }
 

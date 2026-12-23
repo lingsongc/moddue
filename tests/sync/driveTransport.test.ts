@@ -287,6 +287,12 @@ test('General gets its own folder when the Moddue folder already exists', async 
   assert.equal(await api.ensureFolder({ name: 'General', parentId: root, moduleId: null }), 'general');
 });
 
+test('a folder inside a module is found by its own ID, not its name', async () => {
+  const { api, calls } = await contentApi(() => Response.json({ files: [{ id: 'found' }] }));
+  assert.equal(await api.ensureFolder({ name: 'Slides', parentId: 'module-folder', moduleId: 'm1', folderId: 'f1' }), 'found');
+  assert.match(calls[0].url.searchParams.get('q')!, /key='moddueFolder' and value='folder:f1'/);
+});
+
 test('a copy goes into its folder under the file’s name and is never marked as sync content', async () => {
   const { api, calls } = await contentApi(url => url.pathname.endsWith('generateIds') ? Response.json({ ids: ['copy-1'] })
     : new Response(null, { status: 200, headers: { Location: session.url } }));

@@ -79,7 +79,7 @@ const syncStatuses = [{ kind: 'local' }, { kind: 'syncing' }, { kind: 'synced' }
 const monthFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 const ignore = () => {};
 const sampleFiles: ListedFile[] = ['Lecture.pdf', 'Weekly_study-plan.notes.final.png', 'A_very_long_filename-for_checking_the_two_line_ellipsis.pdf'].map((filename, index) => ({
-  attachment: { ...base, id: `sample-file-${index}`, moduleId: null, filename,
+  attachment: { ...base, id: `sample-file-${index}`, moduleId: null, folderId: null, embedded: false, filename,
     mimeType: filename.endsWith('.png') ? 'image/png' : 'application/pdf', byteSize: 47104,
     sha256: '0'.repeat(64), contentRef: `sample-content-${index}`, createdAt: sampleDay.toDate('UTC').toISOString() },
   createdAt: 0, onDevice: true, transfer: { kind: 'none' }, availableOffline: null, links: 0,

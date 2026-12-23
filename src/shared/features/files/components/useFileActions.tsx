@@ -1,5 +1,5 @@
 // What a file's row can do, shared by a folder's list and a task's or event's Files section: open it, save a copy, retry
-// its upload, change offline access, rename it and link it to tasks and events, with the dialogs these need and the
+// its upload, change offline access and link it to tasks and events, with the dialogs these need and the
 // problem to show when one fails. Downloading on mobile data asks first, then carries on with whichever action asked.
 import { useState } from 'react';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
@@ -10,28 +10,30 @@ import { saveFileCopy } from '../saveFileCopy';
 import { DownloadConfirmDialog } from './DownloadConfirmDialog';
 import { ImagePreview } from './ImagePreview';
 import { LinkToDialog } from './LinkToDialog';
-import { RenameFileDialog } from './RenameFileDialog';
 
 export function useFileActions(presentation: Presentation) {
   const [problem, setProblem] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ name: string; src: string; release(): void } | null>(null);
-  const [renaming, setRenaming] = useState<ListedFile | null>(null);
   const [linking, setLinking] = useState<ListedFile | null>(null);
   // Which action waits for the mobile-data answer, so agreeing carries on with it.
-  const [confirming, setConfirming] = useState<{ file: ListedFile; action: 'open' | 'download' } | null>(null);
+  const [confirming, setConfirming] = useState<{ files: ListedFile[]; action: 'open' | 'download' } | null>(null);
 
   const open = async (file: ListedFile, confirmed = false) => {
     setProblem(null);
     const result = await openFile(file, { confirmed });
     if (result.outcome === 'preview') setPreview({ name: file.attachment.filename, src: result.src, release: result.release });
-    else if (result.outcome === 'confirm') setConfirming({ file, action: 'open' });
+    else if (result.outcome === 'confirm') setConfirming({ files: [file], action: 'open' });
     else if (result.outcome !== 'opened') setProblem(openFileMessages[result.outcome]);
   };
-  const saveCopy = async (file: ListedFile, confirmed = false) => {
+  const saveCopies = async (files: ListedFile[], confirmed = false) => {
     setProblem(null);
-    const result = await saveFileCopy(file, { confirmed });
-    if (result.outcome === 'confirm') setConfirming({ file, action: 'download' });
-    else if (result.outcome !== 'saved') setProblem(openFileMessages[result.outcome]);
+    for (const [index, file] of files.entries()) {
+      const result = await saveFileCopy(file, { confirmed });
+      if (result.outcome === 'saved') continue;
+      if (result.outcome === 'confirm') setConfirming({ files: files.slice(index), action: 'download' });
+      else setProblem(openFileMessages[result.outcome]);
+      return;
+    }
   };
   const retryUpload = async (file: ListedFile) => {
     setProblem(null);
@@ -41,10 +43,10 @@ export function useFileActions(presentation: Presentation) {
       setProblem(`Couldn’t retry uploading ${file.attachment.filename}. Try again.`);
     }
   };
-  const setOffline = async (target: OfflineTarget, on: boolean) => {
+  const setOffline = async (targets: OfflineTarget[], on: boolean) => {
     setProblem(null);
     try {
-      await attachmentRepository.setAvailableOffline(target, on);
+      for (const target of targets) await attachmentRepository.setAvailableOffline(target, on);
     } catch {
       setProblem('Couldn’t change offline access. Try again.');
     }
@@ -53,17 +55,17 @@ export function useFileActions(presentation: Presentation) {
   const dialogs = <>
     {preview && <ImagePreview presentation={presentation} name={preview.name} src={preview.src}
       onClose={() => { preview.release(); setPreview(null); }} />}
-    {renaming && <RenameFileDialog presentation={presentation} file={renaming} onClose={() => setRenaming(null)} />}
     {linking && <LinkToDialog presentation={presentation} file={linking} onClose={() => setLinking(null)} />}
     <DownloadConfirmDialog presentation={presentation}
-      request={confirming ? { direction: 'down', name: confirming.file.attachment.filename, size: confirming.file.attachment.byteSize } : null}
+      request={confirming ? { direction: 'down', name: confirming.files.length === 1 ? confirming.files[0].attachment.filename : null,
+        size: confirming.files.reduce((sum, file) => sum + file.attachment.byteSize, 0) } : null}
       onCancel={() => setConfirming(null)} onConfirm={() => {
         const waiting = confirming;
         setConfirming(null);
-        if (waiting?.action === 'open') void open(waiting.file, true);
-        else if (waiting) void saveCopy(waiting.file, true);
+        if (waiting?.action === 'open') void open(waiting.files[0], true);
+        else if (waiting) void saveCopies(waiting.files, true);
       }} />
   </>;
 
-  return { problem, setProblem, open, saveCopy, retryUpload, setOffline, rename: setRenaming, linkTo: setLinking, dialogs };
+  return { problem, setProblem, open, saveCopies, retryUpload, setOffline, linkTo: setLinking, dialogs };
 }

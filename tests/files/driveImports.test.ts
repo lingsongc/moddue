@@ -13,16 +13,16 @@ const bytes = (size: number, fill = 1) => new Uint8Array(size).fill(fill);
 function setup() {
   const drive = new FakeDrive();
   const job = createDriveJob();
-  const added: { moduleId: string | null; filename: string; type: string; size: number }[] = [];
+  const added: { moduleId: string | null; folderId: string | null; filename: string; type: string; size: number }[] = [];
   const allowed = { account: drive.accountSub as string | null, reason: null as DriveCopyFailure | null };
   const options = { currentAccount: () => allowed.account, mayTransfer: async (confirmed: boolean) => confirmed ? null : allowed.reason, connect: async (): Promise<FakeDrive | null> => drive,
-    add: async (file: { moduleId: string | null; filename: string; contents: Blob }) => {
-      added.push({ moduleId: file.moduleId, filename: file.filename, type: file.contents.type, size: file.contents.size });
+    add: async (file: { moduleId: string | null; folderId: string | null; filename: string; contents: Blob }) => {
+      added.push({ moduleId: file.moduleId, folderId: file.folderId, filename: file.filename, type: file.contents.type, size: file.contents.size });
     } };
   const imports = () => {
     const engine = createDriveImports(options);
     return { check: async (ids: string[]) => (await job.start(run => engine.check(run, ids)))!,
-      run: (files: PickedFile[], moduleId: string | null, confirmed = false) => job.start(run => engine.run(run, files, moduleId, confirmed)) };
+      run: (files: PickedFile[], moduleId: string | null, confirmed = false) => job.start(run => engine.run(run, files, { moduleId, folderId: 'w3' }, confirmed)) };
   };
   return { drive, job, added, options, allowed, imports };
 }
@@ -35,8 +35,8 @@ test('picked files are added to the folder under their Drive names', async () =>
   assert.deepEqual(refused, []);
   assert.deepEqual((await imports().run(files, 'm1'))!, { added: 2, refused: [], stopped: null });
   assert.deepEqual(added, [
-    { moduleId: 'm1', filename: 'Slides.pdf', type: 'application/pdf', size: 20 * MiB },
-    { moduleId: 'm1', filename: 'Board', type: 'image/png', size: 10 },
+    { moduleId: 'm1', folderId: 'w3', filename: 'Slides.pdf', type: 'application/pdf', size: 20 * MiB },
+    { moduleId: 'm1', folderId: 'w3', filename: 'Board', type: 'image/png', size: 10 },
   ]);
 });
 

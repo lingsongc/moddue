@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module';
 import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ModuleRecord } from '../../src/shared/features/academic/domain/academicRecords';
+import { notesLibrary } from '../helpers/notesLibrary';
 import type { TaskRecord } from '../../src/shared/features/tasks/domain/task';
 
 const base = { schemaVersion: 1 as const, appDataId: 'data' };
@@ -15,6 +16,7 @@ const tasks = [task('Pay fees', null, 'pending'), task('Email tutor', null, 'don
 const presses = new Map<string, () => void>();
 const page = { presses, entries: { tasks, events: [], modules: [module] }, timetable: null as object | null };
 Object.assign(globalThis, { modulePages: page });
+Object.assign(globalThis, { modulePagesQuery: () => notesLibrary({ modules: [module] }) });
 const hook = registerHooks({ load(url, context, nextLoad) {
   const mock = (source: string) => ({ format: 'module' as const, shortCircuit: true, source });
   if (url.endsWith('.css')) return mock('export default {}');
@@ -22,7 +24,8 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/Button.tsx')) return mock('export function Button(props) { globalThis.modulePages.presses.set(props["aria-label"] ?? props.children, props.onPress); return null; }');
   if (url.endsWith('/useTaskList.ts')) return mock(`export function useTaskList() { return { query: { status: "loaded", value: globalThis.modulePages.entries }, retry() {} }; }
     export function useTaskDetails() {} export function useEntryDetails() {} export function useEventDetails() {}`);
-  if (url.endsWith('/useFiles.ts')) return mock('export function useFiles() { return { query: { status: "loaded", value: { name: "General", files: [], availableOffline: false, connected: true } }, retry() {} }; }');
+  if (url.endsWith('/localQueries.ts') || url.endsWith('/localQueries.tsx')) return mock('export function useLocalQuery([key]) { return { query: { status: "loaded", value: globalThis.modulePagesQuery(key) }, retry() {} }; }');
+  if (url.endsWith('/noteStore.ts')) return mock('export const folderRepository = {}, noteRepository = {}, itemMover = {};');
   if (url.endsWith('/driveCopyStore.ts')) return mock('export const driveJob = { progress: () => null, busy: () => false, subscribe: () => () => {} }; export const driveActions = {};');
   if (url.endsWith('/accountConnectionStore.ts')) return mock('export const accountConnection = {};');
   if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {}; export const transferProgress = { get: () => null, waitingForWifi: () => false, noSpace: () => false, badDownload: () => false, subscribe: () => () => {} };');
@@ -69,8 +72,8 @@ test('General’s page lists only tasks without a module and has no classes', ()
   assert.doesNotMatch(text(html), /Classes/);
 });
 
-test('module and General pages have a Files section', () => {
+test('module and General pages have a Notes and files section', () => {
   for (const html of [modulePage(), renderToStaticMarkup(createElement(GeneralView, { presentation: 'dialog', onAdd() {} }))]) {
-    assert.match(html, /<section[^>]*aria-label="Files"[^>]*>.*<h2>Files<\/h2>/);
+    assert.match(html, /<section[^>]*aria-label="Notes and files"[^>]*>.*<h2>Notes and files<\/h2>/);
   }
 });

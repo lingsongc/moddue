@@ -69,11 +69,12 @@ export function moduleLabel(module: ModuleDraft): string {
 }
 
 // Says what goes to the bin with a module, so the user knows before confirming.
-export function moduleDeletionMessage({ classes, tasks, events, files = 0 }: { classes: number; tasks: number; events: number; files?: number }): string {
+export function moduleDeletionMessage({ classes, tasks, events, notes = 0, files = 0 }: { classes: number; tasks: number; events: number; notes?: number; files?: number }): string {
   const contents = [
     ...classes ? [countLabel(classes, 'weekly class', 'weekly classes')] : [],
     ...tasks ? [countLabel(tasks, 'task', 'tasks')] : [],
     ...events ? [countLabel(events, 'event', 'events')] : [],
+    ...notes ? [countLabel(notes, 'note', 'notes')] : [],
     ...files ? [countLabel(files, 'file', 'files')] : [],
   ];
   return contents.length ? `${joinLabels(contents)} will move to the bin with it.` : 'It will move to the bin.';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { notesFolderPath, pages, readWebRoute, webPathFor } from '../../src/web/pages';
-import { pathFor } from '../../src/shared/shell/navigation';
+import { pages, readWebRoute, webPathFor } from '../../src/web/pages';
+import { folderPath, notePath, notesFolderPath, pathFor, placePath } from '../../src/shared/shell/navigation';
 
 test('General and module folder links identify the folder from their URL alone', () => {
   assert.equal(notesFolderPath(), '/notes/general');
@@ -17,14 +17,22 @@ test('folder links preserve module IDs containing URL special characters', () =>
   assert.deepEqual(readWebRoute(notesFolderPath(moduleId)), { page: 'notes-folder', notesModuleId: moduleId });
 });
 
+test('folders and notes have addresses made from their IDs, and lists link to where an item is', () => {
+  assert.deepEqual(readWebRoute(folderPath('week /3')), { page: 'notes-folder', notesFolderId: 'week /3' });
+  assert.deepEqual(readWebRoute(notePath('note 1')), { page: 'note', noteId: 'note 1' });
+  assert.equal(placePath({ moduleId: 'cs', folderId: 'f' }), folderPath('f'));
+  assert.equal(placePath({ moduleId: 'cs', folderId: null }), notesFolderPath('cs'));
+  assert.equal(placePath({ moduleId: null }), '/notes');
+});
+
 test('malformed folder links are rejected instead of opening General', () => {
-  for (const path of ['/notes/', '/notes/%', '/notes/%20', '/notes/a/b', '/notes-folder']) {
+  for (const path of ['/notes/', '/notes/%', '/notes/%20', '/notes/a/b', '/notes/folders/', '/notes/folders/%20', '/notes/note/%', '/notes-folder']) {
     assert.equal(readWebRoute(path), null, path);
   }
 });
 
 test('all other web pages retain their existing routes', () => {
-  for (const { id } of pages.filter(page => !['notes-folder', 'module', 'general', 'handbook-edit'].includes(page.id))) {
+  for (const { id } of pages.filter(page => !['notes-folder', 'note', 'module', 'general', 'handbook-edit'].includes(page.id))) {
     assert.deepEqual(readWebRoute(pathFor(id)), { page: id });
   }
   assert.equal(readWebRoute('/unknown-page'), null);

@@ -7,6 +7,7 @@
 .page[data-calendar] { min-block-size: 0; overflow: hidden; }
 .page[data-calendar] > .column > .header { flex: none; }
 .column[data-width='form'] { --page-content-width: 688px; }
+.column[data-width='note'] { --page-content-width: 800px; }
 .column[data-width='wide-form'] { --page-content-width: 1080px; }
 /* Page headings span the workspace; only their content uses the page's column width. */
 .column > :not(.header):not(.ownHeading):not(.setupWarning), .ownHeading > :not(header):not(h1) {

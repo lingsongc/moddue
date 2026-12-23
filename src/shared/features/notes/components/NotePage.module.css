@@ -1,0 +1,6 @@
+.page { display: grid; gap: 16px; min-inline-size: 0; }
+.missing { display: grid; gap: 16px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-inline-size: 0; }
+.title { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; padding: 4px 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-primary); font: var(--type-page); outline: none; }
+.title:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.title::placeholder { color: var(--text-secondary); }
