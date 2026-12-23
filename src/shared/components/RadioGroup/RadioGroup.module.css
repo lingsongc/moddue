@@ -49,10 +49,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   border: 2px solid var(--border-control);
-  border-radius: 9px;
+  border-radius: 7.5px;
   background: var(--surface);
 }
 

@@ -19,7 +19,8 @@ User-visible workflows belong in [PRODUCT](PRODUCT.md), technical choices in [AD
 
 - Use the **3/8 rule** for fixed-height controls and square account pictures: corner radius = visible height × 3/8. A 40px control has 15px corners; a 48px control has 18px corners.
 - Form fields use a 48px border-box height, including their 2px borders; multiline fields grow with their rows. Inset field buttons are 40px squares, 4px from the outer edge, with concentric corners. Search icons have equal space above, below and to the leading edge. Menu and selector rows have a 40px minimum height and grow when their content wraps. Popover content starts 8px from the outer edge, including its 2px border.
-- Text and icon tabs share a continuous background rail and a rounded selection thumb; selected tabs retain their semantic colour options. All segments use the same concentric corner shape.
+- Text and icon tabs share a continuous background rail and a rounded selection thumb; selected tabs retain their semantic colour options. All segments use the same concentric corner shape. The thumb is 40px tall inside 4px of rail padding, 48px in all; the small variant has a 32px thumb and 16px icons in place of 20px, for tight spaces. The thumb's corner radius is 3/8 of its height, and the rail's adds the padding to it.
+- A floating toolbar is 48px tall around 40px controls, with 15px control corners and concentric 19px outer corners. The small variant is 40px tall around 32px controls, with 12px and 16px corners and 16px icons in place of 20px, and applies only with a mouse. It sits flat in the navigation's surface colour, without a shadow. Controls that don't fit scroll sideways in one row, fading at an edge with more past it. Dividers separate groups of controls. The note toolbar follows the order of Google Docs: history, text style, character formatting, link, lists, then quote and code block.
 - Prefer rounded squares to circles for controls and account pictures. Small semantic marks and icon artwork may retain their own geometry.
 - Keep nested corners **concentric**. An inner radius is the outer radius minus the distance between their curved edges, including padding and borders. Conversely, derive a surrounding surface's radius from the inner control and its inset.
 - Content-sized surfaces take their corners from the controls and insets they contain; do not apply 3/8 to an arbitrarily tall card or dialog.
@@ -29,6 +30,7 @@ User-visible workflows belong in [PRODUCT](PRODUCT.md), technical choices in [AD
 
 - Use **2px** for visible component borders, dividers, icon strokes and keyboard focus rings. Do not introduce 1px decorative strokes as a quieter alternative.
 - A surface can be borderless when grouping, fill and elevation already make its bounds clear. Not every surface needs an outline; an intentional border uses the shared 2px weight.
+- Floating surfaces (dialogs, bottom sheets, menus, popovers, tooltips and toasts) have no visible outline: the raised surface colour and shadow separate them. Each keeps a transparent 2px border, which forced-colours mode draws.
 - Supporting outlines use the border role; editable controls use the stronger control-outline role; keyboard focus uses the focus role.
 - Raised surfaces use the raised surface colour and a restrained shadow to separate them from the page. Reserve backdrops for modal interactions.
 - Small offsets, optical corrections, corner radii and invisible accessibility dimensions are not stroke weights and need not be multiples of 2px.
@@ -81,13 +83,14 @@ The web and app builds each have a narrow and a wide layout. A narrow web window
 - One shared **840px** window boundary distinguishes narrow and wide arrangements. Inside a page, components respond to their available container width instead of introducing independent window breakpoints. The boundary remains subject to device review under Open questions.
 - The narrow web navigation menu is modal and overlays the page rather than pushing it. Closing it returns focus to its trigger.
 - Standalone page titles span the full available width inside the page padding in both views. Form bodies stay centred, and Save, Cancel and equivalent form actions align with the form rather than the full-width title.
-- Forms use a readable content column; collections, schedules and dashboards use available space. Long reading content limits its own line length: a note's title, toolbar and text share one centred reading column, and the toolbar stays at the top while the text scrolls.
+- Forms use a readable content column; collections, schedules and dashboards use available space. Long reading content limits its own line length: a note's title, toolbar and text share one centred reading column. The note's toolbar floats at the bottom, centred on that column and only as wide as its tools, above the app's navigation or the on-screen keyboard. In the app's narrow layout the bottom navigation hides while the note's text is being edited.
 - Dialog and sheet headings belong inside their own surface. Full-screen onboarding may have a separate composition.
 - Keep visible control sizes consistent across layouts. Enlarge touch hit areas rather than enlarging every control on a tablet.
 - Safe-area insets and persistent navigation must not cover content. Full-screen setup follows the same layout gutters; onboarding can use its own composition.
 - Prefer natural growth and wrapping; use horizontal scrolling for genuinely continuous content such as a schedule or a compact option rail.
 - The bar for selected items covers the search and filters without changing their space, so rows never move under the pointer between two clicks.
-- Notes browsing toolbars place search first, an icon-only add menu next and the Grid/List switch at the right edge. Kind filter chips sit on a second row below search, in both display modes and every Notes folder.
+- Notes browsing toolbars place search first, an icon-only add menu next and the Grid/List switch at the right edge. Kind filter chips sit on a second row below search, in both display modes and every Notes folder. In a narrow view, search takes a whole row, with the add menu and Grid/List switch right-aligned above it.
+- Grid folder, note and file tiles share the row width between a minimum and a maximum size, with at least two to a row on a phone.
 - Internal scroll areas can fade at edges with more content. No fade is needed when content fits, and the whole page does not fade. Web scrollbars remain usable; app layouts can hide them while retaining scrolling and clear content cues.
 
 ## Accessibility and input
@@ -187,7 +190,7 @@ Use Urbanist 700 for headings and the app name, and Google Sans for body text an
 
 ## Icons
 
-Use Keyline icons and their filled variants, with the default 2px stroke. Set icon sizes explicitly. Use 20px for ordinary controls, 16px for compact supporting information and 24px for prominent touch navigation as general defaults.
+Use Keyline icons and their filled variants, with the default 2px stroke; 16px icons in small toolbars and small tabs use 2.25px so their lines don't look light. Set icon sizes explicitly. Use 20px for ordinary controls, 16px for compact supporting information and 24px for prominent touch navigation as general defaults.
 
 Use a consistent symbol for the same concept across features. Filled variants can identify selected destinations. Icons support labels and hierarchy; avoid decorative icons that make content harder to scan.
 

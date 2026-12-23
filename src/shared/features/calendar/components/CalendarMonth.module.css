@@ -21,7 +21,7 @@
 }
 .assistiveView { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 .assistiveView:focus-within { z-index: 3; inset-block-start: 0; inset-inline-end: 48px; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; background: var(--surface); border-radius: 12px; }
-.viewPopover { --view-menu-radius: 16px; --view-menu-padding: 6px; z-index: 1100; padding: var(--view-menu-padding); border: 2px solid var(--border); border-radius: var(--view-menu-radius); background: var(--surface-raised); color: var(--text-primary); }
+.viewPopover { --view-menu-radius: 16px; --view-menu-padding: 6px; z-index: 1100; padding: var(--view-menu-padding); border: 2px solid transparent; border-radius: var(--view-menu-radius); background: var(--surface-raised); color: var(--text-primary); box-shadow: 0 8px 28px var(--shadow-color); }
 .viewOptions { outline: none; }
 .viewTrigger { display: inline-flex; align-items: center; justify-content: center; inline-size: 40px; block-size: 40px; padding: 0; border: 0; border-radius: 15px; background: transparent; color: var(--primary-foreground); cursor: pointer; }
 .viewTrigger[data-hovered], .viewTrigger[data-pressed] { background: var(--primary-subtle); }

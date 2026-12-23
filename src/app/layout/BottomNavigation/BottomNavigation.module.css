@@ -6,8 +6,12 @@
   isolation: isolate;
 }
 
-/* Toasts at the bottom clear the bar and the Add button above it. */
-:global(html):has(.bar) { --toast-bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
+/* Toasts and floating toolbars at the bottom clear the bar and the Add button above it. */
+:global(html):has(.bar) { --bottom-clearance: calc(108px + env(safe-area-inset-bottom, 0px)); --toast-bottom: var(--bottom-clearance); }
+
+/* Typing in a note gives the bar's space to the text. */
+:global(:root):has([data-note-editor] :is(:focus, [aria-expanded='true'])) { --bottom-clearance: calc(8px + env(safe-area-inset-bottom, 0px)); }
+:global(:root):has([data-note-editor] :is(:focus, [aria-expanded='true'])) .bar { display: none; }
 
 .bar::after {
   content: '';

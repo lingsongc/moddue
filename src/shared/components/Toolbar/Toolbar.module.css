@@ -1,0 +1,23 @@
+/* 48px in all around 40px controls, with concentric corners. It sits flat, in the same surface as the app's navigation.
+   The transparent border shows in forced-colours mode. */
+.toolbar { --tool-radius: 15px; display: flex; box-sizing: border-box; min-inline-size: 0; max-inline-size: 100%; border: 2px solid transparent;
+  border-radius: calc(var(--tool-radius) + 4px); background: var(--surface); }
+/* The fade is on the scrolling area alone, so the toolbar's own surface stays solid. */
+.scroller { composes: fadeInline from '../ScrollFade/ScrollFade.module.css'; display: flex; align-items: center; gap: 4px; min-inline-size: 0; padding: 2px;
+  border-radius: calc(var(--tool-radius) + 2px); overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none; }
+.tool { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; min-inline-size: var(--tool-size, 40px); block-size: var(--tool-size, 40px);
+  padding: 0 var(--tool-padding, 8px); border: 0; border-radius: var(--tool-radius); background: transparent; color: var(--text-primary); font: var(--type-button); cursor: pointer; outline: none; }
+.tool > svg { inline-size: 20px; block-size: 20px; }
+.tool[data-hovered] { background: var(--primary-subtle); }
+.tool[data-selected] { background: var(--primary-container); }
+.tool[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.tool[data-disabled] { opacity: .45; cursor: not-allowed; }
+/* Touch reaches to the toolbar's edge. */
+:global(:root[data-touch-first]) .tool::before { position: absolute; inset: -2px; content: ''; }
+@media (pointer: coarse) { .tool::before { position: absolute; inset: -2px; content: ''; } }
+.separator { flex: none; align-self: center; inline-size: 2px; block-size: 20px; margin: 0 2px; border: 0; background: var(--border); }
+/* 40px in all around 32px controls, where a mouse can hit them. */
+@media (pointer: fine) {
+  :global(:root:not([data-touch-first])) .toolbar[data-size='small'] { --tool-radius: 12px; --tool-size: 32px; --tool-padding: 6px; }
+  :global(:root:not([data-touch-first])) .toolbar[data-size='small'] .tool > svg { inline-size: 16px; block-size: 16px; stroke-width: 2.25; }
+}

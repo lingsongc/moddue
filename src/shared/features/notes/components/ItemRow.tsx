@@ -1,7 +1,7 @@
 // A folder's or note's row in a file list: a folder's says how many notes and files are in it and whether it is available
 // offline, a note's when it was last edited.
 import { CircleArrowDown } from '@keyline-icons/react';
-import { Folder, StickyNote } from '@keyline-icons/react/fill';
+import { FileText, Folder } from '@keyline-icons/react/fill';
 import { ActionMenu } from '../../../components/ActionMenu/ActionMenu';
 import type { NotesDisplayMode } from '../../../shell/devicePreferences';
 import { FileItem } from '../../files/components/FileItem';
@@ -24,7 +24,7 @@ const editedDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'sh
 
 export function ItemRow({ item, count, availableOffline, menu, mode, isCut, onOpen, onAction }: ItemRowProps) {
   const name = nameOf(item);
-  const Icon = item.type === 'folder' ? Folder : StickyNote;
+  const Icon = item.type === 'folder' ? Folder : FileText;
   const detail = item.type === 'folder' ? itemsLabel(count) : `Edited ${editedDate.format(new Date(item.note.editedAt))}`;
   return <FileItem id={itemKey(refOf(item))} name={name} kind={item.type} mode={mode} isCut={isCut} onOpen={onOpen} icon={<Icon size={mode === 'grid' ? 64 : 20} />}
     description={[detail, availableOffline && 'Available offline'].filter(Boolean).join(' · ')}

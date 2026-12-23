@@ -93,13 +93,15 @@ function LoadedNote({ open: { note, deleted, folder }, className, presentation }
     </div>
     {deleted && <InlineNotice tone="info" action={<Button variant="plain" onPress={() => { void restore(); }}>Restore</Button>}>This note was deleted.</InlineNotice>}
     {problem && <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={problem.retry}>Try again</Button>}>{problem.message}</InlineNotice>}
-    <input ref={titleField} className={styles.title} aria-label="Title" placeholder="Untitled" enterKeyHint="next" readOnly={deleted} value={draft ?? note.title}
-      onChange={event => setDraft(event.target.value)} onBlur={() => { void saveTitle(); }}
-      onKeyDown={event => {
-        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-        event.preventDefault();
-        editor.current?.focus();
-      }} />
+    <div>
+      <input ref={titleField} className={styles.title} aria-label="Title" placeholder="Untitled" enterKeyHint="next" readOnly={deleted} value={draft ?? note.title}
+        onChange={event => setDraft(event.target.value)} onBlur={() => { void saveTitle(); }}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          editor.current?.focus();
+        }} />
+    </div>
     <NoteEditor ref={editor} noteId={note.id} isDeleted={deleted} presentation={presentation} />
   </article>;
 }

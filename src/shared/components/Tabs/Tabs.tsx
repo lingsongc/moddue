@@ -35,6 +35,8 @@ type TabsProps = {
   toolbarEnd?: ReactNode;
   toolbarBottom?: ReactNode;
   align?: 'start' | 'end';
+  /** Small is the compact size, for tight spaces. */
+  size?: 'default' | 'small';
 } & (
   | { iconOnly?: false; items: TabItem[]; /** Every tab as wide as the longest, filling the row in a narrow container. */ equalWidth?: boolean }
   // Icon-only tabs show nothing else, so each one needs an icon.
@@ -42,7 +44,7 @@ type TabsProps = {
 );
 export function Tabs({
   'aria-label': ariaLabel, items, selectedKey, defaultSelectedKey,
-  onSelectionChange, iconOnly, equalWidth, toolbarStart, toolbarEnd, toolbarBottom, align = 'start',
+  onSelectionChange, iconOnly, equalWidth, toolbarStart, toolbarEnd, toolbarBottom, align = 'start', size = 'default',
 }: TabsProps) {
   const firstEnabled = items.find((item) => !item.isDisabled)?.id;
   const normalizeSelection = (key: Key | null | undefined) =>
@@ -85,6 +87,7 @@ export function Tabs({
       selectedKey={effectiveSelection}
       onSelectionChange={handleSelectionChange}
       className={styles.tabs}
+      data-size={size}
     >
       {toolbarStart || toolbarEnd || align === 'end'
         ? <div className={styles.toolbar} data-align={align}>

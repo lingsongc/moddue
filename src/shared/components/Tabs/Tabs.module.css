@@ -1,4 +1,5 @@
-.tabs { min-width: 0; color: var(--text-primary); font: var(--type-body); }
+.tabs { --tab-height: 40px; --thumb-radius: calc(var(--tab-height) * 3 / 8); min-width: 0; color: var(--text-primary); font: var(--type-body); }
+.tabs[data-size='small'] { --tab-height: 32px; --tab-icon-size: 16px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-inline-size: 0; }
 .toolbar[data-align='end'] { justify-content: flex-end; }
 .toolbar > .listViewport { flex: none; }
@@ -10,7 +11,7 @@
   position: absolute; top: -2px; left: -2px; z-index: 1; width: calc(100% + 4px); height: calc(100% + 4px);
   border-radius: inherit; background: var(--tab-fill); pointer-events: none;
 }
-.list { box-sizing: border-box; display: flex; width: max-content; min-width: 0; gap: 4px; padding: 4px; border-radius: 15px; background: var(--surface); }
+.list { box-sizing: border-box; display: flex; width: max-content; min-width: 0; gap: 4px; padding: 4px; border-radius: calc(var(--thumb-radius) + 4px); background: var(--surface); }
 .listViewport[data-equal-width] { container: tab-list / inline-size; }
 .listViewport[data-equal-width] .list { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 /* Long labels keep their width here, so the spare space goes to the shorter tabs first. */
@@ -19,7 +20,6 @@
   .listViewport[data-equal-width] .list { width: 100%; }
 }
 .tab {
-  --tab-height: 32px;
   --tab-fill: var(--primary);
   --tab-on-color: var(--on-primary);
   box-sizing: border-box;
@@ -34,7 +34,7 @@
   margin: 0;
   padding: 2px 16px;
   border: 2px solid transparent;
-  border-radius: 11px;
+  border-radius: var(--thumb-radius);
   background: transparent;
   color: var(--text-secondary);
   font-weight: 400;
@@ -48,9 +48,10 @@
 .tab[data-tone='info'] { --tab-fill: var(--info); }
 .tab[data-tone='success'] { --tab-fill: var(--success); }
 .tab[data-tone='error'], .tab[data-tone='info'], .tab[data-tone='success'] { --tab-on-color: light-dark(var(--on-primary), var(--background)); }
-.tab[data-icon-only] { width: 32px; min-width: 32px; height: 32px; min-height: 32px; margin: 0; padding: 0; border-radius: 11px; }
-.icon { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; }
+.tab[data-icon-only] { width: var(--tab-height); min-width: var(--tab-height); height: var(--tab-height); min-height: var(--tab-height); margin: 0; padding: 0; }
+.icon { display: flex; align-items: center; justify-content: center; width: var(--tab-icon-size, 20px); height: var(--tab-icon-size, 20px); }
 .icon > svg { width: 100%; height: 100%; }
+.tabs[data-size='small'] .icon > svg { stroke-width: 2.25; }
 .tab[data-hovered]:not([data-selected]) { background: var(--primary-subtle); }
 .tab[data-selected], .tab[data-selected][data-hovered] { background: transparent; color: var(--tab-on-color); font-variation-settings: 'GRAD' 100; }
 .tab[data-focus-visible] { z-index: 3; outline: 2px solid var(--focus-ring); outline-offset: -2px; }

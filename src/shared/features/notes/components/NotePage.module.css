@@ -1,6 +1,7 @@
-.page { display: grid; gap: 16px; min-inline-size: 0; }
+.page { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
 .missing { display: grid; gap: 16px; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-inline-size: 0; }
-.title { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; padding: 4px 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-primary); font: var(--type-page); outline: none; }
-.title:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+/* The title's text lines up with the note's, and its focus ring has room around it. */
+.title { box-sizing: border-box; inline-size: calc(100% + 24px); min-inline-size: 0; block-size: 48px; margin-inline: -12px; padding: 0 12px; border: 0; border-radius: 18px; background: transparent; color: var(--text-primary); font: var(--type-page); outline: none; }
+.title:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .title::placeholder { color: var(--text-secondary); }

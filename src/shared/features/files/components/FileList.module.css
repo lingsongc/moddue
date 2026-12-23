@@ -10,6 +10,10 @@
 .controls { display: grid; min-inline-size: 0; }
 .controls > * { grid-area: 1 / 1; min-inline-size: 0; }
 .controls[data-toolbar] { flex: 1 1 0; }
+/* A narrow toolbar gives search its own row, below the add menu and view switch. */
+@container file-section (max-width: 35rem) {
+  .controls[data-toolbar] { order: 1; flex-basis: 100%; }
+}
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .filters[inert] { visibility: hidden; }
 .kindFilters { min-inline-size: 0; }
@@ -37,9 +41,10 @@
 .fileMenu { display: flex; flex: none; min-inline-size: 40px; justify-content: center; }
 .row[data-view='list'] .fileMenu > button { margin: 0; }
 .preview { display: block; max-inline-size: 100%; max-block-size: 70vh; margin-inline: auto; border-radius: 12px; }
-.list[data-view='grid'] { grid-template-columns: repeat(auto-fill, minmax(min(176px, 100%), 176px)); gap: 16px; }
+.list[data-view='grid'] { grid-template-columns: repeat(auto-fill, minmax(min(10rem, calc(50% - 8px)), 1fr)); gap: 16px; }
 .row[data-view='grid'] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px;
   min-inline-size: 0; padding: 8px 16px 16px; border-block-end: 0; }
+.list[data-view='grid'] > .row { justify-self: center; inline-size: 100%; max-inline-size: 13.75rem; box-sizing: border-box; }
 .row[data-view='grid'] .open { display: contents; }
 .row[data-view='grid'] .icon { grid-column: 1 / -1; grid-row: 1; justify-content: center; align-items: center; min-block-size: 128px; }
 .row[data-view='grid'] .icon svg { inline-size: 64px; block-size: 64px; }

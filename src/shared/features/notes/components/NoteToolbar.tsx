@@ -1,13 +1,13 @@
-// The formatting toolbar above a note's text: one Tab stop, with arrow keys between its controls. A press by mouse or touch
+// The formatting toolbar floating below a note's text: one Tab stop, with arrow keys between its controls. A press by mouse or touch
 // keeps the cursor in the text; one by keyboard keeps focus on the toolbar.
 import { useState, type ReactNode } from 'react';
-import { Button as AriaButton, Menu, MenuItem, MenuTrigger, Popover, ToggleButton, Toolbar, type PressEvent } from 'react-aria-components';
+import { Menu, MenuItem, MenuTrigger, Popover, type PressEvent } from 'react-aria-components';
 import { ArrowUpRight, Bold, ChevronDown, Code, Italic, Link, List, ListChecks, ListOrdered, Quote, Redo, SquareCode, Strikethrough, Undo, Unlink } from '@keyline-icons/react';
 import type { ChainedCommands, Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { NameDialog } from '../../../components/Dialog/NameDialog';
-import { Tooltip } from '../../../components/Tooltip/Tooltip';
+import { Toolbar, ToolbarButton, ToolbarSeparator, ToolbarToggle } from '../../../components/Toolbar/Toolbar';
 import menuStyles from '../../../components/ActionMenu/ActionMenu.module.css';
 import { isAllowedLink } from '../editor/noteExtensions';
 import styles from './NoteToolbar.module.css';
@@ -21,10 +21,12 @@ const marks: Tool[] = [
   { id: 'strike', label: 'Strikethrough', icon: <Strikethrough />, run: chain => chain.toggleStrike() },
   { id: 'code', label: 'Code', icon: <Code />, run: chain => chain.toggleCode() },
 ];
-const blocks: Tool[] = [
+const lists: Tool[] = [
+  { id: 'taskList', label: 'Checklist', icon: <ListChecks />, run: chain => chain.toggleTaskList() },
   { id: 'bulletList', label: 'Bullet list', icon: <List />, run: chain => chain.toggleBulletList() },
   { id: 'orderedList', label: 'Numbered list', icon: <ListOrdered />, run: chain => chain.toggleOrderedList() },
-  { id: 'taskList', label: 'Checklist', icon: <ListChecks />, run: chain => chain.toggleTaskList() },
+];
+const blocks: Tool[] = [
   { id: 'blockquote', label: 'Quote', icon: <Quote />, run: chain => chain.toggleBlockquote() },
   { id: 'codeBlock', label: 'Code block', icon: <SquareCode />, run: chain => chain.toggleCodeBlock() },
 ];
@@ -34,7 +36,7 @@ const levels = [1, 2, 3] as const;
 export function NoteToolbar({ editor, isDisabled, presentation }: NoteToolbarProps) {
   const [linking, setLinking] = useState<string | null>(null);
   const state = useEditorState({ editor, selector: ({ editor: current }) => ({
-    active: [...marks, ...blocks].filter(tool => current.isActive(tool.id)).map(tool => tool.id),
+    active: [...marks, ...lists, ...blocks].filter(tool => current.isActive(tool.id)).map(tool => tool.id),
     level: levels.find(level => current.isActive('heading', { level })) ?? 0,
     link: current.isActive('link') ? String(current.getAttributes('link').href ?? '') : null,
     canUndo: current.can().undo(),
@@ -44,23 +46,21 @@ export function NoteToolbar({ editor, isDisabled, presentation }: NoteToolbarPro
     const byKeyboard = event.pointerType === 'keyboard' || event.pointerType === 'virtual';
     command(byKeyboard ? editor.chain() : editor.chain().focus()).run();
   };
-  const toggle = (tool: Tool) => <Tooltip key={tool.id} label={tool.label}>
-    <ToggleButton className={styles.tool} aria-label={tool.label} isDisabled={isDisabled} isSelected={state.active.includes(tool.id)} preventFocusOnPress
-      onPress={event => run(event, tool.run)}>{tool.icon}</ToggleButton>
-  </Tooltip>;
-  const button = (label: string, icon: ReactNode, available: boolean, onPress: (event: PressEvent) => void) => <Tooltip label={label}>
-    <AriaButton className={styles.tool} aria-label={label} isDisabled={isDisabled || !available} preventFocusOnPress onPress={onPress}>{icon}</AriaButton>
-  </Tooltip>;
+  const toggle = (tool: Tool) => <ToolbarToggle key={tool.id} label={tool.label} icon={tool.icon} isDisabled={isDisabled} isSelected={state.active.includes(tool.id)}
+    preventFocusOnPress onPress={event => run(event, tool.run)} />;
+  const button = (label: string, icon: ReactNode, available: boolean, onPress: (event: PressEvent) => void) =>
+    <ToolbarButton label={label} icon={icon} isDisabled={isDisabled || !available} preventFocusOnPress onPress={onPress} />;
 
   return <>
-    <Toolbar className={styles.toolbar} aria-label="Formatting">
+    <Toolbar label="Formatting" size="small">
       {button('Undo', <Undo />, state.canUndo, event => run(event, chain => chain.undo()))}
       {button('Redo', <Redo />, state.canRedo, event => run(event, chain => chain.redo()))}
+      <ToolbarSeparator />
       <MenuTrigger>
-        <AriaButton className={`${styles.tool} ${styles.style}`} aria-label={`Text style, ${textStyles[state.level]}`} isDisabled={isDisabled}>
+        <ToolbarButton className={styles.style} label={`Text style, ${textStyles[state.level]}`} isDisabled={isDisabled}>
           {textStyles[state.level]}<ChevronDown size={16} aria-hidden="true" />
-        </AriaButton>
-        <Popover className={menuStyles.popover} placement="bottom start">
+        </ToolbarButton>
+        <Popover className={menuStyles.popover} placement="top start">
           <Menu className={menuStyles.menu} aria-label="Text style" selectionMode="single" selectedKeys={[state.level]} onAction={key => {
             const level = levels.find(item => item === Number(key));
             if (level) editor.chain().setHeading({ level }).run();
@@ -70,11 +70,16 @@ export function NoteToolbar({ editor, isDisabled, presentation }: NoteToolbarPro
           </Menu>
         </Popover>
       </MenuTrigger>
+      <ToolbarSeparator />
       {marks.map(toggle)}
-      {blocks.map(toggle)}
+      <ToolbarSeparator />
       {button(state.link === null ? 'Link' : 'Edit link', <Link />, true, () => setLinking(state.link ?? ''))}
       {state.link && isAllowedLink(state.link) && button('Open link', <ArrowUpRight />, true, () => { window.open(state.link!, '_blank', 'noopener,noreferrer'); })}
       {state.link !== null && button('Remove link', <Unlink />, true, event => run(event, chain => chain.extendMarkRange('link').unsetLink()))}
+      <ToolbarSeparator />
+      {lists.map(toggle)}
+      <ToolbarSeparator />
+      {blocks.map(toggle)}
     </Toolbar>
     {linking !== null && <NameDialog presentation={presentation} title={linking ? 'Edit link' : 'Add link'} label="Link address" initialName={linking}
       failure="Enter a web or email address, such as https://example.com." onClose={() => setLinking(null)}

@@ -4,7 +4,7 @@
 import { GridList, type GridListProps } from 'react-aria-components';
 import type { ReactNode } from 'react';
 import { CircleArrowDown } from '@keyline-icons/react';
-import { Image, FileText } from '@keyline-icons/react/fill';
+import { Image, FilePdf } from '@keyline-icons/react/fill';
 import { ActionMenu, type ActionMenuItem } from '../../../components/ActionMenu/ActionMenu';
 import { transferProgress } from '../data-access/attachmentStore';
 import type { ListedFile } from '../data-access/attachmentRepository';
@@ -41,7 +41,7 @@ export function FileRow({ id, isCut, file, connected, menu, onOpen, onAction, mo
   const details = [file.links > 0 ? `${file.links} ${file.links === 1 ? 'link' : 'links'}` : null,
     transferState(file, connected)].filter(Boolean).join(' · ');
   return <FileItem id={id ?? file.attachment.id} isCut={isCut} name={file.attachment.filename} mode={mode} onOpen={onOpen}
-    icon={fileKind(file.attachment.mimeType) === 'image' ? <Image size={mode === 'grid' ? 64 : 20} /> : <FileText size={mode === 'grid' ? 64 : 20} />}
+    icon={fileKind(file.attachment.mimeType) === 'image' ? <Image size={mode === 'grid' ? 64 : 20} /> : <FilePdf size={mode === 'grid' ? 64 : 20} />}
     description={describe(file, connected)} meta={mode === 'grid' ? addedDate.format(new Date(file.attachment.createdAt)) : <>
         <span className={styles.size}>{formatFileSize(file.attachment.byteSize)}</span>
         <span className={styles.separator}> · </span>

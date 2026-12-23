@@ -15,6 +15,7 @@ import { Checkbox } from '../../../shared/components/Checkbox/Checkbox';
 import { Switch } from '../../../shared/components/Switch/Switch';
 import { RadioGroup } from '../../../shared/components/RadioGroup/RadioGroup';
 import { Tooltip } from '../../../shared/components/Tooltip/Tooltip';
+import { Toolbar, ToolbarToggle } from '../../../shared/components/Toolbar/Toolbar';
 import { Tabs } from '../../../shared/components/Tabs/Tabs';
 import { ActionMenu } from '../../../shared/components/ActionMenu/ActionMenu';
 import { FeatureTiles } from '../../../shared/components/FeatureTile/FeatureTile';
@@ -75,6 +76,13 @@ export function ComponentPreview() {
       { id: 'one', label: 'First', tone: 'error', children: null }, { id: 'two', label: 'Second', tone: 'info', children: null },
       { id: 'three', label: 'Third', tone: 'success', children: null },
     ]} /></PreviewRow>
+    <PreviewRow label="Toolbar" target="[role='toolbar']"><Toolbar label="Example toolbar">
+      <ToolbarToggle label="Home view" icon={<Home />} />
+      <ToolbarToggle label="Calendar view" icon={<Calendar />} />
+    </Toolbar></PreviewRow>
+    <PreviewRow label="Tabs · small" target="[role='tablist']"><Tabs size="small" aria-label="Small tabs" items={[
+      { id: 'one', label: 'First', children: null }, { id: 'two', label: 'Second', children: null },
+    ]} /></PreviewRow>
     <PreviewRow label="Tabs · equal width" target="[role='tablist']"><Tabs aria-label="Equal tabs" equalWidth items={[
       { id: 'one', label: 'All', children: null }, { id: 'two', label: 'Pending', children: null }, { id: 'three', label: 'Done', children: null },
     ]} /></PreviewRow>
@@ -82,6 +90,11 @@ export function ComponentPreview() {
       { id: 'home', label: 'Home view', icon: <Home size={20} />, selectedIcon: <HomeFill size={20} />, children: null },
       { id: 'calendar', label: 'Calendar view', icon: <Calendar size={20} />, selectedIcon: <CalendarFill size={20} />, children: null },
       { id: 'notes', label: 'Notes view', icon: <Notebook size={20} />, selectedIcon: <NotebookFill size={20} />, children: null },
+    ]} /></PreviewRow>
+    <PreviewRow label="Icon tabs · small" target="[role='tablist']"><Tabs iconOnly size="small" aria-label="Small icon tabs" items={[
+      { id: 'home', label: 'Home view', icon: <Home />, selectedIcon: <HomeFill />, children: null },
+      { id: 'calendar', label: 'Calendar view', icon: <Calendar />, selectedIcon: <CalendarFill />, children: null },
+      { id: 'notes', label: 'Notes view', icon: <Notebook />, selectedIcon: <NotebookFill />, children: null },
     ]} /></PreviewRow>
     <PreviewRow label="Icon button · sort direction" target="button"><Button iconOnly variant="tonal" height={32} iconSize={16} expandTouchTarget
       aria-label={sortReversed ? 'Sort ascending' : 'Sort descending'} icon={sortReversed ? <ArrowDown size={16} /> : <ArrowUp size={16} />}

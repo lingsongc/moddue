@@ -32,5 +32,9 @@
   min-inline-size: 0;
   margin-inline: auto;
 }
+/* A note fills the screen's height, so its toolbar floats at the bottom however short the text is. */
+.page[data-width='note'] { display: flex; flex-direction: column; }
+.page[data-width='note'] > .ownHeading { flex: 1; }
+.shell .page[data-width='note'] { padding-block-end: var(--bottom-clearance, calc(16px + env(safe-area-inset-bottom, 0px))); }
 .shell[data-layout='wide-app'] .page { margin-top: 40px; padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
 .shell[data-layout='wide-app'] .page[data-calendar] { margin-top: 0; padding-top: 40px; }

@@ -8,7 +8,7 @@
   width: max-content;
   max-width: min(320px, calc(100vw - 32px));
   padding: var(--menu-padding);
-  border: 2px solid var(--border);
+  border: 2px solid transparent;
   border-radius: var(--menu-radius);
   background: var(--surface-raised);
   color: var(--text-primary);

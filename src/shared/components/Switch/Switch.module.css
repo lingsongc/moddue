@@ -2,8 +2,8 @@
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  min-width: 48px;
-  min-height: 28px;
+  min-width: 44px;
+  min-height: 24px;
   gap: 8px;
   color: var(--text-primary);
   font: inherit;
@@ -17,18 +17,18 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 28px;
+  width: 44px;
+  height: 24px;
 }
 
 .rail {
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  width: 48px;
-  height: 28px;
-  padding: 4px;
-  border-radius: 11.5px;
+  width: 44px;
+  height: 24px;
+  padding: 2px;
+  border-radius: 9.5px;
   background: var(--text-secondary);
 }
 

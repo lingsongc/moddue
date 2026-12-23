@@ -1,4 +1,4 @@
-.tooltip { box-sizing: border-box; z-index: 1100; max-width: 240px; padding: 8px 12px; border: 2px solid var(--border); border-radius: 15px; background: var(--surface-raised); color: var(--text-primary); font: var(--type-compact); overflow-wrap: anywhere; }
+.tooltip { box-sizing: border-box; z-index: 1100; max-width: 240px; padding: 8px 12px; border: 2px solid transparent; box-shadow: 0 8px 28px var(--shadow-color); border-radius: 15px; background: var(--surface-raised); color: var(--text-primary); font: var(--type-compact); overflow-wrap: anywhere; }
 .detail { display: block; color: var(--text-secondary); font: var(--type-support); }
 
 @media (prefers-reduced-motion: no-preference) {

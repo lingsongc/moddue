@@ -13,7 +13,7 @@
 .region[data-focus-visible] .toast { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .toast {
   box-sizing: border-box; display: flex; align-items: flex-start; gap: 8px; padding: 14px 8px 14px 14px;
-  border: 2px solid var(--border); border-radius: 20px; background: var(--surface-raised); color: var(--text-primary);
+  border: 2px solid transparent; border-radius: 20px; background: var(--surface-raised); color: var(--text-primary);
   box-shadow: 0 8px 28px var(--shadow-color); outline: none; pointer-events: auto;
 }
 .toast[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

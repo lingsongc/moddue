@@ -29,7 +29,7 @@
   max-height: calc(100dvh - 32px);
   padding: 24px;
   overflow: hidden;
-  border: 2px solid var(--border);
+  border: 2px solid transparent; box-shadow: 0 8px 28px var(--shadow-color);
   border-radius: 24px;
   background: var(--surface-raised);
   --field-surrounding: var(--surface-raised);
