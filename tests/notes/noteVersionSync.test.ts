@@ -44,7 +44,7 @@ async function device(cloud: FakeDrive, { limits = interimSnapshotLimits, workBu
   await db.execute('UPDATE app_data SET id = ?, generation = 1', [scope.appDataId]);
   const clock = { now: start };
   const text = createNoteTextStore(db, { now: () => clock.now });
-  const versions = createNoteVersionStore(db);
+  const versions = createNoteVersionStore(db, undefined, () => clock.now);
   const announced: string[] = [];
   const name = `note-sync-${names++}`;
   const notes = createNoteRepository(name, { openDatabase: async () => db });
@@ -213,6 +213,22 @@ test('a note too large to sync stays waiting, and others upload', async () => {
   assert.equal(await a.count("note_versions WHERE note_id = 'large'"), 0);
 });
 
+test('a version of text too large for Drive stays on the device, and the note syncs once it is cut down', async () => {
+  const cloud = new FakeDrive(), a = await device(cloud);
+  let long = '';
+  for (let index = 0; long.length < 1.2 * interimSnapshotLimits.nativeBytes; index++) long += `${index} `;
+  await a.edit(addLine(long));
+  await a.versions.capture('n', 'before-markdown');
+  await a.versions.capture('n', 'before-markdown');
+  await a.release();
+  assert.equal((await a.sync()).tooLarge, 1);
+  assert.equal((await a.versions.history('n')).length, 1);
+  await a.edit(deleteFrom(5, long.length - 5));
+  await a.release();
+  assert.equal((await a.sync()).tooLarge, 0);
+  assert.equal(await a.pending(), 0);
+});
+
 test('notes and records share one budget, and what is left asks for another run', async () => {
   const cloud = new FakeDrive(), a = await device(cloud, { workBudget: 2 });
   await a.notes.create({ id: 'n', title: 'One', moduleId: null, folderId: null });
@@ -260,7 +276,7 @@ test('text received while the note is open appears in it', async () => {
   await a.edit(addLine('one'));
   await a.release(); await a.sync(); await b.sync();
   let changed = (_: string) => {};
-  const open = await openNoteSession('n', { store: b.text, announce: () => {}, onTextChange: listener => { changed = listener; return () => {}; } });
+  const open = await openNoteSession('n', { store: b.text, versions: b.versions, announce: () => {}, onTextChange: listener => { changed = listener; return () => {}; } });
   await a.edit(addLine('two'));
   await a.release(); await a.sync(); await b.sync();
   changed('n');

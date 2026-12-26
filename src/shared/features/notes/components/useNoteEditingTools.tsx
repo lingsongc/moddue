@@ -26,7 +26,7 @@ type ToolOptions = { editor: Editor; canEdit: boolean; place: Place; presentatio
 type Editing = { kind: 'equation'; at: HeldPosition; saved: ProseMirrorNode | null; inlineOnly: boolean }
   | { kind: 'description'; at: HeldPosition; saved: ProseMirrorNode } | { kind: 'choose-image'; at: HeldPosition };
 
-const noteImages = createNoteImages({ files: attachmentRepository, ensure: ensureContents, address: imageAddress });
+export const noteImages = createNoteImages({ files: attachmentRepository, ensure: ensureContents, address: imageAddress });
 const changedElsewhere = 'This was changed or removed on another device or tab. Close this and try again.';
 
 export function useNoteEditingTools({ editor, canEdit, place, presentation, input }: ToolOptions) {

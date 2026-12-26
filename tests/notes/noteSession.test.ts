@@ -8,6 +8,7 @@ import { noteExtensions } from '../../src/shared/features/notes/editor/noteExten
 import { openNoteSession, type NoteSession } from '../../src/shared/features/notes/editor/noteSession';
 import { noteFragment, readNoteText } from '../../src/shared/sync/notes/noteText';
 import type { NoteTextStore } from '../../src/shared/sync/notes/noteTextStore';
+import { createNoteVersionStore } from '../../src/shared/sync/notes/noteVersionStore';
 import { element, noteUpdate, paragraphUpdate, textOf } from '../helpers/noteDocs';
 import { setupNotes } from '../helpers/notesSetup';
 
@@ -21,7 +22,7 @@ async function setup() {
     await base.text.append(...args);
   } };
   const announce = (noteId: string) => { for (const listener of listeners) listener(noteId); };
-  const open = () => openNoteSession('n', { store, saveDelay: 10, announce,
+  const open = () => openNoteSession('n', { store, versions: createNoteVersionStore(base.db), saveDelay: 10, announce,
     onTextChange: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; } });
   const saved = async () => textOf((await base.text.load('n')).update);
   const edits = async () => (await base.db.query('SELECT local_edits, upload_now FROM note_bodies'))[0];

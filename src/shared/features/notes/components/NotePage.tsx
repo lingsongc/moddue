@@ -1,4 +1,5 @@
-// A note on its own page: a way back to its folder, its title, its text, the files linked to it and Delete. The title is saved when the user leaves
+// A note on its own page: a way back to its folder, its title, its text, the files linked to it, and a menu with its earlier
+// versions, Markdown editing and Delete. The title is saved when the user leaves
 // it, not while typing, because each save is a change that syncs. A note deleted while open can be restored here.
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowLeft } from '@keyline-icons/react';
@@ -38,6 +39,8 @@ function LoadedNote({ open: { note, deleted, folder }, className, presentation }
   const editor = useRef<NoteEditorHandle>(null);
   // What is typed in the title until the saved title catches up with it.
   const [draft, setDraft] = useState<string | null>(null);
+  const [isMarkdown, setIsMarkdown] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [problem, setProblem] = useState<{ message: string; retry(): void } | null>(null);
   const modules = timetable.status === 'loaded' ? timetable.saved?.modules.map(item => item.record) ?? [] : [];
   const back = folder?.name ?? (note.moduleId === null ? 'Notes' : moduleName(modules, note.moduleId));
@@ -86,11 +89,22 @@ function LoadedNote({ open: { note, deleted, folder }, className, presentation }
     if (await saveTitle() && await removeItems([{ type: 'note', id: note.id }], noteTitle(note))) go(backPath);
   };
 
+  const act = (action: string) => {
+    if (action === 'delete') { void remove(); return; }
+    // Markdown edits go into the note first, so a restore doesn't meet them half-way.
+    setIsMarkdown(action === 'markdown' && !isMarkdown);
+    setIsHistoryOpen(action === 'history');
+  };
+
   return <article className={[styles.page, className].filter(Boolean).join(' ')}>
     <VisuallyHidden><h1 ref={heading} tabIndex={-1}>{noteTitle(note)}</h1></VisuallyHidden>
     <div className={styles.top}>
       <Button variant="plain" icon={<ArrowLeft />} onPress={() => go(backPath)}>{back}</Button>
-      {!deleted && <ActionMenu triggerLabel="Note actions" triggerStyle="plain" items={[{ id: 'delete', label: 'Delete', isDestructive: true }]} onAction={() => { void remove(); }} />}
+      {!deleted && <ActionMenu triggerLabel="Note actions" triggerStyle="plain" items={[
+        { id: 'history', label: 'Version history' },
+        { id: 'markdown', label: isMarkdown ? 'Back to editor' : 'Edit as Markdown' },
+        { id: 'delete', label: 'Delete', isDestructive: true, separatorBefore: true },
+      ]} onAction={act} />}
     </div>
     {deleted && <InlineNotice tone="info" action={<Button variant="plain" onPress={() => { void restore(); }}>Restore</Button>}>This note was deleted.</InlineNotice>}
     {problem && <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={problem.retry}>Try again</Button>}>{problem.message}</InlineNotice>}
@@ -103,7 +117,8 @@ function LoadedNote({ open: { note, deleted, folder }, className, presentation }
           editor.current?.focus();
         }} />
     </div>
-    <NoteEditor ref={editor} noteId={note.id} place={{ moduleId: note.moduleId, folderId: folder?.id ?? null }} isDeleted={deleted} presentation={presentation} />
+    <NoteEditor ref={editor} noteId={note.id} place={{ moduleId: note.moduleId, folderId: folder?.id ?? null }} isDeleted={deleted} presentation={presentation}
+      isMarkdown={isMarkdown} onMarkdownClose={() => setIsMarkdown(false)} isHistoryOpen={isHistoryOpen} onHistoryClose={() => setIsHistoryOpen(false)} />
     <LinkedFiles source={{ type: 'note', id: note.id }} moduleId={note.moduleId} folderId={folder?.id ?? null} presentation={presentation} isDisabled={deleted} />
   </article>;
 }

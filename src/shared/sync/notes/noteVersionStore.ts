@@ -3,12 +3,15 @@
 import type { Database, SqlExecutor, SqlRow } from '../../data/sqlite/sqlTypes';
 import { decodeBytes, encodeBytes } from '../encoding';
 import { readLocalScope, type RecordScope } from '../localRecords';
+import { interimSnapshotLimits } from '../drive/snapshotLimits';
 import { mergeText, sameText } from './noteText';
 import { readSavedText } from './noteTextStore';
 import type { NoteVersion, VersionReason } from './noteVersionFile';
+import { isExpired, versionHistory, type HistoryEntry } from './versionHistory';
 
 export interface NoteVersionStore {
-  /** Saves the current text as a version, or returns the newest one if it already holds that text. Null without text. */
+  /** Saves the current text as a version, or returns the newest one if it already holds that text and stays listed for the
+   *  same reason. Null without text. */
   capture(noteId: string, reason: VersionReason): Promise<string | null>;
   /** Captures the notes that are due and gives up to limit versions not yet in Drive, oldest first. Notes with text over
    *  maxBytes are left waiting and named in tooLarge. */
@@ -21,39 +24,53 @@ export interface NoteVersionStore {
   receive(tx: SqlExecutor, version: NoteVersion, now: number): Promise<boolean>;
   /** Uploads every note's waiting text on the next run. */
   releaseAll(): Promise<void>;
+  /** The versions to list for a note, newest first. */
+  history(noteId: string): Promise<HistoryEntry[]>;
+  /** One version with its text. */
+  state(versionId: string): Promise<NoteVersion>;
+  /** Saves waiting text as a version when it hasn't been able to upload for a while and no version is from the last hour. */
+  captureHourly(noteId: string): Promise<boolean>;
+  /** Removes versions no list shows, except any still waiting to upload to a connected account. */
+  tidy(): Promise<void>;
 }
 
 /** Waiting text uploads once it is this long since the last edit, or since it began waiting. */
 export const uploadIdleMs = 60_000;
 export const uploadMaxWaitMs = 300_000;
+const hourMs = 3_600_000;
 
 const ofNote = 'app_data_id = ? AND generation = ? AND note_id = ?';
 
 /** scope is read for every call, because connecting an account can change the dataset. */
-export function createNoteVersionStore(database: Database, scope: (executor: SqlExecutor) => Promise<RecordScope> = readLocalScope): NoteVersionStore {
+export function createNoteVersionStore(database: Database, scope: (executor: SqlExecutor) => Promise<RecordScope> = readLocalScope,
+  now: () => number = Date.now): NoteVersionStore {
   const partition = async (executor: SqlExecutor) => {
     const { appDataId, generation } = await scope(executor);
     return [appDataId, generation];
   };
 
   // Settles the wait up to the edits the version holds, so text typed later starts a wait of its own.
-  async function captureIn(tx: SqlExecutor, noteId: string, reason: VersionReason, now: number, maxBytes = Infinity): Promise<string | 'too-large' | null> {
+  async function captureIn(tx: SqlExecutor, noteId: string, reason: VersionReason, savedAt: number, maxBytes = Infinity): Promise<string | 'too-large' | null> {
     const key = [...await partition(tx), noteId];
     const { update, contentVersion } = await readSavedText(tx, await scope(tx), noteId);
     if (!update) return null;
     if (update.length > maxBytes) return 'too-large';
-    const edits = Number((await tx.query(`SELECT local_edits FROM note_bodies WHERE ${ofNote}`, key))[0].local_edits);
+    // Text too large for Drive gets versions for this device only, and keeps waiting in case it is cut down.
+    const staysHere = update.length > interimSnapshotLimits.nativeBytes;
+    const edits = staysHere ? null : Number((await tx.query(`SELECT local_edits FROM note_bodies WHERE ${ofNote}`, key))[0].local_edits);
     const settled = `UPDATE note_bodies SET pending_since = NULL, upload_now = 0 WHERE ${ofNote}`;
-    const [newest] = await tx.query(`SELECT id, state, uploaded FROM note_versions WHERE ${ofNote} ORDER BY rowid DESC LIMIT 1`, key);
-    if (newest && sameText(decodeBytes(String(newest.state)), update)) {
+    const [newest] = await tx.query(`SELECT id, state, uploaded, reason FROM note_versions WHERE ${ofNote} ORDER BY rowid DESC LIMIT 1`, key);
+    // A version saved before a risky change must stay listed, which an ordinary one stops being once a later one follows it.
+    if (newest && (reason === 'edit' || newest.reason !== 'edit') && sameText(decodeBytes(String(newest.state)), update)) {
+      if (staysHere) return String(newest.id);
       if (newest.uploaded === 1) await tx.execute(`UPDATE note_bodies SET uploaded_edits = local_edits WHERE ${ofNote}`, key);
       else await tx.execute(`UPDATE note_versions SET edits = ? WHERE ${ofNote} AND id = ?`, [edits, ...key, String(newest.id)]);
       await tx.execute(settled, key);
       return String(newest.id);
     }
     const id = crypto.randomUUID();
-    await insertVersion(tx, key, { versionId: id, noteId, savedAt: new Date(now).toISOString(), reason, contentVersion, state: update }, edits);
-    await tx.execute(settled, key);
+    await insertVersion(tx, key, { versionId: id, noteId, savedAt: new Date(savedAt).toISOString(), reason, contentVersion, state: update }, edits);
+    if (!staysHere) await tx.execute(settled, key);
     return id;
   }
 
@@ -73,8 +90,52 @@ export function createNoteVersionStore(database: Database, scope: (executor: Sql
       .map(row => ({ id: String(row.id), noteId: String(row.note_id), fits: Number(row.size) <= Math.ceil(maxBytes / 3) * 4 }));
   }
 
+  async function readVersion(executor: SqlExecutor, versionId: string): Promise<NoteVersion> {
+    const [row] = await executor.query('SELECT * FROM note_versions WHERE app_data_id = ? AND generation = ? AND id = ?', [...await partition(executor), versionId]);
+    if (!row) throw new Error('Note version is missing');
+    return versionFrom(row);
+  }
+
+  async function entries(executor: SqlExecutor, where: string, params: (string | number)[]): Promise<(HistoryEntry & { noteId: string; uploaded: boolean })[]> {
+    return (await executor.query(`SELECT id, note_id, saved_at, reason, content_version, uploaded FROM note_versions WHERE ${where}`, params))
+      .map(row => ({ versionId: String(row.id), noteId: String(row.note_id), savedAt: Number(row.saved_at), reason: row.reason as VersionReason,
+        contentVersion: Number(row.content_version), uploaded: row.uploaded === 1 }));
+  }
+
   return {
-    capture: (noteId, reason) => database.transaction(tx => captureIn(tx, noteId, reason, Date.now())),
+    capture: (noteId, reason) => database.transaction(tx => captureIn(tx, noteId, reason, now())),
+
+    async history(noteId) {
+      return versionHistory(await entries(database, ofNote, [...await partition(database), noteId]), now())
+        .map(({ versionId, savedAt, reason, contentVersion }) => ({ versionId, savedAt, reason, contentVersion }));
+    },
+
+    async state(versionId) {
+      return readVersion(database, versionId);
+    },
+
+    captureHourly: noteId => database.transaction(async tx => {
+      const key = [...await partition(tx), noteId], time = now();
+      const [waiting] = await tx.query(`SELECT edited_at FROM note_bodies WHERE ${ofNote} AND abs(? - pending_since) >= ?
+        AND NOT EXISTS (SELECT 1 FROM note_versions AS version WHERE version.app_data_id = note_bodies.app_data_id
+          AND version.generation = note_bodies.generation AND version.note_id = note_bodies.note_id AND abs(? - version.saved_at) < ?)`,
+      [...key, time, uploadMaxWaitMs, time, hourMs]);
+      return waiting !== undefined && await captureIn(tx, noteId, 'edit', Number(waiting.edited_at)) !== null;
+    }),
+
+    tidy: () => database.transaction(async tx => {
+      const key = await partition(tx), time = now();
+      const connected = (await tx.query('SELECT 1 FROM connected_google_account')).length > 0;
+      const byNote = new Map<string, (HistoryEntry & { uploaded: boolean })[]>();
+      for (const entry of await entries(tx, 'app_data_id = ? AND generation = ?', key)) byNote.set(entry.noteId, [...byNote.get(entry.noteId) ?? [], entry]);
+      for (const versions of byNote.values()) {
+        const listed = new Set(versionHistory(versions, time).map(version => version.versionId));
+        for (const { versionId, savedAt, uploaded } of versions) {
+          if (listed.has(versionId) || (!uploaded && (connected || !isExpired(savedAt, time)))) continue;
+          await tx.execute('DELETE FROM note_versions WHERE app_data_id = ? AND generation = ? AND id = ?', [...key, versionId]);
+        }
+      }
+    }),
 
     async takeDue(tx, { now, limit, maxBytes }) {
       const tooLarge = new Set<string>();
@@ -94,11 +155,7 @@ export function createNoteVersionStore(database: Database, scope: (executor: Sql
         || (await unsentVersions(tx, maxBytes)).some(version => version.fits);
     },
 
-    async read(tx, versionId) {
-      const [row] = await tx.query('SELECT * FROM note_versions WHERE app_data_id = ? AND generation = ? AND id = ?', [...await partition(tx), versionId]);
-      if (!row) throw new Error('Note version is missing');
-      return versionFrom(row);
-    },
+    read: readVersion,
 
     async acknowledge(tx, versionId) {
       const key = [...await partition(tx), versionId];
@@ -134,7 +191,7 @@ export function createNoteVersionStore(database: Database, scope: (executor: Sql
   };
 }
 
-/** edits is what the version holds of this device's edits, or null for one received, which Drive already has. */
+/** edits is what the version holds of this device's edits, or null for one that isn't uploaded: Drive already has it, or it is too large. */
 async function insertVersion(tx: SqlExecutor, key: (string | number)[], version: NoteVersion, edits: number | null): Promise<void> {
   await tx.execute(`INSERT INTO note_versions (app_data_id, generation, note_id, id, saved_at, reason, content_version, state, edits, uploaded)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [...key, version.versionId, Date.parse(version.savedAt), version.reason, version.contentVersion,

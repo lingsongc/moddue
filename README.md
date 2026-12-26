@@ -13,6 +13,8 @@ npm run dev
 
 Open the URL printed by Vite to use the web view. `npm run dev:app` serves the app view the Android app bundles, for checking it in a browser.
 
+`npm run seed` starts the web view and opens a page that fills that browser with sample data, dated around today. If a dev server is already running, open `/seed/` on it instead. It fills the web view only. Running it again changes nothing while the sample Handbook exists. In a browser with a connected account, the sample data syncs like any other.
+
 On web, SQLite runs in a worker using OPFS storage. This needs a cross-origin isolated page. The Vite dev and preview servers send these headers, and any web host must send them too:
 
 ```text

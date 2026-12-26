@@ -8,7 +8,8 @@ import { onConnectionChange } from '../files/transfers/connection';
 import { academicRepository } from '../academic/data-access/academicStore';
 import { eventRepository } from '../events/data-access/eventStore';
 import { attachmentRepository, linkRepository } from '../files/data-access/attachmentStore';
-import { folderRepository, itemMover, noteRepository, noteTextStore, onNoteTextChange } from '../notes/data-access/noteStore';
+import { announceNoteText, folderRepository, itemMover, noteRepository, noteTextStore, noteVersionStore, onNoteTextChange } from '../notes/data-access/noteStore';
+import { recoverUnsaved } from '../notes/data-access/unsavedText';
 import { createNoteSyncTimer } from '../notes/noteSyncTimer';
 import { taskRepository } from '../tasks/data-access/taskStore';
 import { accountConnection } from './accountConnectionStore';
@@ -42,8 +43,10 @@ export function startAutoSync(): () => void {
   const noteTimer = createNoteSyncTimer({ request: () => whenTextWaits(autoSync.request), idleMs: uploadIdleMs, maxWaitMs: uploadMaxWaitMs });
   const unsubscribeText = onNoteTextChange(noteTimer.edited);
   const unsubscribeReleases = noteTextStore.subscribeReleases(autoSync.request);
-  // Text typed just before the app was last closed isn't due when it opens.
-  whenTextWaits(noteTimer.edited);
+  // Text typed just before the app was last closed isn't due when it opens, and its last edits may still need saving.
+  void recoverUnsaved(noteTextStore).catch(() => []).then(noteIds => { noteIds.forEach(announceNoteText); whenTextWaits(noteTimer.edited); });
+  // Versions no history lists any more take up space on this device.
+  void noteVersionStore.tidy().catch(() => {});
   // Coming back may also let Android renew access that lapsed while the app was away or offline.
   const resume = () => { void accountConnection.renewIfNeeded(); autoSync.request(); };
   const foreground = () => { if (document.visibilityState === 'visible') resume(); };

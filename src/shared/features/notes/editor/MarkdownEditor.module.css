@@ -1,0 +1,3 @@
+.source { box-sizing: border-box; flex: 1; inline-size: 100%; min-block-size: 50dvh; field-sizing: content; padding: 14px 16px; border: 2px solid transparent; border-radius: 12px; outline: none;
+  background: var(--surface-strong); color: var(--text-primary); font: var(--type-body); font-family: ui-monospace, Consolas, monospace; line-height: 1.6; overflow-wrap: anywhere; resize: none; }
+.source:focus-visible { border-color: var(--focus-ring); }

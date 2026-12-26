@@ -40,7 +40,7 @@ Receiving works the same way: save the checked document and its query row before
 
 Note text uses Tiptap and Yjs ([ADL-010](../ADL.md#adl-010)); Automerge is not used for note text. Store each note's Yjs updates and its pending upload together in SQLite. Don't lose unsent updates when compacting them locally. Revision rules are in [CONFLICT.md section 7](../CONFLICT.md#7-notes-and-files).
 
-A note's text is stored under its note ID, whether or not the note's record has arrived. Each edit adds a row, so tabs never overwrite each other. Counters decide what still waits to upload, because deleting text doesn't change a Yjs state vector. Each upload is a full copy of the text, called a version, with an ID of its own; how versions are sent and received is in [note text](drive-transport.md#note-text).
+A note's text is stored under its note ID, whether or not the note's record has arrived. Each edit adds a row, so tabs never overwrite each other. Counters decide what still waits to upload, because deleting text doesn't change a Yjs state vector. Edits still unsaved when the page closes are kept in the browser's local storage and saved on the next start; saving the same Yjs update twice changes nothing. Each upload is a full copy of the text, called a version, with an ID of its own; how versions are sent and received is in [note text](drive-transport.md#note-text).
 
 ## 5. Replacement and generations
 
