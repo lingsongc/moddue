@@ -1,10 +1,14 @@
-// Reads a note's Yjs document without the editor: joining saved updates, and the plain text and image IDs in it.
+// Reads a note's Yjs document without the editor: joining saved updates, and the plain text, image IDs and file IDs in it.
 import * as Y from 'yjs';
 
 /** The fragment of the Yjs document that holds the text. */
 export const noteFragment = 'default';
 /** An image's address is this followed by its attachment ID. */
 export const attachmentScheme = 'attachment:';
+/** The node for a file placed in the text, holding its attachment ID and its name when it was added. */
+export const fileNode = 'file';
+
+export type NoteContents = { text: string; imageIds: string[]; fileIds: string[] };
 
 const textBlocks = new Set(['paragraph', 'heading', 'codeBlock']);
 
@@ -39,7 +43,7 @@ export function sameText(first: Uint8Array, second: Uint8Array): boolean {
   return !mergeText(first, second).changed && !mergeText(second, first).changed;
 }
 
-export function readUpdate(update: Uint8Array | null): { text: string; imageIds: string[] } {
+export function readUpdate(update: Uint8Array | null): NoteContents {
   const doc = new Y.Doc();
   try {
     if (update) Y.applyUpdateV2(doc, update);
@@ -69,15 +73,21 @@ export function replaceImages(update: Uint8Array, replacements: ReadonlyMap<stri
   }
 }
 
-/** Plain text, one line for each block, and the attachment IDs of its images. */
-export function readNoteText(doc: Y.Doc): { text: string; imageIds: string[] } {
+/** Plain text, one line for each block, and the attachment IDs of its images and of the files placed in it. */
+export function readNoteText(doc: Y.Doc): NoteContents {
   const lines: string[] = [];
   const imageIds = new Set<string>();
+  const fileIds = new Set<string>();
 
   const inline = (node: unknown): string => {
     if (node instanceof Y.XmlText) return node.toDelta().map((part: { insert: unknown }) => typeof part.insert === 'string' ? part.insert : '').join('');
     if (!(node instanceof Y.XmlElement)) return '';
     if (node.nodeName === 'hardBreak') return '\n';
+    if (node.nodeName === fileNode) {
+      const id = node.getAttribute('id');
+      if (id) fileIds.add(String(id));
+      return String(node.getAttribute('name') ?? '');
+    }
     return String(node.getAttribute('latex') ?? '');
   };
   const visit = (node: unknown): void => {
@@ -90,5 +100,5 @@ export function readNoteText(doc: Y.Doc): { text: string; imageIds: string[] } {
     else node.toArray().forEach(visit);
   };
   doc.getXmlFragment(noteFragment).toArray().forEach(visit);
-  return { text: lines.join('\n'), imageIds: [...imageIds] };
+  return { text: lines.join('\n'), imageIds: [...imageIds], fileIds: [...fileIds] };
 }

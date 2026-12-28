@@ -153,7 +153,7 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
     },
   });
   const taskNotices = <TaskActionNotices actions={actions} className={styles.notice} showFailure={!details && !reviewing} />;
-  const dayNotice = <>{query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load the calendar on this device.</InlineNotice>}{taskNotices}</>;
+  const dayNotice = <>{query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="text" expandTouchTarget onPress={retry}>Retry</Button>}>Couldn’t load the calendar on this device.</InlineNotice>}{taskNotices}</>;
   const dayProps = { modules: data.modules, now, presentation, busy, status: query.status, failure,
     onDateChange: (date: CalendarDate) => { setDay(date); setSelected(date); },
     onBack: () => setDetails(null), onDetailAction: act, onOpenEntry: openEntry,
@@ -184,7 +184,7 @@ export function CalendarMonthView({ narrow, swipeArea, onEntrySaved, presentatio
     </div>
     {!visibleDay && query.status === 'loading' && <p role="status">Loading calendar…</p>}
     {!visibleDay && query.status === 'failed' && <div className={styles.notice}><InlineNotice tone="error"
-      action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load the calendar on this device.</InlineNotice></div>}
+      action={<Button variant="text" expandTouchTarget onPress={retry}>Retry</Button>}>Couldn’t load the calendar on this device.</InlineNotice></div>}
     {!visibleDay && taskNotices}
     <CalendarMonthGrid ref={measureGrid} weeks={weeks} modules={data.modules} monthLabel={monthLabel} today={today} now={now} timeZone={timeZone}
       layout={wide ? undefined : layout} selected={wide ? undefined : selected}

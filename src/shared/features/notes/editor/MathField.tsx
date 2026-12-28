@@ -37,7 +37,7 @@ export function MathField({ latex, session }: { latex: string; session: MathSess
       else if (event.key === 'Backspace' && !field.value) session.leave('remove');
       else if (event.key === 'Tab' && !field.value.includes('\\placeholder')) {
         if (event.shiftKey) session.leave('before');
-        else document.querySelector<HTMLElement>('[data-math-toolbar] button')?.focus();
+        else document.querySelector<HTMLElement>('[data-math-toolbar] [role="tab"][aria-selected="true"]')?.focus();
       } else return;
       event.preventDefault();
       event.stopPropagation();

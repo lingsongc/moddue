@@ -43,7 +43,7 @@ export function ComponentPreview() {
   const [sortReversed, setSortReversed] = useState(false);
 
   return <div className={styles.preview}>
-    {(['primary', 'tonal', 'plain', 'outline'] as const).map(variant =>
+    {(['primary', 'tonal', 'plain', 'outline', 'text'] as const).map(variant =>
       <PreviewRow key={variant} label={`Button · ${variant}`}>
         <Button variant={variant} expandTouchTarget icon={<Plus size={16} />}>
           Button
@@ -142,7 +142,7 @@ export function ComponentPreview() {
     </PreviewRow>
     {tones.map(tone => <PreviewRow key={`badge-${tone}`} label={`Status badge · ${tone}`}><StatusBadge tone={tone}>Status</StatusBadge></PreviewRow>)}
     {tones.map(tone => <PreviewRow key={`notice-${tone}`} label={`Inline notice · ${tone}`}><InlineNotice tone={tone}>Notice</InlineNotice></PreviewRow>)}
-    <PreviewRow label="Inline notice · with action"><InlineNotice tone="warning" action={<Button variant="plain">Action</Button>}>Notice</InlineNotice></PreviewRow>
+    <PreviewRow label="Inline notice · with action"><InlineNotice tone="warning" action={<Button variant="text" expandTouchTarget>Action</Button>}>Notice</InlineNotice></PreviewRow>
     <PreviewRow label="Toast · positions" values="Width: up to 400px · Corner radius: 20px · Closes after 6 seconds">
       <div className={styles.buttons}>{toastPositions.map(position => <Button key={position} variant="tonal"
         onPress={() => { showToast({ message: 'Toast message.', tone: 'success' }, { position }); }}>{position.replace('-', ' ').replace(/^./, letter => letter.toUpperCase())}</Button>)}</div>

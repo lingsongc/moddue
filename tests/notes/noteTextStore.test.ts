@@ -124,7 +124,7 @@ test('releasing asks for an upload only while something is waiting', async () =>
   assert.equal((await waiting()).now, true);
 });
 
-test('plain text and image IDs are read from headings, lists, tables and code', () => {
+test('plain text, image IDs and file IDs are read from headings, lists, tables and code', () => {
   const item = (text: string) => element('listItem', [element('paragraph', [text])]);
   const cell = (text: string) => element('tableCell', [element('paragraph', [text])]);
   const doc = docOf(noteUpdate(
@@ -134,7 +134,7 @@ test('plain text and image IDs are read from headings, lists, tables and code', 
     element('codeBlock', ['let x = 1']),
     element('image', [], { src: 'attachment:picture' }),
     element('image', [], { src: 'https://example.com/a.png' }),
-    element('paragraph', ['Up', element('hardBreak'), 'down ', element('inlineMath', [], { latex: 'x^2' })]),
+    element('paragraph', ['Up', element('hardBreak'), 'down ', element('inlineMath', [], { latex: 'x^2' }), ' in ', element('file', [], { id: 'slides', name: 'Slides.pdf' })]),
   ));
-  assert.deepEqual(readNoteText(doc), { text: 'Week 1\nOne\nTwo\nA\nB\nlet x = 1\nUp\ndown x^2', imageIds: ['picture'] });
+  assert.deepEqual(readNoteText(doc), { text: 'Week 1\nOne\nTwo\nA\nB\nlet x = 1\nUp\ndown x^2 in Slides.pdf', imageIds: ['picture'], fileIds: ['slides'] });
 });

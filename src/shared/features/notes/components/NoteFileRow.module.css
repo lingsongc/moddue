@@ -1,0 +1,2 @@
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.row > li { min-inline-size: 0; max-inline-size: 100%; }

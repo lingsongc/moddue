@@ -8,6 +8,7 @@ import { NavigationRail } from './layout/NavigationRail/NavigationRail';
 import { useAppLayout } from './layout/useAppLayout';
 import { pages, type PageId } from './pages';
 import { go, leaveHandbookEdit, notesFolderPath, pathFor, readNotesRoute, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
+import { notesDestination, rememberNotesPath } from '../shared/shell/notesReturn';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
@@ -91,11 +92,13 @@ export default function App() {
       showTask(opening);
       if (nextPage && nextPage !== 'calendar') calendarPlace.current = undefined;
       if (nextPage) {
+        rememberNotesPath(location.pathname);
         setCurrentPage(nextPage);
         setNotesRoute(readNotesRoute(location.pathname));
       }
     };
     if (location.pathname !== addTaskPath && !readPage()) history.replaceState(null, '', '/');
+    rememberNotesPath(location.pathname);
     window.addEventListener('popstate', changePage);
     return () => window.removeEventListener('popstate', changePage);
   }, []);
@@ -131,7 +134,7 @@ export default function App() {
   const navigate = (page: PageId, state?: object) => {
     // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
     const fullScreen = pages.find(({ id }) => id === page)!.fullScreen;
-    go(pathFor(page), location.pathname === addTaskPath, fullScreen ? { openedInApp: true } : state ?? null);
+    go(page === 'notes' ? notesDestination(location.pathname) : pathFor(page), location.pathname === addTaskPath, fullScreen ? { openedInApp: true } : state ?? null);
   };
   const leaveFullScreen = () => {
     if (history.state?.openedInApp) history.back();

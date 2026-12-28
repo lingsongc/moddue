@@ -26,6 +26,8 @@ export function TimetableGrid({ modules, sessions, shown, hoursFrom, minimumHour
   const showsNow = showToday && nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60;
   const hours = Array.from({ length: endHour - startHour }, (_, index) => startHour + index);
   const position = (minutes: number) => `calc(${(minutes - startHour * 60) / 60} * var(--hour-width))`;
+  // Where a 2px line starts so that it is centred on its time.
+  const lineStart = (minutes: number) => `calc(${position(minutes)} - 1px)`;
 
   useLayoutEffect(() => {
     const element = scroller.current;
@@ -45,7 +47,7 @@ export function TimetableGrid({ modules, sessions, shown, hoursFrom, minimumHour
             {hours.map(hour => <span key={hour} style={{ insetInlineStart: position(hour * 60) }}>{formatMinutes(hour * 60)}</span>)}
           </div>
           <div className={styles.body}>
-            {hours.slice(1).map(hour => <div key={hour} className={styles.hourLine} style={{ insetInlineStart: position(hour * 60) }} aria-hidden="true" />)}
+            {hours.slice(1).map(hour => <div key={hour} className={styles.hourLine} style={{ insetInlineStart: lineStart(hour * 60) }} aria-hidden="true" />)}
             {days.map(({ day, blocks }) => (
               <section key={day} className={styles.day} aria-label={weekdayLabel(day)} data-today={day === today || undefined}>
                 {blocks.length > 0 && <ul className={styles.blocks}>
@@ -61,7 +63,7 @@ export function TimetableGrid({ modules, sessions, shown, hoursFrom, minimumHour
                 </ul>}
               </section>
             ))}
-            {showsNow && <div className={styles.now} style={{ insetInlineStart: position(nowMinutes) }} aria-hidden="true" />}
+            {showsNow && <div className={styles.now} style={{ insetInlineStart: lineStart(nowMinutes) }} aria-hidden="true" />}
           </div>
         </div>
       </div>

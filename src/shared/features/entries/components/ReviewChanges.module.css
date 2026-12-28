@@ -1,6 +1,6 @@
 .review, .group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 /* Versions share field rows side by side and stack when the available width only fits one card. */
-.versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 8px; margin: -4px; padding: 4px; }
+.versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 8px; }
 .version {
   position: relative;
   box-sizing: border-box;

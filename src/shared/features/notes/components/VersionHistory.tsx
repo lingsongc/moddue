@@ -14,15 +14,14 @@ import { noteFragment } from '../../../sync/notes/noteText';
 import type { NoteVersion, VersionReason } from '../../../sync/notes/noteVersionFile';
 import type { HistoryEntry } from '../../../sync/notes/versionHistory';
 import { noteVersionStore, onNoteTextChange } from '../data-access/noteStore';
-import { withEquationViews } from '../editor/EquationView';
 import { NoteEditingContext, type NoteEditing } from '../editor/noteEditing';
 import { noteExtensions } from '../editor/noteExtensions';
-import { withImageView } from '../editor/NoteImageView';
 import type { NoteSession } from '../editor/noteSession';
 import { noteViewExtensions } from '../editor/noteViews';
 import { canRestore, restoreVersion, versionDoc } from '../editor/restoreVersion';
-import { withChecklistView } from './ChecklistItemView';
+import { useFileIds, useNoteFiles } from '../useNoteFiles';
 import { noteImages } from './useNoteEditingTools';
+import { withNoteViews } from './withNoteViews';
 import editorStyles from './NoteEditor.module.css';
 import styles from './VersionHistory.module.css';
 
@@ -36,7 +35,7 @@ const reasonLabels: Record<VersionReason, string | undefined> = {
 };
 const timeFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const nothing = () => {};
-const previewing: NoteEditing = { canEdit: false, images: noteImages, editEquation: nothing, mathAt: () => null, describeImage: nothing, removeImage: nothing };
+const previewing: Omit<NoteEditing, 'files'> = { canEdit: false, images: noteImages, editEquation: nothing, mathAt: () => null, describeImage: nothing, removeImage: nothing, removeFile: nothing };
 
 export function VersionHistory({ session, isDeleted, presentation, onClose }: VersionHistoryProps) {
   const { readOnly } = useSyncExternalStore(session.subscribe, session.getState, session.getState);
@@ -91,7 +90,7 @@ export function VersionHistory({ session, isDeleted, presentation, onClose }: Ve
     <div className={styles.body}>
       {problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
       {isNewer && <InlineNotice tone="info">This version was saved by a newer version of Moddue. Update to restore it.</InlineNotice>}
-      {version ? <VersionPreview key={version.versionId} version={version} /> : <VersionList entries={entries} onChoose={versionId => { void show(versionId); }} />}
+      {version ? <VersionPreview key={version.versionId} version={version} presentation={presentation} /> : <VersionList entries={entries} onChoose={versionId => { void show(versionId); }} />}
     </div>
   </DialogOrSheet>;
 }
@@ -111,10 +110,12 @@ function VersionList({ entries, onChoose }: { entries: HistoryEntry[] | 'failed'
   </ul>;
 }
 
-function VersionPreview({ version }: { version: NoteVersion }) {
+function VersionPreview({ version, presentation }: { version: NoteVersion; presentation: Presentation }) {
   // Drawn from a copy, because drawing removes whatever this version of Moddue doesn't know.
-  const extensions = useMemo(() => [...withImageView(withEquationViews(withChecklistView(noteViewExtensions()))),
-    Collaboration.configure({ document: versionDoc(version), field: noteFragment })], [version]);
+  const doc = useMemo(() => versionDoc(version), [version]);
+  const { files, dialogs } = useNoteFiles(useFileIds(doc), presentation);
+  const editing = useMemo<NoteEditing>(() => ({ ...previewing, files }), [files]);
+  const extensions = useMemo(() => [...withNoteViews(noteViewExtensions()), Collaboration.configure({ document: doc, field: noteFragment })], [doc]);
   const editor = useEditor({ extensions, editable: false, editorProps: { attributes: { class: editorStyles.text, 'aria-label': 'Text of this version' } } }, [extensions]);
-  return <NoteEditingContext value={previewing}><EditorContent editor={editor} /></NoteEditingContext>;
+  return <NoteEditingContext value={editing}><EditorContent editor={editor} />{dialogs}</NoteEditingContext>;
 }

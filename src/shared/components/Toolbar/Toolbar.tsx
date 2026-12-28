@@ -1,26 +1,32 @@
 // A floating toolbar with its buttons and toggles: one Tab stop, with arrow keys between its controls. Controls that don't
 // fit scroll sideways, by touch or mouse wheel. A button showing only an icon is named by its label, which also shows as a
-// tooltip.
+// tooltip. Its buttons are the shared Button.
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Button, Separator, ToggleButton, Toolbar as AriaToolbar, type ButtonProps, type ToggleButtonProps } from 'react-aria-components';
+import { Separator, Toolbar as AriaToolbar, type ButtonProps, type ToggleButtonProps } from 'react-aria-components';
+import { Button } from '../Button/Button';
 import { Tooltip } from '../Tooltip/Tooltip';
 import styles from './Toolbar.module.css';
 
-type ToolbarButtonProps = Omit<ButtonProps, 'children' | 'className' | 'aria-label'> & { label: string; className?: string } & (
-  // Without an icon, the button shows its own content.
-  | { icon: ReactNode; children?: never }
+type ToolbarButtonProps = Omit<ButtonProps, 'children' | 'className' | 'style' | 'aria-label'> & { label: string; className?: string } & (
+  // An icon on its own is square; with content, it leads it.
+  | { icon: ReactNode; children?: ReactNode }
   | { icon?: never; children: ReactNode }
 );
-type ToolbarToggleProps = Omit<ToggleButtonProps, 'children' | 'className' | 'aria-label'> & { label: string; icon: ReactNode };
+type ToolbarToggleProps = Omit<ToggleButtonProps, 'children' | 'className' | 'style' | 'aria-label'> & { label: string; icon: ReactNode };
 
-type ToolbarProps = {
-  label: string;
-  /** Small is compact for a mouse; touch keeps the default size. */
-  size?: 'default' | 'small';
-  children: ReactNode;
-};
+type ToolbarProps = { label: string; children: ReactNode };
 
-export function Toolbar({ label, size = 'default', children }: ToolbarProps) {
+export function Toolbar({ label, children }: ToolbarProps) {
+  return <ToolbarSurface><ToolbarRow label={label}>{children}</ToolbarRow></ToolbarSurface>;
+}
+
+/** The bar itself, for one that holds several rows of controls. */
+export function ToolbarSurface({ className, children }: Omit<ToolbarProps, 'label'> & { className?: string }) {
+  return <div className={[styles.toolbar, className].filter(Boolean).join(' ')}>{children}</div>;
+}
+
+/** One row of a bar's controls, scrolling on its own. */
+export function ToolbarRow({ label, children }: Pick<ToolbarProps, 'label' | 'children'>) {
   const scroller = useRef<HTMLDivElement>(null);
   // Added by hand because React's wheel listener can't stop the page from scrolling too.
   useEffect(() => {
@@ -37,9 +43,7 @@ export function Toolbar({ label, size = 'default', children }: ToolbarProps) {
     element.addEventListener('wheel', scroll, { passive: false });
     return () => element.removeEventListener('wheel', scroll);
   }, []);
-  return <div className={styles.toolbar} data-size={size}>
-    <AriaToolbar ref={scroller} className={styles.scroller} aria-label={label}>{children}</AriaToolbar>
-  </div>;
+  return <AriaToolbar ref={scroller} className={styles.scroller} aria-label={label}>{children}</AriaToolbar>;
 }
 
 /** A line between groups of controls. */
@@ -48,12 +52,15 @@ export function ToolbarSeparator() {
 }
 
 export function ToolbarButton({ label, icon, children, className, ...props }: ToolbarButtonProps) {
-  const button = <Button {...props} className={[styles.tool, className].filter(Boolean).join(' ')} aria-label={label}>{icon ?? children}</Button>;
-  return icon ? <Tooltip label={label}>{button}</Tooltip> : button;
+  const iconOnly = children === undefined;
+  const button = <Button {...props} variant="plain" color="var(--text-primary)" className={[styles.tool, className].filter(Boolean).join(' ')}
+    aria-label={label} iconOnly={iconOnly} icon={icon}>{children}</Button>;
+  return iconOnly ? <Tooltip label={label}>{button}</Tooltip> : button;
 }
 
-export function ToolbarToggle({ label, icon, ...props }: ToolbarToggleProps) {
+export function ToolbarToggle({ label, icon, isSelected = false, ...props }: ToolbarToggleProps) {
   return <Tooltip label={label}>
-    <ToggleButton {...props} className={styles.tool} aria-label={label}>{icon}</ToggleButton>
+    <Button {...props as Omit<ButtonProps, 'children' | 'className' | 'style'>} variant="plain" color="var(--text-primary)" className={styles.tool}
+      aria-label={label} iconOnly icon={icon} isSelected={isSelected} />
   </Tooltip>;
 }

@@ -64,7 +64,7 @@ export function ModuleSection({
     {!expanded && classes.length > 0 && <ClassSummary className={styles.summary} classes={classes} />}
     {expanded && <form id={`module-${module.id}`} className={styles.moduleBody} onSubmit={submit}>
       {error && <InlineNotice tone="error" announcement="assertive"
-        action={onRestore && <Button variant="plain" isDisabled={saving} onPress={onRestore}>Restore</Button>}>{academicText(error.message)}</InlineNotice>}
+        action={onRestore && <Button variant="text" expandTouchTarget isDisabled={saving} onPress={onRestore}>Restore</Button>}>{academicText(error.message)}</InlineNotice>}
       <div className={styles.columns}>
         <div className={styles.details}>
           {usesCodes && <TextField label={academicText('Module Code')} value={module.code} onChange={code => onChange({ code })} />}

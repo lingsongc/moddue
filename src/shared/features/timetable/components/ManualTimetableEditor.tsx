@@ -296,11 +296,11 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
 
   return <div className={styles.editor}>
     {deleted && <InlineNotice tone={deleted.failed ? 'error' : 'info'} announcement={deleted.failed ? 'assertive' : 'polite'}
-      action={<Button variant="plain" isDisabled={restoring} onPress={() => { void restoreModule(deleted.id); }}>Restore</Button>}>
+      action={<Button variant="text" expandTouchTarget isDisabled={restoring} onPress={() => { void restoreModule(deleted.id); }}>Restore</Button>}>
       {deleted.failed ? `Couldn’t restore ${deleted.label}. Try again.` : `${deleted.label} moved to bin.`}
     </InlineNotice>}
     {imported && <InlineNotice tone="info" title="Check your imported timetable"
-      action={<Button variant="plain" onPress={discardImport}>Discard</Button>}>
+      action={<Button variant="text" expandTouchTarget onPress={discardImport}>Discard</Button>}>
       {academicText('Open each module to check it, then press Done to save it.')}{unspecifiedWeeks > 0 && ` ${countLabel(unspecifiedWeeks, 'class', 'classes')} didn’t show which weeks ${unspecifiedWeeks === 1 ? 'it runs' : 'they run'}, so ${unspecifiedWeeks === 1 ? 'it is' : 'they are'} set to every week.`}
     </InlineNotice>}
     {hasOverlaps(sessions) && <InlineNotice tone="warning">Some classes overlap.</InlineNotice>}

@@ -48,15 +48,15 @@ export function DetailsFrame<T extends { deleted: boolean; conflicts?: object }>
   return <>
     {onBack && <Button variant="plain" onPress={onBack}>Back to day</Button>}
     {query.status === 'loading' && <p role="status">Loading {kind}…</p>}
-    {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load this {kind} on this device.</InlineNotice>}
+    {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="text" expandTouchTarget onPress={retry}>Retry</Button>}>Couldn’t load this {kind} on this device.</InlineNotice>}
     {query.status === 'loaded' && !live && <InlineNotice tone="info" announcement="polite">{`This ${kind} ${deleted ? 'was deleted' : 'is no longer available'}.`}</InlineNotice>}
     {live && <div ref={content} className={styles.details} tabIndex={-1} aria-busy={busy}>
-      {live.conflicts && <InlineNotice tone="warning" action={<Button variant="plain" isDisabled={busy}
+      {live.conflicts && <InlineNotice tone="warning" action={<Button variant="text" expandTouchTarget isDisabled={busy}
         onPress={() => onReview(live)}>Review</Button>}>Changed on two devices.</InlineNotice>}
       <dl className={styles.fields}>{children(live)}</dl>
       {after?.(live)}
     </div>}
-    {failure && <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={failure.retry} isDisabled={busy}>Retry</Button>}>{`Couldn’t save this ${kind}. Your saved data is kept.`}</InlineNotice>}
+    {failure && <InlineNotice tone="error" announcement="assertive" action={<Button variant="text" expandTouchTarget onPress={failure.retry} isDisabled={busy}>Retry</Button>}>{`Couldn’t save this ${kind}. Your saved data is kept.`}</InlineNotice>}
   </>;
 }
 

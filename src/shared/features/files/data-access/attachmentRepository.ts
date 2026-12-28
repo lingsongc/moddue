@@ -12,6 +12,7 @@ import { createModuleItemRepository, type ModuleItemRepositoryOptions } from '..
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
 import { fileMimeType, newFileError, type AttachmentRecord } from '../domain/attachment';
 import { sha256Hex, type AttachmentContentStore } from './attachmentContentStore';
+import { filesInNotes } from '../../../sync/notes/noteFiles';
 import { liveLinkCounts } from './linkRepository';
 import * as v from 'valibot';
 
@@ -76,7 +77,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
     const uploads = new Map((await database.query('SELECT content_ref, state, failure FROM attachment_uploads WHERE app_data_id = ? AND generation = ?',
       [scope.appDataId, scope.generation])).map(row => [String(row.content_ref), row]));
     const marks = await offlineMarks(database, scope);
-    const links = await liveLinkCounts(store, await readPlacement(database, scope));
+    const links = await liveLinkCounts(store, await readPlacement(database, scope), await filesInNotes(database, scope));
     const files = records.map(item => {
       const here = onDevice.has(item.record.contentRef);
       const upload = uploads.get(item.record.contentRef);

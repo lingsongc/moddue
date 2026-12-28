@@ -19,11 +19,13 @@ const shownModules = 3;
 export function HandbookCard({ handbook, modules, current, today, onPress }: HandbookCardProps) {
   const academicText = academicTerminology(handbook.educationLevel);
   return <button type="button" className={styles.card} onClick={onPress}>
-    <span className={styles.cardTop}>
-      <span className={styles.name}>{handbook.name}</span>
-      {current && <span className={styles.badge}><StatusBadge tone="info">Current</StatusBadge></span>}
+    <span className={styles.intro}>
+      <span className={styles.cardTop}>
+        <span className={styles.name}>{handbook.name}</span>
+        {current && <span className={styles.badge}><StatusBadge tone="info">Current</StatusBadge></span>}
+      </span>
+      <span className={styles.meta}>{handbookContext(handbook)}</span>
     </span>
-    <span className={styles.meta}>{handbookContext(handbook)}</span>
     <HandbookTimeline handbook={handbook} today={today} />
     {modules.length === 0 ? <span className={styles.meta}>{academicText('No modules yet')}</span> : <span className={styles.chips}>
       <VisuallyHidden elementType="span">{countLabel(modules.length, academicText('module'), academicText('modules'))}: </VisuallyHidden>

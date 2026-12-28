@@ -1,5 +1,7 @@
-// What an equation or image in the open note can ask its page to do.
+// What an equation, image or file in the open note can ask its page to do.
 import { createContext, useContext } from 'react';
+import type { FileState } from '../../files/components/FileBadge';
+import type { ListedFile } from '../../files/data-access/attachmentRepository';
 import type { NoteImages } from './noteImages';
 import type { HeldPosition } from './noteInsertion';
 
@@ -13,6 +15,8 @@ export type MathSession = {
   block: boolean;
   /** A table's cell holds only inline equations. */
   inlineOnly: boolean;
+  /** Whether a space was added before it, which goes with it if it is left empty. */
+  spaced: boolean;
   /** Where the field's cursor was, for a field put back after a redraw. */
   caret: number | null;
   field: MathFieldHandle | null;
@@ -26,16 +30,21 @@ export type MathSession = {
   editSource(): void;
 };
 
+/** The files in a note's text. Opening one that is missing says so. */
+export type NoteFiles = { find(id: string): FileState; open(file: FileState): void; download(file: ListedFile): void };
+
 export type NoteEditing = {
   /** False while the note is deleted, still opening or from a newer version. */
   canEdit: boolean;
   images: NoteImages;
-  /** Each takes the position of the equation or image. */
+  files: NoteFiles;
+  /** Each takes the position of the equation, image or file. */
   editEquation(position: number): void;
   /** The open equation, when it is the one at this position. */
   mathAt(position: number): MathSession | null;
   describeImage(position: number): void;
   removeImage(position: number): void;
+  removeFile(position: number): void;
 };
 
 export const NoteEditingContext = createContext<NoteEditing | null>(null);

@@ -17,6 +17,7 @@ const code = (text: string, language: string | null = null): JSONContent => ({ t
 const cell = (type: string, ...content: (string | JSONContent)[]): JSONContent => ({ type, content: [p(...content)] });
 const table = (...rows: JSONContent[][]): JSONContent => ({ type: 'table', content: rows.map(content => ({ type: 'tableRow', content })) });
 const math = (latex: string): JSONContent => ({ type: 'inlineMath', attrs: { latex } });
+const file = (name: string, id = 'a1-b2'): JSONContent => ({ type: 'file', attrs: { id, name } });
 const plain = (content: JSONContent) => markdown.schema.nodeFromJSON(content).toJSON();
 
 function unchanged(content: JSONContent, label: string) {
@@ -45,6 +46,9 @@ const cases: Record<string, JSONContent> = {
   'an equation beside digits': doc(p('a', math('x'), '5')),
   'an equation the short form can’t carry': doc(p(math(' x '))),
   'a block equation': doc(p('a'), { type: 'blockMath', attrs: { latex: '\\frac{a}{b}' } }),
+  'a file': doc(p('see ', file('Slides.pdf'), ' and ', file('b.png', 'b'))),
+  'a file whose name holds Markdown': doc(p('a $', file('[x] a_b *c* `d` $e$ ~~f~~ <g> &amp; h|i \\.pdf'), ' $5')),
+  'a file in a table and a heading': doc({ type: 'heading', attrs: { level: 2 }, content: [file('a|b.pdf')] }, table([cell('tableHeader', file('a|b.pdf'), ' x')], [cell('tableCell', 'c')])),
   'blank paragraphs in the middle': doc(p('a'), p(), p(), p('b')),
   'blank paragraphs at the end': doc(p('a'), p(), p()),
   'a hard break': doc(p('a', { type: 'hardBreak' }, 'b')),

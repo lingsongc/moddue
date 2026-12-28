@@ -4,8 +4,9 @@
 .bar { position: sticky; inset-block-end: max(var(--bottom-clearance, calc(16px + env(safe-area-inset-bottom, 0px))), calc(var(--keyboard-overlap, 0px) + 8px));
   z-index: 2; display: flex; justify-content: center; min-inline-size: 0; pointer-events: none; }
 .bar > * { pointer-events: auto; }
-/* Toasts at the bottom clear the toolbar. */
+/* Toasts at the bottom clear the toolbar, which has two rows while an equation is open. */
 :global(:root):has(.bar) { --toast-bottom: calc(var(--bottom-clearance, 16px) + 64px); }
+:global(:root):has(.bar [data-math-toolbar]) { --toast-bottom: calc(var(--bottom-clearance, 16px) + 112px); }
 .text { flex: 1; min-block-size: 30dvh; padding-block-end: 16px; outline: none; font: var(--type-body); line-height: 1.6; overflow-wrap: anywhere; }
 .text > :first-child { margin-block-start: 0; }
 .text :is(p, ul, ol, blockquote, pre, table) { margin-block: 0 12px; }
@@ -32,7 +33,7 @@
 .text :is(td, th) p { margin: 0; }
 .text hr { margin-block: 24px; border: 0; border-block-start: 2px solid var(--border); }
 .text [data-note-equation='block'] { margin-block-end: 12px; padding-block: 4px; overflow: auto hidden; text-align: center; }
-.text [data-note-equation='inline'] { display: inline-block; max-inline-size: 100%; overflow: auto hidden; vertical-align: middle; text-indent: 0; }
+.text [data-note-equation='inline'] { display: inline-block; max-inline-size: 100%; overflow: auto hidden; padding-block: 6px; vertical-align: middle; text-indent: 0; }
 .text [data-note-equation][data-editable] { cursor: pointer; border-radius: 8px; }
 .text [data-note-equation][data-editable]:hover { background: var(--primary-subtle); }
 .text [data-bad-equation] { color: var(--text-secondary); }

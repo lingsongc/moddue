@@ -1,10 +1,11 @@
-// Shared button built on React Aria, with variants, an optional icon and a pending spinner.
-import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
+// Shared button built on React Aria, with variants, an optional icon and a pending spinner. Given whether it is selected, it
+// is a toggle.
+import { Button as AriaButton, ToggleButton, type ButtonProps as AriaButtonProps, type ToggleButtonProps } from 'react-aria-components';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import { Spinner } from '../Loading/Spinner';
 import styles from './Button.module.css';
 
-type ButtonVariant = 'primary' | 'tonal' | 'plain' | 'outline';
+type ButtonVariant = 'primary' | 'tonal' | 'plain' | 'outline' | 'text';
 type Dimension = number | string;
 type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'style'> & {
   children?: ReactNode;
@@ -12,6 +13,7 @@ type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'style'> & {
   icon?: ReactNode;
   iconPosition?: 'left' | 'right';
   iconOnly?: boolean;
+  isSelected?: boolean;
   textAlign?: 'left' | 'center' | 'right';
   color?: string;
   onColor?: string;
@@ -27,7 +29,7 @@ type ButtonProps = Omit<AriaButtonProps, 'children' | 'className' | 'style'> & {
 };
 export function Button({
   children, variant = 'primary', icon, iconPosition = 'left', iconOnly, textAlign = 'center', color, onColor,
-  height, width, padding, iconSize, fontSize, expandTouchTarget, className = '', style, ref, isPending, ...props
+  height, width, padding, iconSize, fontSize, expandTouchTarget, className = '', style, ref, isPending, isSelected, ...props
 }: ButtonProps) {
   if (iconOnly && !props['aria-label'] && !props['aria-labelledby']) {
     throw new Error('Icon buttons require aria-label or aria-labelledby.');
@@ -58,11 +60,13 @@ export function Button({
     </span>;
   }
 
-  return (
-    <AriaButton {...props} isPending={isPending} ref={ref} className={`${styles.button} ${className}`} style={variables}
-      data-variant={variant} data-icon-only={iconOnly || undefined} data-has-icon={hasIcon || undefined}
-      data-icon-position={iconPosition}
-      data-touch-target={expandTouchTarget || undefined}>
+  const shared = {
+    ref, className: `${styles.button} ${className}`, style: variables,
+    'data-variant': variant, 'data-icon-only': iconOnly || undefined, 'data-has-icon': hasIcon || undefined,
+    'data-icon-position': iconPosition, 'data-touch-target': expandTouchTarget || undefined,
+  };
+  const content = (
+    <>
       {iconOnly ? <span className={styles.icon} aria-hidden="true">
         {isPending ? spinner : icon ?? children}
       </span> : <>
@@ -71,8 +75,11 @@ export function Button({
         {renderSlot('right')}
         {!hasIcon && isPending && <span className={styles.pending} aria-hidden="true">{spinner}</span>}
       </>}
-    </AriaButton>
+    </>
   );
+  return isSelected === undefined
+    ? <AriaButton {...props} {...shared} isPending={isPending}>{content}</AriaButton>
+    : <ToggleButton {...props as ToggleButtonProps} {...shared} isSelected={isSelected}>{content}</ToggleButton>;
 }
 
 function dimension(value: Dimension | undefined) {

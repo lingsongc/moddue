@@ -1,6 +1,7 @@
-// What a file's row can do, shared by a folder's list and the Files section of a task, event or note: open it, save a copy, retry
-// its upload, change offline access and link it to tasks, events and notes, with the dialogs these need and the
-// problem to show when one fails. Downloading on mobile data asks first, then carries on with whichever action asked.
+// What a file can do, shared by a folder's list, the Files section of a task or event, and the badges in a note:
+// open it, save a copy, retry its upload, change offline access and link it to tasks, events and notes, with the
+// dialogs these need and the problem to show when one fails. Downloading on mobile data asks first, then carries on
+// with whichever action asked.
 import { useState } from 'react';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { attachmentRepository } from '../data-access/attachmentStore';

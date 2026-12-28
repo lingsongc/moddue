@@ -54,13 +54,13 @@ export function NoteToolbar({ editor, isDisabled, presentation, insert }: NoteTo
     <ToolbarButton label={label} icon={icon} isDisabled={isDisabled || !available} preventFocusOnPress onPress={onPress} />;
 
   return <>
-    <Toolbar label="Formatting" size="small">
+    <Toolbar label="Formatting">
       {button('Undo', <Undo />, state.canUndo, event => run(event, chain => chain.undo()))}
       {button('Redo', <Redo />, state.canRedo, event => run(event, chain => chain.redo()))}
       <ToolbarSeparator />
       <MenuTrigger>
         <ToolbarButton className={styles.style} label={`Text style, ${textStyles[state.level]}`} isDisabled={isDisabled}>
-          {textStyles[state.level]}<ChevronDown size={16} aria-hidden="true" />
+          {textStyles[state.level]}<ChevronDown size={20} aria-hidden="true" />
         </ToolbarButton>
         <Popover className={menuStyles.popover} placement="top start">
           <Menu className={menuStyles.menu} aria-label="Text style" selectionMode="single" selectedKeys={[state.level]} onAction={key => {

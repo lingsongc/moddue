@@ -1,16 +1,18 @@
 // The one equation of a note that is open for editing in place: opening it, writing its changes and leaving it. An
-// equation the field can't safely hold opens as LaTeX instead.
+// equation the field can't safely hold opens as LaTeX instead, and one opened as LaTeX from the field comes back to it.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
 import { showToast } from '../../../components/Toast/toastQueue';
 import { fieldCanRead } from '../editor/equation';
-import { focusText } from '../editor/focusText';
+import { focusText, whenReachable } from '../editor/focusText';
 import { loadMathLive } from '../editor/loadMathLive';
 import type { MathLeave, MathSession } from '../editor/noteEditing';
 import { closedAround, equationChange, holdNode, holdPosition, type HeldPosition } from '../editor/noteInsertion';
 
-type MathOptions = { editor: Editor; canEdit: boolean; editSource(position: number): void };
+type MathOptions = { editor: Editor; canEdit: boolean;
+  /** closed: the LaTeX was closed; at is null when the equation is gone. */
+  editSource(position: number, closed?: (at: number | null) => void): void };
 
 const changedElsewhere = 'This equation was changed or removed on another device or tab.';
 export const isEquation = (name: string) => name === 'inlineMath' || name === 'blockMath';
@@ -42,7 +44,8 @@ export function useMathEditing({ editor, canEdit, editSource }: MathOptions) {
       const { node, position } = found;
       const { state } = editor;
       if (how !== 'keep' && !String(node.attrs.latex).trim()) {
-        const tr = state.tr.delete(position, position + node.nodeSize);
+        const start = session.spaced && state.doc.resolve(position).nodeBefore?.text?.endsWith(' ') ? position - 1 : position;
+        const tr = state.tr.delete(start, position + node.nodeSize);
         if (how !== 'blur') tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(position))));
         editor.view.dispatch(tr);
       } else if (how === 'before' || how === 'after') {
@@ -52,10 +55,10 @@ export function useMathEditing({ editor, canEdit, editSource }: MathOptions) {
       if (how !== 'blur' && how !== 'keep') focusText(editor);
     };
 
-    const create = (position: number, block: boolean) => {
+    const create = (position: number, block: boolean, spaced = false) => {
       const at: HeldPosition = holdNode(editor.state, position);
       const session: MathSession = {
-        at, block, caret: null, field: null,
+        at, block, spaced, caret: null, field: null,
         inlineOnly: closedAround(editor.state, position) !== null,
         attach: field => { session.field = field; },
         detach: () => {
@@ -93,14 +96,25 @@ export function useMathEditing({ editor, canEdit, editSource }: MathOptions) {
         editSource: () => {
           const found = equationAt(at(editor.state));
           leave('keep');
-          if (found) latest.current.editSource(found.position);
+          if (found) latest.current.editSource(found.position, reopen);
         },
       };
       return session;
     };
 
+    // Once the dialog is gone, as it gives focus back to what opened it first.
+    const reopen = (position: number | null) => {
+      if (editor.isDestroyed) return;
+      const held = position === null ? null : holdNode(editor.state, position);
+      whenReachable(editor.view.dom, () => {
+        const now = held && !editor.isDestroyed ? held(editor.state) : null;
+        if (now === null) focusText(editor);
+        else void open(now, () => focusText(editor));
+      });
+    };
+
     // Opening waits for MathLive the first time, so the place is held until then.
-    const open = async (position: number) => {
+    const open = async (position: number, unreadable: (position: number) => void = at => latest.current.editSource(at)) => {
       if (!canChange()) return;
       const held = holdNode(editor.state, position);
       if (current.current?.at(editor.state) === position) return;
@@ -116,7 +130,7 @@ export function useMathEditing({ editor, canEdit, editSource }: MathOptions) {
       if (!found) return;
       const latex = String(found.node.attrs.latex);
       const block = found.node.type.name === 'blockMath';
-      if (!loaded || !fieldCanRead(latex, block) || loaded.validateLatex(latex).length) latest.current.editSource(found.position);
+      if (!loaded || !fieldCanRead(latex, block) || loaded.validateLatex(latex).length) unreadable(found.position);
       else show(create(found.position, block));
     };
 
@@ -126,12 +140,13 @@ export function useMathEditing({ editor, canEdit, editSource }: MathOptions) {
       leave('keep');
       const loaded = await loadMathLive().catch(() => null);
       if (!canChange()) return;
+      const before = editor.state.doc.content.size;
       const change = equationChange(editor.state, held(editor.state) ?? editor.state.doc.content.size, null, '', false);
       editor.view.dispatch(change.tr);
       let position: number | null = null;
       editor.state.doc.descendants((node, place) => { if (node === change.node) position = place; });
       if (position === null) return;
-      if (loaded) show(create(position, false));
+      if (loaded) show(create(position, false, editor.state.doc.content.size - before > change.node.nodeSize));
       else latest.current.editSource(position);
     };
 

@@ -25,7 +25,7 @@ function ProgressLine({ progress: { kind, current, total }, returnFocus }: { pro
     const element = line.current;
     return () => { if (element?.contains(document.activeElement)) leave(); };
   }, []);
-  return <div ref={line}><InlineNotice tone="info" action={<Button variant="plain" onPress={() => driveJob.cancel()}>Cancel</Button>}>
+  return <div ref={line}><InlineNotice tone="info" action={<Button variant="text" expandTouchTarget onPress={() => driveJob.cancel()}>Cancel</Button>}>
     {total === 0 ? 'Adding from Google Drive…' : kind === 'save' ? `Saving ${current} of ${total} to Google Drive…` : `Adding ${current} of ${total} from Google Drive…`}
   </InlineNotice></div>;
 }

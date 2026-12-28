@@ -35,14 +35,14 @@ function InnerFolder({ folderId, presentation, onOpenNotes, className }: Omit<No
   const academicText = useAcademicTerminology();
   const [failed, setFailed] = useState(false);
   if (query.status === 'loading') return <p role="status">Loading folder…</p>;
-  if (query.status === 'failed') return <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Try again</Button>}>Couldn’t load this folder.</InlineNotice>;
+  if (query.status === 'failed') return <InlineNotice tone="error" action={<Button variant="text" expandTouchTarget onPress={retry}>Try again</Button>}>Couldn’t load this folder.</InlineNotice>;
   const { placement, modules } = query.value;
   const folder = placement.folder(folderId);
   if (!folder) return <Missing onOpenNotes={onOpenNotes}>This folder isn’t on this device.</Missing>;
   if (placement.isModuleDeleted(folder.moduleId)) return <Missing onOpenNotes={onOpenNotes}>{academicText('The module this folder is in was deleted.')}</Missing>;
   const place = { moduleId: folder.moduleId, folderId };
   if (placement.isDeleted(place)) return <div className={styles.missing}>
-    <InlineNotice tone="info" action={<Button variant="plain" onPress={() => {
+    <InlineNotice tone="info" action={<Button variant="text" expandTouchTarget onPress={() => {
       setFailed(false);
       folderRepository.restore(folderId).catch(() => setFailed(true));
     }}>Restore</Button>}>This folder was deleted.</InlineNotice>

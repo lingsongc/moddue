@@ -1,5 +1,5 @@
 // Links between files and the tasks, events and notes they belong to, kept as synced content link records that copy and own
-// nothing. Each device creates its own records, so one pair can have several; a pair is linked while any live record joins
+// nothing. A file placed in a note's text is linked by the text itself, without a record. Each device creates its own records, so one pair can have several; a pair is linked while any live record joins
 // it, and unlinking deletes them all.
 import { createManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
@@ -7,6 +7,7 @@ import { notifyChange } from '../../../data/changeNotifications';
 import { placeOf, RecordDeletedError } from '../../../sync/liveRecords';
 import { readPlacement, type Place, type Placement } from '../../../sync/placement';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
+import { filesInNotes } from '../../../sync/notes/noteFiles';
 import { createRecordDocumentStore, type RecordDocumentStore, type RecordSaveRequest } from '../../../sync/recordDocumentStore';
 import type { RecordView } from '../../../sync/recordDocument';
 import type { ModuleItemRepositoryOptions } from '../../entries/data-access/moduleItemRepository';
@@ -17,10 +18,12 @@ export interface LinkRepository {
   link(source: LinkSource, attachmentId: string): Promise<void>;
   /** Deletes every live link record joining them. */
   unlink(source: LinkSource, attachmentId: string): Promise<void>;
-  /** The files the source links to, once each, whatever state the source is in. */
+  /** The files link records join to the source, once each, whatever state the source is in. Leaves out files only in a note's text. */
   filesOf(source: LinkSource): Promise<string[]>;
   /** The live tasks, events and notes (not deleted, nor in a deleted module or folder) linked to the file, once each. */
   sourcesOf(attachmentId: string): Promise<LinkSource[]>;
+  /** The notes with the file in their text, where only editing the text removes the link. */
+  notesHolding(attachmentId: string): Promise<string[]>;
   subscribeSaves(listener: () => void): () => void;
 }
 
@@ -81,15 +84,20 @@ export function createLinkRepository(databaseName = 'moddue', options: ModuleIte
     sourcesOf(attachmentId) {
       return read(async (store, scope, database) => {
         const live = await liveSources(store, await readPlacement(database, scope));
-        const keys = unique((await store.list('contentLink'))
+        const linked = (await store.list('contentLink'))
           .filter(view => !view.deleted && view.record.target.type === 'attachment' && view.record.target.id === attachmentId)
-          .map(view => `${view.record.source.type}:${view.record.source.id}`)
-          .filter(key => live.has(key)));
+          .map(view => `${view.record.source.type}:${view.record.source.id}`);
+        const holding = holders(await filesInNotes(database, scope), attachmentId).map(noteId => `note:${noteId}`);
+        const keys = unique([...linked, ...holding]).filter(key => live.has(key));
         return keys.map(key => {
           const [type, ...id] = key.split(':');
           return { type: type as LinkSource['type'], id: id.join(':') };
         });
       });
+    },
+
+    notesHolding(attachmentId) {
+      return read(async (_, scope, database) => holders(await filesInNotes(database, scope), attachmentId));
     },
 
     subscribeSaves(listener) {
@@ -99,16 +107,17 @@ export function createLinkRepository(databaseName = 'moddue', options: ModuleIte
   };
 }
 
-/** For each file, how many live tasks, events and notes link to it. */
-export async function liveLinkCounts(store: RecordDocumentStore, placement: Placement): Promise<Map<string, number>> {
+/** For each file, how many live tasks, events and notes link to it. noteFiles are those in each note's text. */
+export async function liveLinkCounts(store: RecordDocumentStore, placement: Placement, noteFiles: ReadonlyMap<string, readonly string[]>): Promise<Map<string, number>> {
   const live = await liveSources(store, placement);
   const sources = new Map<string, Set<string>>();
+  const add = (fileId: string, key: string) => { if (live.has(key)) sources.set(fileId, (sources.get(fileId) ?? new Set()).add(key)); };
   for (const view of await store.list('contentLink')) {
     const { source, target } = view.record;
     const key = `${source.type}:${source.id}`;
-    if (view.deleted || target.type !== 'attachment' || !live.has(key)) continue;
-    sources.set(target.id, (sources.get(target.id) ?? new Set()).add(key));
+    if (!view.deleted && target.type === 'attachment') add(target.id, key);
   }
+  for (const [noteId, fileIds] of noteFiles) fileIds.forEach(fileId => add(fileId, `note:${noteId}`));
   return new Map([...sources].map(([id, keys]) => [id, keys.size]));
 }
 
@@ -139,6 +148,7 @@ function sameEnd(end: ContentLinkRecord['source'], source: LinkSource): boolean 
 }
 
 const unique = <T>(values: T[]) => [...new Set(values)];
+const holders = (noteFiles: ReadonlyMap<string, readonly string[]>, fileId: string) => [...noteFiles].filter(([, ids]) => ids.includes(fileId)).map(([noteId]) => noteId);
 
 async function openDefaultDatabase(name: string): Promise<Database> {
   const { openDatabase } = await import('../../../data/sqlite/openDatabase');

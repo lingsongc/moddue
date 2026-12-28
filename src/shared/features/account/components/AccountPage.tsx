@@ -109,7 +109,7 @@ function SyncRows({ canSync, disconnecting, connecting, onDisconnect }: {
     wasOffering.current = offering;
   }, [offering]);
 
-  return <>
+  return <div className={styles.sync}>
     <ListGroup title="Sync" headingRef={heading}>
       {!offering && <ListRow icon={<RefreshCw size={20} />} label="Sync now" value={canSync ? undefined : 'Reconnect to sync'}
         isPending={state.status === 'running'} isDisabled={!canSync} onPress={() => void syncNow.syncAll()} />}
@@ -140,7 +140,7 @@ function SyncRows({ canSync, disconnecting, connecting, onDisconnect }: {
       <Button onPress={() => void syncNow.merge(state.claimId)} isDisabled={!canSync}>Merge and sync</Button>
       <Button variant="outline" onPress={() => syncNow.cancelMerge()}>Cancel</Button>
     </div>}
-  </>;
+  </div>;
 }
 
 function statusLine(status: SyncStatus, linked: boolean): string {

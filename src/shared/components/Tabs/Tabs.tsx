@@ -34,6 +34,8 @@ type TabsProps = {
   toolbarStart?: ReactNode;
   toolbarEnd?: ReactNode;
   toolbarBottom?: ReactNode;
+  /** For an owner that lays the panels out itself. A panel on its way out keeps the class, though not its role. */
+  panelClassName?: string;
   align?: 'start' | 'end';
   /** Small is the compact size, for tight spaces. */
   size?: 'default' | 'small';
@@ -44,7 +46,7 @@ type TabsProps = {
 );
 export function Tabs({
   'aria-label': ariaLabel, items, selectedKey, defaultSelectedKey,
-  onSelectionChange, iconOnly, equalWidth, toolbarStart, toolbarEnd, toolbarBottom, align = 'start', size = 'default',
+  onSelectionChange, iconOnly, equalWidth, toolbarStart, toolbarEnd, toolbarBottom, align = 'start', size = 'default', panelClassName,
 }: TabsProps) {
   const firstEnabled = items.find((item) => !item.isDisabled)?.id;
   const normalizeSelection = (key: Key | null | undefined) =>
@@ -98,7 +100,7 @@ export function Tabs({
         : tabList}
       {toolbarBottom && <TextContext.Provider value={{}}><Text elementType="div" className={styles.toolbarBottom}>{toolbarBottom}</Text></TextContext.Provider>}
       {items.map((item) => (
-        <TabPanel key={item.id} id={item.id} className={styles.panel}>{item.children}</TabPanel>
+        <TabPanel key={item.id} id={item.id} className={[styles.panel, panelClassName].filter(Boolean).join(' ')}>{item.children}</TabPanel>
       ))}
     </AriaTabs>
   );

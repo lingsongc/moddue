@@ -5,6 +5,7 @@ import { Selection, TextSelection, type EditorState, type Transaction } from '@t
 import { insertPoint } from '@tiptap/pm/transform';
 import { absolutePositionToRelativePosition, relativePositionToAbsolutePosition, ySyncPluginKey } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
+import { fileNode } from '../../../sync/notes/noteText';
 
 /** Where the held place is now, or null when what it was in is gone. */
 export type HeldPosition = (state: EditorState) => number | null;
@@ -91,14 +92,39 @@ export function closedAround({ doc }: EditorState, position: number): { kind: 't
   return null;
 }
 
-/** Inserts something that sits in text, such as an inline equation, with the cursor after it. A place between blocks, which is
- *  how an empty note's is held, takes the text nearest to it. */
-export function insertInline(state: EditorState, position: number, node: ProseMirrorNode): Transaction {
+/** Whether something put in the text here would stick to what is before it. */
+function needsSpace(doc: ProseMirrorNode, position: number): boolean {
+  const before = doc.resolve(position).nodeBefore;
+  return before !== null && (before.isText ? !/[\s([{“‘/]$/.test(before.text!) : before.type.name !== 'hardBreak');
+}
+
+/** Inserts something that sits in text, such as an inline equation, with the cursor after it and a space before it where it
+ *  follows a word. A place between blocks, which is how an empty note's is held, takes the text nearest to it. */
+export function insertInline(state: EditorState, position: number, node: ProseMirrorNode, after: readonly ProseMirrorNode[] = []): Transaction {
   const { doc, schema, tr } = state;
   const near = doc.resolve(position).parent.isTextblock ? position : Selection.near(doc.resolve(position)).from;
-  if (!doc.resolve(near).parent.inlineContent) return insertBlocks(state, position, [schema.nodes.paragraph.create(null, node)]);
-  tr.insert(near, node);
-  return tr.setSelection(TextSelection.create(tr.doc, near + node.nodeSize)).scrollIntoView();
+  if (!doc.resolve(near).parent.inlineContent) return insertBlocks(state, position, [schema.nodes.paragraph.create(null, [node, ...after])]);
+  const space = needsSpace(doc, near) ? [schema.text(' ')] : [];
+  const added = [...space, node, ...after];
+  tr.insert(near, added);
+  return tr.setSelection(TextSelection.create(tr.doc, near + added.reduce((size, item) => size + item.nodeSize, 0))).scrollIntoView();
+}
+
+/** Puts files in the text at a place, each followed by a space; code can't hold them, so there they go below it. */
+export function insertFiles(state: EditorState, position: number, files: readonly { id: string; filename: string }[]): Transaction {
+  const { nodes } = state.schema;
+  const badges = files.flatMap(({ id, filename }) => [nodes[fileNode].create({ id, name: filename }), state.schema.text(' ')]);
+  const { parent } = state.doc.resolve(position);
+  if (parent.type.spec.code) return insertBlocks(state, position, [nodes.paragraph.create(null, badges)]);
+  return insertInline(state, position, badges[0], badges.slice(1));
+}
+
+/** Replaces the search typed after @ with the file, and a space unless one follows. */
+export function replaceWithFile(state: EditorState, { from, to }: { from: number; to: number }, { id, filename }: { id: string; filename: string }): Transaction {
+  const badge = state.schema.nodes[fileNode].create({ id, name: filename });
+  const spaced = /^\s/.test(state.doc.resolve(to).nodeAfter?.text ?? '');
+  const tr = state.tr.replaceWith(from, to, spaced ? [badge] : [badge, state.schema.text(' ')]);
+  return tr.setSelection(TextSelection.create(tr.doc, from + badge.nodeSize + 1)).scrollIntoView();
 }
 
 /** Inserts blocks at a place, or below the table or code it is in, and puts the cursor after them. An empty paragraph there

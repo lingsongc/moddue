@@ -13,9 +13,10 @@ import { canJoin } from '@tiptap/pm/transform';
 import { StarterKit } from '@tiptap/starter-kit';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import { ImageGuard } from './imageGuard';
+import { NoteFile } from './noteFile';
 import { NoteBlockMath, NoteInlineMath } from './noteMath';
 
-export const noteContentVersion = 1;
+export const noteContentVersion = 2;
 
 const allowedLink = /^(?:https?:\/\/|mailto:)/i;
 export const isAllowedLink = (address: string) => allowedLink.test(address.trim());
@@ -107,6 +108,7 @@ export function noteExtensions(): Extensions {
     Image.configure({ allowBase64: false }),
     NoteInlineMath,
     NoteBlockMath,
+    NoteFile,
     ImageGuard,
     JoinLists,
   ];

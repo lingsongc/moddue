@@ -5,6 +5,7 @@ import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation'
 import { useWebLayout } from './layout/useWebLayout';
 import { pages, readWebRoute, webPathFor, type PageId, type WebRoute } from './pages';
 import { go, notesFolderPath, pathFor } from '../shared/shell/navigation';
+import { notesDestination, rememberNotesPath } from '../shared/shell/notesReturn';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
@@ -69,9 +70,11 @@ export default function App() {
       const nextRoute = readWebRoute(location.pathname);
       if (!nextRoute) { go('/', true); return; }
       setAddingTask(false);
+      rememberNotesPath(location.pathname);
       setRoute(nextRoute);
     };
     if (!readWebRoute(location.pathname)) history.replaceState(null, '', '/');
+    rememberNotesPath(location.pathname);
     window.addEventListener('popstate', changePage);
     return () => window.removeEventListener('popstate', changePage);
   }, []);
@@ -107,7 +110,7 @@ export default function App() {
   };
   const navigate = (page: PageId, target?: { moduleId?: string; handbookId?: string }) => {
     // Setup and Handbook editing remember in-app entry so Cancel can return to the previous page.
-    go(webPathFor(page, target), false, pages.find(({ id }) => id === page)!.fullScreen || page === 'handbook-edit' ? { openedInApp: true } : null);
+    go(page === 'notes' ? notesDestination(location.pathname) : webPathFor(page, target), false, pages.find(({ id }) => id === page)!.fullScreen || page === 'handbook-edit' ? { openedInApp: true } : null);
   };
   const leaveHandbookEdit = () => {
     if (history.state?.openedInApp) history.back();

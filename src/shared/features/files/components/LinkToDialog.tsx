@@ -1,5 +1,5 @@
 // Link to…: a checklist of the open Handbook's tasks, events and notes, those in the file's own module first, where ticking links
-// the file and unticking removes the link at once.
+// the file and unticking removes the link at once. A note with the file in its text stays ticked until it is removed there.
 import { useState } from 'react';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { useTaskList } from '../../entries/useTaskList';
@@ -20,13 +20,17 @@ export function LinkToDialog({ presentation, file, onClose }: LinkToDialogProps)
   const [problem, setProblem] = useState<string | null>(null);
   const choices = entries.status === 'loaded' && notes.status === 'loaded'
     ? linkChoices(entries.value, notes.value.map(item => item.note), file.attachment.moduleId) : [];
-  const checked = new Set(links.status === 'loaded' ? links.value.map(source => `${source.type}:${source.id}`) : []);
+  const checked = new Set(links.status === 'loaded' ? links.value.sources.map(source => `${source.type}:${source.id}`) : []);
   const loadFailed = entries.status === 'failed' || notes.status === 'failed' || links.status === 'failed';
 
   const toggle = async (id: string, on: boolean) => {
     const choice = choices.find(item => item.id === id);
     if (!choice) return;
     setProblem(null);
+    if (!on && choice.source.type === 'note' && links.status === 'loaded' && links.value.notesHolding.includes(choice.source.id)) {
+      setProblem(`This file is in the text of “${choice.label}”. Remove it there.`);
+      return;
+    }
     try {
       await (on ? linkRepository.link(choice.source, file.attachment.id) : linkRepository.unlink(choice.source, file.attachment.id));
     } catch {

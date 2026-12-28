@@ -53,6 +53,7 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 - A note's text is one Yjs document stored under the note's ID. A note's title may be empty.
 - An attachment holds its file's type, size, SHA-256 and content reference. They never change, because a file's contents never change; only its name, module and folder do. `embedded` is true for an image pasted into a note, never changes, and keeps the file out of file lists. The contents may still be waiting to upload. The SHA-256 is computed from the bytes when a file is added, and the stored byte size is checked before contents are opened.
 - Content links connect modules, tasks, notes and attachments through typed `{ type, id }` references. Their endpoints must exist (or stay visibly unresolved during partial sync). Reject self-links and duplicate directed pairs. Links confer no ownership and no cascading deletion.
+- A file placed in a note's text is linked by the text itself: a `file` node with the attachment's `id` and the `name` it had when added. No content link is written for it, so readers of a file's links combine both, counting a note once.
 
 ### Tasks and deadlines
 

@@ -1,4 +1,4 @@
-// Starts the page's automatic sync: on open, on (re)connecting Google, when the app returns to the foreground, comes back online or joins Wi‑Fi, when File transfers changes, and after local task, event, Handbook, timetable, file, folder and note saves, and once a note's text is due to upload or the note is left; an open merge offer or a cancelled merge holds it until the user acts, and disconnecting clears the pause.
+// Starts the page's automatic sync: on open, on (re)connecting Google, when the app returns to the foreground, comes back online or joins Wi‑Fi, when File transfers changes, and after local task, event, Handbook, timetable, file, folder and note saves, and once a note's text is due to upload or the note is left; an open merge offer or a cancelled merge holds it until the user acts, and disconnecting clears the pause. It also keeps file lists up to date with the files in notes' text.
 import { appDatabase } from '../../data/appDatabase';
 import { subscribeTransferPreference } from '../../shell/devicePreferences';
 import { createAutoSync } from '../../sync/drive/autoSync';
@@ -9,6 +9,7 @@ import { academicRepository } from '../academic/data-access/academicStore';
 import { eventRepository } from '../events/data-access/eventStore';
 import { attachmentRepository, linkRepository } from '../files/data-access/attachmentStore';
 import { announceNoteText, folderRepository, itemMover, noteRepository, noteTextStore, noteVersionStore, onNoteTextChange } from '../notes/data-access/noteStore';
+import { watchNoteFiles } from '../notes/data-access/watchNoteFiles';
 import { recoverUnsaved } from '../notes/data-access/unsavedText';
 import { createNoteSyncTimer } from '../notes/noteSyncTimer';
 import { taskRepository } from '../tasks/data-access/taskStore';
@@ -42,6 +43,7 @@ export function startAutoSync(): () => void {
   const whenTextWaits = (action: () => void) => { void appDatabase.run(countWaitingNotes).then(count => { if (count > 0) action(); }).catch(() => {}); };
   const noteTimer = createNoteSyncTimer({ request: () => whenTextWaits(autoSync.request), idleMs: uploadIdleMs, maxWaitMs: uploadMaxWaitMs });
   const unsubscribeText = onNoteTextChange(noteTimer.edited);
+  const stopWatchingFiles = watchNoteFiles();
   const unsubscribeReleases = noteTextStore.subscribeReleases(autoSync.request);
   // Text typed just before the app was last closed isn't due when it opens, and its last edits may still need saving.
   void recoverUnsaved(noteTextStore).catch(() => []).then(noteIds => { noteIds.forEach(announceNoteText); whenTextWaits(noteTimer.edited); });
@@ -61,6 +63,7 @@ export function startAutoSync(): () => void {
     autoSync.stop();
     noteTimer.stop();
     unsubscribeText();
+    stopWatchingFiles();
     unsubscribeReleases();
     unsubscribeAccount();
     unsubscribeSaves();

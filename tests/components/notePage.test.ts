@@ -15,8 +15,6 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/noteStore.ts')) return mock('export const folderRepository = {}, noteRepository = {}, itemMover = {}, noteTextStore = {}; export function announceNoteText() {} export function onNoteTextChange() {}');
   if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {};');
   if (url.endsWith('/useSavedTimetable.ts')) return mock('export function useSavedTimetable() { return { status: "loaded", saved: { modules: [{ record: { id: "cs", code: "CS2040S", name: null } }] } }; }');
-  if (url.endsWith('/LinkedFiles.tsx')) return mock(`import { createElement } from 'react'; export function LinkedFiles({ source, moduleId, folderId, isDisabled }) {
-    return createElement('section', { 'aria-label': ['Files of', source.type, source.id, 'in', moduleId, folderId, isDisabled ? 'disabled' : 'enabled'].join(' ') }); }`);
   if (url.endsWith('/NoteEditor.tsx')) return mock('export function NoteEditor({ isDeleted }) { globalThis.notePage.editorDeleted = isDeleted; return null; }');
   return nextLoad(url, context);
 } });
@@ -48,12 +46,6 @@ test('a deleted note offers Restore and its title and text can’t be edited', (
   assert.match(html, /<input[^>]*readOnly=""/i);
   assert.equal(state.editorDeleted, true);
   assert.doesNotMatch(html, /Note actions/);
-});
-
-test('a note shows the files linked to it, which can’t be changed while it is deleted', () => {
-  assert.match(render(), /aria-label="Files of note n in cs w3 enabled"/);
-  state.note!.deleted = true;
-  assert.match(render(), /aria-label="Files of note n in cs w3 disabled"/);
 });
 
 test('a note that isn’t on this device says so', () => {

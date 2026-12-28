@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import * as Y from 'yjs';
 import { getSchema } from '@tiptap/core';
 import { initProseMirrorDoc } from '@tiptap/y-tiptap';
-import { noteExtensions } from '../../src/shared/features/notes/editor/noteExtensions';
+import { noteContentVersion, noteExtensions } from '../../src/shared/features/notes/editor/noteExtensions';
 import { openNoteSession, type NoteSession } from '../../src/shared/features/notes/editor/noteSession';
 import { noteFragment, readNoteText } from '../../src/shared/sync/notes/noteText';
 import type { NoteTextStore } from '../../src/shared/sync/notes/noteTextStore';
@@ -118,7 +118,7 @@ const hologram = async (load: () => Promise<{ update: Uint8Array | null }>) => {
 
 test('a note with newer content is read-only, and rendering it with this version’s schema leaves the saved text unchanged', async () => {
   const { open, text, calls } = await setup();
-  await text.append('n', newer, 2);
+  await text.append('n', newer, noteContentVersion + 1);
   const session = await open();
   assert.equal(session.getState().readOnly, true);
   initProseMirrorDoc(session.doc.getXmlFragment(noteFragment), getSchema(noteExtensions()));
@@ -132,7 +132,7 @@ test('newer content that arrives while a note is open makes it read-only and kee
   const { open, text, announce } = await setup();
   const session = await open();
   type(session, 'mine');
-  await text.append('n', newer, 2);
+  await text.append('n', newer, noteContentVersion + 1);
   announce('n');
   await until(() => session.getState().readOnly);
   assert.equal(shown(session), 'mine');

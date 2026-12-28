@@ -44,6 +44,15 @@ test('an inline equation goes in the text nearest its place, so an empty note ga
   assert.deepEqual(insert([{ type: 'image', attrs: { src: 'attachment:a' } }], 1).blocks, [[], ['inlineMath'], []]);
 });
 
+test('an equation after a word gets a space before it, and none after a space, a bracket or at the start', () => {
+  const equation = schema.nodes.inlineMath.create({ latex: 'x' });
+  const before = (text: string) => {
+    const state = EditorState.create({ doc: schema.nodeFromJSON({ type: 'doc', content: [paragraph(text)] }) });
+    return insertInline(state, text.length + 1, equation).doc.textContent;
+  };
+  assert.deepEqual(['so', 'so ', 'f(', ''].map(before), ['so ', 'so ', 'f(', '']);
+});
+
 test('an image inserted in a table or code goes below it, leaving it whole', () => {
   assert.deepEqual(insertAt([{ type: 'table', content: [row('tableHeader', 'Term'), row('tableCell', 'Meaning')] }, paragraph('after')], 'Term', 2).blocks,
     ['TermMeaning', 'image', 'after']);

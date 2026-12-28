@@ -331,7 +331,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
     onContextMenu={rightClick} onClick={clickAway}>
     {problem && <InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice>}
     <DriveCopyStatus returnFocus={() => section.current?.querySelector<HTMLElement>(viewChoice ? '[aria-label="Add to notes"]' : '[aria-label="Folder actions"]')?.focus()} />
-    {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Try again</Button>}>Couldn’t load notes and files.</InlineNotice>}
+    {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="text" expandTouchTarget onPress={retry}>Try again</Button>}>Couldn’t load notes and files.</InlineNotice>}
     {viewChoice ? <>
       {title && <h2>{title}</h2>}
       <NotesViewTabs label={overview ? 'Notes view' : 'File view'} mode={mode} onModeChange={overview ? setNotesFolderView : setNotesFileView} controls={controls} actions={folderActions} filters={library && kindFilters} continuous={Boolean(overview)}>{body}</NotesViewTabs>

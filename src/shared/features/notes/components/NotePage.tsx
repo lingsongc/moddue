@@ -1,4 +1,4 @@
-// A note on its own page: a way back to its folder, its title, its text, the files linked to it, and a menu with its earlier
+// A note on its own page: a way back to its folder, its title, its text and the files in it, and a menu with its earlier
 // versions, Markdown editing and Delete. The title is saved when the user leaves
 // it, not while typing, because each save is a change that syncs. A note deleted while open can be restored here.
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -9,9 +9,9 @@ import { Button } from '../../../components/Button/Button';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { go, openedNewNote, pathFor, placePath } from '../../../shell/navigation';
+import { keepNotePlace, notePlace } from '../../../shell/notesReturn';
 import { ModuleDeletedError } from '../../../sync/liveRecords';
 import { useSavedTimetable } from '../../academic/useSavedTimetable';
-import { LinkedFiles } from '../../files/components/LinkedFiles';
 import { noteRepository } from '../data-access/noteStore';
 import { noteTitle } from '../domain/note';
 import { removeItems } from '../itemCommands';
@@ -24,7 +24,7 @@ type NotePageProps = { className?: string; noteId: string; presentation: Present
 export function NotePage({ noteId, ...props }: NotePageProps) {
   const { query, retry } = useNote(noteId);
   if (query.status === 'loading') return <p role="status">Loading note…</p>;
-  if (query.status === 'failed') return <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Try again</Button>}>Couldn’t load this note.</InlineNotice>;
+  if (query.status === 'failed') return <InlineNotice tone="error" action={<Button variant="text" expandTouchTarget onPress={retry}>Try again</Button>}>Couldn’t load this note.</InlineNotice>;
   if (!query.value) return <div className={styles.missing}>
     <InlineNotice tone="info">This note isn’t on this device.</InlineNotice>
     <div><Button onPress={() => go(pathFor('notes'))}>Show notes</Button></div>
@@ -39,7 +39,8 @@ function LoadedNote({ open: { note, deleted, folder }, className, presentation }
   const editor = useRef<NoteEditorHandle>(null);
   // What is typed in the title until the saved title catches up with it.
   const [draft, setDraft] = useState<string | null>(null);
-  const [isMarkdown, setIsMarkdown] = useState(false);
+  const [isMarkdown, setIsMarkdown] = useState(() => notePlace(note.id)?.isMarkdown ?? false);
+  useEffect(() => { keepNotePlace({ noteId: note.id, isMarkdown }); }, [note.id, isMarkdown]);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [problem, setProblem] = useState<{ message: string; retry(): void } | null>(null);
   const modules = timetable.status === 'loaded' ? timetable.saved?.modules.map(item => item.record) ?? [] : [];
@@ -106,8 +107,8 @@ function LoadedNote({ open: { note, deleted, folder }, className, presentation }
         { id: 'delete', label: 'Delete', isDestructive: true, separatorBefore: true },
       ]} onAction={act} />}
     </div>
-    {deleted && <InlineNotice tone="info" action={<Button variant="plain" onPress={() => { void restore(); }}>Restore</Button>}>This note was deleted.</InlineNotice>}
-    {problem && <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={problem.retry}>Try again</Button>}>{problem.message}</InlineNotice>}
+    {deleted && <InlineNotice tone="info" action={<Button variant="text" expandTouchTarget onPress={() => { void restore(); }}>Restore</Button>}>This note was deleted.</InlineNotice>}
+    {problem && <InlineNotice tone="error" announcement="assertive" action={<Button variant="text" expandTouchTarget onPress={problem.retry}>Try again</Button>}>{problem.message}</InlineNotice>}
     <div className={styles.heading}>
       <input ref={titleField} className={styles.title} aria-label="Title" placeholder="Untitled" enterKeyHint="next" readOnly={deleted} value={draft ?? note.title}
         onChange={event => setDraft(event.target.value)} onBlur={() => { void saveTitle(); }}
@@ -119,6 +120,5 @@ function LoadedNote({ open: { note, deleted, folder }, className, presentation }
     </div>
     <NoteEditor ref={editor} noteId={note.id} place={{ moduleId: note.moduleId, folderId: folder?.id ?? null }} isDeleted={deleted} presentation={presentation}
       isMarkdown={isMarkdown} onMarkdownClose={() => setIsMarkdown(false)} isHistoryOpen={isHistoryOpen} onHistoryClose={() => setIsHistoryOpen(false)} />
-    <LinkedFiles source={{ type: 'note', id: note.id }} moduleId={note.moduleId} folderId={folder?.id ?? null} presentation={presentation} isDisabled={deleted} />
   </article>;
 }

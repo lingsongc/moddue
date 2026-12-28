@@ -38,7 +38,8 @@ test('what the math field writes for typed shortcuts can be drawn', () => {
 });
 
 test('every math tool inserts something a note can draw, with its empty slots', () => {
-  for (const { tools } of mathToolGroups) {
+  for (const { sets } of mathToolGroups) {
+    const tools = sets.flat();
     for (const { label, face, template } of tools) {
       assert.ok(renderEquation(face, false), label);
       assert.ok(renderEquation(template.replace(/#[0?]/g, '\\placeholder{}'), false), label);

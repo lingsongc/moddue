@@ -45,6 +45,10 @@
 .button[data-variant='tonal'] { background: light-dark(color-mix(in srgb, var(--button-color) 18%, var(--surface)), color-mix(in srgb, var(--button-color) 24%, var(--surface))); color: var(--button-foreground); }
 .button[data-variant='plain'] { background: transparent; color: var(--button-foreground); }
 .button[data-variant='outline'] { background: transparent; color: var(--button-foreground); border-color: var(--button-foreground); }
+/* Only its label, with no box of its own, so it lines up with the text around it. */
+.button[data-variant='text'] { --button-height: var(--button-line-height); --button-padding: 0px; --button-icon-padding: 0px; padding: 0; border: 0; background: transparent; color: var(--button-foreground); }
+.button[data-variant='text']::after { display: none; }
+.button[data-variant='text'][data-hovered] .label { text-decoration: underline 2px; text-underline-offset: 3px; }
 .button[data-has-icon='true'] { --button-padding: var(--button-icon-padding); }
 .button[data-has-icon='true'][data-icon-position='left']:not([data-icon-only='true']) { padding-inline-end: calc(2 * var(--button-padding)); }
 .button[data-has-icon='true'][data-icon-position='right']:not([data-icon-only='true']) { padding-inline-start: calc(2 * var(--button-padding)); }

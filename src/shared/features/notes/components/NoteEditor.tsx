@@ -1,14 +1,15 @@
 // A note's text: opens its saved text, edits it with the toolbar floating below it and keeps it saved. It accepts typing only once the saved
 // text has been drawn, and never while the note is deleted or holds content from a newer version of Moddue.
 import 'katex/dist/katex.min.css';
-import { lazy, Suspense, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Ref } from 'react';
+import { lazy, Suspense, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import { Collaboration } from '@tiptap/extension-collaboration';
-import { Selection } from '@tiptap/pm/state';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { Selection, TextSelection } from '@tiptap/pm/state';
+import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import { Button } from '../../../components/Button/Button';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { showToast } from '../../../components/Toast/toastQueue';
+import { keepNotePlace, notePlace } from '../../../shell/notesReturn';
 import { noteFragment } from '../../../sync/notes/noteText';
 import { announceNoteText, noteTextStore, noteVersionStore, onNoteTextChange } from '../data-access/noteStore';
 import { noteContentVersion } from '../editor/noteExtensions';
@@ -16,13 +17,15 @@ import { openNoteSession, type NoteSession } from '../editor/noteSession';
 import { noteViewExtensions } from '../editor/noteViews';
 import type { Place } from '../../../sync/placement';
 import { useEditingMark } from '../editor/editingMark';
-import { withEquationViews } from '../editor/EquationView';
-import { NoteEditingContext } from '../editor/noteEditing';
+import { createFileSearch } from '../editor/fileSearch';
+import { holdPosition, type HeldPosition } from '../editor/noteInsertion';
+import { NoteEditingContext, type NoteFiles } from '../editor/noteEditing';
 import { keepUnsaved, recoverUnsaved } from '../data-access/unsavedText';
-import { withImageView } from '../editor/NoteImageView';
-import { withChecklistView } from './ChecklistItemView';
+import { useFileIds, useNoteFiles } from '../useNoteFiles';
 import { MathToolbar } from './MathToolbar';
+import { NoteFileRow } from './NoteFileRow';
 import { NoteToolbar } from './NoteToolbar';
+import { withNoteViews } from './withNoteViews';
 import { VersionHistory } from './VersionHistory';
 import { useNoteEditingTools, type NoteInput } from './useNoteEditingTools';
 import styles from './NoteEditor.module.css';
@@ -66,16 +69,26 @@ export function NoteEditor({ ref, noteId, place, isDeleted, presentation, isMark
     };
   }, [noteId, attempt]);
 
-  if (failed) return <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={() => { setFailed(false); setAttempt(count => count + 1); }}>Try again</Button>}>
+  if (failed) return <InlineNotice tone="error" announcement="assertive" action={<Button variant="text" expandTouchTarget onPress={() => { setFailed(false); setAttempt(count => count + 1); }}>Try again</Button>}>
     Couldn’t open this note’s text.
   </InlineNotice>;
   if (!session) return <p role="status">Loading note…</p>;
+  return <OpenedNote ref={ref} {...{ session, place, isDeleted, presentation, isMarkdown, onMarkdownClose, isHistoryOpen, onHistoryClose }} />;
+}
+
+function OpenedNote({ ref, session, place, isDeleted, presentation, isMarkdown, onMarkdownClose, isHistoryOpen, onHistoryClose }: Omit<NoteEditorProps, 'noteId'> & { session: NoteSession }) {
+  const fileIds = useFileIds(session.doc);
+  const { files, dialogs } = useNoteFiles(fileIds, presentation);
+  const text = useRef<NoteEditorHandle>(null);
+  useImperativeHandle(ref, () => ({ focus: () => text.current?.focus() }), []);
   return <>
+    <NoteFileRow noteId={session.noteId} inText={fileIds} files={files} canEdit={!isDeleted} onEmptied={() => text.current?.focus()} />
     {isMarkdown ? <Suspense fallback={<p role="status">Loading note…</p>}>
       <SessionNotices session={session} />
-      <MarkdownEditor ref={ref} session={session} isDeleted={isDeleted} onClose={onMarkdownClose} />
-    </Suspense> : <SessionEditor ref={ref} session={session} place={place} isDeleted={isDeleted} presentation={presentation} />}
+      <MarkdownEditor ref={text} session={session} isDeleted={isDeleted} onClose={onMarkdownClose} />
+    </Suspense> : <SessionEditor ref={text} session={session} place={place} isDeleted={isDeleted} presentation={presentation} files={files} />}
     {isHistoryOpen && <VersionHistory session={session} isDeleted={isDeleted} presentation={presentation} onClose={onHistoryClose} />}
+    {dialogs}
   </>;
 }
 
@@ -83,15 +96,15 @@ function SessionNotices({ session }: { session: NoteSession }) {
   const { save, readOnly } = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   return <>
     {readOnly && <InlineNotice tone="info">This note was edited in a newer version of Moddue. Update to edit it.</InlineNotice>}
-    {save === 'failed' && <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={() => { session.retry().catch(() => {}); }}>Try again</Button>}>
+    {save === 'failed' && <InlineNotice tone="error" announcement="assertive" action={<Button variant="text" expandTouchTarget onPress={() => { session.retry().catch(() => {}); }}>Try again</Button>}>
       Couldn’t save. Your text is still here.
     </InlineNotice>}
   </>;
 }
 
-type SessionEditorProps = Pick<NoteEditorProps, 'ref' | 'place' | 'isDeleted' | 'presentation'> & { session: NoteSession };
+type SessionEditorProps = Pick<NoteEditorProps, 'ref' | 'place' | 'isDeleted' | 'presentation'> & { session: NoteSession; files: NoteFiles };
 
-function SessionEditor({ ref, session, place, isDeleted, presentation }: SessionEditorProps) {
+function SessionEditor({ ref, session, place, isDeleted, presentation, files }: SessionEditorProps) {
   const { readOnly } = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const [ready, setReady] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -99,8 +112,9 @@ function SessionEditor({ ref, session, place, isDeleted, presentation }: Session
   useEditingMark(root);
   const canEdit = ready && !readOnly && !isDeleted;
   const input = useRef<NoteInput | null>(null);
-  const extensions = useMemo(() => [...withImageView(withEquationViews(withChecklistView(noteViewExtensions()))),
-    Collaboration.configure({ document: session.doc, field: noteFragment, onFirstRender: () => setReady(true) })], [session]);
+  const [search] = useState(createFileSearch);
+  const extensions = useMemo(() => [...withNoteViews(noteViewExtensions()), search.extension,
+    Collaboration.configure({ document: session.doc, field: noteFragment, onFirstRender: () => setReady(true) })], [session, search]);
   const editor = useEditor({ extensions, editable: false, shouldRerenderOnTransaction: false,
     // The cursor is kept scrolled clear of the floating toolbar.
     editorProps: {
@@ -109,7 +123,9 @@ function SessionEditor({ ref, session, place, isDeleted, presentation }: Session
       handleKeyDown: (_, event) => input.current?.keyDown(event) ?? false,
       scrollThreshold: toolbarClearance, scrollMargin: toolbarClearance, attributes: { class: styles.text, role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note text' } } }, [extensions]);
   useEffect(() => { editor?.setEditable(canEdit, false); }, [editor, canEdit]);
-  const { editing, math, insert, dialogs } = useNoteEditingTools({ editor, canEdit, place, presentation, input });
+  const { editing, math, insert, dialogs } = useNoteEditingTools({ editor, canEdit, place, presentation, input, files, search });
+  // Coming back to the note finds the text as it was left. A phone keeps its keyboard down until the text is tapped.
+  useNotePlace(editor, session.noteId, ready);
   // Tiptap's own focus command waits for the next frame, and keys typed before it would still go to the title.
   useImperativeHandle(ref, () => ({ focus: () => {
     if (!editor) return;
@@ -136,4 +152,35 @@ function SessionEditor({ ref, session, place, isDeleted, presentation }: Session
     {editor && !readOnly && !isDeleted && <div ref={bar} className={styles.bar}>{math ? <MathToolbar math={math} /> : <NoteToolbar editor={editor} isDisabled={!canEdit} presentation={presentation} insert={insert} />}</div>}
     {dialogs}
   </div>;
+}
+
+type Cursor = { anchor: HeldPosition; head: HeldPosition };
+
+function useNotePlace(editor: Editor | null, noteId: string, ready: boolean): void {
+  const edited = useRef(false);
+  useEffect(() => {
+    const place = notePlace(noteId);
+    if (!editor || !ready || !place) return;
+    const cursor = place.cursor as Cursor | null;
+    const anchor = cursor?.anchor(editor.state) ?? null;
+    const head = cursor?.head(editor.state) ?? null;
+    if (anchor !== null && head !== null) {
+      edited.current = true;
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.between(editor.state.doc.resolve(anchor), editor.state.doc.resolve(head))));
+      if (matchMedia('(pointer: fine)').matches && !document.documentElement.hasAttribute('data-touch-first')) editor.view.dom.focus({ preventScroll: true });
+    }
+    document.scrollingElement?.scrollTo({ top: place.scroll, behavior: 'instant' });
+  }, [editor, noteId, ready]);
+  useLayoutEffect(() => {
+    if (!editor || !ready) return;
+    const focused = () => { edited.current = true; };
+    editor.on('focus', focused);
+    // Read before the page changes, while it is still as tall as it was.
+    return () => {
+      editor.off('focus', focused);
+      const { anchor, head } = editor.state.selection;
+      const cursor: Cursor | null = edited.current ? { anchor: holdPosition(editor.state, anchor), head: holdPosition(editor.state, head) } : null;
+      keepNotePlace({ noteId, scroll: document.scrollingElement?.scrollTop ?? 0, cursor });
+    };
+  }, [editor, noteId, ready]);
 }
