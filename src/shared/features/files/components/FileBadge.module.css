@@ -1,10 +1,11 @@
-/* No taller than a line of text, so a badge never pushes lines apart. */
-.badge { display: inline-flex; align-items: stretch; max-inline-size: 100%; block-size: 24px; border-radius: 9px; background: var(--surface-strong); color: var(--text-primary); font: var(--type-body); line-height: 1; vertical-align: middle; user-select: none; }
+/* No taller than a line of text, so a badge never pushes lines apart. Its name sits on the line's baseline, which centres
+   the badge on the text and the cursor beside it. */
+.badge { display: inline-flex; align-items: stretch; max-inline-size: 100%; block-size: 24px; border-radius: 9px; background: var(--surface-strong); color: var(--text-primary); font: var(--type-body); line-height: 1; vertical-align: baseline; user-select: none; }
 .name, .more { position: relative; display: inline-flex; align-items: center; min-inline-size: 0; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; cursor: pointer; outline: none; }
 .name { gap: 6px; padding: 0 4px 0 8px; }
 .name:last-child { padding-inline-end: 8px; }
 .name > svg { flex: none; color: var(--primary); }
-.label { overflow: hidden; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+.label { align-self: baseline; overflow: hidden; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
 .more { flex: none; padding: 0 6px 0 4px; color: var(--text-secondary); }
 .name[data-hovered], .more[data-hovered] { background: var(--primary-subtle); }
 .name[data-focus-visible], .more[data-focus-visible] { box-shadow: 0 0 0 2px var(--focus-ring); }

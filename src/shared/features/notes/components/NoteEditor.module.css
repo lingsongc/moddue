@@ -38,9 +38,12 @@
 .text [data-note-equation][data-editable]:hover { background: var(--primary-subtle); }
 .text [data-bad-equation] { color: var(--text-secondary); }
 .text [data-note-image] { position: relative; inline-size: fit-content; max-inline-size: 100%; margin-block-end: 12px; }
-.text [data-note-image] img { display: block; max-inline-size: 100%; max-block-size: 80dvh; border-radius: 12px; }
-.text [data-image-note] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-block-size: 40px; padding: 8px 56px 8px 16px; border-radius: 12px; background: var(--surface-strong); color: var(--text-secondary); overflow-wrap: anywhere; }
-.text [data-image-menu] { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; border-radius: 999px; background: var(--surface); }
+.text [data-note-image] img { display: block; max-inline-size: 100%; max-block-size: 80dvh; border-radius: 20px; }
+.text [data-image-note] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-block-size: 40px; padding: 8px 56px 8px 16px; border-radius: 20px; background: var(--surface-strong); color: var(--text-secondary); overflow-wrap: anywhere; }
+.text [data-image-menu] { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; border-radius: 12px; background: var(--surface); }
+/* Out of the way until the image is pointed at. Focus, an open menu and touch, which can't hover, keep it shown. */
+.text [data-image-menu] { opacity: 0; }
+.text [data-note-image]:hover [data-image-menu], .text [data-image-menu]:focus-within, .text [data-image-menu]:has([aria-expanded='true']), :global(:root[data-touch-first]) .text [data-image-menu] { opacity: 1; }
 .text :global(.ProseMirror-selectednode) { outline: 2px solid var(--focus-ring); border-radius: 8px; }
 /* The open math field reads as the text around it. MathLive's own menu and keyboard buttons aren't used. */
 .text math-field { display: inline-block; min-inline-size: 3em; max-inline-size: 100%; padding: 2px 6px; border: 2px solid var(--focus-ring); border-radius: 8px;

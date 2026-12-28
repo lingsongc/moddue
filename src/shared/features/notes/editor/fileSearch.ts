@@ -82,12 +82,12 @@ const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 const mostShown = 50;
 
 /** The files whose name has every word searched for: those in the note's own module first, then by name. */
-export function findFiles<T extends { attachment: Pick<AttachmentRecord, 'filename' | 'moduleId'> }>(files: readonly T[], moduleId: string | null, query: string): T[] {
+export function findFiles<T extends { attachment: Pick<AttachmentRecord, 'filename' | 'moduleId'> }>(files: readonly T[], moduleId: string | null, query: string, most = mostShown): T[] {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const own = (file: T) => Number(file.attachment.moduleId === moduleId);
   return files.filter(({ attachment }) => words.every(word => attachment.filename.toLocaleLowerCase().includes(word)))
     .sort((a, b) => own(b) - own(a) || collator.compare(a.attachment.filename, b.attachment.filename))
-    .slice(0, mostShown);
+    .slice(0, most);
 }
 
 /** Whether what follows the @ still reads as a search: text such as "meet @ 5pm" is left alone. */

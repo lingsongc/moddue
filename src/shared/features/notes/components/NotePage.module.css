@@ -1,6 +1,8 @@
 .page { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; }
 .missing { display: grid; gap: 16px; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-inline-size: 0; }
+.actions { display: flex; flex: none; align-items: center; gap: 8px; }
+.actions .noPanel { display: none; }
 .heading { padding-block-end: 8px; border-block-end: 2px solid var(--border); }
 /* The title is written like the text below it, so the cursor alone shows its focus. */
 .title { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; block-size: 48px; padding: 0; border: 0; background: transparent; color: var(--text-primary); font: var(--type-page); outline: none; }

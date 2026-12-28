@@ -39,6 +39,14 @@ test('a note shows its title to edit, a heading and the way back to its folder',
   assert.match(text(render()), /Untitled.*Notes/);
 });
 
+test('a note can be edited as text or as Markdown', () => {
+  const html = render();
+  assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*aria-label="Editor"|aria-label="Editor"[^>]*aria-selected="true"/);
+  assert.match(html, /aria-label="Markdown"/);
+  state.note!.deleted = true;
+  assert.doesNotMatch(render(), /aria-label="Markdown"/);
+});
+
 test('a deleted note offers Restore and its title and text can’t be edited', () => {
   state.note!.deleted = true;
   const html = render();

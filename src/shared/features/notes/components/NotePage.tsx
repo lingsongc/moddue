@@ -1,13 +1,15 @@
-// A note on its own page: a way back to its folder, its title, its text and the files in it, and a menu with its earlier
-// versions, Markdown editing and Delete. The title is saved when the user leaves
+// A note on its own page: a way back to its folder, its title, its text and the files in it, and tabs for editing it as
+// text or as Markdown, and a menu with its earlier versions and Delete. The title is saved when the user leaves
 // it, not while typing, because each save is a change that syncs. A note deleted while open can be restored here.
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { ArrowLeft } from '@keyline-icons/react';
+import { ArrowLeft, FileMd, SquarePen } from '@keyline-icons/react';
+import { FileMd as FileMdFill, SquarePen as SquarePenFill } from '@keyline-icons/react/fill';
 import { VisuallyHidden } from 'react-aria-components';
 import { ActionMenu } from '../../../components/ActionMenu/ActionMenu';
 import { Button } from '../../../components/Button/Button';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
+import { Tabs } from '../../../components/Tabs/Tabs';
 import { go, openedNewNote, pathFor, placePath } from '../../../shell/navigation';
 import { keepNotePlace, notePlace } from '../../../shell/notesReturn';
 import { ModuleDeletedError } from '../../../sync/liveRecords';
@@ -93,7 +95,7 @@ function LoadedNote({ open: { note, deleted, folder }, className, presentation }
   const act = (action: string) => {
     if (action === 'delete') { void remove(); return; }
     // Markdown edits go into the note first, so a restore doesn't meet them half-way.
-    setIsMarkdown(action === 'markdown' && !isMarkdown);
+    setIsMarkdown(false);
     setIsHistoryOpen(action === 'history');
   };
 
@@ -101,11 +103,18 @@ function LoadedNote({ open: { note, deleted, folder }, className, presentation }
     <VisuallyHidden><h1 ref={heading} tabIndex={-1}>{noteTitle(note)}</h1></VisuallyHidden>
     <div className={styles.top}>
       <Button variant="plain" icon={<ArrowLeft />} onPress={() => go(backPath)}>{back}</Button>
-      {!deleted && <ActionMenu triggerLabel="Note actions" triggerStyle="plain" items={[
-        { id: 'history', label: 'Version history' },
-        { id: 'markdown', label: isMarkdown ? 'Back to editor' : 'Edit as Markdown' },
-        { id: 'delete', label: 'Delete', isDestructive: true, separatorBefore: true },
-      ]} onAction={act} />}
+      {!deleted && <div className={styles.actions}>
+        <Tabs aria-label="Edit as" size="small" iconOnly panelClassName={styles.noPanel} selectedKey={isMarkdown ? 'markdown' : 'editor'}
+          onSelectionChange={key => { setIsMarkdown(key === 'markdown'); setIsHistoryOpen(false); }}
+          items={[
+            { id: 'editor', label: 'Editor', icon: <SquarePen />, selectedIcon: <SquarePenFill />, children: null },
+            { id: 'markdown', label: 'Markdown', icon: <FileMd />, selectedIcon: <FileMdFill />, children: null },
+          ]} />
+        <ActionMenu triggerLabel="Note actions" triggerStyle="plain" items={[
+          { id: 'history', label: 'Version history' },
+          { id: 'delete', label: 'Delete', isDestructive: true, separatorBefore: true },
+        ]} onAction={act} />
+      </div>}
     </div>
     {deleted && <InlineNotice tone="info" action={<Button variant="text" expandTouchTarget onPress={() => { void restore(); }}>Restore</Button>}>This note was deleted.</InlineNotice>}
     {problem && <InlineNotice tone="error" announcement="assertive" action={<Button variant="text" expandTouchTarget onPress={problem.retry}>Try again</Button>}>{problem.message}</InlineNotice>}

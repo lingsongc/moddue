@@ -17,8 +17,8 @@ import type { FileSearch as Search } from '../editor/fileSearch';
 import { focusText } from '../editor/focusText';
 import type { NoteEditing, NoteFiles } from '../editor/noteEditing';
 import { createNoteImages, pastedFiles } from '../editor/noteImages';
-import { closedAround, equationChange, holdNode, holdPosition, insertBlocks, insertFiles, insertInline, replaceWithFile, type HeldPosition } from '../editor/noteInsertion';
-import { ChooseImageDialog } from './ChooseImageDialog';
+import { closedAround, equationChange, holdNode, holdPosition, insertBlocks, insertFiles, replaceWithFile, type HeldPosition } from '../editor/noteInsertion';
+import { AddToNoteDialog } from './AddToNoteDialog';
 import { EquationDialog, type EquationDraft } from './EquationDialog';
 import { FileSearch } from './FileSearch';
 import type { InsertActions } from './InsertMenu';
@@ -29,7 +29,7 @@ export type NoteInput = { paste(event: ClipboardEvent): boolean; drop(event: Dra
 type ToolOptions = { editor: Editor; canEdit: boolean; place: Place; presentation: Presentation; input: RefObject<NoteInput | null>;
   files: NoteFiles; search: Search };
 type Editing = { kind: 'equation'; at: HeldPosition; saved: ProseMirrorNode | null; inlineOnly: boolean; closed?(at: number | null): void }
-  | { kind: 'description'; at: HeldPosition; saved: ProseMirrorNode } | { kind: 'choose-image'; at: HeldPosition };
+  | { kind: 'description'; at: HeldPosition; saved: ProseMirrorNode } | { kind: 'add'; at: HeldPosition };
 
 export const noteImages = createNoteImages({ files: attachmentRepository, ensure: ensureContents, address: imageAddress });
 const changedElsewhere = 'This was changed or removed on another device or tab. Close this and try again.';
@@ -110,9 +110,9 @@ export function useNoteEditingTools({ editor, canEdit, place, presentation, inpu
       editor.view.dispatch(insertBlocks(state, at(state) ?? state.doc.content.size, images));
       focusText(editor);
     };
-    const addPasted = (chosen: readonly File[], position: number) => {
+    // PDFs become badges and images show in the text.
+    const addFromDevice = (chosen: readonly File[], at: HeldPosition) => {
       const isPdf = (file: File) => fileKind(fileMimeType(file.name, file.type)) === 'pdf';
-      const at = hold(position);
       void addFiles(chosen.filter(isPdf), at).then(() => {
         const images = chosen.filter(file => !isPdf(file));
         return images.length ? addImages(images, at) : undefined;
@@ -145,15 +145,13 @@ export function useNoteEditingTools({ editor, canEdit, place, presentation, inpu
       if (!canChange() || position === null || image?.type.name !== 'image' || image.attrs.src !== saved.attrs.src) throw new Error(changedElsewhere);
       editor.view.dispatch(editor.state.tr.setNodeMarkup(position, null, { ...image.attrs, alt: description || null }));
     };
+    const insertFile = (at: HeldPosition, file: AttachmentRecord) => {
+      const { state } = editor;
+      editor.view.dispatch(insertFiles(state, at(state) ?? state.doc.content.size, [file]));
+      focusText(editor);
+    };
     const insert: InsertActions = {
-      // The same search as typing @ opens, which needs a space before it.
-      file: () => {
-        const { state } = editor;
-        editor.view.dispatch(insertInline(state, state.selection.to, state.schema.text('@')));
-        focusText(editor);
-      },
-      images: images => { void addImages(images, hold(editor.state.selection.to)); },
-      chooseImage: () => setOpen({ kind: 'choose-image', at: hold(editor.state.selection.to) }),
+      file: () => setOpen({ kind: 'add', at: hold(editor.state.selection.to) }),
       equation: () => { void insertEquation(); },
     };
     const events: NoteInput = {
@@ -161,7 +159,7 @@ export function useNoteEditingTools({ editor, canEdit, place, presentation, inpu
         const data = event.clipboardData;
         const pasted = data && pastedFiles({ files: [...data.files], html: data.getData('text/html') });
         if (!pasted || !canChange()) return false;
-        addPasted(pasted, editor.state.selection.to);
+        addFromDevice(pasted, hold(editor.state.selection.to));
         return true;
       },
       drop(event) {
@@ -170,7 +168,7 @@ export function useNoteEditingTools({ editor, canEdit, place, presentation, inpu
         // Left to the browser, a dropped file would replace the app's page.
         event.preventDefault();
         const position = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
-        if (canChange()) addPasted(dropped, position ?? editor.state.doc.content.size);
+        if (canChange()) addFromDevice(dropped, hold(position ?? editor.state.doc.content.size));
         return true;
       },
       keyDown(event) {
@@ -188,7 +186,7 @@ export function useNoteEditingTools({ editor, canEdit, place, presentation, inpu
         return true;
       },
     };
-    return { describeImage, removeImage, removeFile, chooseFile, chooseUpload, addFiles, insertImages, saveEquation, saveDescription, insert, events };
+    return { describeImage, removeImage, removeFile, chooseFile, chooseUpload, addFiles, addFromDevice, insertFile, insertImages, saveEquation, saveDescription, insert, events };
   }, [editor, editEquation, insertEquation, search]);
   useImperativeHandle(input, () => tools.events, [tools]);
 
@@ -220,8 +218,13 @@ export function useNoteEditingTools({ editor, canEdit, place, presentation, inpu
     {open?.kind === 'description' && <NameDialog presentation={presentation} title="Image description" label="Description" isOptional
       initialName={String(open.saved.attrs.alt ?? '')} failure={changedElsewhere} onClose={close}
       onSave={description => tools.saveDescription(open, description)} />}
-    {open?.kind === 'choose-image' && <ChooseImageDialog presentation={presentation} moduleId={place.moduleId} onClose={close}
-      onChoose={id => { if (latest.current.canEdit) tools.insertImages(open.at, [id]); }} />}
+    {open?.kind === 'add' && <AddToNoteDialog presentation={presentation} moduleId={place.moduleId} onClose={close}
+      onUpload={chosen => tools.addFromDevice(chosen, open.at)}
+      onChoose={file => {
+        if (!latest.current.canEdit) return;
+        if (fileKind(file.mimeType) === 'image') tools.insertImages(open.at, [file.id]);
+        else tools.insertFile(open.at, file);
+      }} />}
   </>;
   return { editing, math, insert: tools.insert, dialogs };
 }
