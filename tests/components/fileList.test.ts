@@ -309,6 +309,32 @@ test('saving a folder on mobile data asks once with the total size', () => {
   assert.match(html, />Upload</);
 });
 
+test('a search lists results with their details whichever view is chosen, and keeps the Grid/List switch on that choice', () => {
+  state.files = [file('a', 'Sorting.pdf', 'application/pdf', 10)];
+  const page = () => renderToStaticMarkup(createElement(FileList, { moduleId: 'm', presentation: 'sheet', viewChoice: true }));
+  const chosen = (html: string) => html.match(/<[^>]*role="tab"[^>]*>/g)?.find(tag => tag.includes('aria-selected="true"'))?.match(/aria-label="([^"]*)"/)?.[1];
+  // Shown once for screen readers, and again on screen in a list only.
+  const timesDetailed = (html: string) => html.replace(/<[^>]*>/g, '').split('Added 1 Dec 2026').length - 1;
+  const given = Object.getOwnPropertyDescriptor(globalThis, 'history');
+  const search = (query: string) => Object.defineProperty(globalThis, 'history', { configurable: true, value: { state: { notesFilter: { query, kinds: [] } } } });
+  try {
+    for (const [mode, label, whenBrowsing] of [['grid', 'Grid', 1], ['list', 'List', 2]] as const) {
+      setNotesFileView(mode);
+      search('sorting');
+      assert.equal(chosen(page()), label);
+      assert.equal(timesDetailed(page()), 2);
+      search('');
+      assert.equal(chosen(page()), label);
+      assert.equal(timesDetailed(page()), whenBrowsing);
+    }
+  } finally {
+    setNotesFileView('list');
+    if (given) Object.defineProperty(globalThis, 'history', given);
+    else Reflect.deleteProperty(globalThis, 'history');
+    state.files = [];
+  }
+});
+
 test('a search left in this history entry comes back, and covers the folders inside with where each result is', () => {
   const inner = file('a', 'Sorting.pdf', 'application/pdf', 10);
   state.files = [{ ...inner, attachment: { ...inner.attachment, folderId: 'w3' } }];
@@ -321,8 +347,8 @@ test('a search left in this history entry comes back, and covers the folders ins
     Object.defineProperty(globalThis, 'history', { configurable: true, value: { state: { notesFilter: { query: 'sorting', kinds: [] } } } });
     const html = page();
     assert.match(html, /value="sorting"/);
-    assert.match(html, /Sorting notes/);
-    assert.match(html, /Sorting\.pdf/);
+    assert.match(html, /<mark>Sorting<\/mark> notes/);
+    assert.match(html, /<mark>Sorting<\/mark>\.pdf/);
     assert.match(html, /In Week 3/);
     assert.doesNotMatch(html, /Trees/);
     Object.defineProperty(globalThis, 'history', { configurable: true, value: { state: { notesFilter: { query: 5 } } } });

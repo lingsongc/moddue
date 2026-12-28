@@ -11,7 +11,7 @@ import type { ListedFile } from '../data-access/attachmentRepository';
 import { fileKind } from '../domain/attachment';
 import { formatFileSize } from '../fileListView';
 import type { NotesDisplayMode } from '../../../shell/devicePreferences';
-import type { Found } from '../../notes/components/FoundIn';
+import type { Found } from '../../notes/components/MarkedText';
 import { FileItem } from './FileItem';
 import styles from './FileList.module.css';
 

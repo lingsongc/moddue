@@ -7,7 +7,7 @@ import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { useSavedTimetable } from '../../academic/useSavedTimetable';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 import { countWithin, itemsLabel } from '../../notes/folderContents';
-import { foldText, hasWords } from '../../notes/noteSearch';
+import { foldText, hasWords, markName } from '../../notes/noteSearch';
 import { useItemDragging } from '../../notes/useItemDragging';
 import { moduleColourValue } from '../../timetable/timetableDraft';
 import { moduleLabel } from '../../notes/useNotes';
@@ -46,6 +46,7 @@ function ModuleFolders({ mode, library, words, onAddFiles, onLeave, onOpenFolder
     {folders.length > 0 && <div className={styles.foldersSection} data-module-folders>
       {mode === 'list' ? <FileGrid label={academicText('Folders')} dragAndDropHooks={dragAndDropHooks}>
         {folders.map(folder => <FileItem key={folder.id} id={folder.id} name={folder.label}
+          found={words.length > 0 ? { name: markName(folder.label, words), location: null, excerpt: null } : undefined}
           icon={<Folder size={20} color={moduleColourValue(folder.colour)} />} description={folder.count}
           meta={<span>{folder.count}</span>} onOpen={() => open(folder.id)} />)}
       </FileGrid> : <GridList className={styles.folders} data-view={mode} layout="grid" aria-label={academicText('Folders')} dragAndDropHooks={dragAndDropHooks}>

@@ -3,7 +3,7 @@ import { Fragment, type ReactNode } from 'react';
 import { Button, GridListItem, Text, VisuallyHidden } from 'react-aria-components';
 import { Move } from '@keyline-icons/react';
 import type { NotesDisplayMode } from '../../../shell/devicePreferences';
-import { FoundIn, foundLabel, type Found } from '../../notes/components/FoundIn';
+import { MarkedText, foundLabel, type Found } from '../../notes/components/MarkedText';
 import rowStyles from '../../../components/ListRow/RowInteraction.module.css';
 import styles from './FileList.module.css';
 
@@ -19,7 +19,7 @@ type FileItemProps = {
   mode?: NotesDisplayMode;
   /** Cut, and faded until it is pasted. */
   isCut?: boolean;
-  /** Where a search found it. */
+  /** What a search found; results are only shown as a list. */
   found?: Found;
   onOpen(): void;
 };
@@ -27,15 +27,15 @@ type FileItemProps = {
 export function FileItem({ id, name, kind, icon, description, meta, menu, mode = 'list', isCut, found, onOpen }: FileItemProps) {
   const spoken = [kind && { folder: 'Folder', note: 'Note' }[kind], description, found && foundLabel(found), isCut && 'Cut'].filter(Boolean).join(' · ');
   return <GridListItem id={id} textValue={name} className={`${styles.row} ${mode === 'grid' ? `${rowStyles.surface} ${rowStyles.tile}` : rowStyles.listRow}`} data-view={mode}
-    data-cut={isCut || undefined} onAction={onOpen}>
+    data-result={found ? true : undefined} data-cut={isCut || undefined} onAction={onOpen}>
     {({ allowsDragging }) => <>
       {allowsDragging && <Button slot="drag" className={styles.dragButton}><Move size={16} aria-hidden="true" /></Button>}
       <span className={styles.open}>
         <span className={styles.icon} aria-hidden="true">{icon}</span>
-        <span className={`${styles.name} ${mode === 'list' ? rowStyles.primaryText : ''}`}>{mode === 'grid' ? wrappedFilename(name) : name}</span>
+        <span className={`${styles.name} ${mode === 'list' ? rowStyles.primaryText : ''}`}>{found ? <MarkedText parts={found.name} /> : mode === 'grid' ? wrappedFilename(name) : name}</span>
         <VisuallyHidden><Text slot="description">{spoken}</Text></VisuallyHidden>
-        <span className={styles.meta} aria-hidden="true">{meta}</span>
-        {found && (found.location || found.excerpt) && <span className={styles.found} aria-hidden="true"><FoundIn {...found} /></span>}
+        <span className={styles.meta} aria-hidden="true">{found?.location && `${found.location} · `}{meta}</span>
+        {found?.excerpt && <span className={styles.excerpt} aria-hidden="true"><MarkedText parts={found.excerpt} /></span>}
       </span>
       <span className={styles.fileMenu}>{menu}</span>
     </>}

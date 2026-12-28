@@ -26,7 +26,7 @@ import { itemClipboard } from '../../notes/itemClipboard';
 import { holdItems, moveItems, pasteItems, removeItems, type NamedPlace } from '../../notes/itemCommands';
 import { groupItemActions, itemMenu, selectionMenu, type ItemAction, type ItemMenuContext } from '../../notes/itemMenus';
 import { holdsItems, useItemDragging } from '../../notes/useItemDragging';
-import { excerptOf, foldText, hasWords, searchText, searchWords } from '../../notes/noteSearch';
+import { excerptOf, foldText, hasWords, markName, searchText, searchWords } from '../../notes/noteSearch';
 import { locationName, moduleLabel, moduleName, offlineState, placeName, useNotesLibrary, type NotesLibrary } from '../../notes/useNotes';
 import { useNoteTexts } from '../../notes/useNoteTexts';
 import { attachmentRepository, transferProgress } from '../data-access/attachmentStore';
@@ -76,6 +76,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   [library, isSearching, contents, isOverview, place]);
   const shown = useMemo(() => shownItems(searched, filter, texts), [searched, filter, texts]);
   const found = useMemo(() => new Map(!library || !isSearching ? [] : shown.map(item => [itemKey(refOf(item)), {
+    name: markName(nameOf(item), words),
     location: locationName(placeOfItem(item, library.placement), library, isOverview ? null : place),
     excerpt: item.type === 'note' ? excerptOf(texts.get(item.note.note.id) ?? searchText(''), words) : null,
   }])), [library, isSearching, shown, isOverview, place, texts, words]);
@@ -83,7 +84,8 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   const here: NamedPlace = { place, name: library ? placeName(place, library) : '' };
   const savedMode = useNotesFileView();
   const overviewMode = useNotesFolderView();
-  const mode = overview ? overviewMode : viewChoice ? savedMode : 'list';
+  const chosenMode = overview ? overviewMode : savedMode;
+  const mode = isSearching || !viewChoice ? 'list' : chosenMode;
   const [chosen, setChosen] = useState<ReadonlySet<Key>>(new Set());
   const [adding, setAdding] = useState(false);
   const [naming, setNaming] = useState<{ item: ListedItem | null } | null>(null);
@@ -360,7 +362,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
     {query.status === 'failed' && <InlineNotice tone="error" action={<Button variant="text" expandTouchTarget onPress={retry}>Try again</Button>}>Couldn’t load notes and files.</InlineNotice>}
     {viewChoice ? <>
       {title && <h2>{title}</h2>}
-      <NotesViewTabs label={overview ? 'Notes view' : 'File view'} mode={mode} onModeChange={overview ? setNotesFolderView : setNotesFileView} controls={controls} actions={folderActions} filters={library && kindFilters} continuous={Boolean(overview)}>{body}</NotesViewTabs>
+      <NotesViewTabs label={overview ? 'Notes view' : 'File view'} mode={chosenMode} onModeChange={overview ? setNotesFolderView : setNotesFileView} controls={controls} actions={folderActions} filters={library && kindFilters} continuous={Boolean(overview)}>{body}</NotesViewTabs>
     </> : <>
       <div className={styles.heading}>{title && <h2>{title}</h2>}{folderActions}</div>
       {body}

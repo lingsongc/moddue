@@ -1,9 +1,9 @@
-// Keyword search over names and note text: how text is compared, whether it has every word searched for, and the piece of
-// a note's text to show with the words found in it.
+// Keyword search over names and note text: how text is compared, whether it has every word searched for, and the words
+// found marked in a name or in the piece of a note's text to show.
 
 /** A note's text on one line: as written, and as compared. */
 export type SearchText = { plain: string; folded: string };
-export type ExcerptPart = { text: string; isMatch: boolean };
+export type MarkedPart = { text: string; isMatch: boolean };
 
 const excerptLength = 90;
 const leadIn = 30;
@@ -20,22 +20,33 @@ export function searchText(text: string): SearchText {
   return { plain, folded: foldText(plain) };
 }
 
+/** A whole name with the words found in it marked. */
+export function markName(name: string, words: readonly string[]): MarkedPart[] {
+  const text = searchText(name);
+  return markBetween(text, words, 0, text.plain.length);
+}
+
 /** About 90 characters around the first word found; null when the text has none of them. */
-export function excerptOf({ plain, folded }: SearchText, words: readonly string[]): ExcerptPart[] | null {
+export function excerptOf(text: SearchText, words: readonly string[]): MarkedPart[] | null {
+  const { plain, folded } = text;
   const found = words.map(word => folded.indexOf(word)).filter(at => at >= 0);
   if (found.length === 0) return null;
-  const inPlain = positions(plain, folded);
-  const first = inPlain(Math.min(...found));
+  const first = positions(plain, folded)(Math.min(...found));
   const start = wordStart(plain, Math.max(0, first - leadIn), first);
   const end = wordEnd(plain, Math.min(plain.length, start + excerptLength));
+  return markBetween(text, words, start, end);
+}
 
+// Leaves out what is before start and after end, with … in its place.
+function markBetween({ plain, folded }: SearchText, words: readonly string[], start: number, end: number): MarkedPart[] {
+  const inPlain = positions(plain, folded);
   const matches: { from: number; to: number }[] = [];
   for (const word of words) {
     for (let at = folded.indexOf(word); at >= 0 && inPlain(at) < end; at = folded.indexOf(word, at + word.length)) {
       matches.push({ from: inPlain(at), to: Math.min(end, Math.max(inPlain(at) + 1, inPlain(at + word.length))) });
     }
   }
-  const parts: ExcerptPart[] = [];
+  const parts: MarkedPart[] = [];
   const add = (text: string, isMatch: boolean) => {
     const last = parts.at(-1);
     if (last?.isMatch === isMatch) last.text += text;

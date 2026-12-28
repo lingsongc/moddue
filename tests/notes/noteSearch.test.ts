@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { folderContents, nameOf, searchedContents, shownItems, type ItemKind } from '../../src/shared/features/notes/folderContents';
-import { excerptOf, searchText, searchWords, type ExcerptPart } from '../../src/shared/features/notes/noteSearch';
+import { excerptOf, markName, searchText, searchWords, type MarkedPart } from '../../src/shared/features/notes/noteSearch';
 import { locationName } from '../../src/shared/features/notes/useNotes';
 import type { Place } from '../../src/shared/sync/placement';
 import { element, noteUpdate, paragraphUpdate } from '../helpers/noteDocs';
@@ -24,7 +24,7 @@ async function setup() {
   };
   return { ...base, add, library, search };
 }
-const marked = (parts: ExcerptPart[] | null) => parts?.map(part => part.isMatch ? `[${part.text}]` : part.text).join('') ?? null;
+const marked = (parts: MarkedPart[] | null) => parts?.map(part => part.isMatch ? `[${part.text}]` : part.text).join('') ?? null;
 const excerpt = (text: string, query: string) => marked(excerptOf(searchText(text), searchWords(query)));
 
 test('a note is found by a word in its text or title, titles first', async () => {
@@ -116,6 +116,12 @@ test('an excerpt shows the words found as written, near the start of what is sho
   const long = excerpt(`${'before '.repeat(40)}needle ${'after '.repeat(40)}`, 'needle')!;
   assert.match(long, /^…before .*\[needle\] after .*…$/);
   assert.ok(long.length < 120);
+});
+
+test('a name is shown whole with the words found marked', () => {
+  const name = 'A very long title '.repeat(10) + 'about Graphs';
+  assert.equal(marked(markName(name, searchWords('graph'))), name.replace('Graph', '[Graph]'));
+  assert.equal(marked(markName('Trees', searchWords('graph'))), 'Trees');
 });
 
 test('an excerpt marks the right letters when folding changes the text’s length', () => {

@@ -1,3 +1,0 @@
-.location, .excerpt { min-inline-size: 0; overflow: hidden; color: var(--text-secondary); font: var(--type-support); overflow-wrap: anywhere; }
-.excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.excerpt mark { border-radius: 4px; background: var(--primary-container); color: var(--text-primary); }

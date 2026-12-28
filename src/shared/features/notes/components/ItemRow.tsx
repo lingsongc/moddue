@@ -8,7 +8,7 @@ import { FileItem } from '../../files/components/FileItem';
 import styles from '../../files/components/FileList.module.css';
 import { itemKey, itemsLabel, nameOf, refOf, type ListedItem } from '../folderContents';
 import type { ItemMenuOption } from '../itemMenus';
-import type { Found } from './FoundIn';
+import type { Found } from './MarkedText';
 
 type ItemRowProps = {
   item: Exclude<ListedItem, { type: 'attachment' }>;
