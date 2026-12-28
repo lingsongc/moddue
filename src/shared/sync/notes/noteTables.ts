@@ -1,6 +1,5 @@
 // Note text tables, all scoped to a dataset. Each saved edit is its own row, so tabs never overwrite each other. note_bodies
-// tracks what still waits to upload with counters, because deleting text doesn't change a Yjs state vector, and keeps
-// what search and image handling read from the text. note_versions holds the full copies shown as version history and uploaded.
+// tracks what still waits to upload with counters, because deleting text doesn't change a Yjs state vector. note_versions holds the full copies shown as version history and uploaded.
 export const noteTables: readonly string[] = [
   `CREATE TABLE note_updates (
     seq INTEGER PRIMARY KEY AUTOINCREMENT, app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, note_id TEXT NOT NULL, body TEXT NOT NULL
@@ -11,7 +10,6 @@ export const noteTables: readonly string[] = [
     content_version INTEGER NOT NULL, edited_at INTEGER NOT NULL,
     local_edits INTEGER NOT NULL DEFAULT 0, uploaded_edits INTEGER NOT NULL DEFAULT 0, pending_since INTEGER,
     upload_now INTEGER NOT NULL DEFAULT 0 CHECK (upload_now IN (0, 1)),
-    derived_seq INTEGER, search_text TEXT, image_ids_json TEXT,
     PRIMARY KEY (app_data_id, generation, note_id)
   )`,
   `CREATE TABLE note_versions (

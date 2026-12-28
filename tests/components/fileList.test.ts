@@ -25,7 +25,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   const mock = (source: string) => ({ format: 'module' as const, shortCircuit: true, source });
   if (url.endsWith('.css')) return mock('export default {}');
   if (url.endsWith('/localQueries.ts') || url.endsWith('/localQueries.tsx')) return mock('export function useLocalQuery([key]) { return { query: { status: "loaded", value: globalThis.fileListQuery(key) }, retry() {} }; }');
-  if (url.endsWith('/noteStore.ts')) return mock('export const folderRepository = {}, noteRepository = {}, itemMover = {};');
+  if (url.endsWith('/noteStore.ts')) return mock('export const folderRepository = {}, noteRepository = {}, itemMover = {}; export const onNoteTextChange = () => () => {};');
   if (url.endsWith('/attachmentStore.ts')) return mock(`export const attachmentRepository = {};
     export const transferProgress = { get: ref => globalThis.fileListState.progress.get(ref) ?? null,
       waitingForWifi: () => globalThis.fileListState.waitingForWifi, noSpace: ref => globalThis.fileListState.noSpace.has(ref),
@@ -307,4 +307,29 @@ test('saving a folder on mobile data asks once with the total size', () => {
   assert.match(html, /Upload on mobile data\?/);
   assert.match(html, /These files are 40\.0 MB in total\. File transfers are set to Wi‑Fi only\./);
   assert.match(html, />Upload</);
+});
+
+test('a search left in this history entry comes back, and covers the folders inside with where each result is', () => {
+  const inner = file('a', 'Sorting.pdf', 'application/pdf', 10);
+  state.files = [{ ...inner, attachment: { ...inner.attachment, folderId: 'w3' } }];
+  state.folders = [folderRecord('w3', 'm', 'Week 3')];
+  state.notes = [listedNote('n', 'm', 'Sorting notes', 'w3'), listedNote('o', 'm', 'Trees')];
+  const page = () => renderToStaticMarkup(createElement(FileList, { moduleId: 'm', presentation: 'sheet', viewChoice: true }));
+  const given = Object.getOwnPropertyDescriptor(globalThis, 'history');
+  try {
+    assert.doesNotMatch(page(), /Sorting\.pdf/);
+    Object.defineProperty(globalThis, 'history', { configurable: true, value: { state: { notesFilter: { query: 'sorting', kinds: [] } } } });
+    const html = page();
+    assert.match(html, /value="sorting"/);
+    assert.match(html, /Sorting notes/);
+    assert.match(html, /Sorting\.pdf/);
+    assert.match(html, /In Week 3/);
+    assert.doesNotMatch(html, /Trees/);
+    Object.defineProperty(globalThis, 'history', { configurable: true, value: { state: { notesFilter: { query: 5 } } } });
+    assert.match(page(), /Trees/);
+  } finally {
+    if (given) Object.defineProperty(globalThis, 'history', given);
+    else Reflect.deleteProperty(globalThis, 'history');
+    Object.assign(state, { files: [], folders: [], notes: [] });
+  }
 });

@@ -44,16 +44,17 @@ export function createDriveCopies({ contents, connect, ensure, ...allowed }: Dri
 
   return {
     /** confirmed: the user agreed to mobile data for the whole save. */
-    async save(run: DriveJobRun, files: readonly ListedFile[], folder: Pick<DriveFolder, 'moduleId' | 'name' | 'foldersOf'>, confirmed: boolean): Promise<SaveResult> {
+    async save(run: DriveJobRun, files: readonly ListedFile[], folder: Pick<DriveFolder, 'moduleName' | 'foldersOf'>, confirmed: boolean): Promise<SaveResult> {
       const result: SaveResult = { saved: 0, already: 0, failed: 0, stopped: null };
       const guard = createCopyGuard(allowed, run, confirmed);
       // Found or made once for the whole save.
       const driveFolders = new Map<string, string>();
       const folderFor = async (drive: CopyTransport, file: ListedFile): Promise<string> => {
         let parentId: string | null = null;
-        for (const step of [{ name: 'Moddue' }, { name: folder.name, moduleId: folder.moduleId },
-          ...folder.foldersOf(file).map(({ id, name }) => ({ name, moduleId: folder.moduleId, folderId: id }))]) {
-          const key = 'folderId' in step ? step.folderId : 'moduleId' in step ? 'module' : 'root';
+        const { moduleId } = file.attachment;
+        for (const step of [{ name: 'Moddue' }, { name: folder.moduleName(moduleId), moduleId },
+          ...folder.foldersOf(file).map(({ id, name }) => ({ name, moduleId, folderId: id }))]) {
+          const key = 'folderId' in step ? `folder:${step.folderId}` : 'moduleId' in step ? `module:${step.moduleId ?? ''}` : 'root';
           const id: string = driveFolders.get(key) ?? await drive.ensureFolder({ ...step, parentId });
           driveFolders.set(key, id);
           parentId = id;

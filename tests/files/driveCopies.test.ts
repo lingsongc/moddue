@@ -9,7 +9,7 @@ import { DriveTransportError } from '../../src/shared/sync/drive/driveTransport'
 import { FakeDrive } from '../helpers/fakeDrive';
 
 const MiB = 1024 * 1024;
-const folder = { moduleId: 'm1', name: 'CS2040S', foldersOf: (): { id: string; name: string }[] => [] };
+const folder = { moduleName: (id: string | null) => id === null ? 'General' : id === 'm1' ? 'CS2040S' : 'MA1521', foldersOf: (): { id: string; name: string }[] => [] };
 
 async function setup(sizes: number[]) {
   const contents = createMemoryContentStore();
@@ -27,20 +27,25 @@ async function setup(sizes: number[]) {
   }
   const allowed = { account: drive.accountSub as string | null, reason: null as DriveCopyFailure | null };
   const options = { contents, currentAccount: () => allowed.account, mayTransfer: async (confirmed: boolean) => confirmed ? null : allowed.reason, connect: async (): Promise<FakeDrive | null> => drive, ensure: async (_file: ListedFile) => ({ outcome: 'ok' }) };
-  const copies = () => ({ save: (chosen: ListedFile[], into: Omit<typeof folder, 'moduleId'> & { moduleId: string | null }, confirmed = false) =>
+  const copies = () => ({ save: (chosen: ListedFile[], into: typeof folder, confirmed = false) =>
     job.start(run => createDriveCopies(options).save(run, chosen, into, confirmed)) });
   return { contents, drive, job, files, options, allowed, copies };
 }
 const none = { saved: 0, already: 0, failed: 0, stopped: null };
 
-test('files are saved into the module’s folder inside Moddue, and General’s into General', async () => {
-  const { drive, files, copies } = await setup([10, 20 * MiB]);
-  assert.deepEqual(await copies().save(files, folder), { ...none, saved: 2 });
+test('files are saved into their own module’s folder inside Moddue, and General’s into General', async () => {
+  const { drive, files, copies } = await setup([10, 20 * MiB, 30, 40]);
+  const [first, second, other, general] = files;
+  other.attachment.moduleId = 'm2';
+  general.attachment.moduleId = null;
+  assert.deepEqual(await copies().save([first, second], folder), { ...none, saved: 2 });
   assert.deepEqual(drive.folders.get('m1'), { id: 'folder-m1', name: 'CS2040S', parentId: 'folder-root' });
   assert.equal(drive.folders.get('root')!.name, 'Moddue');
   assert.deepEqual(drive.savedCopies().map(copy => [copy.name, copy.folderId]), [['f1.pdf', 'folder-m1'], ['f2.pdf', 'folder-m1']]);
-  await copies().save(files.slice(0, 1), { ...folder, moduleId: null, name: 'General' });
+  await copies().save([other, general], folder);
+  assert.equal(drive.folders.get('m2')!.name, 'MA1521');
   assert.equal(drive.folders.get('general')!.name, 'General');
+  assert.deepEqual(drive.savedCopies().slice(2).map(copy => copy.folderId), [drive.folders.get('m2')!.id, drive.folders.get('general')!.id]);
 });
 
 test('files in folders are saved into the same folders in Drive, even when two share a name', async () => {

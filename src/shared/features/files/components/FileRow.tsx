@@ -11,6 +11,7 @@ import type { ListedFile } from '../data-access/attachmentRepository';
 import { fileKind } from '../domain/attachment';
 import { formatFileSize } from '../fileListView';
 import type { NotesDisplayMode } from '../../../shell/devicePreferences';
+import type { Found } from '../../notes/components/FoundIn';
 import { FileItem } from './FileItem';
 import styles from './FileList.module.css';
 
@@ -19,6 +20,7 @@ type FileRowProps = {
   /** Its key in the list, when it isn't the file's ID. */
   id?: string;
   isCut?: boolean;
+  found?: Found;
   file: ListedFile;
   connected: boolean;
   menu: FileMenuItem[];
@@ -37,10 +39,10 @@ export function FileGrid({ label, children, mode = 'list', ...grid }: FileGridPr
   return <GridList {...grid} className={styles.list} aria-label={label} data-view={mode} layout={mode === 'grid' ? 'grid' : 'stack'}>{children}</GridList>;
 }
 
-export function FileRow({ id, isCut, file, connected, menu, onOpen, onAction, mode = 'list' }: FileRowProps) {
+export function FileRow({ id, isCut, found, file, connected, menu, onOpen, onAction, mode = 'list' }: FileRowProps) {
   const details = [file.links > 0 ? `${file.links} ${file.links === 1 ? 'link' : 'links'}` : null,
     transferState(file, connected)].filter(Boolean).join(' · ');
-  return <FileItem id={id ?? file.attachment.id} isCut={isCut} name={file.attachment.filename} mode={mode} onOpen={onOpen}
+  return <FileItem id={id ?? file.attachment.id} isCut={isCut} found={found} name={file.attachment.filename} mode={mode} onOpen={onOpen}
     icon={fileKind(file.attachment.mimeType) === 'image' ? <Image size={mode === 'grid' ? 64 : 20} /> : <FilePdf size={mode === 'grid' ? 64 : 20} />}
     description={describe(file, connected)} meta={mode === 'grid' ? addedDate.format(new Date(file.attachment.createdAt)) : <>
         <span className={styles.size}>{formatFileSize(file.attachment.byteSize)}</span>

@@ -8,6 +8,7 @@ import { checkPlaceTakesItems } from '../../../sync/liveRecords';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import { readUpdate } from '../../../sync/notes/noteText';
 import { readSavedText } from '../../../sync/notes/noteTextStore';
+import { savedContents } from '../../../sync/notes/savedContents';
 import { createRecordDocumentStore, type RecordDocumentStore } from '../../../sync/recordDocumentStore';
 import { createModuleItemRepository, type ModuleItemRepositoryOptions } from '../../entries/data-access/moduleItemRepository';
 import type { NoteRecord } from '../domain/note';
@@ -19,6 +20,8 @@ export type NewNote = NotePlace & { id: string; title: string };
 export interface NoteRepository {
   create(note: NewNote): Promise<NoteRecord>;
   list(): Promise<ListedNote[]>;
+  /** The plain text of every note that has some, by note ID, including notes whose record hasn't arrived or is deleted. */
+  texts(): Promise<Map<string, string>>;
   /** Null when the note isn't on this device; deleted says whether it, its module or a folder above it is. */
   load(id: string): Promise<{ note: NoteRecord; deleted: boolean } | null>;
   rename(id: string, title: string): Promise<void>;
@@ -62,6 +65,11 @@ export function createNoteRepository(databaseName = 'moddue', options: ModuleIte
           [appDataId, generation])).map(row => [String(row.note_id), Number(row.edited_at)]));
         return notes.map(({ record, createdAt }) => ({ note: record, editedAt: edited.get(record.id) ?? createdAt * 1000 }));
       });
+    },
+
+    texts() {
+      return managedDatabase.run(async database => new Map([...await savedContents(database, await readLocalScope(database))]
+        .map(([id, { text }]) => [id, text])));
     },
 
     async load(id) {

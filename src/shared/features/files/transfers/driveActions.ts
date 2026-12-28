@@ -17,8 +17,8 @@ export type AskTransfer = (request: TransferRequest) => Promise<boolean>;
 export type DriveAction = 'save' | 'add';
 /** What the page the user pressed on can ask. fileAccess offers to allow Drive files; the user then presses again. */
 export type DriveQuestions = { transfer: AskTransfer; fileAccess(action: DriveAction): void };
-/** The open folder; name is its module's, or General. foldersOf lists the folders above a file, outermost first. */
-export type DriveFolder = { moduleId: string | null; folderId: string | null; name: string; foldersOf(file: ListedFile): readonly { id: string; name: string }[] };
+/** The open folder, and how to name where a file is: its module, or General, and the folders above it, outermost first. */
+export type DriveFolder = { moduleId: string | null; folderId: string | null; moduleName(moduleId: string | null): string; foldersOf(file: ListedFile): readonly { id: string; name: string }[] };
 type DriveActionsOptions = {
   job: DriveJob;
   grant(): GoogleGrant | null;

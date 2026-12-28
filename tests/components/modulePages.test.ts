@@ -25,7 +25,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/useTaskList.ts')) return mock(`export function useTaskList() { return { query: { status: "loaded", value: globalThis.modulePages.entries }, retry() {} }; }
     export function useTaskDetails() {} export function useEntryDetails() {} export function useEventDetails() {}`);
   if (url.endsWith('/localQueries.ts') || url.endsWith('/localQueries.tsx')) return mock('export function useLocalQuery([key]) { return { query: { status: "loaded", value: globalThis.modulePagesQuery(key) }, retry() {} }; }');
-  if (url.endsWith('/noteStore.ts')) return mock('export const folderRepository = {}, noteRepository = {}, itemMover = {};');
+  if (url.endsWith('/noteStore.ts')) return mock('export const folderRepository = {}, noteRepository = {}, itemMover = {}; export const onNoteTextChange = () => () => {};');
   if (url.endsWith('/driveCopyStore.ts')) return mock('export const driveJob = { progress: () => null, busy: () => false, subscribe: () => () => {} }; export const driveActions = {};');
   if (url.endsWith('/accountConnectionStore.ts')) return mock('export const accountConnection = {};');
   if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {}; export const transferProgress = { get: () => null, waitingForWifi: () => false, noSpace: () => false, badDownload: () => false, subscribe: () => () => {} };');

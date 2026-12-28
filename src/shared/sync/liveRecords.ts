@@ -24,9 +24,16 @@ export class RecordDeletedError extends Error {
   }
 }
 
-/** Where a record is: its own place, or for a folder the place it is listed in. */
+/** The place stored in a record: its own, or a folder's parent. */
 export function placeOf(record: { moduleId: string | null; folderId?: string | null } | FolderRecord): Place {
   return { moduleId: record.moduleId, folderId: 'parentFolderId' in record ? record.parentFolderId : record.folderId };
+}
+
+/** Where every device lists a record, after missing folders and folders moved into each other are resolved. */
+export function listedPlace(record: { moduleId: string | null; folderId?: string | null } | FolderRecord, placement: Placement): Place {
+  const { moduleId } = record;
+  return { moduleId, folderId: 'parentFolderId' in record ? placement.path({ moduleId, folderId: record.id }).at(-2)?.id ?? null
+    : placement.folderOf(placeOf(record)) };
 }
 
 /** Refuses a place in a deleted module or folder. */
@@ -43,7 +50,7 @@ export async function readLiveRecords(executor: SqlExecutor, scope: RecordScope)
   const placement = placementOf(rows);
   const live = rows.filter(row => Number(row.deleted) === 0)
     .map(row => ({ type: String(row.entity_type), record: JSON.parse(String(row.record_json)) }) as LiveRecord)
-    .filter(({ record }) => !('moduleId' in record && placement.isDeleted(placeOf(record))));
+    .filter(({ record }) => !('moduleId' in record && placement.isDeleted(listedPlace(record, placement))));
   const keys = new Set(live.map(({ type, record }) => `${type}:${record.id}`));
   return live.filter(({ type, record }) => type !== 'contentLink' || ('source' in record
     && keys.has(`${record.source.type}:${record.source.id}`) && keys.has(`${record.target.type}:${record.target.id}`)));

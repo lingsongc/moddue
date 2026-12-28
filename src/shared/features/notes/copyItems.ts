@@ -2,7 +2,7 @@
 // stored contents, so nothing is stored or uploaded twice, and a note's starts from the same text and file links
 // with its own images.
 import type { SqlExecutor } from '../../data/sqlite/sqlTypes';
-import { placeOf, readLiveRecords, RecordDeletedError } from '../../sync/liveRecords';
+import { listedPlace, readLiveRecords, RecordDeletedError } from '../../sync/liveRecords';
 import type { RecordScope } from '../../sync/localRecords';
 import { readUpdate, replaceImages } from '../../sync/notes/noteText';
 import { appendTextIn, readSavedText } from '../../sync/notes/noteTextStore';
@@ -59,7 +59,7 @@ export async function copyItemsIn(tx: SqlExecutor, store: RecordDocumentStore, s
     const inside = { moduleId: place.moduleId, folderId: copy.id };
     for (const { type, record } of live) {
       if (type !== 'folder' && type !== 'note' && type !== 'attachment') continue;
-      if (placement.folderOf(placeOf(record as FolderRecord | NoteRecord | AttachmentRecord)) !== folder.id) continue;
+      if (listedPlace(record as FolderRecord | NoteRecord | AttachmentRecord, placement).folderId !== folder.id) continue;
       if (type === 'folder') await copyFolder(record as FolderRecord, inside, (record as FolderRecord).name);
       else if (type === 'note') await copyNote(record as NoteRecord, inside, (record as NoteRecord).title);
       // A pasted image is copied with its note.
@@ -72,7 +72,7 @@ export async function copyItemsIn(tx: SqlExecutor, store: RecordDocumentStore, s
   for (const item of items) {
     const record = find<FolderRecord | NoteRecord | AttachmentRecord>(item);
     if (!record) throw new RecordDeletedError();
-    const stays = record.moduleId === target.moduleId && placement.folderOf(placeOf(record)) === target.folderId;
+    const stays = record.moduleId === target.moduleId && listedPlace(record, placement).folderId === target.folderId;
     const named = (name: string) => stays ? `Copy of ${name}` : name;
     if (item.type === 'folder') copies.push(await copyFolder(record as FolderRecord, target, named((record as FolderRecord).name)));
     else if (item.type === 'note') copies.push(await copyNote(record as NoteRecord, target, stays ? named(noteTitle(record as NoteRecord)) : (record as NoteRecord).title));

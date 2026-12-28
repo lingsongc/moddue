@@ -1,7 +1,9 @@
-// What is in a folder: its subfolders, notes and files in one list, with creation actions, a search
-// and kind filters. Items are selected, dragged, moved, cut, copied and pasted as in a computer's file explorer; while any
-// are selected, a bar replaces the search. The web view also adds files dropped on it. A file's row shows whether it is
-// available offline, how many tasks, events and notes link to it and how its upload or download stands.
+// What is in a folder: its subfolders, notes and files in one list, with creation actions, kind filters, and a search that
+// also covers the folders inside it and the text of notes. Items are selected, dragged, moved, cut, copied and pasted as in
+// a computer's file explorer; while any are selected, a bar replaces the search. The web view also adds files dropped on
+// it. A file's row shows whether it is available offline, how many tasks, events and notes link to it and how its upload
+// or download stands.
+import * as v from 'valibot';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { DropZone, FileTrigger, isFileDropItem, type DropItem, type Key } from 'react-aria-components';
 import { Plus } from '@keyline-icons/react';
@@ -13,18 +15,20 @@ import { SearchBar } from '../../../components/Fields/SearchBar';
 import { FilterChips } from '../../../components/FilterChips/FilterChips';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { setNotesFileView, setNotesFolderView, useNotesFileView, useNotesFolderView, type NotesDisplayMode } from '../../../shell/devicePreferences';
-import { folderPath, go, notePath } from '../../../shell/navigation';
-import type { Place } from '../../../sync/placement';
+import { folderPath, go, keepInEntry, keptInEntry, notePath } from '../../../shell/navigation';
+import type { Place, Placement } from '../../../sync/placement';
 import { ItemRow } from '../../notes/components/ItemRow';
 import { MoveToDialog } from '../../notes/components/MoveToDialog';
 import { SelectionBar } from '../../notes/components/SelectionBar';
 import { folderRepository, noteRepository } from '../../notes/data-access/noteStore';
-import { countWithin, filesWithin, folderContents, itemKey, nameOf, refOf, shownItems, type FolderContents, type ItemFilter, type ItemKind, type ListedItem } from '../../notes/folderContents';
+import { countWithin, filesWithin, folderContents, itemKey, nameOf, placeOfItem, refOf, searchedContents, shownItems, type FolderContents, type ItemFilter, type ItemKind, type ListedItem } from '../../notes/folderContents';
 import { itemClipboard } from '../../notes/itemClipboard';
 import { holdItems, moveItems, pasteItems, removeItems, type NamedPlace } from '../../notes/itemCommands';
 import { groupItemActions, itemMenu, selectionMenu, type ItemAction, type ItemMenuContext } from '../../notes/itemMenus';
 import { holdsItems, useItemDragging } from '../../notes/useItemDragging';
-import { moduleName, offlineState, placeName, useNotesLibrary, type NotesLibrary } from '../../notes/useNotes';
+import { excerptOf, foldText, hasWords, searchText, searchWords } from '../../notes/noteSearch';
+import { locationName, moduleLabel, moduleName, offlineState, placeName, useNotesLibrary, type NotesLibrary } from '../../notes/useNotes';
+import { useNoteTexts } from '../../notes/useNoteTexts';
 import { attachmentRepository, transferProgress } from '../data-access/attachmentStore';
 import type { OfflineTarget } from '../data-access/attachmentRepository';
 import { attachmentMimeTypes } from '../domain/attachment';
@@ -36,7 +40,8 @@ import { useDriveActions } from './useDriveActions';
 import { useFileActions } from './useFileActions';
 import styles from './FileList.module.css';
 
-export type OverviewContext = { library: NotesLibrary | null; onAddFiles: ((files: File[], to: Place) => void) | null };
+/** words are those searched for; onLeave is called before a folder is opened. */
+export type OverviewContext = { library: NotesLibrary | null; words: readonly string[]; onLeave(): void; onAddFiles: ((files: File[], to: Place) => void) | null };
 type FileListProps = {
   /** The module shown, or null for General. */
   moduleId: string | null;
@@ -50,15 +55,30 @@ type FileListProps = {
 };
 const kindOptions = [{ id: 'note', label: 'Notes' }, { id: 'pdf', label: 'PDFs' }, { id: 'image', label: 'Images' }];
 const nothing: FolderContents = { path: [], folders: [], notes: [], files: [] };
+const filterEntry = 'notesFilter';
+const filterSchema = v.object({ query: v.string(), kinds: v.array(v.picklist(['note', 'pdf', 'image'])) });
 const kindNames = { folder: 'folder', note: 'note', attachment: 'file' } as const;
 
 export function FileList({ moduleId, folderId = null, presentation, title, viewChoice = false, overview }: FileListProps) {
   const { query, retry } = useNotesLibrary();
   const library = query.status === 'loaded' ? query.value : null;
   const place = useMemo<Place>(() => ({ moduleId, folderId }), [moduleId, folderId]);
+  const isOverview = overview !== undefined;
+  const [filter, setFilter] = useState(keptFilter);
+  useEffect(() => { if (keptInEntry(filterEntry) !== undefined) keepInEntry(filterEntry, undefined); }, []);
+  const words = useMemo(() => searchWords(filter.query), [filter.query]);
+  const isSearching = words.length > 0;
+  const { status: textStatus, texts } = useNoteTexts(isSearching, library);
   const contents = useMemo(() => library ? folderContents(place, library) : nothing, [library, place]);
-  const [filter, setFilter] = useState<ItemFilter>({ query: '', kinds: [] });
-  const shown = useMemo(() => shownItems(contents, filter), [contents, filter]);
+  // The overview searches everything it leads to: General and the open Handbook's modules.
+  const searched = useMemo(() => !library || !isSearching ? contents
+    : searchedContents(isOverview ? [{ moduleId: null }, ...library.modules.map(module => ({ moduleId: module.id }))] : [place], library),
+  [library, isSearching, contents, isOverview, place]);
+  const shown = useMemo(() => shownItems(searched, filter, texts), [searched, filter, texts]);
+  const found = useMemo(() => new Map(!library || !isSearching ? [] : shown.map(item => [itemKey(refOf(item)), {
+    location: locationName(placeOfItem(item, library.placement), library, isOverview ? null : place),
+    excerpt: item.type === 'note' ? excerptOf(texts.get(item.note.note.id) ?? searchText(''), words) : null,
+  }])), [library, isSearching, shown, isOverview, place, texts, words]);
   const byKey = useMemo(() => new Map(shown.map(item => [itemKey(refOf(item)), item])), [shown]);
   const here: NamedPlace = { place, name: library ? placeName(place, library) : '' };
   const savedMode = useNotesFileView();
@@ -71,7 +91,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   const [menu, setMenu] = useState<{ x: number; y: number; items: ListedItem[] } | null>(null);
   const held = useSyncExternalStore(itemClipboard.subscribe, itemClipboard.get, itemClipboard.get);
   const actions = useFileActions(presentation);
-  const drive = useDriveActions(presentation, { moduleId, folderId, name: library ? moduleName(library.modules, moduleId) : 'General',
+  const drive = useDriveActions(presentation, { moduleId, folderId, moduleName: id => moduleName(library?.modules ?? [], id),
     foldersOf: file => library?.placement.path(file.attachment) ?? [] });
   const copying = useDriveBusy();
   const { problem, setProblem } = actions;
@@ -147,14 +167,18 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
     removing.current = true;
     if (!await removeItems(items.map(refOf), items.length === 1 ? nameOf(items[0]) : null)) removing.current = false;
   };
+  // Back from what is opened returns to the same search.
+  const keepFilter = () => { if (isSearching) keepInEntry(filterEntry, filter); };
   const open = (item: ListedItem) => {
+    if (item.type !== 'attachment') keepFilter();
     if (item.type === 'folder') go(folderPath(item.folder.id));
     else if (item.type === 'note') go(notePath(item.note.note.id));
     else void actions.open(item.file);
   };
   const act = (action: ItemAction, items: ListedItem[]) => {
-    const files = items.flatMap(item => item.type === 'attachment' ? [item.file]
-      : item.type === 'folder' && library ? filesWithin({ moduleId: item.folder.moduleId, folderId: item.folder.id }, library) : []);
+    // A search can list both a folder and a file in it.
+    const files = [...new Set(items.flatMap(item => item.type === 'attachment' ? [item.file]
+      : item.type === 'folder' && library ? filesWithin({ moduleId: item.folder.moduleId, folderId: item.folder.id }, library) : []))];
     const [item] = items;
     if (action === 'open') open(item);
     else if (action === 'download') void actions.saveCopies(files);
@@ -251,7 +275,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   const dragAndDropHooks = useItemDragging({
     placement: library?.placement ?? null, here: place, onAddFiles: canDrop ? onAddFiles : null,
     itemOf: key => { const item = byKey.get(String(key)); return item ? { ref: refOf(item), name: nameOf(item) } : null; },
-    placeOf: key => { const item = byKey.get(String(key)); return item?.type === 'folder' ? { place: { moduleId, folderId: item.folder.id }, name: item.folder.name } : null; },
+    placeOf: key => { const item = byKey.get(String(key)); return item?.type === 'folder' ? { place: { moduleId: item.folder.moduleId, folderId: item.folder.id }, name: item.folder.name } : null; },
   });
 
   const folderOffline = library && offlineState(place, library);
@@ -289,6 +313,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
       }} />
   </div>;
 
+  const hasModules = isOverview && library !== null && library.modules.some(module => hasWords(foldText(moduleLabel(module)), words));
   const isEmpty = contents.folders.length + contents.notes.length + contents.files.length === 0;
   const kindFilters = <div className={styles.kindFilters} inert={selection.length > 0}>
     <FilterChips label="Kind" selectionMode="multiple" selectedKeys={filter.kinds}
@@ -307,21 +332,22 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   </div> : null;
   const isCut = (item: ListedItem) => held?.mode === 'cut' && held.items.some(ref => itemKey(ref) === itemKey(refOf(item)));
   const body = <>
-    {overview?.(mode, { library, onAddFiles: canDrop ? onAddFiles : null })}
+    {overview?.(mode, { library, words, onLeave: keepFilter, onAddFiles: canDrop ? onAddFiles : null })}
     {!viewChoice && controls}
-    {library && isEmpty && <p className={styles.empty}>No notes or files yet</p>}
-    {library && !isEmpty && shown.length === 0 && <p className={styles.empty}>Nothing matches</p>}
+    {library && isEmpty && !isSearching && <p className={styles.empty}>No notes or files yet</p>}
+    {library && shown.length === 0 && (isSearching ? !hasModules : !isEmpty) && <p className={styles.empty}>{isSearching && textStatus === 'loading' ? 'Searching…' : 'Nothing matches'}</p>}
+    {isSearching && textStatus === 'failed' && <InlineNotice tone="error">Couldn’t search the text of notes. Only names were searched.</InlineNotice>}
     {shown.length > 0 && library && <div className={styles.items} data-items onKeyDownCapture={pressKey}
       onPointerDownCapture={event => { byTouch.current = event.pointerType === 'touch'; }} onDragStartCapture={holdDrag}>
       <FileGrid label="Notes and files" mode={mode} selectionMode="multiple" selectionBehavior="replace" selectedKeys={chosen}
         onSelectionChange={keys => setChosen(keys === 'all' ? new Set(byKey.keys()) : keys)} dragAndDropHooks={dragAndDropHooks}>
         {shown.map(item => {
           const key = itemKey(refOf(item));
-          const shared = { mode, isCut: isCut(item), menu: itemMenu(item, menuContext), onOpen: () => open(item), onAction: (id: string) => act(id as ItemAction, [item]) };
+          const shared = { mode, isCut: isCut(item), found: found.get(key), menu: itemMenu(item, menuContext), onOpen: () => open(item), onAction: (id: string) => act(id as ItemAction, [item]) };
           return item.type === 'attachment'
             ? <FileRow key={key} id={key} file={item.file} connected={library.connected} {...shared} />
             : <ItemRow key={key} item={item} availableOffline={offlineOf(item) !== null}
-              count={item.type === 'folder' ? countWithin({ moduleId, folderId: item.folder.id }, library) : 0} {...shared} />;
+              count={item.type === 'folder' ? countWithin({ moduleId: item.folder.moduleId, folderId: item.folder.id }, library) : 0} {...shared} />;
         })}
       </FileGrid>
     </div>}
@@ -345,7 +371,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
       title={naming.item ? `Rename ${kindNames[naming.item.type]}` : 'New folder'} label={naming.item ? `${kindLabel(naming.item)} name` : 'Folder name'}
       saveLabel={naming.item ? 'Save' : 'Create'} failure={naming.item ? `Couldn’t rename this ${kindNames[naming.item.type]}. Try again.` : 'Couldn’t create this folder. Try again.'}
       onSave={name => naming.item ? rename(naming.item, name) : createFolder(name, place)} />}
-    {moving && library && <MoveToDialog presentation={presentation} items={moving.map(refOf)} from={place} library={library} onClose={() => setMoving(null)}
+    {moving && library && <MoveToDialog presentation={presentation} items={moving.map(refOf)} from={sharedPlace(moving, library.placement)} library={library} onClose={() => setMoving(null)}
       onMove={to => {
         setMoving(null);
         removing.current = true;
@@ -366,6 +392,19 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
     ? <DropZone className={styles.drop} aria-label="Drop files to add" isDisabled={adding} getDropOperation={types => holdsItems(types) ? 'cancel' : 'copy'}
       onDrop={event => { void drop(event.items); }}>{content}</DropZone>
     : content;
+}
+
+// Where the items are, when that is one folder.
+function sharedPlace([first, ...others]: readonly ListedItem[], placement: Placement): Place | null {
+  const shared = placeOfItem(first, placement);
+  return others.map(item => placeOfItem(item, placement))
+    .every(place => place.moduleId === shared.moduleId && place.folderId === shared.folderId) ? shared : null;
+}
+
+// The search and filters to start with: those left in this history entry when something was opened from it.
+function keptFilter(): ItemFilter {
+  const kept = v.safeParse(filterSchema, keptInEntry(filterEntry));
+  return kept.success ? kept.output : { query: '', kinds: [] };
 }
 
 const kindLabel = (item: ListedItem) => ({ folder: 'Folder', note: 'Note', attachment: 'File' })[item.type];

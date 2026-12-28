@@ -5,6 +5,7 @@ import { PluginKey } from '@tiptap/pm/state';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import { Suggestion } from '@tiptap/suggestion';
 import type { AttachmentRecord } from '../../files/domain/attachment';
+import { foldText, hasWords, searchWords } from '../noteSearch';
 
 export type FileSearchState = { query: string; /** Follows the text being typed. */ host: HTMLElement };
 export interface FileSearch {
@@ -83,9 +84,9 @@ const mostShown = 50;
 
 /** The files whose name has every word searched for: those in the note's own module first, then by name. */
 export function findFiles<T extends { attachment: Pick<AttachmentRecord, 'filename' | 'moduleId'> }>(files: readonly T[], moduleId: string | null, query: string, most = mostShown): T[] {
-  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const words = searchWords(query);
   const own = (file: T) => Number(file.attachment.moduleId === moduleId);
-  return files.filter(({ attachment }) => words.every(word => attachment.filename.toLocaleLowerCase().includes(word)))
+  return files.filter(({ attachment }) => hasWords(foldText(attachment.filename), words))
     .sort((a, b) => own(b) - own(a) || collator.compare(a.attachment.filename, b.attachment.filename))
     .slice(0, most);
 }

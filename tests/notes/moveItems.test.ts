@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ItemRef } from '../../src/shared/features/notes/folderContents';
+import { folderContents, type ItemRef } from '../../src/shared/features/notes/folderContents';
 import { createItemMover, moveProblem, PlaceRefusedError } from '../../src/shared/features/notes/moveItems';
 import { createManagedDatabase } from '../../src/shared/data/sqlite/managedDatabase';
 import { RecordDeletedError } from '../../src/shared/sync/liveRecords';
@@ -115,4 +115,50 @@ test('Undo doesn’t return an item to a folder deleted meanwhile', async () => 
   await folders.remove('a');
   await assert.rejects(undo(), FolderDeletedError);
   assert.deepEqual(await where(), { b: 'm', n: 'b', f: 'b' });
+});
+
+test('an item chosen along with the folder it is in stays in that folder, and Undo brings both back', async () => {
+  const { mover, where } = await setup();
+  const { undo } = await mover.move([note('n'), folder('inner'), folder('a')], { moduleId: 'm', folderId: 'b' });
+  assert.deepEqual(await where(), { ...start, a: 'b' });
+  await undo();
+  const removal = await mover.remove([folder('inner'), note('n'), folder('a')]);
+  assert.deepEqual(await where(), { b: 'm', f: 'm' });
+  await removal.undo();
+  assert.deepEqual(await where(), start);
+  await mover.copy([note('n'), folder('a')], { moduleId: 'other' });
+  assert.equal(Object.values(await where()).filter(place => place === 'other').length, 1);
+});
+
+test('folders moved into each other on two devices stay listed, and can be moved apart, deleted and copied', async () => {
+  // Another device moved a into inner while this one had inner in a.
+  const looped = async () => {
+    const base = await setup();
+    const { bytes } = (await base.store.read('folder', 'a'))!;
+    await base.store.save({ requestId: 'loop', type: 'folder', id: 'a', command: { kind: 'change', context: bytes, edit: { kind: 'patch', fields: { parentFolderId: 'inner' } } } });
+    const parentOf = async (id: string) => (await base.store.read('folder', id))!.view.record.parentFolderId;
+    const isDeleted = async (id: string) => (await base.store.read('folder', id))!.view.deleted;
+    assert.deepEqual([await parentOf('a'), await parentOf('inner')], ['inner', 'a']);
+    return { ...base, parentOf, isDeleted };
+  };
+
+  const moved = await looped();
+  const names = async (folderId: string | null) => folderContents({ moduleId: 'm', folderId }, { placement: await moved.folders.placement(),
+    folders: await moved.folders.list(), notes: [], files: [] }).folders.map(record => record.name).sort();
+  assert.deepEqual([await names(null), await names('a'), await names('inner')], [['a', 'b'], ['inner'], []]);
+  await moved.mover.move([folder('a')], { moduleId: 'm' });
+  assert.deepEqual([await moved.parentOf('a'), await moved.parentOf('inner')], [null, 'a']);
+
+  const deleted = await looped();
+  await deleted.mover.remove([folder('a')]);
+  assert.equal(await deleted.isDeleted('a'), true);
+
+  const both = await looped();
+  await both.mover.remove([folder('inner'), folder('a')]);
+  assert.deepEqual([await both.isDeleted('a'), await both.isDeleted('inner')], [true, false]);
+
+  const copied = await looped();
+  await copied.mover.copy([folder('a')], { moduleId: 'other' });
+  const copies = (await copied.folders.list()).filter(record => record.moduleId === 'other');
+  assert.deepEqual(copies.map(record => record.name).sort(), ['a', 'inner']);
 });

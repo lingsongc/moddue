@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from 'react';
 import { Button, GridListItem, Text, VisuallyHidden } from 'react-aria-components';
 import { Move } from '@keyline-icons/react';
 import type { NotesDisplayMode } from '../../../shell/devicePreferences';
+import { FoundIn, foundLabel, type Found } from '../../notes/components/FoundIn';
 import rowStyles from '../../../components/ListRow/RowInteraction.module.css';
 import styles from './FileList.module.css';
 
@@ -18,11 +19,13 @@ type FileItemProps = {
   mode?: NotesDisplayMode;
   /** Cut, and faded until it is pasted. */
   isCut?: boolean;
+  /** Where a search found it. */
+  found?: Found;
   onOpen(): void;
 };
 
-export function FileItem({ id, name, kind, icon, description, meta, menu, mode = 'list', isCut, onOpen }: FileItemProps) {
-  const spoken = [kind && { folder: 'Folder', note: 'Note' }[kind], description, isCut && 'Cut'].filter(Boolean).join(' · ');
+export function FileItem({ id, name, kind, icon, description, meta, menu, mode = 'list', isCut, found, onOpen }: FileItemProps) {
+  const spoken = [kind && { folder: 'Folder', note: 'Note' }[kind], description, found && foundLabel(found), isCut && 'Cut'].filter(Boolean).join(' · ');
   return <GridListItem id={id} textValue={name} className={`${styles.row} ${mode === 'grid' ? `${rowStyles.surface} ${rowStyles.tile}` : rowStyles.listRow}`} data-view={mode}
     data-cut={isCut || undefined} onAction={onOpen}>
     {({ allowsDragging }) => <>
@@ -32,6 +35,7 @@ export function FileItem({ id, name, kind, icon, description, meta, menu, mode =
         <span className={`${styles.name} ${mode === 'list' ? rowStyles.primaryText : ''}`}>{mode === 'grid' ? wrappedFilename(name) : name}</span>
         <VisuallyHidden><Text slot="description">{spoken}</Text></VisuallyHidden>
         <span className={styles.meta} aria-hidden="true">{meta}</span>
+        {found && (found.location || found.excerpt) && <span className={styles.found} aria-hidden="true"><FoundIn {...found} /></span>}
       </span>
       <span className={styles.fileMenu}>{menu}</span>
     </>}

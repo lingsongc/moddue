@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import { notifyChange } from '../../../data/changeNotifications';
 import { createManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database } from '../../../data/sqlite/sqlTypes';
-import { checkPlaceLive, checkPlaceTakesItems, ModuleDeletedError, placeOf } from '../../../sync/liveRecords';
+import { checkPlaceLive, checkPlaceTakesItems, listedPlace, ModuleDeletedError, placeOf } from '../../../sync/liveRecords';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import { readPlacement, type Placement } from '../../../sync/placement';
 import type { RecordEdit } from '../../../sync/recordDocument';
@@ -74,7 +74,7 @@ export function createFolderRepository(databaseName = 'moddue', options: ModuleI
     list() {
       return run(async (store, scope, database) => {
         const placement = await readPlacement(database, scope);
-        return (await store.list('folder')).filter(view => !view.deleted && !placement.isDeleted(placeOf(view.record))).map(view => view.record);
+        return (await store.list('folder')).filter(view => !view.deleted && !placement.isDeleted(listedPlace(view.record, placement))).map(view => view.record);
       });
     },
 

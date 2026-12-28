@@ -39,11 +39,19 @@ export function offlineState({ moduleId, folderId }: Place, { placement, offline
   return offlineFolders.includes(folderId) ? 'own' : null;
 }
 
+export const moduleLabel = ({ code, name }: Pick<ModuleRecord, 'code' | 'name'>) => [code, name].filter(Boolean).join(' ');
+
 export const moduleName = (modules: readonly ModuleRecord[], moduleId: string | null) => {
   if (moduleId === null) return 'General';
   const module = modules.find(item => item.id === moduleId);
   return module?.code ?? module?.name ?? 'Module';
 };
+
+/** A place in words, such as "CS2040S › Week 2", leaving out what is above the folder being searched; null for that folder itself. */
+export function locationName(place: Place, { placement, modules }: Pick<NotesLibrary, 'placement' | 'modules'>, within: Place | null): string | null {
+  const names = [moduleName(modules, place.moduleId), ...placement.path(place).map(folder => folder.name)];
+  return names.slice(within ? 1 + placement.path(within).length : 0).join(' › ') || null;
+}
 
 export function placeName(place: Place, { placement, modules }: Pick<NotesLibrary, 'placement' | 'modules'>): string {
   return placement.path(place).at(-1)?.name ?? moduleName(modules, place.moduleId);

@@ -7,8 +7,10 @@ import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { useSavedTimetable } from '../../academic/useSavedTimetable';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 import { countWithin, itemsLabel } from '../../notes/folderContents';
+import { foldText, hasWords } from '../../notes/noteSearch';
 import { useItemDragging } from '../../notes/useItemDragging';
 import { moduleColourValue } from '../../timetable/timetableDraft';
+import { moduleLabel } from '../../notes/useNotes';
 import type { NotesDisplayMode } from '../../../shell/devicePreferences';
 import { FileItem } from './FileItem';
 import { FileGrid } from './FileRow';
@@ -25,11 +27,15 @@ export function NotesView({ onOpenFolder, presentation }: NotesViewProps) {
     overview={(mode, context) => <ModuleFolders mode={mode} {...context} onOpenFolder={onOpenFolder} />} />;
 }
 
-function ModuleFolders({ mode, library, onAddFiles, onOpenFolder }: OverviewContext & { mode: NotesDisplayMode; onOpenFolder(moduleId: string): void }) {
+function ModuleFolders({ mode, library, words, onAddFiles, onLeave, onOpenFolder }: OverviewContext & { mode: NotesDisplayMode; onOpenFolder(moduleId: string): void }) {
   const academicText = useAcademicTerminology();
+  const open = (moduleId: string) => {
+    onLeave();
+    onOpenFolder(moduleId);
+  };
   const timetable = useSavedTimetable();
   const modules = timetable.status === 'loaded' ? timetable.saved?.modules ?? [] : [];
-  const folders = modules.map(({ record }) => ({ ...record, label: moduleLabel(record),
+  const folders = modules.filter(({ record }) => hasWords(foldText(moduleLabel(record)), words)).map(({ record }) => ({ ...record, label: moduleLabel(record),
     count: library ? itemsLabel(countWithin({ moduleId: record.id }, library)) : '' }));
   const dragAndDropHooks = useItemDragging({ placement: library?.placement ?? null, itemOf: null, here: null, onAddFiles,
     placeOf: key => { const folder = folders.find(item => item.id === key); return folder ? { place: { moduleId: folder.id }, name: folder.code ?? folder.label } : null; } });
@@ -41,9 +47,9 @@ function ModuleFolders({ mode, library, onAddFiles, onOpenFolder }: OverviewCont
       {mode === 'list' ? <FileGrid label={academicText('Folders')} dragAndDropHooks={dragAndDropHooks}>
         {folders.map(folder => <FileItem key={folder.id} id={folder.id} name={folder.label}
           icon={<Folder size={20} color={moduleColourValue(folder.colour)} />} description={folder.count}
-          meta={<span>{folder.count}</span>} onOpen={() => onOpenFolder(folder.id)} />)}
+          meta={<span>{folder.count}</span>} onOpen={() => open(folder.id)} />)}
       </FileGrid> : <GridList className={styles.folders} data-view={mode} layout="grid" aria-label={academicText('Folders')} dragAndDropHooks={dragAndDropHooks}>
-        {folders.map(folder => <GridListItem key={folder.id} id={folder.id} textValue={folder.label} onAction={() => onOpenFolder(folder.id)}
+        {folders.map(folder => <GridListItem key={folder.id} id={folder.id} textValue={folder.label} onAction={() => open(folder.id)}
           className={`${styles.folderButton} ${rowStyles.surface} ${rowStyles.tile}`} style={{ '--folder-colour': moduleColourValue(folder.colour) } as CSSProperties}>
           <VisuallyHidden><Text slot="description">{folder.count}</Text></VisuallyHidden>
           <span className={styles.artwork} aria-hidden="true">
@@ -56,8 +62,4 @@ function ModuleFolders({ mode, library, onAddFiles, onOpenFolder }: OverviewCont
       </GridList>}
     </div>}
   </>;
-}
-
-export function moduleLabel({ code, name }: { code: string | null; name: string | null }): string {
-  return code && name ? `${code} ${name}` : code ?? name ?? '';
 }

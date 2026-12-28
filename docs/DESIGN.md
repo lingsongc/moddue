@@ -90,6 +90,7 @@ The web and app builds each have a narrow and a wide layout. A narrow web window
 - Safe-area insets and persistent navigation must not cover content. Full-screen setup follows the same layout gutters; onboarding can use its own composition.
 - Prefer natural growth and wrapping; use horizontal scrolling for genuinely continuous content such as a schedule or a compact option rail.
 - The bar for selected items covers the search and filters without changing their space, so rows never move under the pointer between two clicks.
+- A search result adds its place, and a note's excerpt of up to three lines, under the item's usual details in secondary text. The words found have the selection's tonal fill.
 - Notes browsing toolbars place search first, an icon-only add menu next and the Grid/List switch at the right edge. Kind filter chips sit on a second row below search, in both display modes and every Notes folder. In a narrow view, search takes a whole row, with the add menu and Grid/List switch right-aligned above it.
 - Grid folder, note and file tiles share the row width between a minimum and a maximum size, with at least two to a row on a phone.
 - Internal scroll areas can fade at edges with more content. No fade is needed when content fits, and the whole page does not fade. Web scrollbars remain usable; app layouts can hide them while retaining scrolling and clear content cues.

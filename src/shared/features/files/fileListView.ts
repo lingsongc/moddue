@@ -4,14 +4,15 @@ import type { ListedFile } from './data-access/attachmentRepository';
 import { FolderDeletedError } from '../../sync/placement';
 import { ModuleDeletedError } from '../../sync/liveRecords';
 import { StorageFullError } from './data-access/attachmentContentStore';
+import { foldText, hasWords, searchWords } from '../notes/noteSearch';
 import { fileKind } from './domain/attachment';
 
 export type FileFilter = { query: string; kinds: readonly ('pdf' | 'image')[] };
 
 export function fileListView(files: readonly ListedFile[], { query, kinds }: FileFilter): ListedFile[] {
-  const search = query.trim().toLocaleLowerCase();
+  const words = searchWords(query);
   return files
-    .filter(file => !search || file.attachment.filename.toLocaleLowerCase().includes(search))
+    .filter(file => hasWords(foldText(file.attachment.filename), words))
     .filter(file => kinds.length === 0 || kinds.some(kind => fileKind(file.attachment.mimeType) === kind))
     .sort((a, b) => b.createdAt - a.createdAt);
 }

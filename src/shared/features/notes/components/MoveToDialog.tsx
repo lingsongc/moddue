@@ -12,7 +12,7 @@ import { moveProblem } from '../moveItems';
 import type { NotesLibrary } from '../useNotes';
 import styles from './MoveToDialog.module.css';
 
-type MoveToDialogProps = { presentation: Presentation; items: readonly ItemRef[]; from: Place; library: NotesLibrary; onMove(to: NamedPlace): void; onClose(): void };
+type MoveToDialogProps = { presentation: Presentation; items: readonly ItemRef[]; /** Null when they are in different folders. */ from: Place | null; library: NotesLibrary; onMove(to: NamedPlace): void; onClose(): void };
 type Choice = NamedPlace & { id: string; depth: number; path: string; colour: string | undefined; isHere: boolean };
 
 export function MoveToDialog({ presentation, items, from, library, onMove, onClose }: MoveToDialogProps) {
@@ -31,12 +31,12 @@ export function MoveToDialog({ presentation, items, from, library, onMove, onClo
 }
 
 /** Every place the items may go, and where they already are. */
-export function moveChoices(items: readonly ItemRef[], from: Place, library: NotesLibrary): Choice[] {
+export function moveChoices(items: readonly ItemRef[], from: Place | null, library: NotesLibrary): Choice[] {
   const { placement, modules } = library;
   const choices: Choice[] = [];
   const add = (place: Place, name: string, above: string, depth: number, colour?: string) => {
     const path = above ? `${above}, ${name}` : name;
-    const isHere = place.moduleId === from.moduleId && placement.folderOf(place) === placement.folderOf(from);
+    const isHere = from !== null && place.moduleId === from.moduleId && placement.folderOf(place) === placement.folderOf(from);
     if (isHere || !moveProblem(items, place, placement)) choices.push({ id: `${place.moduleId ?? ''}/${place.folderId ?? ''}`, place, name, path, depth, colour, isHere });
     const inside = { ...folderContents(place, library), notes: [], files: [] };
     for (const item of shownItems(inside, { query: '', kinds: [] })) {

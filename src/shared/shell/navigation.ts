@@ -58,6 +58,14 @@ export function requestedModuleId(): string | undefined {
 /** Whether a note was opened by creating it, so its title takes focus. */
 export const openedNewNote = () => history.state?.newNote === true;
 
+/** Keeps a value in this history entry, so Back and Forward find it again. */
+export function keepInEntry(name: string, value: unknown): void {
+  history.replaceState({ ...history.state, [name]: value }, '');
+}
+
+/** Read as unknown, because an entry can outlive the version of the app that wrote it. */
+export const keptInEntry = (name: string): unknown => globalThis.history?.state?.[name];
+
 export function requestedHandbookId(): string | null {
   const handbookId: unknown = history.state?.handbookId;
   return typeof handbookId === 'string' ? handbookId : null;

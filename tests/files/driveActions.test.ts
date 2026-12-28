@@ -7,7 +7,7 @@ import { createDriveJob } from '../../src/shared/features/files/transfers/driveJ
 
 const picked = (name: string, size = 10) => ({ id: name, name, mimeType: 'application/pdf', size, sha256: null });
 const file = (byteSize: number) => ({ attachment: { filename: 'A.pdf', byteSize } }) as unknown as ListedFile;
-const folder = { moduleId: 'm1', folderId: 'w3', name: 'CS2040S', foldersOf: () => [] };
+const folder = { moduleId: 'm1', folderId: 'w3', moduleName: () => 'CS2040S', foldersOf: () => [] };
 const settle = () => new Promise(resolve => setTimeout(resolve, 5));
 
 function setup() {

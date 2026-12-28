@@ -8,6 +8,7 @@ import { FileItem } from '../../files/components/FileItem';
 import styles from '../../files/components/FileList.module.css';
 import { itemKey, itemsLabel, nameOf, refOf, type ListedItem } from '../folderContents';
 import type { ItemMenuOption } from '../itemMenus';
+import type { Found } from './FoundIn';
 
 type ItemRowProps = {
   item: Exclude<ListedItem, { type: 'attachment' }>;
@@ -17,16 +18,17 @@ type ItemRowProps = {
   menu: ItemMenuOption[];
   mode: NotesDisplayMode;
   isCut: boolean;
+  found?: Found;
   onOpen(): void;
   onAction(id: string): void;
 };
 const editedDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export function ItemRow({ item, count, availableOffline, menu, mode, isCut, onOpen, onAction }: ItemRowProps) {
+export function ItemRow({ item, count, availableOffline, menu, mode, isCut, found, onOpen, onAction }: ItemRowProps) {
   const name = nameOf(item);
   const Icon = item.type === 'folder' ? Folder : FileText;
   const detail = item.type === 'folder' ? itemsLabel(count) : `Edited ${editedDate.format(new Date(item.note.editedAt))}`;
-  return <FileItem id={itemKey(refOf(item))} name={name} kind={item.type} mode={mode} isCut={isCut} onOpen={onOpen} icon={<Icon size={mode === 'grid' ? 64 : 20} />}
+  return <FileItem id={itemKey(refOf(item))} name={name} kind={item.type} mode={mode} isCut={isCut} found={found} onOpen={onOpen} icon={<Icon size={mode === 'grid' ? 64 : 20} />}
     description={[detail, availableOffline && 'Available offline'].filter(Boolean).join(' · ')}
     meta={<><span className={styles.added}>{detail}</span>
       {availableOffline && <span className={styles.offline} role="img" aria-label="Available offline"><CircleArrowDown size={14} aria-hidden="true" /></span>}</>}

@@ -2,7 +2,7 @@
 import { notifyChange } from '../../data/changeNotifications';
 import type { ManagedDatabase } from '../../data/sqlite/managedDatabase';
 import type { SqlExecutor } from '../../data/sqlite/sqlTypes';
-import { checkPlaceTakesItems, ModuleDeletedError, placeOf, RecordDeletedError } from '../../sync/liveRecords';
+import { checkPlaceTakesItems, listedPlace, ModuleDeletedError, placeOf, RecordDeletedError } from '../../sync/liveRecords';
 import { readLocalScope, type RecordScope } from '../../sync/localRecords';
 import { FolderDeletedError, readPlacement, type Place, type Placement } from '../../sync/placement';
 import type { RecordEdit } from '../../sync/recordDocument';
@@ -55,7 +55,7 @@ export function createItemMover(managedDatabase: ManagedDatabase, databaseName: 
 
   const remove = (items: readonly ItemRef[]) => change(async context => {
     const removed: ItemRef[] = [];
-    for (const item of items) {
+    for (const item of await outermost(context, items, await readPlacement(context.tx, context.scope))) {
       const stored = await context.store.readInTransaction(context.tx, item.type, item.id);
       if (!stored) throw new Error('An item is missing');
       if (stored.view.deleted) continue;
@@ -73,7 +73,7 @@ export function createItemMover(managedDatabase: ManagedDatabase, databaseName: 
         const problem = moveProblem(items, to, placement);
         if (problem) throw new PlaceRefusedError(problem);
         const places: { item: ItemRef; place: Place }[] = [];
-        for (const item of items) {
+        for (const item of await outermost(context, items, placement)) {
           places.push({ item, place: await livePlace(context, item, placement) });
           await place(context, item, to);
         }
@@ -93,18 +93,18 @@ export function createItemMover(managedDatabase: ManagedDatabase, databaseName: 
     async remove(items) {
       const removed = await remove(items);
       return { undo: () => change(async context => {
-        // Folders first, so the items in one that comes back too stay in it.
-        for (const item of [...removed].sort((a, b) => Number(b.type === 'folder') - Number(a.type === 'folder'))) await restore(context, item);
+        for (const item of removed) await restore(context, item);
       }) };
     },
 
     async copy(items, to) {
-      const copies = await change(async ({ tx, store, scope }) => {
+      const copies = await change(async context => {
+        const { tx, store, scope } = context;
         await checkPlaceTakesItems(tx, scope, to);
         const placement = await readPlacement(tx, scope);
         const problem = copyProblem(items, to, placement);
         if (problem) throw new PlaceRefusedError(problem);
-        return copyItemsIn(tx, store, scope, items, to, placement);
+        return copyItemsIn(tx, store, scope, await outermost(context, items, placement), to, placement);
       });
       return { undo: async () => { await remove(copies); } };
     },
@@ -121,13 +121,24 @@ async function edit({ tx, store }: Change, { type, id }: ItemRef, change: Record
   await store.saveAllInTransaction(tx, [{ requestId: crypto.randomUUID(), type, id, command: { kind: 'change', context: bytes, edit: change } }]);
 }
 
+// The items not already inside a chosen folder. Search results can list both, and what is in a folder goes with it.
+async function outermost({ tx, store }: Change, items: readonly ItemRef[], placement: Placement): Promise<ItemRef[]> {
+  const chosen = new Set(items.filter(item => item.type === 'folder').map(item => item.id));
+  const outer: ItemRef[] = [];
+  for (const item of items) {
+    const record = (await store.readInTransaction(tx, item.type, item.id))?.view.record;
+    if (!record || !placement.path(listedPlace(record, placement)).some(folder => chosen.has(folder.id))) outer.push(item);
+  }
+  return outer;
+}
+
 // Where a live item is. One deleted meanwhile, in another tab or on another device, stops the whole change.
 async function livePlace({ tx, store }: Change, { type, id }: ItemRef, placement: Placement): Promise<Place> {
   const stored = await store.readInTransaction(tx, type, id);
   if (!stored) throw new Error('An item is missing');
-  const found = placeOf(stored.view.record);
-  if (stored.view.deleted || placement.isDeleted(found)) throw new RecordDeletedError();
-  return found;
+  const { record, deleted } = stored.view;
+  if (deleted || placement.isDeleted(listedPlace(record, placement))) throw new RecordDeletedError();
+  return placeOf(record);
 }
 
 async function place(context: Change, item: ItemRef, { moduleId, folderId = null }: Place): Promise<void> {
@@ -144,8 +155,8 @@ async function restore(context: Change, item: ItemRef): Promise<void> {
   const { tx, store, scope } = context;
   const stored = await store.readInTransaction(tx, item.type, item.id);
   if (!stored) throw new Error('An item is missing');
-  const found = placeOf(stored.view.record);
   const placement = await readPlacement(tx, scope);
+  const found = listedPlace(stored.view.record, placement);
   const moduleDeleted = placement.isModuleDeleted(found.moduleId);
   if (item.type === 'folder' && moduleDeleted) throw new ModuleDeletedError();
   if (stored.view.deleted) await edit(context, item, { kind: 'restore' });
