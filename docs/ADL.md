@@ -351,7 +351,7 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 
 - Annotations are Moddue's own synced records, and the library is only a view of them. Its data formats are never stored or synced, so it can be replaced.
 - Pen strokes have one even width: the library doesn't support pen pressure.
-- Moddue handles some input before the library does, because the library can lose strokes when a finger scrolls just after a stroke, when a palm lands before the pen, or when drawing starts straight from a text box.
+- Moddue handles some input before the library does, because the library can lose strokes when a finger scrolls just after a stroke, when a palm lands before the pen, or when drawing starts straight from a text box. Its pen also selects and moves ink it lands on, so Moddue's pen and highlighter are limited to drawing.
 - The permissions Moddue sets to protect a PDF's existing annotations override the file's own rules, so the file is asked first whether it allows annotations.
 - Annotation text boxes cover Latin, Hebrew and Arabic. Fonts for Chinese, Japanese and Korean are left out because of their size (4.5 to 8.3 MB each).
 - Scripts inside a PDF never run. Only links to `http`, `https` and `mailto` addresses and to places in the same PDF can be followed; the library alone would also allow phone numbers.

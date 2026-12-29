@@ -1,5 +1,6 @@
 // Which stored records are live. A deleted module stays one deletion: its classes, tasks and events keep their own documents
-// unchanged and count as deleted for as long as the module is. A deleted folder does the same for everything in it.
+// unchanged and count as deleted for as long as the module is. A deleted folder does the same for everything in it, and a
+// deleted PDF for its annotations.
 import type { SqlExecutor } from '../data/sqlite/sqlTypes';
 import type { FolderRecord } from '../features/notes/domain/note';
 import { FolderDeletedError, placementOf, readPlacement, type Place, type Placement } from './placement';
@@ -43,17 +44,29 @@ export function checkPlaceLive(placement: Placement, place: Place): void {
 }
 
 // Every live record in the dataset, ordered by kind and ID. A record whose module or folder hasn't arrived yet counts as
-// live; a link counts only while both its ends are live.
-export async function readLiveRecords(executor: SqlExecutor, scope: RecordScope): Promise<LiveRecord[]> {
+// live, and so does an annotation whose PDF hasn't; a link counts only while both its ends are live. Annotations can hold
+// long drawings, so a caller that doesn't need them leaves them out.
+export async function readLiveRecords(executor: SqlExecutor, scope: RecordScope, options: { withoutAnnotations?: boolean } = {}): Promise<LiveRecord[]> {
   const rows = await executor.query(`SELECT entity_type, entity_id, record_json, deleted FROM sync_record_views
-    WHERE app_data_id=? AND generation=? ORDER BY entity_type, entity_id`, [scope.appDataId, scope.generation]);
+    WHERE app_data_id=? AND generation=?${options.withoutAnnotations ? " AND entity_type<>'annotation'" : ''} ORDER BY entity_type, entity_id`, [scope.appDataId, scope.generation]);
   const placement = placementOf(rows);
   const live = rows.filter(row => Number(row.deleted) === 0)
     .map(row => ({ type: String(row.entity_type), record: JSON.parse(String(row.record_json)) }) as LiveRecord)
     .filter(({ record }) => !('moduleId' in record && placement.isDeleted(listedPlace(record, placement))));
   const keys = new Set(live.map(({ type, record }) => `${type}:${record.id}`));
-  return live.filter(({ type, record }) => type !== 'contentLink' || ('source' in record
-    && keys.has(`${record.source.type}:${record.source.id}`) && keys.has(`${record.target.type}:${record.target.id}`)));
+  const arrived = new Set(rows.filter(row => row.entity_type === 'attachment').map(row => String(row.entity_id)));
+  return live.filter(({ record }) => {
+    if ('source' in record) return keys.has(`${record.source.type}:${record.source.id}`) && keys.has(`${record.target.type}:${record.target.id}`);
+    return !('attachmentId' in record) || !arrived.has(record.attachmentId) || keys.has(`attachment:${record.attachmentId}`);
+  });
+}
+
+/** Whether a task, event, note or file is here and neither it nor the module or a folder above it is deleted. */
+export async function isItemLive(executor: SqlExecutor, scope: RecordScope, type: 'task' | 'event' | 'note' | 'attachment', id: string): Promise<boolean> {
+  const [row] = await executor.query('SELECT record_json, deleted FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type=? AND entity_id=?',
+    [scope.appDataId, scope.generation, type, id]);
+  if (!row || Number(row.deleted) === 1) return false;
+  return !(await readPlacement(executor, scope)).isDeleted(placeOf(JSON.parse(String(row.record_json)) as Place));
 }
 
 /** Whether a module can take new items: General, or a module this dataset has and that isn't deleted. */

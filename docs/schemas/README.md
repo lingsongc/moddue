@@ -17,6 +17,7 @@ Initial v1 JSON record contracts using [JSON Schema Draft 2020-12](https://json-
 | [Note](note.schema.json) | A note's title, module and folder; its text is stored separately under its ID. |
 | [Attachment](attachment.schema.json) | A logical uploaded file, its filename and the module and folder it belongs to. |
 | [ContentLink](content-link.schema.json) | A connection from a task, event or note to a file, or between other records, that copies and owns nothing. |
+| [Annotation](annotation.schema.json) | One mark on a page of a PDF: marked text, a drawing, a comment or a text box. |
 | [Common](common.schema.json) | Reusable definitions for IDs, dates, times and timezones. |
 | [Sync contracts](sync-contracts.md) | How synced data is identified, stored and sent. |
 | [Record snapshot](record-snapshot.schema.json) | Version 1 file format for one record of any synced kind uploaded to Drive. |
@@ -34,7 +35,7 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 
 - AppData has `schemaVersion: 1` and an `id`. Every child record carries `appDataId`, which refers to the enclosing AppData: the complete local/account dataset across all handbooks, not a handbook or Google account ID.
 - Optional values are explicit `null`, and empty lists are `[]`. `description` on tasks and events may also be absent, which means the same as `null`. Every AppData collection is required.
-- AppData holds flat typed collections. Module tasks and general-inbox tasks share `tasks`, and module events and General events share `events`; folders, notes and files do the same. Relationships use IDs, never nested duplicates, and resolved query results are not stored.
+- AppData holds flat typed collections. Module tasks and general-inbox tasks share `tasks`, and module events and General events share `events`; folders, notes, files and PDF annotations do the same. Relationships use IDs, never nested duplicates, and resolved query results are not stored.
 - AppData is a collection model. It is not a load/upload unit, not a Drive file layout, not a database index plan and not a complete backup. It excludes separately stored note bodies and file bytes, as well as sync and recovery history.
 - Schemas reject unknown properties and unknown versions. Keep unsupported incoming payloads separately and ask for a compatible app version; never strip fields and overwrite newer data.
 - Schema validation does not fill defaults, check references or persist anything. Those checks belong at explicit domain/storage boundaries.
@@ -52,6 +53,9 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 - A folder's module never changes. An item whose folder is missing, or belongs to another module, counts as being at its module's top level. Refuse a move that would put a folder inside itself; when two devices' moves make a loop, the folder in it with the lowest ID counts as being at the top level, and nothing is rewritten.
 - A note's text is one Yjs document stored under the note's ID. A note's title may be empty.
 - An attachment holds its file's type, size, SHA-256 and content reference. They never change, because a file's contents never change; only its name, module and folder do. `embedded` is true for an image pasted into a note, never changes, and keeps the file out of file lists. The contents may still be waiting to upload. The SHA-256 is computed from the bytes when a file is added, and the stored byte size is checked before contents are opened.
+- An annotation names its PDF through `attachmentId`, which never changes, and neither do its page, kind, creation time or drawn strokes. It keeps its ID in the PDF library and in an exported PDF, where the ID is its name.
+- An annotation's `geometry` depends on its kind and is one value, written whole. Moving a drawing changes only `dx` and `dy`, and erasing lists the erased strokes' numbers, so the strokes are stored once. A drawing whose every stroke is erased is deleted instead. Positions are rounded to 0.01 points when written.
+- An annotation whose PDF hasn't arrived is kept and shows once it does. Copying a PDF copies its live annotations as new records.
 - Content links connect modules, tasks, notes and attachments through typed `{ type, id }` references. Their endpoints must exist (or stay visibly unresolved during partial sync). Reject self-links and duplicate directed pairs. Links confer no ownership and no cascading deletion.
 - A file placed in a note's text is linked by the text itself: a `file` node with the attachment's `id` and the `name` it had when added. No content link is written for it, so readers of a file's links combine both, counting a note once.
 
@@ -80,7 +84,7 @@ Synced tasks and events are stored as Automerge documents holding their fields p
 ### Content references
 
 - `contentRef` on attachments identifies separately stored content. It is never inline base64, a device path or a provider-specific ID. Local and remote location mappings are separate infrastructure data.
-- Automerge record documents (tasks, events, Handbooks, modules, timetables, slots, folders, notes, attachments and links) use their record schema plus the `trashed` flag; they are separate from JSON exports. Generation changes, backup packages, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
+- Automerge record documents (tasks, events, Handbooks, modules, timetables, slots, folders, notes, attachments, links and annotations) use their record schema plus the `trashed` flag; they are separate from JSON exports. Generation changes, backup packages, academic-calendar data and device caches each need a versioned contract before they are built. Sync details are in the [sync contracts](sync-contracts.md).
 - An export/restore package needs referenced content and its own versioned manifest in addition to AppData.
 
 ### Queries

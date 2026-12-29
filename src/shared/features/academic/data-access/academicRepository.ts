@@ -147,7 +147,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
     // What deleting the module moves to the bin with it.
     moduleContents(id) {
       return managedDatabase.run(async database => {
-        const live = (await readLiveRecords(database, await readLocalScope(database)))
+        const live = (await readLiveRecords(database, await readLocalScope(database), { withoutAnnotations: true }))
           .filter(({ record }) => 'moduleId' in record && record.moduleId === id && !('embedded' in record && record.embedded));
         const count = (type: LiveRecord['type']) => live.filter(item => item.type === type).length;
         return { classes: count('slot'), tasks: count('task'), events: count('event'), notes: count('note'), files: count('attachment') };

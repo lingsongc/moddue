@@ -76,7 +76,16 @@ export type TimetableRecord = v.InferOutput<typeof timetableRecordSchema>;
 export type SlotRecord = v.InferOutput<typeof slotRecordSchema>;
 export type AcademicRecords = { handbook: HandbookRecord; module: ModuleRecord; timetable: TimetableRecord; slot: SlotRecord };
 export type AcademicRecordType = keyof AcademicRecords;
-export type RecordKind = { schema: v.GenericSchema; fields: v.StrictObjectSchema<v.ObjectEntries, undefined>; fixed: readonly string[]; parent: string | null };
+export type RecordKind = {
+  schema: v.GenericSchema;
+  fields: v.StrictObjectSchema<v.ObjectEntries, undefined>;
+  fixed: readonly string[];
+  parent: string | null;
+  /** Long text kept as one value. Automerge keeps other text character by character, which makes every check of a long one slow. */
+  whole?: readonly string[];
+  /** Save receipts recognise a retry by a hash, because full copies of a large record would pile up with every save. */
+  smallReceipts?: true;
+};
 
 export const academicRecordKinds: Record<AcademicRecordType, RecordKind> = {
   handbook: { schema: handbookRecordSchema, fields: handbookFields, fixed: [], parent: null },

@@ -80,6 +80,13 @@
         "$ref": "content-link.schema.json"
       },
       "uniqueItems": true
+    },
+    "annotations": {
+      "type": "array",
+      "items": {
+        "$ref": "annotation.schema.json"
+      },
+      "uniqueItems": true
     }
   },
   "required": [
@@ -94,7 +101,8 @@
     "folders",
     "notes",
     "attachments",
-    "contentLinks"
+    "contentLinks",
+    "annotations"
   ],
   "examples": [
     {
@@ -218,6 +226,29 @@
             "type": "attachment",
             "id": "attachment-1"
           }
+        }
+      ],
+      "annotations": [
+        {
+          "schemaVersion": 1,
+          "id": "annotation-2",
+          "appDataId": "app-data-1",
+          "attachmentId": "attachment-1",
+          "page": 0,
+          "kind": "comment",
+          "createdAt": "2026-12-29T10:00:00Z",
+          "strokes": null,
+          "geometry": {
+            "point": [
+              50,
+              60
+            ]
+          },
+          "color": "#ffd54a",
+          "opacity": 1,
+          "width": null,
+          "text": "Check this step",
+          "fontSize": null
         }
       ]
     }

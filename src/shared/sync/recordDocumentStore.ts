@@ -5,7 +5,7 @@ import * as A from '@automerge/automerge';
 import * as v from 'valibot';
 import { recordKinds, recordTypes, type RecordType, type SyncedRecords } from './recordKinds';
 import type { Database, SqlExecutor } from '../data/sqlite/sqlTypes';
-import { canonicalJson, decodeBytes, encodeBytes } from './encoding';
+import { canonicalJson, decodeBytes, encodeBytes, sha256Hex } from './encoding';
 import {
   createRecordDocument, loadRecordDocument, mergeRecordDocuments, prepareRecordChange, projectRecordDocument,
   saveRecordDocument, type RecordDocument, type RecordEdit, type RecordView,
@@ -96,16 +96,21 @@ export async function createRecordDocumentStore(db: Database, scope: RecordScope
     const checked = v.safeParse(saveRequestSchema, request);
     if (!checked.success) throw new Error(checked.issues[0].path?.[0]?.key === 'command' ? 'Invalid record command' : 'Invalid record request');
     const { requestId, type, id, command } = request;
-    const intent = canonicalJson({ type, id, command: command.kind === 'create' ? command : { ...command, context: encodeBytes(command.context) } });
+    const { smallReceipts } = recordKinds[type];
+    // A small receipt leaves out the version the change was made from, which a retry may have read again since.
+    const intent = smallReceipts
+      ? await sha256Hex(canonicalJson({ type, id, command: command.kind === 'create' ? command : { kind: command.kind, edit: command.edit } }))
+      : canonicalJson({ type, id, command: command.kind === 'create' ? command : { ...command, context: encodeBytes(command.context) } });
     // Receipts precede current-state guards: a committed edit can retry after deletion.
     const [receipt] = await tx.query('SELECT intent, result FROM sync_record_receipts WHERE app_data_id=? AND generation=? AND request_id=?',
       [...partition, requestId]);
     if (receipt) {
       if (receipt.intent !== intent) throw new Error('Record request ID reused with different intent');
-      return JSON.parse(String(receipt.result)) as RecordView;
+      if (!smallReceipts) return JSON.parse(String(receipt.result)) as RecordView;
     }
     const current = await load(tx, type, id);
     const currentView = current && projectRecordDocument(type, current);
+    if (receipt && currentView) return currentView;
     let next: RecordDocument;
     if (command.kind === 'create') {
       next = createRecordDocument(type, command.record);
@@ -121,7 +126,7 @@ export async function createRecordDocumentStore(db: Database, scope: RecordScope
     const nextView = projectRecordDocument(type, next);
     const view = currentView && sameHeads(currentView, nextView) ? currentView : await persist(tx, type, next, nextView);
     await tx.execute('INSERT INTO sync_record_receipts VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [...partition, requestId, type, id, intent, JSON.stringify(view)]);
+      [...partition, requestId, type, id, intent, JSON.stringify(smallReceipts ? { heads: [] } : view)]);
     return view;
   }
 

@@ -1,0 +1,385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modulo.example/schemas/v1/annotation.schema.json",
+  "title": "Annotation",
+  "description": "One mark on a page of a PDF. Positions are in PDF points from the page's top-left corner.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "appDataId": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "attachmentId": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Page number, from 0."
+    },
+    "kind": {
+      "enum": [
+        "highlight",
+        "underline",
+        "strikethrough",
+        "pen",
+        "highlighter",
+        "comment",
+        "textBox"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "strokes": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d{1,8}(?:,-?\\d{1,8})*(?:;-?\\d{1,8}(?:,-?\\d{1,8})*)*$",
+      "description": "A pen or highlighter drawing: strokes separated by semicolons, each its first point and then each step from the last, as x,y in whole hundredths of a point. At most 5,000 points in all."
+    },
+    "geometry": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/markedText"
+        },
+        {
+          "$ref": "#/$defs/pin"
+        },
+        {
+          "$ref": "#/$defs/box"
+        },
+        {
+          "$ref": "#/$defs/drawing"
+        }
+      ]
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$"
+    },
+    "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "width": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0.1,
+      "maximum": 100
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 10000
+    },
+    "fontSize": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 500
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "highlight",
+              "underline",
+              "strikethrough"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "geometry": {
+            "$ref": "#/$defs/markedText"
+          },
+          "strokes": {
+            "type": "null"
+          },
+          "width": {
+            "type": "null"
+          },
+          "text": {
+            "const": ""
+          },
+          "fontSize": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "pen",
+              "highlighter"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "geometry": {
+            "$ref": "#/$defs/drawing"
+          },
+          "strokes": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "text": {
+            "const": ""
+          },
+          "fontSize": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "comment"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "geometry": {
+            "$ref": "#/$defs/pin"
+          },
+          "strokes": {
+            "type": "null"
+          },
+          "width": {
+            "type": "null"
+          },
+          "fontSize": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "textBox"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "geometry": {
+            "$ref": "#/$defs/box"
+          },
+          "strokes": {
+            "type": "null"
+          },
+          "width": {
+            "type": "null"
+          },
+          "fontSize": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "position": {
+      "type": "number",
+      "minimum": -100000,
+      "maximum": 100000
+    },
+    "size": {
+      "type": "number",
+      "minimum": 0.01,
+      "maximum": 100000
+    },
+    "markedText": {
+      "description": "Each line's corners: top left, top right, bottom right, bottom left, as x then y.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "quads": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "array",
+            "minItems": 8,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/$defs/position"
+            }
+          }
+        }
+      },
+      "required": [
+        "quads"
+      ]
+    },
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "point": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/position"
+          }
+        }
+      },
+      "required": [
+        "point"
+      ]
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "box": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "$ref": "#/$defs/position"
+            },
+            "y": {
+              "$ref": "#/$defs/position"
+            },
+            "width": {
+              "$ref": "#/$defs/size"
+            },
+            "height": {
+              "$ref": "#/$defs/size"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ]
+        }
+      },
+      "required": [
+        "box"
+      ]
+    },
+    "drawing": {
+      "description": "How far the drawing was moved from where it was drawn, and the numbers of its erased strokes, from 0. At least one stroke is left.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dx": {
+          "$ref": "#/$defs/position"
+        },
+        "dy": {
+          "$ref": "#/$defs/position"
+        },
+        "erased": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 5000,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "dx",
+        "dy",
+        "erased"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "appDataId",
+    "attachmentId",
+    "page",
+    "kind",
+    "createdAt",
+    "strokes",
+    "geometry",
+    "color",
+    "opacity",
+    "width",
+    "text",
+    "fontSize"
+  ],
+  "examples": [
+    {
+      "schemaVersion": 1,
+      "id": "annotation-1",
+      "appDataId": "app-data-1",
+      "attachmentId": "attachment-1",
+      "page": 0,
+      "kind": "pen",
+      "createdAt": "2026-12-29T10:00:00Z",
+      "strokes": "1000,1000,1050,225,950,-325;4000,4000",
+      "geometry": {
+        "dx": 0,
+        "dy": 0,
+        "erased": []
+      },
+      "color": "#1e66f5",
+      "opacity": 1,
+      "width": 2,
+      "text": "",
+      "fontSize": null
+    },
+    {
+      "schemaVersion": 1,
+      "id": "annotation-2",
+      "appDataId": "app-data-1",
+      "attachmentId": "attachment-1",
+      "page": 0,
+      "kind": "comment",
+      "createdAt": "2026-12-29T10:00:00Z",
+      "strokes": null,
+      "geometry": {
+        "point": [
+          50,
+          60
+        ]
+      },
+      "color": "#ffd54a",
+      "opacity": 1,
+      "width": null,
+      "text": "Check this step",
+      "fontSize": null
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-// Automerge documents for every synced record kind (tasks, events, Handbooks, modules, timetables and slots): create, load, merge,
+// Automerge documents for every synced record kind: create, load, merge,
 // validate into a projected view with conflicts, and build patch, delete and restore changes.
 import * as A from '@automerge/automerge';
 import * as v from 'valibot';
@@ -30,7 +30,7 @@ const views = new WeakMap<RecordDocument, RecordView>();
 const roots = new WeakMap<RecordDocument, string>();
 
 export function createRecordDocument<T extends RecordType>(type: T, record: SyncedRecords[T]): RecordDocument {
-  const doc = A.from<StoredRecord>({ ...(structuredClone(record) as unknown as StoredRecord), trashed: false });
+  const doc = A.from<StoredRecord>({ ...(stored(type, record as unknown as Record<string, unknown>) as StoredRecord), trashed: false });
   projectRecordDocument(type, doc);
   return doc;
 }
@@ -62,7 +62,7 @@ export function prepareRecordChange(type: RecordType, context: Uint8Array, edit:
   const doc = loadRecordDocument(type, context), view = projectRecordDocument(type, doc);
   if (edit.kind === 'restore' ? !view.deleted : view.deleted) throw new Error(view.deleted ? 'Record is deleted' : 'Record is live');
   const next = A.change(doc, draft => {
-    if (edit.kind === 'patch') Object.assign(draft, structuredClone(edit.fields));
+    if (edit.kind === 'patch') Object.assign(draft, stored(type, edit.fields));
     else draft.trashed = edit.kind === 'delete';
   });
   projectRecordDocument(type, next);
@@ -88,13 +88,13 @@ function computeView(type: RecordType, doc: RecordDocument): RecordView {
   const validate = (value: unknown) => { if (!v.is(documentSchema, value)) throw new Error('Invalid record data'); };
   if (A.getMissingDeps(doc, []).length) throw new Error('Incomplete record document');
   const root = A.view(doc, [recordRoot(doc)]);
-  validate(A.toJS(root));
+  const created = plainRecord(root);
+  validate(created);
   if (root.trashed !== false) throw new Error('Invalid record creation');
-  const current: Record<string, unknown> = A.toJS(doc);
+  const current = plainRecord(doc);
   validate(current);
   for (const key of [...identityFields, ...kind.fixed]) {
-    const rootValue = root[key];
-    if (current[key] !== rootValue || Object.values(A.getConflicts(doc, key) ?? {}).some(value => value !== rootValue)) {
+    if (current[key] !== created[key] || Object.values(A.getConflicts(doc, key) ?? {}).some(value => plain(value) !== created[key])) {
       throw new Error('Invalid record identity');
     }
   }
@@ -105,10 +105,11 @@ function computeView(type: RecordType, doc: RecordDocument): RecordView {
     if (!(key in current)) continue;
     const values = Object.values(A.getConflicts(doc, key) ?? { current: current[key] });
     const distinct = new Map<string, unknown>();
-    for (const value of values) {
+    for (const stored of values) {
+      const value = plain(stored);
       validate({ ...current, [key]: value });
-      const plain = structuredClone(value);
-      distinct.set(canonicalJson(plain), plain);
+      const copy = structuredClone(value);
+      distinct.set(canonicalJson(copy), copy);
     }
     if (distinct.size > 1) conflicts[key] = [...distinct].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([, value]) => value);
   }
@@ -124,7 +125,7 @@ function rejectNestedConflicts(doc: RecordDocument): void {
   A.change(A.clone(doc), draft => {
     for (const key of Object.keys(draft)) {
       for (const value of Object.values(A.getConflicts(draft, key) ?? { current: draft[key] })) {
-        if (value === null || typeof value !== 'object') continue;
+        if (value === null || typeof value !== 'object' || A.isImmutableString(value)) continue;
         for (const component of Object.keys(value)) {
           const nested = A.getConflicts(value as A.Doc<Record<string, unknown>>, component);
           if (nested && Object.keys(nested).length > 1) throw new Error('Invalid nested record conflict');
@@ -132,6 +133,20 @@ function rejectNestedConflicts(doc: RecordDocument): void {
       }
     }
   });
+}
+
+// The record's values ready for its document, with its long text as single values.
+function stored(type: RecordType, values: Record<string, unknown>): Record<string, unknown> {
+  const { whole = [] } = recordKinds[type];
+  return Object.fromEntries(Object.entries(structuredClone(values))
+    .map(([key, value]) => [key, whole.includes(key) && typeof value === 'string' ? new A.ImmutableString(value) : value]));
+}
+
+const plain = (value: unknown) => A.isImmutableString(value) ? value.toString() : value;
+
+/** The document's values as plain data. */
+export function plainRecord(doc: RecordDocument): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(A.toJS(doc)).map(([key, value]) => [key, plain(value)]));
 }
 
 // Native root hashes distinguish unrelated creations without a second causal graph.

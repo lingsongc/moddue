@@ -1,6 +1,6 @@
 # Drive record transport
 
-How the sync in `src/shared/sync/drive` uploads and downloads records of every synced kind (tasks, events, Handbooks, modules, timetables, slots, attachments and content links), [notes' text](#note-text) and the [contents of files](#file-contents). Replacement, renewing sign-in and trimming history are not part of it. The wider rules are in the [sync contracts](sync-contracts.md) and [CONFLICT.md](../CONFLICT.md).
+How the sync in `src/shared/sync/drive` uploads and downloads records of every synced kind (tasks, events, Handbooks, modules, timetables, slots, folders, notes, attachments, content links and annotations), [notes' text](#note-text) and the [contents of files](#file-contents). Replacement, renewing sign-in and trimming history are not part of it. The wider rules are in the [sync contracts](sync-contracts.md) and [CONFLICT.md](../CONFLICT.md).
 
 ## File format and checks
 

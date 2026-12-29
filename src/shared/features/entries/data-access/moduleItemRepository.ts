@@ -163,7 +163,7 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
 
     count(): Promise<number> {
       return managedDatabase.run(async database =>
-        (await readLiveRecords(database, await readLocalScope(database))).filter(live => live.type === type).length);
+        (await readLiveRecords(database, await readLocalScope(database), { withoutAnnotations: true })).filter(live => live.type === type).length);
     },
 
     unconfirmedSaves() {

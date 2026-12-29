@@ -34,6 +34,20 @@ classDiagram
         contentRef
         createdAt
     }
+    class Annotation {
+        id
+        attachmentId
+        page
+        kind
+        createdAt
+        strokes
+        geometry
+        color
+        opacity
+        width
+        text
+        fontSize
+    }
     Handbook "1" -- "0..*" Module : contains
     Module "0..1" -- "0..*" Folder : contains
     Module "0..1" -- "0..*" Note : contains
@@ -41,6 +55,7 @@ classDiagram
     Folder "0..1" -- "0..*" Folder : parent of
     Folder "0..1" -- "0..*" Note : organises
     Folder "0..1" -- "0..*" Attachment : organises
+    Attachment "1" *-- "0..*" Annotation : has
     Note "1" *-- "1" NoteText : has
     Note "0..*" -- "0..*" Attachment : references
 ```

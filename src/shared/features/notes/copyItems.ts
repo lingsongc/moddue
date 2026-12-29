@@ -1,6 +1,6 @@
 // Copies folders, notes and files in the caller's transaction. Each copy is a new record of its own: a file's names the same
-// stored contents, so nothing is stored or uploaded twice, and a note's starts from the same text and file links
-// with its own images.
+// stored contents, so nothing is stored or uploaded twice, and a PDF's has its own annotations. A note's starts from the
+// same text and file links with its own images.
 import type { SqlExecutor } from '../../data/sqlite/sqlTypes';
 import { listedPlace, readLiveRecords, RecordDeletedError } from '../../sync/liveRecords';
 import type { RecordScope } from '../../sync/localRecords';
@@ -10,6 +10,7 @@ import type { Place, Placement } from '../../sync/placement';
 import type { RecordDocumentStore } from '../../sync/recordDocumentStore';
 import type { AttachmentRecord } from '../files/domain/attachment';
 import type { ContentLinkRecord } from '../files/domain/contentLink';
+import type { AnnotationRecord } from '../pdf/domain/annotation';
 import { noteTitle, type FolderRecord, type NoteRecord } from './domain/note';
 import type { ItemRef } from './folderContents';
 
@@ -27,8 +28,15 @@ export async function copyItemsIn(tx: SqlExecutor, store: RecordDocumentStore, s
   };
   const find = <T>({ type, id }: ItemRef) => live.find(item => item.type === type && item.record.id === id)?.record as T | undefined;
 
-  const copyFile = (file: AttachmentRecord, place: NewPlace, filename: string) =>
-    create('attachment', { ...file, ...place, id: crypto.randomUUID(), filename, createdAt: new Date().toISOString() });
+  const copyFile = async (file: AttachmentRecord, place: NewPlace, filename: string) => {
+    const copy = await create('attachment', { ...file, ...place, id: crypto.randomUUID(), filename, createdAt: new Date().toISOString() });
+    for (const { type, record } of live) {
+      if (type !== 'annotation' || (record as AnnotationRecord).attachmentId !== file.id) continue;
+      const annotation: AnnotationRecord = { ...record as AnnotationRecord, id: crypto.randomUUID(), attachmentId: copy.id };
+      await store.saveAllInTransaction(tx, [{ requestId: `create:${annotation.id}`, type: 'annotation', id: annotation.id, command: { kind: 'create', record: annotation } }]);
+    }
+    return copy;
+  };
 
   const copyLinks = async (from: string, id: string) => {
     const linked = live.flatMap(({ type, record }) => type === 'contentLink' ? [record as ContentLinkRecord] : [])

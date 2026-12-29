@@ -51,6 +51,10 @@ classDiagram
         source
         target
     }
+    class Annotation {
+        id
+        attachmentId
+    }
     AppData "1" -- "0..*" Handbook : contains
     Handbook "1" -- "0..*" Module : contains
     Handbook "1" -- "1" Timetable : has
@@ -66,4 +70,6 @@ classDiagram
     Folder "0..1" -- "0..*" Attachment : organises
     AppData "1" -- "0..*" Attachment : contains
     AppData "1" -- "0..*" ContentLink : contains
+    AppData "1" -- "0..*" Annotation : contains
+    Attachment "1" -- "0..*" Annotation : has
 ```

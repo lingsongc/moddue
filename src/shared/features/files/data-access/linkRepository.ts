@@ -2,10 +2,10 @@
 // nothing. A file placed in a note's text is linked by the text itself, without a record. Each device creates its own records, so one pair can have several; a pair is linked while any live record joins
 // it, and unlinking deletes them all.
 import { createManagedDatabase } from '../../../data/sqlite/managedDatabase';
-import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
+import type { Database } from '../../../data/sqlite/sqlTypes';
 import { notifyChange } from '../../../data/changeNotifications';
-import { placeOf, RecordDeletedError } from '../../../sync/liveRecords';
-import { readPlacement, type Place, type Placement } from '../../../sync/placement';
+import { isItemLive, placeOf, RecordDeletedError } from '../../../sync/liveRecords';
+import { readPlacement, type Placement } from '../../../sync/placement';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import { filesInNotes } from '../../../sync/notes/noteFiles';
 import { createRecordDocumentStore, type RecordDocumentStore, type RecordSaveRequest } from '../../../sync/recordDocumentStore';
@@ -52,7 +52,7 @@ export function createLinkRepository(databaseName = 'moddue', options: ModuleIte
           schemaVersion: 1, id, appDataId: scope.appDataId, source: { ...source }, target: { type: 'attachment', id: attachmentId } } } };
         await database.transaction(async tx => {
           // Checked in the transaction, so a deletion in another tab can't slip in between.
-          if (!await isLive(tx, scope, 'attachment', attachmentId) || !await isLive(tx, scope, source.type, source.id)) throw new RecordDeletedError();
+          if (!await isItemLive(tx, scope, 'attachment', attachmentId) || !await isItemLive(tx, scope, source.type, source.id)) throw new RecordDeletedError();
           await store.saveAllInTransaction(tx, [request]);
         });
         return true;
@@ -130,13 +130,6 @@ async function liveSources(store: RecordDocumentStore, placement: Placement): Pr
     }
   }
   return keys;
-}
-
-async function isLive(tx: SqlExecutor, scope: RecordScope, type: 'attachment' | LinkSource['type'], id: string): Promise<boolean> {
-  const [row] = await tx.query(`SELECT record_json, deleted FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type=? AND entity_id=?`,
-    [scope.appDataId, scope.generation, type, id]);
-  if (!row || Number(row.deleted) === 1) return false;
-  return !(await readPlacement(tx, scope)).isDeleted(placeOf(JSON.parse(String(row.record_json)) as Place));
 }
 
 function joining(views: RecordView<'contentLink'>[], source: LinkSource, attachmentId: string): RecordView<'contentLink'>[] {

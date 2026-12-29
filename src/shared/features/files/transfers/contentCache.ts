@@ -110,6 +110,6 @@ async function keptRefs(executor: SqlExecutor, scope: RecordScope): Promise<Set<
 export async function availableOfflineFiles(executor: SqlExecutor, scope: RecordScope): Promise<AttachmentRecord[]> {
   const marks = await offlineMarks(executor, scope);
   if (!marks.any) return [];
-  return (await readLiveRecords(executor, scope)).flatMap(({ type, record }) => type === 'attachment' ? [record as AttachmentRecord] : [])
+  return (await readLiveRecords(executor, scope, { withoutAnnotations: true })).flatMap(({ type, record }) => type === 'attachment' ? [record as AttachmentRecord] : [])
     .filter(file => marks.of(file) !== null);
 }
