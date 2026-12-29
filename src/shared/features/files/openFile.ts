@@ -1,5 +1,5 @@
-// Opens a file's contents: a PDF in the browser's own viewer on the web or the device's PDF viewer on Android, and an
-// image as a source for the in-app preview. Contents that aren't on this device are downloaded first, after asking when
+// Opens a file's contents: a PDF in Moddue's viewer, or outside it in a new tab or another app, and an image in the in-app
+// preview. Contents that aren't on this device are downloaded first, after asking when
 // File transfers is Wi‑Fi only and the device is on mobile data. Reports why a file can't be opened.
 import { Capacitor } from '@capacitor/core';
 import { FileOpener } from '@capacitor-community/file-opener';
@@ -11,7 +11,7 @@ import { connectionType, transferAllowed } from './transfers/connection';
 import type { DownloadResult } from './transfers/contentDownloads';
 import { fileDownloads } from './transfers/downloadStore';
 
-export type OpenResult = { outcome: 'opened' } | { outcome: 'preview'; src: string; release(): void }
+export type OpenResult = { outcome: 'view' } | { outcome: 'preview'; src: string; release(): void }
   | { outcome: 'confirm'; size: number } | { outcome: keyof typeof openFileMessages };
 
 export const openFileMessages = {
@@ -25,6 +25,8 @@ export const openFileMessages = {
   'download-failed': 'Couldn’t download this file. Try again.',
   full: 'There isn’t enough space on this device to download this file.',
 } as const;
+
+export const fileGoneMessage = 'This file was deleted, or hasn’t reached this device yet.';
 
 const downloadOutcomes: Record<Exclude<DownloadResult['status'], 'done'>, keyof typeof openFileMessages> = {
   offline: 'offline', 'not-connected': 'not-connected', 'not-uploaded': 'not-uploaded', damaged: 'bad-download',
@@ -59,22 +61,30 @@ export function imageAddress(source: Extract<FileContents, { status: 'ok' }>['so
   return { src, release: () => URL.revokeObjectURL(src) };
 }
 
-// A tab opened later than the press is blocked as a popup, so the web view opens it first and fills it in when ready.
-// confirmed: the person already agreed to download on mobile data.
+/** Makes a file ready to look at in Moddue: a PDF in the viewer, an image in its preview.
+ *  confirmed: the person already agreed to download on mobile data. */
 export async function openFile(file: ListedFile, { confirmed = false } = {}): Promise<OpenResult> {
-  // Opened before any wait, while the press still counts; the web view never asks about mobile data.
-  const tab = !Capacitor.isNativePlatform() && fileKind(file.attachment.mimeType) === 'pdf' ? window.open('', '_blank') : null;
   try {
     const ready = await ensureContents(file, { confirmed });
+    if (ready.outcome !== 'ok') return ready;
+    const { source, mimeType } = ready.contents;
+    return fileKind(mimeType) === 'image' ? { outcome: 'preview', ...imageAddress(source) } : { outcome: 'view' };
+  } catch {
+    return { outcome: 'failed' };
+  }
+}
+
+/** Opens a PDF outside Moddue: in a new tab on the web, or in another app on Android. */
+export async function openElsewhere(file: ListedFile): Promise<{ outcome: 'opened' } | { outcome: 'confirm' } | { outcome: keyof typeof openFileMessages }> {
+  // Opened before any wait, while the press still counts; a tab opened later is blocked as a popup.
+  const tab = Capacitor.isNativePlatform() ? null : window.open('', '_blank');
+  try {
+    const ready = await ensureContents(file, { confirmed: false });
     if (ready.outcome !== 'ok') {
       tab?.close();
       return ready;
     }
     const { source, mimeType } = ready.contents;
-    if (fileKind(mimeType) === 'image') {
-      tab?.close();
-      return { outcome: 'preview', ...imageAddress(source) };
-    }
     if (source.kind === 'path') {
       await FileOpener.open({ filePath: source.uri, contentType: mimeType });
       return { outcome: 'opened' };

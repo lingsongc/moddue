@@ -10,6 +10,7 @@ import type { FileState } from '../files/components/FileBadge';
 import { useFileActions } from '../files/components/useFileActions';
 import { attachmentRepository } from '../files/data-access/attachmentStore';
 import type { ListedFile } from '../files/data-access/attachmentRepository';
+import { fileGoneMessage } from '../files/openFile';
 import type { NoteFiles } from './editor/noteEditing';
 
 const readDelay = 200;
@@ -58,7 +59,7 @@ export function useNoteFiles(ids: readonly string[], presentation: Presentation)
   const latest = useRef(actions);
   latest.current = actions;
   const open = useCallback((file: FileState) => {
-    if (file === 'missing') showToast({ message: 'This file was deleted, or hasn’t reached this device yet.', tone: 'error' });
+    if (file === 'missing') showToast({ message: fileGoneMessage, tone: 'error' });
     else if (file !== 'loading') void latest.current.open(file);
   }, []);
   const download = useCallback((file: ListedFile) => { void latest.current.saveCopies([file]); }, []);

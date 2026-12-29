@@ -7,7 +7,8 @@ import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { NavigationRail } from './layout/NavigationRail/NavigationRail';
 import { useAppLayout } from './layout/useAppLayout';
 import { pages, type PageId } from './pages';
-import { go, leaveHandbookEdit, pathFor, readNotesRoute, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
+import { useFileView } from '../shared/shell/fileView';
+import { go, leaveHandbookEdit, pathFor, readFileRoute, readNotesRoute, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
 import { notesDestination, rememberNotesPath } from '../shared/shell/notesReturn';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
@@ -41,6 +42,7 @@ const ManualTimetableEditor = lazy(() => import('../shared/features/timetable/co
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
 const NotesPages = lazy(() => import('../shared/features/files/components/NotesPages').then(module => ({ default: module.NotesPages })));
 const NotePage = lazy(() => import('../shared/features/notes/components/NotePage').then(module => ({ default: module.NotePage })));
+const PdfViewer = lazy(() => import('../shared/features/pdf/components/PdfViewer').then(module => ({ default: module.PdfViewer })));
 const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
 const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
 const MorePage = lazy(() => import('./features/account/MorePage').then(module => ({ default: module.MorePage })));
@@ -49,7 +51,7 @@ export default function App() {
   const academicText = useAcademicTerminology();
   const uploadTitle = useTimetableUploadTitle();
   // While Add task is open, this stays on the page that opened it.
-  const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
+  const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? (readFileRoute(location.pathname) === null ? 'home' : 'notes'));
   // Which folder or note is open, from the address, since history state can't open one folder from another.
   const [notesRoute, setNotesRoute] = useState(() => readNotesRoute(location.pathname));
   const [addingTask, setAddingTask] = useState(() => location.pathname === addTaskPath);
@@ -67,6 +69,7 @@ export default function App() {
   // Where the calendar was left, so it reopens there after adding from it.
   const calendarPlace = useRef<CalendarPlace | undefined>(undefined);
   const keepCalendarPlace = useCallback((place: CalendarPlace) => { calendarPlace.current = place; }, []);
+  const fileView = useFileView();
   const notices = useTaskSaveNotices();
   const layout = useAppLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => document.querySelector<HTMLElement>('nav[aria-label="Main navigation"] button'));
@@ -84,6 +87,7 @@ export default function App() {
 
   useEffect(() => {
     const changePage = () => {
+      if (fileView.changed()) return;
       closingTask.current = false;
       const opening = location.pathname === addTaskPath;
       const nextPage = readPage();
@@ -96,11 +100,12 @@ export default function App() {
         setNotesRoute(readNotesRoute(location.pathname));
       }
     };
-    if (location.pathname !== addTaskPath && !readPage()) history.replaceState(null, '', '/');
+    if (location.pathname !== addTaskPath && !readPage() && readFileRoute(location.pathname) === null) history.replaceState(null, '', '/');
+    fileView.changed();
     rememberNotesPath(location.pathname);
     window.addEventListener('popstate', changePage);
     return () => window.removeEventListener('popstate', changePage);
-  }, []);
+  }, [fileView.changed]);
 
   // Opening or closing Add task, or a new page, moves focus to the page heading, so screen readers announce it.
   useEffect(() => {
@@ -218,6 +223,9 @@ export default function App() {
       </main>
       {layout === 'app' && <BottomNavigation currentPage={addingTask || editingTask ? null : navigationPage(currentPage)} onNavigate={navigate} onAddTask={openTask}
         onCancelTask={cancelTask} />}
+      {fileView.fileId !== null && <Suspense fallback={null}>
+        <PdfViewer key={fileView.fileId} fileId={fileView.fileId} presentation="sheet" onClose={fileView.close} />
+      </Suspense>}
     </div>
   );
 }

@@ -4,7 +4,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
 import { useWebLayout } from './layout/useWebLayout';
 import { pages, readWebRoute, webPathFor, type PageId, type WebRoute } from './pages';
-import { go, pathFor } from '../shared/shell/navigation';
+import { useFileView } from '../shared/shell/fileView';
+import { go, pathFor, readFileRoute } from '../shared/shell/navigation';
 import { notesDestination, rememberNotesPath } from '../shared/shell/notesReturn';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
@@ -36,6 +37,7 @@ const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimeta
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
 const NotesPages = lazy(() => import('../shared/features/files/components/NotesPages').then(module => ({ default: module.NotesPages })));
 const NotePage = lazy(() => import('../shared/features/notes/components/NotePage').then(module => ({ default: module.NotePage })));
+const PdfViewer = lazy(() => import('../shared/features/pdf/components/PdfViewer').then(module => ({ default: module.PdfViewer })));
 const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
 const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
 const AccountPage = lazy(() => import('../shared/features/account/components/AccountPage').then(module => ({ default: module.AccountPage })));
@@ -43,7 +45,7 @@ const AccountPage = lazy(() => import('../shared/features/account/components/Acc
 export default function App() {
   const academicText = useAcademicTerminology();
   const uploadTitle = useTimetableUploadTitle();
-  const [route, setRoute] = useState<WebRoute>(() => readWebRoute(location.pathname) ?? { page: 'home' });
+  const [route, setRoute] = useState<WebRoute>(() => readWebRoute(location.pathname) ?? { page: readFileRoute(location.pathname) === null ? 'home' : 'notes' });
   const currentPage = route.page;
   const [addingTask, setAddingTask] = useState(false);
   // The dialog stays mounted while it exits. A new session key gives each opening a fresh form.
@@ -58,6 +60,7 @@ export default function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLElement>(null);
   const shownPage = useRef(currentPage);
+  const fileView = useFileView();
   const notices = useTaskSaveNotices();
   const layout = useWebLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => addTaskButton.current);
@@ -66,17 +69,19 @@ export default function App() {
 
   useEffect(() => {
     const changePage = () => {
+      if (fileView.changed()) return;
       const nextRoute = readWebRoute(location.pathname);
       if (!nextRoute) { go('/', true); return; }
       setAddingTask(false);
       rememberNotesPath(location.pathname);
       setRoute(nextRoute);
     };
-    if (!readWebRoute(location.pathname)) history.replaceState(null, '', '/');
+    if (!readWebRoute(location.pathname) && readFileRoute(location.pathname) === null) history.replaceState(null, '', '/');
+    fileView.changed();
     rememberNotesPath(location.pathname);
     window.addEventListener('popstate', changePage);
     return () => window.removeEventListener('popstate', changePage);
-  }, []);
+  }, [fileView.changed]);
 
   useEffect(() => {
     if (wasAddingTask.current && !addingTask) {
@@ -194,6 +199,9 @@ export default function App() {
             onClose={closeTask} onExited={() => setTaskMounted(false)} onSaved={entrySaved} />
         </Suspense>}
       </main>
+      {fileView.fileId !== null && <Suspense fallback={null}>
+        <PdfViewer key={fileView.fileId} fileId={fileView.fileId} presentation="dialog" onClose={fileView.close} />
+      </Suspense>}
     </div>
   );
 }

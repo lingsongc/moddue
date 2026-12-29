@@ -1,0 +1,10 @@
+.overlay { position: fixed; z-index: 1000; inset: 0; background: var(--surface); }
+.modal { block-size: 100%; outline: none; }
+.viewer {
+  box-sizing: border-box; display: flex; flex-direction: column; block-size: 100%;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  color: var(--text-primary); font: var(--type-body); outline: none;
+}
+.bar { display: flex; flex: none; align-items: center; gap: 8px; padding: 8px; }
+.title { flex: 1; min-inline-size: 0; margin: 0; overflow: hidden; font: var(--type-title); text-overflow: ellipsis; white-space: nowrap; }
+.content { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-block-size: 0; padding: 16px; overflow: auto; }

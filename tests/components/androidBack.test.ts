@@ -13,8 +13,8 @@ function element({ role = 'listbox', dialog, holds = [] }: { role?: string; dial
   target.addEventListener('keydown', event => target.keys.push((event as KeyEvent).key));
   return target;
 }
-function page(open: { role: string }[], focused: object) {
-  Object.assign(globalThis, { KeyboardEvent: KeyEvent, document: { activeElement: focused, querySelectorAll: (selector: string) => open.filter(({ role }) => selector.includes(`[role=${role}]`)) } });
+function page(open: { role: string }[], focused: object, body?: object) {
+  Object.assign(globalThis, { KeyboardEvent: KeyEvent, document: { body, activeElement: focused, querySelectorAll: (selector: string) => open.filter(({ role }) => selector.includes(`[role=${role}]`)) } });
 }
 afterEach(() => { for (const name of ['document', 'KeyboardEvent']) Reflect.deleteProperty(globalThis, name); });
 
@@ -42,4 +42,21 @@ test('Back closes a list of files offered while typing, which leaves focus in th
   page([element()], text);
   assert.equal(closeOverlay(), true);
   assert.deepEqual(text.keys, ['Escape']);
+});
+
+test('Back closes a PDF opened from a sheet and leaves the sheet open', () => {
+  const button = element();
+  const sheet = element({ role: 'dialog' });
+  const viewer = element({ role: 'dialog', holds: [button] });
+  page([sheet, viewer], button);
+  assert.equal(closeOverlay(), true);
+  assert.deepEqual([viewer.keys, sheet.keys], [['Escape'], []]);
+});
+
+test('Back closes a sheet that has just opened, before focus is inside it', () => {
+  const body = element();
+  const sheet = element({ role: 'dialog' });
+  page([sheet], body, body);
+  assert.equal(closeOverlay(), true);
+  assert.deepEqual([sheet.keys, body.keys], [['Escape'], []]);
 });

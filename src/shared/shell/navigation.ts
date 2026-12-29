@@ -30,6 +30,14 @@ export function readNotesRoute(pathname: string): NotesRoute | null {
   return id === 'general' ? { page: 'notes-folder' } : { page: 'notes-folder', notesModuleId: id };
 }
 
+export const filePath = (id: string) => `/files/${encodeURIComponent(id)}`;
+
+/** The file whose viewer an address opens. */
+export function readFileRoute(pathname: string): string | null {
+  const segment = /^\/files\/([^/]+)$/.exec(pathname)?.[1];
+  return segment === undefined ? null : decodeId(segment);
+}
+
 /** An ID from an address, or null when it is blank or malformed. */
 export function decodeId(segment: string): string | null {
   try {

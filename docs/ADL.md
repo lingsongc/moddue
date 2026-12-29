@@ -24,6 +24,7 @@ A chosen technology may not be installed yet; check `package.json`. How the piec
 - [ADL-016: Study city rendering direction](#adl-016)
 - [ADL-017: Cloudflare Workers for hosting](#adl-017)
 - [ADL-018: File contents outside the database](#adl-018)
+- [ADL-019: EmbedPDF for viewing and annotating PDFs](#adl-019)
 - [Open decisions](#open-decisions)
 
 <a id="adl-001"></a>
@@ -319,7 +320,7 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 
 ## ADL-018: File contents outside the database
 
-**Decision:** A file's details are synced records in the shared record tables, and its contents are kept on the device outside SQLite: in an `attachments` folder in the browser's private file storage (OPFS) on the web, and in the app's private data folder through `@capacitor/filesystem` (MIT) on Android. PDFs open through `@capacitor-community/file-opener` (MIT) on Android and in the browser's own viewer on the web. Both plugins are pinned to exact versions.
+**Decision:** A file's details are synced records in the shared record tables, and its contents are kept on the device outside SQLite: in an `attachments` folder in the browser's private file storage (OPFS) on the web, and in the app's private data folder through `@capacitor/filesystem` (MIT) on Android. PDFs open in Moddue's viewer ([ADL-019](#adl-019)); the original can also be opened in another app through `@capacitor-community/file-opener` (MIT) on Android, or in the browser's own viewer on the web. Both plugins are pinned to exact versions.
 
 **Why:** a 50 MB PDF stored in SQLite as base64 text grows to about 67 MB and passes through memory on every open, and Android would still need a copy on disk to hand to a PDF viewer. Splitting it into pieces inside SQLite saves the memory but adds custom code and still needs that copy. Keeping contents as files makes opening fast, lets Android open the stored file directly, and makes freeing a download a matter of deleting the copy.
 
@@ -331,16 +332,32 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 - Contents no file names are removed the first time files are listed after the app opens, except those written in the last hour, which may belong to an add still running in another tab. Contents a deleted file names are kept ([CONFLICT §9](CONFLICT.md#9-retention-and-cleanup-boundary)).
 - The SHA-256 hash is computed once, when a file is added. Opening checks the stored size against the record, so a large file is never read just to open it.
 - On the web, contents are written by a worker through synchronous access handles, in 1 MiB pieces; Android writes them in 1 MiB base64 pieces, so a large file never crosses the native bridge as one string.
-- A PDF opens in a tab the press opens at once, filled in when the contents are ready, because a tab opened later is blocked as a popup; if the tab is blocked anyway, the PDF downloads under its name.
+- On the web, a PDF opened outside Moddue uses a tab the press opens at once, filled in when the contents are ready, because a tab opened later is blocked as a popup; if the tab is blocked anyway, the PDF downloads under its name.
 - Contents travel through Drive as separate, never-changed files in the app folder, found by tag rather than by a Drive ID in the synced records, with resumable uploads and downloads ([file contents](schemas/drive-transport.md#file-contents)).
 - On Android, `@capacitor/network` (MIT, pinned) tells Wi‑Fi from mobile data for the File transfers setting. The web can't tell them apart reliably and treats any connection as allowed.
 - Downloaded contents are a cache Moddue trims itself, because neither browsers nor Android trim an app's private storage. Available offline marks are device preferences, per dataset and generation, and never sync. What may be cleared is decided in [CONFLICT §9](CONFLICT.md#9-retention-and-cleanup-boundary). Trimming runs when the app opens, after each download and when offline access is removed, one trim at a time; clearing deletes the device row first, checking that the copy is still clearable and unopened since it was chosen, and only then the contents. Downloads and clearing take a lock per stored file, so they never write the same contents at once.
 - Background downloads for available-offline files run in the sync run after uploads have nothing more to send, with their own 32 MiB per run.
+
+<a id="adl-019"></a>
+
+## ADL-019: EmbedPDF for viewing and annotating PDFs
+
+**Decision:** Moddue shows and annotates PDFs with EmbedPDF 3 (Apache-2.0), through its headless React packages `@embedpdf/react` and `@embedpdf/engine`, pinned to exact versions. Moddue supplies its own toolbar and interface.
+
+**Why:** it includes the text markup, pen, highlighter, text boxes, selection, undo and export that Moddue needs, works offline from files in the app, and can apply another device's changes to an open PDF without adding them to the user's undo. `pdfjs-dist` with Moddue's own drawing layer would allow pen pressure, but selecting, moving, text boxes, undo and export would all be custom code.
+
+**Constraints:**
+
+- Annotations are Moddue's own synced records, and the library is only a view of them. Its data formats are never stored or synced, so it can be replaced.
+- Pen strokes have one even width: the library doesn't support pen pressure.
+- Moddue handles some input before the library does, because the library can lose strokes when a finger scrolls just after a stroke, when a palm lands before the pen, or when drawing starts straight from a text box.
+- The permissions Moddue sets to protect a PDF's existing annotations override the file's own rules, so the file is asked first whether it allows annotations.
+- Annotation text boxes cover Latin, Hebrew and Arabic. Fonts for Chinese, Japanese and Korean are left out because of their size (4.5 to 8.3 MB each).
+- Scripts inside a PDF never run.
 
 ## Open decisions
 - **Production Google credentials:** persistent sign-in and automatic renewal on web and Android, replacing the interim sign-in in ADL-008. Decide during release preparation. The browser token model can't renew unattended; a server-assisted authorization-code flow is one candidate.
 - **Generations and rebuilding:** how a device rebuilds its data from scratch, and how datasets switch generation during replacement, tested with several simulated devices. Decide together with the Replace choices; Merge stays within one generation.
 - **Recovery storage:** how bin expiry and Empty bin are coordinated across devices, when sync history can be trimmed safely, and how bin copies are stored. Purging a file must delete its contents from Drive, because the hidden folder is the only place that space can be freed. The user-facing rules are decided in [CONFLICT.md](CONFLICT.md).
 - **Backup format:** the file format, version label and checks for portable backups, and how attached files are included. What a backup contains is decided in [CONFLICT.md section 8](CONFLICT.md#8-connection-replacement-and-account-safeguards).
-- **PDF annotation library:** which library shows PDFs and supplies the annotation tools on web and Android. EmbedPDF (Apache-2.0) is the candidate: it lets the app supply its own interface, edits annotations already in a PDF, and exports annotations separately from the file. Pen pressure and palm rejection on Android are unconfirmed. Annotations are stored as synced records, not inside the PDF.
 - **Study city:** confirm SVG performance on Android with representative artwork and scene size, and define the record and reward mechanics for convergent automatic growth and concurrent offline edits. Gameplay questions are in [PRODUCT](PRODUCT.md#study-city).

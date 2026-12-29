@@ -13,7 +13,8 @@ export function closeOverlay(): boolean {
   if (!top) return false;
   // A list in a sheet closes with it: Escape on the list itself could clear what is chosen. The @ list leaves focus in the text.
   const surface = top.closest('[role=dialog]') ?? top;
-  const target = surface.contains(document.activeElement) ? surface : document.activeElement ?? surface;
+  const focused = document.activeElement;
+  const target = !focused || focused === document.body || surface.contains(focused) ? surface : focused;
   for (const type of ['keydown', 'keyup']) target.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
   return true;
 }

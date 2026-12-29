@@ -2,8 +2,9 @@
 // open it, save a copy, retry its upload, change offline access and link it to tasks, events and notes, with the
 // dialogs these need and the problem to show when one fails. Downloading on mobile data asks first, then carries on
 // with whichever action asked.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
+import { viewFile } from '../../../shell/fileView';
 import { attachmentRepository } from '../data-access/attachmentStore';
 import type { ListedFile, OfflineTarget } from '../data-access/attachmentRepository';
 import { openFile, openFileMessages } from '../openFile';
@@ -19,12 +20,22 @@ export function useFileActions(presentation: Presentation) {
   // Which action waits for the mobile-data answer, so agreeing carries on with it.
   const [confirming, setConfirming] = useState<{ files: ListedFile[]; action: 'open' | 'download' } | null>(null);
 
+  // Opening can wait for a download; another file opened since, or leaving the page, means this one must not appear.
+  const latestOpen = useRef(0);
+  useEffect(() => () => { latestOpen.current += 1; }, []);
+
   const open = async (file: ListedFile, confirmed = false) => {
     setProblem(null);
+    const opening = ++latestOpen.current;
     const result = await openFile(file, { confirmed });
+    if (opening !== latestOpen.current) {
+      if (result.outcome === 'preview') result.release();
+      return;
+    }
     if (result.outcome === 'preview') setPreview({ name: file.attachment.filename, src: result.src, release: result.release });
     else if (result.outcome === 'confirm') setConfirming({ files: [file], action: 'open' });
-    else if (result.outcome !== 'opened') setProblem(openFileMessages[result.outcome]);
+    else if (result.outcome === 'view') viewFile(file.attachment.id);
+    else setProblem(openFileMessages[result.outcome]);
   };
   const saveCopies = async (files: ListedFile[], confirmed = false) => {
     setProblem(null);
