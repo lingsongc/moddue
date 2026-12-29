@@ -4,16 +4,17 @@
 // it. A file's row shows whether it is available offline, how many tasks, events and notes link to it and how its upload
 // or download stands.
 import * as v from 'valibot';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { DropZone, FileTrigger, isFileDropItem, type DropItem, type Key } from 'react-aria-components';
 import { Plus } from '@keyline-icons/react';
-import { ActionMenu, ContextMenu } from '../../../components/ActionMenu/ActionMenu';
+import { ActionMenu, ContextMenu, type ActionMenuItem } from '../../../components/ActionMenu/ActionMenu';
 import { Button } from '../../../components/Button/Button';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { NameDialog } from '../../../components/Dialog/NameDialog';
 import { SearchBar } from '../../../components/Fields/SearchBar';
 import { FilterChips } from '../../../components/FilterChips/FilterChips';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
+import { showToast } from '../../../components/Toast/toastQueue';
 import { setNotesFileView, setNotesFolderView, useNotesFileView, useNotesFolderView, type NotesDisplayMode } from '../../../shell/devicePreferences';
 import { folderPath, go, keepInEntry, keptInEntry, notePath } from '../../../shell/navigation';
 import type { Place, Placement } from '../../../sync/placement';
@@ -32,9 +33,10 @@ import { useNoteTexts } from '../../notes/useNoteTexts';
 import { attachmentRepository, transferProgress } from '../data-access/attachmentStore';
 import type { OfflineTarget } from '../data-access/attachmentRepository';
 import { attachmentMimeTypes } from '../domain/attachment';
-import { addFileProblem } from '../fileListView';
+import { addFilesProblem, stopsAdding } from '../fileListView';
 import { DriveCopyStatus, useDriveBusy } from './DriveCopyStatus';
 import { FileGrid, FileRow } from './FileRow';
+import { ImageThumbnail } from './ImageThumbnail';
 import { NotesViewTabs } from './NotesViewTabs';
 import { useDriveActions } from './useDriveActions';
 import { useFileActions } from './useFileActions';
@@ -56,6 +58,8 @@ type FileListProps = {
 const kindOptions = [{ id: 'note', label: 'Notes' }, { id: 'pdf', label: 'PDFs' }, { id: 'image', label: 'Images' }];
 const nothing: FolderContents = { path: [], folders: [], notes: [], files: [] };
 const filterEntry = 'notesFilter';
+// More than a tile has room for.
+const previewLength = 240;
 const filterSchema = v.object({ query: v.string(), kinds: v.array(v.picklist(['note', 'pdf', 'image'])) });
 const kindNames = { folder: 'folder', note: 'note', attachment: 'file' } as const;
 
@@ -68,8 +72,13 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   useEffect(() => { if (keptInEntry(filterEntry) !== undefined) keepInEntry(filterEntry, undefined); }, []);
   const words = useMemo(() => searchWords(filter.query), [filter.query]);
   const isSearching = words.length > 0;
-  const { status: textStatus, texts } = useNoteTexts(isSearching, library);
   const contents = useMemo(() => library ? folderContents(place, library) : nothing, [library, place]);
+  const savedMode = useNotesFileView();
+  const overviewMode = useNotesFolderView();
+  const chosenMode = overview ? overviewMode : savedMode;
+  const mode = isSearching || !viewChoice ? 'list' : chosenMode;
+  // Grid tiles show how a note starts.
+  const { status: textStatus, texts } = useNoteTexts(isSearching || (mode === 'grid' && contents.notes.length > 0), library);
   // The overview searches everything it leads to: General and the open Handbook's modules.
   const searched = useMemo(() => !library || !isSearching ? contents
     : searchedContents(isOverview ? [{ moduleId: null }, ...library.modules.map(module => ({ moduleId: module.id }))] : [place], library),
@@ -82,10 +91,6 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   }])), [library, isSearching, shown, isOverview, place, texts, words]);
   const byKey = useMemo(() => new Map(shown.map(item => [itemKey(refOf(item)), item])), [shown]);
   const here: NamedPlace = { place, name: library ? placeName(place, library) : '' };
-  const savedMode = useNotesFileView();
-  const overviewMode = useNotesFolderView();
-  const chosenMode = overview ? overviewMode : savedMode;
-  const mode = isSearching || !viewChoice ? 'list' : chosenMode;
   const [chosen, setChosen] = useState<ReadonlySet<Key>>(new Set());
   const [adding, setAdding] = useState(false);
   const [naming, setNaming] = useState<{ item: ListedItem | null } | null>(null);
@@ -133,17 +138,18 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
     if (busy.current || files.length === 0) return;
     busy.current = true;
     setAdding(true);
-    setProblem(null);
-    try {
-      for (const file of files) {
+    const failures: { name: string; error: unknown }[] = [];
+    for (const file of files) {
+      try {
         await attachmentRepository.add({ id: crypto.randomUUID(), moduleId: to.moduleId, folderId: to.folderId ?? null, filename: file.name, contents: file });
+      } catch (error) {
+        failures.push({ name: file.name, error });
+        if (stopsAdding(error)) break;
       }
-    } catch (error) {
-      setProblem(addFileProblem(error));
-    } finally {
-      busy.current = false;
-      setAdding(false);
     }
+    busy.current = false;
+    setAdding(false);
+    if (failures.length > 0) showToast({ message: addFilesProblem(failures), tone: 'error' });
   };
   const add = (files: readonly File[]) => addTo(files, place);
   const drop = async (items: DropItem[]) => {
@@ -174,7 +180,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   const open = (item: ListedItem) => {
     if (item.type !== 'attachment') keepFilter();
     if (item.type === 'folder') go(folderPath(item.folder.id));
-    else if (item.type === 'note') go(notePath(item.note.note.id));
+    else if (item.type === 'note') go(notePath(item.note.note.id), false, isSearching ? { fromSearch: filter.query } : null);
     else void actions.open(item.file);
   };
   const act = (action: ItemAction, items: ListedItem[]) => {
@@ -257,6 +263,22 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
     if (item && !selection.includes(item)) setChosen(new Set([itemKey(refOf(item))]));
     setMenu({ x: event.clientX, y: event.clientY, items: !item ? [] : selection.includes(item) ? selection : [item] });
   };
+  // On a Notes page the space around the list belongs to the folder too.
+  const pressPage = useEffectEvent((event: globalThis.MouseEvent) => {
+    const target = event.target as Element;
+    if (section.current?.contains(target) || target.closest('header, input, a, button') || !library) return;
+    if (event.type === 'click') { if (selection.length > 0) setChosen(new Set()); return; }
+    if ((event as PointerEvent).pointerType === 'touch') return;
+    event.preventDefault();
+    setMenu({ x: event.clientX, y: event.clientY, items: [] });
+  });
+  useEffect(() => {
+    const page = viewChoice ? section.current?.closest('main') : null;
+    if (!page) return;
+    const press = (event: globalThis.MouseEvent) => pressPage(event);
+    for (const type of ['click', 'contextmenu'] as const) page.addEventListener(type, press);
+    return () => { for (const type of ['click', 'contextmenu'] as const) page.removeEventListener(type, press); };
+  }, [viewChoice]);
   // Android starts a drag just before React Aria's long press is up, which would cancel the press before it selects the row.
   const byTouch = useRef(false);
   const holdDrag = (event: DragEvent<HTMLElement>) => {
@@ -266,7 +288,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   };
   const clickAway = (event: MouseEvent<HTMLElement>) => {
     const target = event.target as Element;
-    if (selection.length > 0 && event.currentTarget.contains(target) && !target.closest('[role="row"], [role="toolbar"], button, input, a')) setChosen(new Set());
+    if (selection.length > 0 && event.currentTarget.contains(target) && !target.closest('[data-items] [role="row"], [role="toolbar"], button, input, a')) setChosen(new Set());
   };
   const clearSelection = () => {
     setChosen(new Set());
@@ -282,14 +304,26 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
 
   const folderOffline = library && offlineState(place, library);
   const allFiles = library ? filesWithin(place, library) : [];
+  const actOnFolder = (action: string) => {
+    if (action === 'new-note') void newNote();
+    else if (action === 'add-file') fileInput.current?.click();
+    else if (action === 'new-folder') setNaming({ item: null });
+    else if (action === 'paste') void paste();
+    else if (action === 'add-from-drive') drive.addFromDrive();
+    else if (action === 'save-to-drive') drive.saveFiles(allFiles, null);
+    else if (action === 'offline') void actions.setOffline([folderId ? { kind: 'note-folder', id: folderId } : { kind: 'folder', moduleId }], !folderOffline);
+  };
+  const addFromDrive: ActionMenuItem[] = menuContext.linked ? [{ id: 'add-from-drive', label: 'Add from Google Drive', isDisabled: copying }] : [];
+  const keepFolder: ActionMenuItem[] = [
+    ...menuContext.linked ? [{ id: 'save-to-drive', label: 'Save folder to Google Drive', isDisabled: copying || allFiles.length === 0 }] : [],
+    ...folderOffline === 'above' ? [] : [{ id: 'offline', label: folderOffline ? 'Remove offline access' : 'Make available offline' }]];
   const folderActions = viewChoice ? <>
     <ActionMenu triggerLabel="Add to notes" triggerStyle="primary" triggerIcon={<Plus />} isDisabled={!library}
-      items={[{ id: 'new-note', label: 'New note' }, { id: 'add-file', label: 'Add file', isDisabled: adding }, { id: 'new-folder', label: 'New folder' }]}
-      onAction={action => {
-        if (action === 'new-note') void newNote();
-        else if (action === 'add-file') fileInput.current?.click();
-        else setNaming({ item: null });
-      }} />
+      items={[{ id: 'new-note', label: 'New note' }, { id: 'add-file', label: 'Add file', isDisabled: adding }, ...addFromDrive, { id: 'new-folder', label: 'New folder' },
+        ...held ? [{ id: 'paste', label: 'Paste' }] : [],
+        // The overview lists more than one folder, so what keeps a whole folder is on the folder's own page.
+        ...isOverview ? [] : keepFolder.map((item, index) => ({ ...item, separatorBefore: index === 0 }))]}
+      onAction={actOnFolder} />
     <input ref={fileInput} type="file" hidden multiple accept={[...attachmentMimeTypes, '.pdf', '.png', '.jpg', '.jpeg', '.webp'].join(',')}
       onChange={event => {
         void add([...event.currentTarget.files ?? []]);
@@ -302,17 +336,8 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
       <Button variant="tonal" icon={<Plus />} isPending={adding}>Add file</Button>
     </FileTrigger>
     <ActionMenu triggerLabel="Folder actions" triggerStyle="plain" isDisabled={!library}
-      items={[{ id: 'new-folder', label: 'New folder' }, { id: 'paste', label: 'Paste', isDisabled: !held },
-        ...menuContext.linked ? [{ id: 'add-from-drive', label: 'Add from Google Drive', isDisabled: copying },
-          { id: 'save-to-drive', label: 'Save folder to Google Drive', isDisabled: copying || allFiles.length === 0 }] : [],
-        ...folderOffline === 'above' ? [] : [{ id: 'offline', label: folderOffline ? 'Remove offline access' : 'Make available offline' }]]}
-      onAction={action => {
-        if (action === 'new-folder') setNaming({ item: null });
-        else if (action === 'paste') void paste();
-        else if (action === 'add-from-drive') drive.addFromDrive();
-        else if (action === 'save-to-drive') drive.saveFiles(allFiles, null);
-        else void actions.setOffline([folderId ? { kind: 'note-folder', id: folderId } : { kind: 'folder', moduleId }], !folderOffline);
-      }} />
+      items={[{ id: 'new-folder', label: 'New folder' }, { id: 'paste', label: 'Paste', isDisabled: !held }, ...addFromDrive, ...keepFolder]}
+      onAction={actOnFolder} />
   </div>;
 
   const hasModules = isOverview && library !== null && library.modules.some(module => hasWords(foldText(moduleLabel(module)), words));
@@ -336,7 +361,10 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   const body = <>
     {overview?.(mode, { library, words, onLeave: keepFilter, onAddFiles: canDrop ? onAddFiles : null })}
     {!viewChoice && controls}
-    {library && isEmpty && !isSearching && <p className={styles.empty}>No notes or files yet</p>}
+    {library && isEmpty && !isSearching && <div className={styles.emptyFolder}>
+      <p className={styles.empty}>No notes or files yet</p>
+      {viewChoice && <Button variant="tonal" icon={<Plus />} onPress={() => { void newNote(); }}>New note</Button>}
+    </div>}
     {library && shown.length === 0 && (isSearching ? !hasModules : !isEmpty) && <p className={styles.empty}>{isSearching && textStatus === 'loading' ? 'Searching…' : 'Nothing matches'}</p>}
     {isSearching && textStatus === 'failed' && <InlineNotice tone="error">Couldn’t search the text of notes. Only names were searched.</InlineNotice>}
     {shown.length > 0 && library && <div className={styles.items} data-items onKeyDownCapture={pressKey}
@@ -347,8 +375,9 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
           const key = itemKey(refOf(item));
           const shared = { mode, isCut: isCut(item), found: found.get(key), menu: itemMenu(item, menuContext), onOpen: () => open(item), onAction: (id: string) => act(id as ItemAction, [item]) };
           return item.type === 'attachment'
-            ? <FileRow key={key} id={key} file={item.file} connected={library.connected} {...shared} />
-            : <ItemRow key={key} item={item} availableOffline={offlineOf(item) !== null}
+            ? <FileRow key={key} id={key} file={item.file} connected={library.connected} {...shared}
+              thumbnail={mode === 'grid' && item.file.onDevice ? <ImageThumbnail fileId={item.file.attachment.id} /> : undefined} />
+            : <ItemRow key={key} item={item} preview={mode === 'grid' && item.type === 'note' ? texts.get(item.note.note.id)?.plain.slice(0, previewLength) : undefined} availableOffline={offlineOf(item) !== null}
               count={item.type === 'folder' ? countWithin({ moduleId: item.folder.moduleId, folderId: item.folder.id }, library) : 0} {...shared} />;
         })}
       </FileGrid>
@@ -383,9 +412,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
       items={menu.items.length === 0 ? [{ id: 'new-note', label: 'New note' }, { id: 'new-folder', label: 'New folder' }, { id: 'paste', label: 'Paste', isDisabled: !held }]
         : menu.items.length === 1 ? itemMenu(menu.items[0], menuContext) : groupItemActions(selectionMenu(menu.items, menuContext))}
       onClose={() => setMenu(null)} onAction={id => {
-        if (id === 'new-note') void newNote();
-        else if (id === 'new-folder') setNaming({ item: null });
-        else if (id === 'paste') void paste();
+        if (menu.items.length === 0) actOnFolder(id);
         else act(id as ItemAction, menu.items);
       }} />}
   </section>;

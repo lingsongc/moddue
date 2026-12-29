@@ -27,7 +27,7 @@ function ModuleFolder({ moduleId, presentation, onOpenNotes, className }: Omit<N
   if (timetable.status === 'loading') return <p role="status">{academicText('Loading module…')}</p>;
   const module = timetable.status === 'loaded' ? timetable.saved?.modules.find(item => item.record.id === moduleId) : undefined;
   if (!module) return <Missing onOpenNotes={onOpenNotes}>{academicText('This module was deleted.')}</Missing>;
-  return <FolderPage title={module.record.code ?? module.record.name ?? ''} above={[]} moduleId={moduleId} folderId={null} presentation={presentation} className={className} />;
+  return <FolderPage title={module.record.code ?? module.record.name ?? ''} subtitle={module.record.code ? module.record.name : null} above={[]} moduleId={moduleId} folderId={null} presentation={presentation} className={className} />;
 }
 
 function InnerFolder({ folderId, presentation, onOpenNotes, className }: Omit<NotesFolderViewProps, 'folderId' | 'moduleId'> & { folderId: string }) {
@@ -54,9 +54,9 @@ function InnerFolder({ folderId, presentation, onOpenNotes, className }: Omit<No
   return <FolderPage title={folder.name} above={above} {...place} presentation={presentation} className={className} />;
 }
 
-type FolderPageProps = { title: string; above: NamedPlace[]; moduleId: string | null; folderId: string | null; presentation: Presentation; className?: string };
+type FolderPageProps = { title: string; /** A module's name beside its code. */ subtitle?: string | null; above: NamedPlace[]; moduleId: string | null; folderId: string | null; presentation: Presentation; className?: string };
 
-function FolderPage({ title, above, moduleId, folderId, presentation, className }: FolderPageProps) {
+function FolderPage({ title, subtitle, above, moduleId, folderId, presentation, className }: FolderPageProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { query } = useNotesLibrary();
   // The heading names the folder, so focus moves to it when the page opens, as it does to other pages' headings.
@@ -64,7 +64,8 @@ function FolderPage({ title, above, moduleId, folderId, presentation, className 
   return <div className={[styles.page, className].filter(Boolean).join(' ')}>
     <header className={styles.folderHeader}>
       <FolderPath places={above} placement={query.status === 'loaded' ? query.value.placement : null} />
-      <h1 ref={heading} tabIndex={-1}>{title}</h1>
+      <h1 ref={heading} tabIndex={-1} title={title}>{title}</h1>
+      {subtitle && <p className={styles.subtitle} title={subtitle}>{subtitle}</p>}
     </header>
     <div><FileList moduleId={moduleId} folderId={folderId} presentation={presentation} viewChoice /></div>
   </div>;

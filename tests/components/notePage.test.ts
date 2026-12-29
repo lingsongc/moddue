@@ -19,7 +19,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   return nextLoad(url, context);
 } });
 const { NotePage } = await import('../../src/shared/features/notes/components/NotePage');
-const { linkAddress } = await import('../../src/shared/features/notes/components/NoteToolbar');
+const { linkAddress } = await import('../../src/shared/features/notes/components/LinkDialog');
 hook.deregister();
 
 Object.assign(globalThis, { history: { state: null } });
@@ -37,6 +37,14 @@ test('a note shows its title to edit, a heading and the way back to its folder',
   assert.match(text(render()), /CS2040S/);
   state.note = { note: { ...note, moduleId: null, folderId: null, title: '' }, deleted: false, folder: null };
   assert.match(text(render()), /Untitled.*Notes/);
+});
+
+test('a note opened from a search leads back to its results', () => {
+  try {
+    Object.assign(globalThis, { history: { state: { fromSearch: 'graph' } } });
+    assert.match(text(render()), /Search results/);
+  } finally { Object.assign(globalThis, { history: { state: null } }); }
+  assert.doesNotMatch(text(render()), /Search results/);
 });
 
 test('a note can be edited as text or as Markdown', () => {
@@ -66,5 +74,5 @@ test('a link address is completed when its start is left out, and only web and e
   assert.equal(linkAddress('localhost:3000'), 'https://localhost:3000');
   assert.equal(linkAddress('http://example.com'), 'http://example.com');
   assert.equal(linkAddress('tutor@example.com'), 'mailto:tutor@example.com');
-  for (const address of ['javascript:alert(1)', 'data:text/html,x', 'file:///c:/x', 'two words']) assert.throws(() => linkAddress(address), address);
+  for (const address of ['javascript:alert(1)', 'data:text/html,x', 'file:///c:/x', 'two words']) assert.equal(linkAddress(address), null, address);
 });

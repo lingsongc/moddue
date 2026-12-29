@@ -39,7 +39,8 @@ export interface AttachmentRepository {
   rename(id: string, filename: string, requestId: string): Promise<AttachmentRecord>;
   remove(id: string): Promise<void>;
   restore(id: string): Promise<void>;
-  contents(id: string): Promise<FileContents>;
+  /** Files opened longest ago are cleared first; countsAsOpened is false for a read that isn't the person opening the file. */
+  contents(id: string, options?: { countsAsOpened?: boolean }): Promise<FileContents>;
   /** Clears a failed upload, so the next sync tries it again. */
   retryUpload(id: string): Promise<void>;
   /** Keeps a file or folder available offline on this device, or stops; syncing is unchanged. */
@@ -201,7 +202,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
       for (const listener of addListeners) listener();
     },
 
-    contents(id) {
+    contents(id, { countsAsOpened = true } = {}) {
       return managedDatabase.run(async database => {
         const attachment = await attachmentOf(database, id);
         if (!attachment) return { status: 'missing' };
@@ -209,12 +210,9 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
         const size = row ? await contentStore.size(attachment.contentRef) : null;
         if (size === null) return { status: 'missing' };
         if (size !== attachment.byteSize) return { status: 'damaged' };
+        if (countsAsOpened) await database.execute('UPDATE attachment_contents SET last_opened_at = ? WHERE content_ref = ?', [Date.now(), attachment.contentRef]);
         const uri = await contentStore.uri(attachment.contentRef);
-        if (uri) {
-          await database.execute('UPDATE attachment_contents SET last_opened_at = ? WHERE content_ref = ?', [Date.now(), attachment.contentRef]);
-          return { status: 'ok', mimeType: attachment.mimeType, source: { kind: 'path', uri } };
-        }
-        await database.execute('UPDATE attachment_contents SET last_opened_at = ? WHERE content_ref = ?', [Date.now(), attachment.contentRef]);
+        if (uri) return { status: 'ok', mimeType: attachment.mimeType, source: { kind: 'path', uri } };
         const blob = await contentStore.read(attachment.contentRef);
         if (!blob) return { status: 'missing' };
         return { status: 'ok', mimeType: attachment.mimeType, source: { kind: 'blob', blob: new Blob([blob], { type: attachment.mimeType }) } };

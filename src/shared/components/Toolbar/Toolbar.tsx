@@ -25,8 +25,8 @@ export function ToolbarSurface({ className, children }: Omit<ToolbarProps, 'labe
   return <div className={[styles.toolbar, className].filter(Boolean).join(' ')}>{children}</div>;
 }
 
-/** One row of a bar's controls, scrolling on its own. */
-export function ToolbarRow({ label, children }: Pick<ToolbarProps, 'label' | 'children'>) {
+/** One row of a bar's controls, scrolling on its own, or going on to more rows when it wraps. */
+export function ToolbarRow({ label, wraps = false, children }: Pick<ToolbarProps, 'label' | 'children'> & { wraps?: boolean }) {
   const scroller = useRef<HTMLDivElement>(null);
   // Added by hand because React's wheel listener can't stop the page from scrolling too.
   useEffect(() => {
@@ -43,7 +43,7 @@ export function ToolbarRow({ label, children }: Pick<ToolbarProps, 'label' | 'ch
     element.addEventListener('wheel', scroll, { passive: false });
     return () => element.removeEventListener('wheel', scroll);
   }, []);
-  return <AriaToolbar ref={scroller} className={styles.scroller} aria-label={label}>{children}</AriaToolbar>;
+  return <AriaToolbar ref={scroller} className={styles.scroller} data-wraps={wraps || undefined} aria-label={label}>{children}</AriaToolbar>;
 }
 
 /** A line between groups of controls. */

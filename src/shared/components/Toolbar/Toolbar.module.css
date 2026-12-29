@@ -5,6 +5,7 @@
 /* The fade is on the scrolling area alone, so the toolbar's own surface stays solid. */
 .scroller { composes: fadeInline from '../ScrollFade/ScrollFade.module.css'; display: flex; align-items: center; gap: 4px; min-inline-size: 0; padding: 4px;
   border-radius: calc(var(--tool-radius) + 4px); overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none; }
+.scroller[data-wraps] { flex-wrap: wrap; }
 /* What a toolbar changes about the shared button, doubled so it wins over the button's own rules. */
 .tool.tool { flex: none; min-inline-size: var(--tool-size, 40px); --button-padding: var(--tool-padding, 8px); }
 .tool.tool[data-selected] { background: var(--primary-container); }

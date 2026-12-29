@@ -1,7 +1,7 @@
 // One Notes browser with a shared toolbar and display choice for module folders and what is in General. Items and files can
-// be dropped on a module folder.
-import type { CSSProperties } from 'react';
-import { GridList, GridListItem, Text, VisuallyHidden } from 'react-aria-components';
+// be dropped on a module folder. A module folder opens as other items do: a double-click with a mouse, one tap by touch.
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { GridList, GridListItem, Text, VisuallyHidden, type Key } from 'react-aria-components';
 import { Folder } from '@keyline-icons/react/fill';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { useSavedTimetable } from '../../academic/useSavedTimetable';
@@ -40,16 +40,31 @@ function ModuleFolders({ mode, library, words, onAddFiles, onLeave, onOpenFolder
   const dragAndDropHooks = useItemDragging({ placement: library?.placement ?? null, itemOf: null, here: null, onAddFiles,
     placeOf: key => { const folder = folders.find(item => item.id === key); return folder ? { place: { moduleId: folder.id }, name: folder.code ?? folder.label } : null; } });
 
+  const section = useRef<HTMLDivElement>(null);
+  const [chosen, setChosen] = useState<ReadonlySet<Key>>(new Set());
+  // A touch only opens a folder: there is nothing to do with a selected one.
+  const byTouch = useRef(false);
+  useEffect(() => {
+    const press = (event: PointerEvent) => {
+      byTouch.current = event.pointerType === 'touch';
+      if (!(event.target as Element).closest?.('[role="row"]') || !section.current?.contains(event.target as Node)) setChosen(new Set());
+    };
+    document.addEventListener('pointerdown', press, true);
+    return () => document.removeEventListener('pointerdown', press, true);
+  }, []);
+  const selection = { selectionMode: 'single', selectionBehavior: 'replace', selectedKeys: chosen,
+    onSelectionChange: (keys: 'all' | Set<Key>) => { if (keys !== 'all' && !byTouch.current) setChosen(keys); } } as const;
+
   return <>
     {timetable.status === 'loading' && <p role="status">Loading notes…</p>}
     {timetable.status === 'failed' && <InlineNotice tone="error">Couldn’t open your module folders on this device. Reload to try again.</InlineNotice>}
-    {folders.length > 0 && <div className={styles.foldersSection} data-module-folders>
-      {mode === 'list' ? <FileGrid label={academicText('Folders')} dragAndDropHooks={dragAndDropHooks}>
+    {folders.length > 0 && <div ref={section} className={styles.foldersSection} data-module-folders>
+      {mode === 'list' ? <FileGrid label={academicText('Folders')} {...selection} dragAndDropHooks={dragAndDropHooks}>
         {folders.map(folder => <FileItem key={folder.id} id={folder.id} name={folder.label}
           found={words.length > 0 ? { name: markName(folder.label, words), location: null, excerpt: null } : undefined}
           icon={<Folder size={20} color={moduleColourValue(folder.colour)} />} description={folder.count}
           meta={<span>{folder.count}</span>} onOpen={() => open(folder.id)} />)}
-      </FileGrid> : <GridList className={styles.folders} data-view={mode} layout="grid" aria-label={academicText('Folders')} dragAndDropHooks={dragAndDropHooks}>
+      </FileGrid> : <GridList className={styles.folders} data-view={mode} layout="grid" aria-label={academicText('Folders')} {...selection} dragAndDropHooks={dragAndDropHooks}>
         {folders.map(folder => <GridListItem key={folder.id} id={folder.id} textValue={folder.label} onAction={() => open(folder.id)}
           className={`${styles.folderButton} ${rowStyles.surface} ${rowStyles.tile}`} style={{ '--folder-colour': moduleColourValue(folder.colour) } as CSSProperties}>
           <VisuallyHidden><Text slot="description">{folder.count}</Text></VisuallyHidden>

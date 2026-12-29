@@ -7,6 +7,7 @@ import type { ListedFile } from '../../src/shared/features/files/data-access/att
 import type { ListedNote } from '../../src/shared/features/notes/data-access/noteRepository';
 import type { FolderRecord } from '../../src/shared/features/notes/domain/note';
 import { folderRecord, listedNote, notesLibrary } from '../helpers/notesLibrary';
+import { itemClipboard } from '../../src/shared/features/notes/itemClipboard';
 import { setNotesFileView } from '../../src/shared/shell/devicePreferences';
 
 const file = (id: string, filename: string, mimeType: string, byteSize: number, onDevice = true, transfer: ListedFile['transfer'] = { kind: 'none' },
@@ -41,7 +42,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
     export function ContextMenu() { return null; }`);
   if (url.endsWith('/DialogOrSheet.tsx')) return mock(`import { createElement } from 'react';
     export function DialogOrSheet({ title, children, footer, isOpen }) { return isOpen === false ? null : createElement('section', { 'aria-label': title }, createElement('h2', null, title), children, footer); }`);
-  if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export async function openFile() {}');
+  if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export function imageAddress() {} export async function openFile() {}');
   if (url.endsWith('/LinkToDialog.tsx')) return mock('export function LinkToDialog() { return null; }');
   if (url.endsWith('/saveFileCopy.ts')) return mock('export const saveCopyLabel = "Download"; export async function saveFileCopy() {}');
   return nextLoad(url, context);
@@ -96,12 +97,26 @@ test('every Notes folder keeps creation and kind filters available when empty, i
         assert.match(html, /aria-label="Search notes and files"/);
         assert.match(html, /aria-label="Kind"/);
         const add = menu(html, 'Add to notes');
-        assert.equal((add.match(/<li/g) ?? []).length, 3);
-        assert.match(add, /New note.*Add file.*New folder/);
+        assert.match(add, /New note.*Add file.*Add from Google Drive.*New folder.*Save folder to Google Drive.*Make available offline/);
         assert.doesNotMatch(html, /aria-label="Folder actions"/);
       }
     }
   } finally { setNotesFileView('list'); }
+});
+
+test('the add menu offers Paste only while something is cut or copied', () => {
+  assert.doesNotMatch(menu(render([], true), 'Add to notes'), /Paste/);
+  itemClipboard.set('copy', [{ type: 'note', id: 'n' }]);
+  try {
+    assert.match(menu(render([], true), 'Add to notes'), /Paste/);
+  } finally { itemClipboard.clear(); }
+});
+
+test('the overview’s add menu leaves out what keeps one whole folder', () => {
+  state.files = [];
+  const html = renderToStaticMarkup(createElement(FileList, { moduleId: null, presentation: 'sheet', viewChoice: true, overview: () => null }));
+  assert.match(menu(html, 'Add to notes'), /Add from Google Drive/);
+  assert.doesNotMatch(menu(html, 'Add to notes'), /offline|Save folder/);
 });
 
 test('kind chips are independent toggles with no All option', () => {

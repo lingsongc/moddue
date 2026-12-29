@@ -19,8 +19,8 @@ export interface NoteSession {
   unsaved(): Uint8Array[];
   /** Calls apply just before flush and close save, for edits kept outside the document; returns how to stop. */
   beforeSaving(apply: () => void): () => void;
-  /** Saves the text as a version to go back to. 'before-merge' is asked for just before an edit replaces text from elsewhere,
-   *  which was already saved, so it keeps the saved text as it is now; the other reasons first save what is waiting. */
+  /** Saves the text as a version to go back to. 'before-merge' and 'before-markdown' are asked for just before an edit to text
+   *  that was already saved, so they keep the saved text as it is now; the other reasons first save what is waiting. */
   saveVersion(reason: VersionReason): Promise<void>;
   /** Saves, lets the text upload and releases the document; rejects when the last edits couldn't be saved. */
   close(): Promise<void>;
@@ -147,7 +147,7 @@ export async function openNoteSession(noteId: string, { store, versions, onTextC
       return () => { beforeSaves.delete(apply); };
     },
     async saveVersion(reason) {
-      if (reason !== 'before-merge') await applyThenSave();
+      if (reason !== 'before-merge' && reason !== 'before-markdown') await applyThenSave();
       await versions.capture(noteId, reason);
       announce(noteId);
     },

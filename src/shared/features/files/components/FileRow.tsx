@@ -24,6 +24,8 @@ type FileRowProps = {
   file: ListedFile;
   connected: boolean;
   menu: FileMenuItem[];
+  /** Shown for an image in place of its icon. */
+  thumbnail?: ReactNode;
   onOpen(): void;
   onAction(id: string): void;
   mode?: NotesDisplayMode;
@@ -39,11 +41,11 @@ export function FileGrid({ label, children, mode = 'list', ...grid }: FileGridPr
   return <GridList {...grid} className={styles.list} aria-label={label} data-view={mode} layout={mode === 'grid' ? 'grid' : 'stack'}>{children}</GridList>;
 }
 
-export function FileRow({ id, isCut, found, file, connected, menu, onOpen, onAction, mode = 'list' }: FileRowProps) {
+export function FileRow({ id, isCut, found, file, connected, menu, thumbnail, onOpen, onAction, mode = 'list' }: FileRowProps) {
   const details = [file.links > 0 ? `${file.links} ${file.links === 1 ? 'link' : 'links'}` : null,
     transferState(file, connected)].filter(Boolean).join(' · ');
   return <FileItem id={id ?? file.attachment.id} isCut={isCut} found={found} name={file.attachment.filename} mode={mode} onOpen={onOpen}
-    icon={fileKind(file.attachment.mimeType) === 'image' ? <Image size={mode === 'grid' ? 64 : 20} /> : <FilePdf size={mode === 'grid' ? 64 : 20} />}
+    icon={fileKind(file.attachment.mimeType) !== 'image' ? <FilePdf size={20} /> : thumbnail ?? <Image size={20} />}
     description={describe(file, connected)} meta={mode === 'grid' ? addedDate.format(new Date(file.attachment.createdAt)) : <>
         <span className={styles.size}>{formatFileSize(file.attachment.byteSize)}</span>
         <span className={styles.separator}> · </span>

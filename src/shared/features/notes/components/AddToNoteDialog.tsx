@@ -36,7 +36,7 @@ export function AddToNoteDialog({ presentation, moduleId, onUpload, onChoose, on
   </FileTrigger>;
 
   return <ChecklistDialog presentation={presentation} title="Add file or image"
-    searchLabel="Search your files" checked={none} closeLabel="Cancel"
+    searchLabel="Search your files" checked={none} picksOne closeLabel="Cancel"
     above={presentation === 'dialog' ? <DropZone className={styles.drop} aria-label="Drop files to add"
       onDrop={event => { void Promise.all(event.items.filter(isFileDropItem).map(item => item.getFile())).then(upload); }}>
       <p>Drop images or PDFs here, or</p>

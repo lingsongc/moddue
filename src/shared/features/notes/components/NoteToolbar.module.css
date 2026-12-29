@@ -1,6 +1,9 @@
 /* The text style button keeps one width whichever style it names. */
 .style[data-rac] { min-inline-size: 7rem; padding-inline-start: 12px; white-space: nowrap; }
 .style > span { flex: 1; justify-content: space-between; }
+/* One width with and without the extra rows, so the tools stay under the finger that opened them. */
+.compact.compact { flex-direction: column; inline-size: min(100%, 360px); }
+.compact > :last-child { justify-content: safe center; }
 /* Fits the longest group's tools, so choosing a group doesn't change the bar's size. */
 .math { flex: 0 1 48.625rem; min-inline-size: 0; container: math-toolbar / inline-size; }
 /* The group tabs' own box is skipped, so their rail shares the top row with the equation's controls and their panel, the

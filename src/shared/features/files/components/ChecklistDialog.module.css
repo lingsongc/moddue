@@ -7,6 +7,8 @@
 .text { flex: 1; min-width: 0; }
 .label { display: block; }
 .detail { display: block; color: var(--text-secondary); font: var(--type-label); }
-.check { display: inline-flex; flex: none; inline-size: 20px; color: var(--primary-foreground); }
+.box { display: grid; flex: none; place-items: center; box-sizing: border-box; inline-size: 20px; block-size: 20px; border: 2px solid var(--border-control); border-radius: 7.5px;
+  background: var(--surface); color: var(--on-primary); }
+.box[data-checked] { border-color: var(--primary); background: var(--primary); }
 .footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; inline-size: 100%; }
 .footer > :first-child:not(:last-child) { margin-inline-end: auto; }

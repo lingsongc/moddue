@@ -58,6 +58,9 @@ export function requestedModuleId(): string | undefined {
 /** Whether a note was opened by creating it, so its title takes focus. */
 export const openedNewNote = () => history.state?.newNote === true;
 
+/** What was searched for when this note was opened from a search's results; null when it wasn't. */
+export const searchOpenedFrom = (): string | null => typeof history.state?.fromSearch === 'string' ? history.state.fromSearch : null;
+
 /** Keeps a value in this history entry, so Back and Forward find it again. */
 export function keepInEntry(name: string, value: unknown): void {
   history.replaceState({ ...history.state, [name]: value }, '');

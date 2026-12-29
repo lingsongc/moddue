@@ -7,6 +7,7 @@ import { useEditorState } from '@tiptap/react';
 import menuStyles from '../../../components/ActionMenu/ActionMenu.module.css';
 import { ToolbarButton } from '../../../components/Toolbar/Toolbar';
 import { focusText } from '../editor/focusText';
+import { scrollClear } from '../editor/scrollClear';
 
 export type InsertActions = { file(): void; equation(): void };
 
@@ -27,6 +28,12 @@ export function InsertMenu({ editor, isDisabled, actions }: { editor: Editor; is
       const chain = editor.chain().setTextSelection(editor.state.selection.to);
       (id === 'table' ? chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) : chain.setHorizontalRule()).run();
       focusText(editor);
+      if (id === 'table') requestAnimationFrame(() => {
+        if (editor.isDestroyed) return;
+        const { node } = editor.view.domAtPos(editor.state.selection.from);
+        const table = (node instanceof Element ? node : node.parentElement)?.closest('table');
+        if (table) scrollClear(table);
+      });
     }
   };
   return (

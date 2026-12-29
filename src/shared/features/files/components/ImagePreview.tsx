@@ -6,6 +6,6 @@ import styles from './FileList.module.css';
 export function ImagePreview({ presentation, name, src, onClose }: { presentation: Presentation; name: string; src: string; onClose(): void }) {
   return <DialogOrSheet presentation={presentation} size="large" isOpen title={name} onOpenChange={open => { if (!open) onClose(); }}
     footer={<Button onPress={onClose}>Close</Button>}>
-    <img className={styles.preview} src={src} alt={name} />
+    <img className={styles.fullImage} src={src} alt={name} />
   </DialogOrSheet>;
 }

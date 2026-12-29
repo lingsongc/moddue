@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
 import { useWebLayout } from './layout/useWebLayout';
 import { pages, readWebRoute, webPathFor, type PageId, type WebRoute } from './pages';
-import { go, notesFolderPath, pathFor } from '../shared/shell/navigation';
+import { go, pathFor } from '../shared/shell/navigation';
 import { notesDestination, rememberNotesPath } from '../shared/shell/notesReturn';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
@@ -34,8 +34,7 @@ const TimetableView = lazy(() => import('../shared/features/timetable/components
 const TimetableUploadPage = lazy(() => import('../shared/features/timetable/components/TimetableUploadPage').then(module => ({ default: module.TimetableUploadPage })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
-const NotesView = lazy(() => import('../shared/features/files/components/NotesView').then(module => ({ default: module.NotesView })));
-const NotesFolderView = lazy(() => import('../shared/features/files/components/NotesFolderView').then(module => ({ default: module.NotesFolderView })));
+const NotesPages = lazy(() => import('../shared/features/files/components/NotesPages').then(module => ({ default: module.NotesPages })));
 const NotePage = lazy(() => import('../shared/features/notes/components/NotePage').then(module => ({ default: module.NotePage })));
 const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
 const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
@@ -173,11 +172,8 @@ export default function App() {
             <ModuleView key={route.moduleId} className={styles.ownHeading} moduleId={route.moduleId} presentation="dialog" onAddEntry={openTask} onOpenModules={() => navigate('modules')}
               onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
           </Suspense>}
-          {currentPage === 'notes' && <Suspense fallback={<p role="status">Loading notes…</p>}>
-            <NotesView presentation="dialog" onOpenFolder={moduleId => go(notesFolderPath(moduleId))} />
-          </Suspense>}
-          {currentPage === 'notes-folder' && <Suspense fallback={<p role="status">Loading notes…</p>}>
-            <NotesFolderView key={route.notesFolderId ?? route.notesModuleId ?? 'general'} className={styles.ownHeading} moduleId={route.notesModuleId} folderId={route.notesFolderId}
+          {(currentPage === 'notes' || currentPage === 'notes-folder') && <Suspense fallback={<p role="status">Loading notes…</p>}>
+            <NotesPages folder={currentPage === 'notes' ? null : { moduleId: route.notesModuleId, folderId: route.notesFolderId }} folderClassName={styles.ownHeading}
               presentation="dialog" onOpenNotes={() => navigate('notes')} />
           </Suspense>}
           {currentPage === 'note' && route.noteId && <Suspense fallback={<p role="status">Loading note…</p>}>

@@ -38,7 +38,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/useDriveActions.tsx')) return mock('export function useDriveActions() { return { dialog: null }; }');
   if (url.endsWith('/accountConnectionStore.ts')) return mock('export const accountConnection = {};');
   if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {}; export const transferProgress = { get: () => null, waitingForWifi: () => false, noSpace: () => false, badDownload: () => false, subscribe: () => () => {} };');
-  if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export async function openFile() {}');
+  if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export function imageAddress() {} export async function openFile() {}');
   if (url.endsWith('/LinkToDialog.tsx')) return mock('export function LinkToDialog() { return null; }');
   if (url.endsWith('/saveFileCopy.ts')) return mock('export const saveCopyLabel = "Download"; export async function saveFileCopy() {}');
   return nextLoad(url, context);
@@ -72,7 +72,7 @@ test('Notes without a Handbook shows unassigned files directly', () => {
 test('a folder names its module, and a deleted module says so', () => {
   const folder = (moduleId: string | undefined) => renderToStaticMarkup(createElement(NotesFolderView,
     { moduleId, presentation: 'dialog', onOpenNotes() {} }));
-  assert.match(folder('cs'), /<h1[^>]*>CS2040S<\/h1>.*aria-label="Notes and files"/);
+  assert.match(folder('cs'), /<h1[^>]*>CS2040S<\/h1>.*Algorithms.*aria-label="Notes and files"/);
   assert.match(folder(undefined), /<h1[^>]*>General<\/h1>.*aria-label="Notes and files"/);
   assert.match(folder('cs'), /aria-label="File view"/);
   assert.match(text(folder('gone')), /This (module|class) was deleted\./);

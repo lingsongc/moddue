@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { whenReachable } from './focusText';
 import { mathLive } from './loadMathLive';
 import type { MathSession } from './noteEditing';
+import { scrollClear } from './scrollClear';
 
 export function MathField({ latex, session }: { latex: string; session: MathSession }) {
   const host = useRef<HTMLSpanElement>(null);
@@ -48,6 +49,9 @@ export function MathField({ latex, session }: { latex: string; session: MathSess
       session.leave(direction === 'backward' || direction === 'upward' ? 'before' : 'after');
     };
     const blur = () => session.checkFocus();
+    // The math toolbar is taller than the one it replaces, and the equation can grow behind it.
+    const growth = new ResizeObserver(() => scrollClear(field));
+    growth.observe(field);
     field.addEventListener('input', sync);
     field.addEventListener('keydown', keyDown, true);
     field.addEventListener('move-out', moveOut);
@@ -70,6 +74,7 @@ export function MathField({ latex, session }: { latex: string; session: MathSess
     const cancel = whenReachable(field, focus);
     return () => {
       cancel();
+      growth.disconnect();
       field.removeEventListener('focusout', blur);
       session.caret = field.position;
       field.remove();

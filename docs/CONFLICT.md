@@ -105,7 +105,7 @@ Each task has a true/false `trashed` field alongside its other fields. How task 
 ## 7. Notes and files
 
 - Note text merges through Yjs, one Yjs document per note. Never "last save wins" for the whole note, and no home-made text merging. Note details such as title and folder follow the field rules above.
-- Leave Yjs garbage collection on. Save a full version before switching to Markdown source mode, before a restore, before a Markdown edit replaces a block another device changed, and at most once an hour while editing without uploading. Keep supported visual/Markdown round trips lossless; if a conversion can't be done safely, keep the previous revision and tell the user instead of losing content.
+- Leave Yjs garbage collection on. Save a full version before the first edit made in Markdown source mode, before a restore, before a Markdown edit replaces a block another device changed, and at most once an hour while editing without uploading. Keep supported visual/Markdown round trips lossless; if a conversion can't be done safely, keep the previous revision and tell the user instead of losing content.
 - A file placed in a note's text is linked for as long as the merged text holds it, so its links follow the text's merging, Undo and Restore.
 - Renaming notes or moving folders keeps note links and history working, even while someone else is typing.
 - Markdown source mode merges block by block and keeps other devices' edits to other blocks. If the same block changed on another device, the Markdown edit is applied and the other text is kept as a version.

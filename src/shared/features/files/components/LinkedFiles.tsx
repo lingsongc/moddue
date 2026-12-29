@@ -11,7 +11,7 @@ import type { ListedFile } from '../data-access/attachmentRepository';
 import { attachmentMimeTypes, fileKind } from '../domain/attachment';
 import type { Place } from '../../../sync/placement';
 import type { LinkSource } from '../domain/contentLink';
-import { addFileProblem, formatFileSize } from '../fileListView';
+import { addFilesProblem, formatFileSize } from '../fileListView';
 import { saveCopyLabel } from '../saveFileCopy';
 import { useFiles } from '../useFiles';
 import { useLinkedFiles } from '../useLinkedFiles';
@@ -129,7 +129,7 @@ export async function addFilesAndLink(chosen: readonly File[], place: Place, sou
     try {
       id = (await attachmentRepository.add({ id: crypto.randomUUID(), ...place, filename: file.name, contents: file })).attachment.id;
     } catch (error) {
-      return addFileProblem(error);
+      return addFilesProblem([{ name: file.name, error }]);
     }
     try {
       await linkRepository.link(source, id);

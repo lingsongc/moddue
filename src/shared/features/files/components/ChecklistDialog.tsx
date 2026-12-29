@@ -25,11 +25,13 @@ type ChecklistDialogProps = {
   /** Another way to add, shown before the list. */
   above?: ReactNode;
   closeLabel?: string;
+  /** Choosing one closes the dialog, so there is nothing to tick. */
+  picksOne?: boolean;
   onToggle(id: string, on: boolean): void;
   onClose(): void;
 };
 
-export function ChecklistDialog({ presentation, title, searchLabel, items, checked, emptyText, noMatchText, problem, footerStart, above, closeLabel = 'Done', onToggle, onClose }: ChecklistDialogProps) {
+export function ChecklistDialog({ presentation, title, searchLabel, items, checked, emptyText, noMatchText, problem, footerStart, above, closeLabel = 'Done', picksOne = false, onToggle, onClose }: ChecklistDialogProps) {
   const { contains } = useFilter({ sensitivity: 'base' });
   const change = (next: Selection) => {
     const chosen = next === 'all' ? new Set(items.map(item => item.id)) : new Set([...next].map(String));
@@ -46,11 +48,11 @@ export function ChecklistDialog({ presentation, title, searchLabel, items, check
           onSelectionChange={change} renderEmptyState={() => <p className={styles.empty}>{noMatchText}</p>}>
           {item => <ListBoxItem className={styles.option} textValue={`${item.label} ${item.detail}`}>
             {({ isSelected }) => <>
+              {!picksOne && <span className={styles.box} data-checked={isSelected || undefined} aria-hidden="true">{isSelected && <Check size={16} />}</span>}
               <span className={styles.text}>
                 <span className={styles.label}>{item.label}</span>
                 <span className={styles.detail}>{item.detail}</span>
               </span>
-              <span className={styles.check} aria-hidden="true">{isSelected && <Check size={20} />}</span>
             </>}
           </ListBoxItem>}
         </ListBox>

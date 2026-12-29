@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ListedFile } from '../../src/shared/features/files/data-access/attachmentRepository';
-import { fileListView, formatFileSize } from '../../src/shared/features/files/fileListView';
+import { addFilesProblem, fileListView, formatFileSize } from '../../src/shared/features/files/fileListView';
 
 const file = (id: string, filename: string, mimeType: string, createdAt: number): ListedFile => ({
   attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: null, filename,
@@ -12,6 +12,12 @@ const file = (id: string, filename: string, mimeType: string, createdAt: number)
 const files = [file('a', 'Week 1 slides.pdf', 'application/pdf', 1), file('b', 'Whiteboard.png', 'image/png', 3),
   file('c', 'week 2 SLIDES.pdf', 'application/pdf', 2)];
 const ids = (list: ListedFile[]) => list.map(item => item.attachment.id);
+
+test('a refused file is named with the reason, and others refused with it are counted', () => {
+  const failure = (name: string) => ({ name, error: new Error('This file is empty, so it can’t be added.') });
+  assert.equal(addFilesProblem([failure('a.txt')]), 'a.txt couldn’t be added. This file is empty, so it can’t be added.');
+  assert.match(addFilesProblem([failure('a.txt'), failure('b.txt'), failure('c.txt')]), /^a\.txt and 2 more couldn’t be added\./);
+});
 
 test('files are listed newest first', () => {
   assert.deepEqual(ids(fileListView(files, { query: '', kinds: [] })), ['b', 'c', 'a']);

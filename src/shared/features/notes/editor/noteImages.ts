@@ -4,7 +4,7 @@ import { attachmentScheme } from '../../../sync/notes/noteText';
 import type { Place } from '../../../sync/placement';
 import type { AttachmentRepository, FileContents, ListedFile } from '../../files/data-access/attachmentRepository';
 import { fileKind, fileMimeType, newFileError } from '../../files/domain/attachment';
-import { addFileProblem } from '../../files/fileListView';
+import { addFilesProblem } from '../../files/fileListView';
 import type { openFileMessages } from '../../files/openFile';
 
 export type NoteImage = { status: 'ready'; url: string; release(): void } | { status: 'ask'; size: number }
@@ -60,7 +60,7 @@ export function createNoteImages({ files, ensure, address }: NoteImageOptions): 
           const saved = await files.add({ id: crypto.randomUUID(), moduleId: place.moduleId, folderId: place.folderId ?? null, embedded: true, filename, contents });
           ids.push(saved.attachment.id);
         } catch (error) {
-          refused ??= addFileProblem(error);
+          refused ??= addFilesProblem([{ name: contents instanceof File && contents.name || 'The image', error }]);
         }
       }
       return { ids, refused };

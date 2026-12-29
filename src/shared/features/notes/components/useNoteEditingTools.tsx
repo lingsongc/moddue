@@ -11,7 +11,7 @@ import { attachmentScheme, fileNode } from '../../../sync/notes/noteText';
 import type { Place } from '../../../sync/placement';
 import { attachmentRepository } from '../../files/data-access/attachmentStore';
 import { attachmentMimeTypes, fileKind, fileMimeType, type AttachmentRecord } from '../../files/domain/attachment';
-import { addFileProblem } from '../../files/fileListView';
+import { addFilesProblem, stopsAdding } from '../../files/fileListView';
 import { ensureContents, imageAddress } from '../../files/openFile';
 import type { FileSearch as Search } from '../editor/fileSearch';
 import { focusText } from '../editor/focusText';
@@ -87,14 +87,16 @@ export function useNoteEditingTools({ editor, canEdit, place, presentation, inpu
     };
     const addFiles = async (chosen: readonly File[], at: HeldPosition) => {
       const added: AttachmentRecord[] = [];
+      const failures: { name: string; error: unknown }[] = [];
       for (const file of chosen) {
         try {
           added.push((await attachmentRepository.add({ id: crypto.randomUUID(), ...latest.current.place, filename: file.name, contents: file })).attachment);
         } catch (error) {
-          showToast({ message: addFileProblem(error), tone: 'error' });
-          break;
+          failures.push({ name: file.name, error });
+          if (stopsAdding(error)) break;
         }
       }
+      if (failures.length) showToast({ message: addFilesProblem(failures), tone: 'error' });
       if (!added.length) return;
       if (!canChange()) {
         showToast({ message: 'The file was added to the note’s folder, but not to the note, because the note was closed.', tone: 'error' });

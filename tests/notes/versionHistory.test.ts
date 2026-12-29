@@ -34,6 +34,7 @@ test('the same history shows on two synced devices, whatever order the versions 
   await left.flush();
   await b.versions.capture('n', 'edit');
   write(right, lines('from b'));
+  await right.flush();
   await right.saveVersion('before-markdown');
   await a.sendTo(b);
   await b.sendTo(a);

@@ -1,7 +1,7 @@
 // A note's text: opens its saved text, edits it with the toolbar floating below it and keeps it saved. It accepts typing only once the saved
 // text has been drawn, and never while the note is deleted or holds content from a newer version of Moddue.
 import 'katex/dist/katex.min.css';
-import { lazy, Suspense, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Ref } from 'react';
+import { lazy, Suspense, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Ref, type RefObject } from 'react';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { Selection, TextSelection } from '@tiptap/pm/state';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
@@ -14,7 +14,10 @@ import { noteFragment } from '../../../sync/notes/noteText';
 import { announceNoteText, noteTextStore, noteVersionStore, onNoteTextChange } from '../data-access/noteStore';
 import { noteContentVersion } from '../editor/noteExtensions';
 import { openNoteSession, type NoteSession } from '../editor/noteSession';
+import { NoteHints, showFound } from '../editor/noteHints';
+import { undoHistory } from '../editor/noteUndo';
 import { noteViewExtensions } from '../editor/noteViews';
+import { searchWords } from '../noteSearch';
 import type { Place } from '../../../sync/placement';
 import { useEditingMark } from '../editor/editingMark';
 import { createFileSearch } from '../editor/fileSearch';
@@ -33,14 +36,18 @@ import styles from './NoteEditor.module.css';
 const MarkdownEditor = lazy(() => import('../editor/MarkdownEditor').then(module => ({ default: module.MarkdownEditor })));
 
 export type NoteEditorHandle = { focus(): void };
+// The width all the formatting tools need in one row.
+const fullToolbarWidth = 744;
 const toolbarClearance = { top: 16, right: 0, bottom: 180, left: 0 };
 type NoteEditorProps = { ref?: Ref<NoteEditorHandle>; noteId: string;
   /** Where the note is, so its pasted images are kept with it. */
   place: Place; isDeleted: boolean; presentation: Presentation;
+  /** What was searched for when the note was opened; taken once it has been shown in the text. */
+  sought: RefObject<string | null>;
   isMarkdown: boolean; onMarkdownClose(): void;
   isHistoryOpen: boolean; onHistoryClose(): void };
 
-export function NoteEditor({ ref, noteId, place, isDeleted, presentation, isMarkdown, onMarkdownClose, isHistoryOpen, onHistoryClose }: NoteEditorProps) {
+export function NoteEditor({ ref, noteId, place, sought, isDeleted, presentation, isMarkdown, onMarkdownClose, isHistoryOpen, onHistoryClose }: NoteEditorProps) {
   const [session, setSession] = useState<NoteSession | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -73,10 +80,10 @@ export function NoteEditor({ ref, noteId, place, isDeleted, presentation, isMark
     Couldn’t open this note’s text.
   </InlineNotice>;
   if (!session) return <p role="status">Loading note…</p>;
-  return <OpenedNote ref={ref} {...{ session, place, isDeleted, presentation, isMarkdown, onMarkdownClose, isHistoryOpen, onHistoryClose }} />;
+  return <OpenedNote ref={ref} {...{ session, place, sought, isDeleted, presentation, isMarkdown, onMarkdownClose, isHistoryOpen, onHistoryClose }} />;
 }
 
-function OpenedNote({ ref, session, place, isDeleted, presentation, isMarkdown, onMarkdownClose, isHistoryOpen, onHistoryClose }: Omit<NoteEditorProps, 'noteId'> & { session: NoteSession }) {
+function OpenedNote({ ref, session, place, sought, isDeleted, presentation, isMarkdown, onMarkdownClose, isHistoryOpen, onHistoryClose }: Omit<NoteEditorProps, 'noteId'> & { session: NoteSession }) {
   const fileIds = useFileIds(session.doc);
   const { files, dialogs } = useNoteFiles(fileIds, presentation);
   const text = useRef<NoteEditorHandle>(null);
@@ -86,7 +93,7 @@ function OpenedNote({ ref, session, place, isDeleted, presentation, isMarkdown, 
     {isMarkdown ? <Suspense fallback={<p role="status">Loading note…</p>}>
       <SessionNotices session={session} />
       <MarkdownEditor ref={text} session={session} isDeleted={isDeleted} onClose={onMarkdownClose} />
-    </Suspense> : <SessionEditor ref={text} session={session} place={place} isDeleted={isDeleted} presentation={presentation} files={files} />}
+    </Suspense> : <SessionEditor ref={text} session={session} place={place} sought={sought} isDeleted={isDeleted} presentation={presentation} files={files} />}
     {isHistoryOpen && <VersionHistory session={session} isDeleted={isDeleted} presentation={presentation} onClose={onHistoryClose} />}
     {dialogs}
   </>;
@@ -102,9 +109,9 @@ function SessionNotices({ session }: { session: NoteSession }) {
   </>;
 }
 
-type SessionEditorProps = Pick<NoteEditorProps, 'ref' | 'place' | 'isDeleted' | 'presentation'> & { session: NoteSession; files: NoteFiles };
+type SessionEditorProps = Pick<NoteEditorProps, 'ref' | 'place' | 'sought' | 'isDeleted' | 'presentation'> & { session: NoteSession; files: NoteFiles };
 
-function SessionEditor({ ref, session, place, isDeleted, presentation, files }: SessionEditorProps) {
+function SessionEditor({ ref, session, place, sought, isDeleted, presentation, files }: SessionEditorProps) {
   const { readOnly } = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const [ready, setReady] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -113,8 +120,8 @@ function SessionEditor({ ref, session, place, isDeleted, presentation, files }: 
   const canEdit = ready && !readOnly && !isDeleted;
   const input = useRef<NoteInput | null>(null);
   const [search] = useState(createFileSearch);
-  const extensions = useMemo(() => [...withNoteViews(noteViewExtensions()), search.extension,
-    Collaboration.configure({ document: session.doc, field: noteFragment, onFirstRender: () => setReady(true) })], [session, search]);
+  const extensions = useMemo(() => [...withNoteViews(noteViewExtensions()), search.extension, NoteHints,
+    Collaboration.configure({ document: session.doc, field: noteFragment, yUndoOptions: { undoManager: undoHistory(session.doc) }, onFirstRender: () => setReady(true) })], [session, search]);
   const editor = useEditor({ extensions, editable: false, shouldRerenderOnTransaction: false,
     // The cursor is kept scrolled clear of the floating toolbar.
     editorProps: {
@@ -126,6 +133,13 @@ function SessionEditor({ ref, session, place, isDeleted, presentation, files }: 
   const { editing, math, insert, dialogs } = useNoteEditingTools({ editor, canEdit, place, presentation, input, files, search });
   // Coming back to the note finds the text as it was left. A phone keeps its keyboard down until the text is tapped.
   useNotePlace(editor, session.noteId, ready);
+  useEffect(() => {
+    if (!editor || !ready || sought.current === null) return;
+    const words = searchWords(sought.current);
+    sought.current = null;
+    showFound(editor, words);
+  }, [editor, ready, sought]);
+  const isCompact = useNarrowerThan(root, fullToolbarWidth);
   // Tiptap's own focus command waits for the next frame, and keys typed before it would still go to the title.
   useImperativeHandle(ref, () => ({ focus: () => {
     if (!editor) return;
@@ -149,9 +163,27 @@ function SessionEditor({ ref, session, place, isDeleted, presentation, files }: 
   return <div ref={root} className={styles.editor} data-note-editor>
     <SessionNotices session={session} />
     <NoteEditingContext value={editing}><EditorContent editor={editor} className={styles.content} /></NoteEditingContext>
-    {editor && !readOnly && !isDeleted && <div ref={bar} className={styles.bar}>{math ? <MathToolbar math={math} /> : <NoteToolbar editor={editor} isDisabled={!canEdit} presentation={presentation} insert={insert} />}</div>}
+    {editor && !readOnly && !isDeleted && <div ref={bar} className={styles.bar} data-note-toolbar
+      // Pressing between the tools leaves the cursor, and a phone's keyboard, where they are. React also reports presses in
+      // the dialogs the tools open, which are elsewhere on the page.
+      onMouseDown={event => {
+        const target = event.target as Element;
+        if (event.currentTarget.contains(target) && !target.closest('button')) event.preventDefault();
+      }}>{math ? <MathToolbar math={math} /> : <NoteToolbar editor={editor} isCompact={isCompact} isDisabled={!canEdit} presentation={presentation} insert={insert} />}</div>}
     {dialogs}
   </div>;
+}
+
+function useNarrowerThan(element: RefObject<HTMLElement | null>, width: number): boolean {
+  const [isNarrower, setIsNarrower] = useState(false);
+  useLayoutEffect(() => {
+    const measure = () => setIsNarrower(element.current!.clientWidth < width);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element.current!);
+    return () => observer.disconnect();
+  }, [element, width]);
+  return isNarrower;
 }
 
 type Cursor = { anchor: HeldPosition; head: HeldPosition };

@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { test } from 'node:test';
 import type { JSONContent } from '@tiptap/core';
-import { readBlocks } from '../../src/shared/features/notes/editor/blockMerge';
+import { ySyncPluginKey } from '@tiptap/y-tiptap';
+import { readBlocks, startBlockSession } from '../../src/shared/features/notes/editor/blockMerge';
 import { startMarkdownSession } from '../../src/shared/features/notes/editor/markdownSession';
 import { createNoteMarkdown } from '../../src/shared/features/notes/editor/noteMarkdown';
+import { undoHistory } from '../../src/shared/features/notes/editor/noteUndo';
 import type { NoteSession } from '../../src/shared/features/notes/editor/noteSession';
 import { noteFragment, readNoteText } from '../../src/shared/sync/notes/noteText';
 import { versionDoc } from '../../src/shared/features/notes/editor/restoreVersion';
@@ -35,11 +37,38 @@ async function setup(content?: JSONContent, applyDelay = 10) {
   return { here, session, start, saved, elsewhere };
 }
 
-test('opening and leaving without typing changes nothing, and the text is saved as a version first', async () => {
+test('opening and leaving without typing changes nothing and saves no version', async () => {
   const { session, start, saved } = await setup(lines('- not a list', 'costs $5'));
   session.doc.on('updateV2', () => assert.fail('the document changed'));
   await (await start()).finish();
-  assert.equal(await saved('before-markdown'), '- not a list\ncosts $5');
+  assert.equal(await saved('before-markdown'), undefined);
+});
+
+test('the text before the first edit is saved as a version, even when Markdown closes at once', async () => {
+  const { session, start, saved } = await setup(lines('one'));
+  const editing = await start();
+  editing.update('two');
+  await editing.finish();
+  assert.equal(shown(session), 'two');
+  assert.equal(await saved('before-markdown'), 'one');
+});
+
+test('Undo reaches back through a Markdown edit to the edits before it', async () => {
+  const { session, start } = await setup(lines('one'));
+  const history = undoHistory(session.doc);
+  const fragment = blocks(session);
+  startBlockSession(fragment, markdown.schema, readBlocks(fragment), ySyncPluginKey).apply(lines('one two'), () => {});
+  history.stopCapturing();
+  // As when the editor goes.
+  history.destroy();
+  const editing = await start();
+  editing.update('one two three');
+  await editing.finish();
+  assert.equal(shown(session), 'one two three');
+  history.undo();
+  assert.equal(shown(session), 'one two');
+  history.undo();
+  assert.equal(shown(session), 'one');
 });
 
 test('a new note can be written as Markdown', async () => {
@@ -69,14 +98,26 @@ test('an edit elsewhere during Markdown editing is kept', async () => {
   assert.equal(shown(session), 'one edited\ntwo\nfrom elsewhere');
 });
 
-test('both editing one block saves the other’s text as a version', async () => {
+test('the first Markdown edit saves text that arrived from elsewhere after Markdown opened', async () => {
   const { session, start, saved, elsewhere } = await setup(lines('the red cat'));
   const editing = await start();
   await elsewhere(lines('the blue cat'));
   editing.update('the green cat');
   await editing.finish();
   assert.equal(shown(session), 'the green cat');
-  assert.equal(await saved('before-merge'), 'the blue cat');
+  assert.equal(await saved('before-markdown') ?? await saved('before-merge'), 'the blue cat');
+});
+
+test('both editing one block saves the other’s text as a version', async () => {
+  const { session, start, saved, elsewhere } = await setup(lines('the red cat'));
+  const editing = await start();
+  editing.update('the red cats');
+  await wait(50);
+  await elsewhere(lines('the blue cat'));
+  editing.update('the green cat');
+  await editing.finish();
+  assert.equal(shown(session), 'the green cat');
+  assert.equal(await saved('before-merge'), 'the blue cats');
 });
 
 test('a note whose blocks don’t match up, or with newer content, isn’t opened', async () => {
