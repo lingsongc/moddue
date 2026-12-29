@@ -1,5 +1,6 @@
 // Asks for a name in a dialog (web view) or bottom sheet (app view): naming a new folder, or renaming a folder, note or
-// file. A blank name is refused unless it is optional, and a failed save keeps the draft.
+// file, or another short answer such as a page number. A blank name is refused unless it is optional, and a failed save
+// keeps the draft.
 import { useState } from 'react';
 import { Button } from '../Button/Button';
 import { TextField } from '../Fields/TextField';
@@ -10,6 +11,7 @@ type NameDialogProps = {
   title: string;
   label: string;
   initialName?: string;
+  inputMode?: 'text' | 'numeric';
   saveLabel?: string;
   /** The name can be cleared. */
   isOptional?: boolean;
@@ -20,7 +22,7 @@ type NameDialogProps = {
   onClose(): void;
 };
 
-export function NameDialog({ presentation, title, label, initialName = '', saveLabel = 'Save', isOptional = false, failure, problemOf, onSave, onClose }: NameDialogProps) {
+export function NameDialog({ presentation, title, label, initialName = '', inputMode, saveLabel = 'Save', isOptional = false, failure, problemOf, onSave, onClose }: NameDialogProps) {
   const [name, setName] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -42,7 +44,7 @@ export function NameDialog({ presentation, title, label, initialName = '', saveL
       <Button isPending={saving} onPress={() => { void save(); }}>{saveLabel}</Button>
     </>}>
     <form onSubmit={event => { event.preventDefault(); void save(); }}>
-      <TextField label={label} isRequired={!isOptional} autoFocus value={name} errorMessage={error ?? undefined} isInvalid={error !== null}
+      <TextField label={label} isRequired={!isOptional} autoFocus inputMode={inputMode} value={name} errorMessage={error ?? undefined} isInvalid={error !== null}
         onChange={text => { setName(text); setError(null); }} />
     </form>
   </DialogOrSheet>;

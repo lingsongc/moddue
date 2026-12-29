@@ -1,10 +1,24 @@
 .overlay { position: fixed; z-index: 1000; inset: 0; background: var(--surface); }
 .modal { block-size: 100%; outline: none; }
 .viewer {
-  box-sizing: border-box; display: flex; flex-direction: column; block-size: 100%;
+  box-sizing: border-box; block-size: 100%;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   color: var(--text-primary); font: var(--type-body); outline: none;
 }
-.bar { display: flex; flex: none; align-items: center; gap: 8px; padding: 8px; }
+.frame { display: flex; flex-direction: column; block-size: 100%; }
+.bar { display: flex; flex: none; align-items: center; gap: 8px; padding: 8px; border-block-end: 2px solid var(--border); }
 .title { flex: 1; min-inline-size: 0; margin: 0; overflow: hidden; font: var(--type-title); text-overflow: ellipsis; white-space: nowrap; }
-.content { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-block-size: 0; padding: 16px; overflow: auto; }
+.tools { flex: none; min-inline-size: 0; }
+.page, .zoom { font-variant-numeric: tabular-nums; }
+.zoom { inline-size: 64px; }
+.problem { flex: none; padding: 8px 16px; }
+.message { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; min-block-size: 0; margin: 0; padding: 16px; overflow: auto; }
+.message > * { max-inline-size: 480px; }
+.password { display: grid; gap: 16px; inline-size: min(100%, 360px); }
+.password > p { margin: 0; }
+.find { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px; border-block-end: 2px solid var(--border); }
+.find > :first-child { flex: 1000 1 280px; min-inline-size: 0; max-inline-size: 480px; }
+.matches { display: flex; flex: 1 0 auto; align-items: center; gap: 4px; }
+.found { margin-inline-end: auto; padding-inline: 8px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.floating { position: absolute; z-index: 1; inset-block-end: 16px; inset-inline: 0; display: flex; justify-content: center; pointer-events: none; }
+.floating > * { box-shadow: 0 0 0 2px var(--border); pointer-events: auto; }

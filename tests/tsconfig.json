@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["vite/client", "vite-plugin-pwa/client", "google.picker", "node"]
   },
-  "include": ["../src", "../seed", "storage", "tasks", "sync", "notes", "timetable", "handbooks", "components", "architecture", "hosting", "helpers"]
+  "include": ["../src", "../seed", "storage", "pdf", "tasks", "sync", "notes", "timetable", "handbooks", "components", "architecture", "hosting", "helpers"]
 }

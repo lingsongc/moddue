@@ -332,6 +332,7 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 - Contents no file names are removed the first time files are listed after the app opens, except those written in the last hour, which may belong to an add still running in another tab. Contents a deleted file names are kept ([CONFLICT §9](CONFLICT.md#9-retention-and-cleanup-boundary)).
 - The SHA-256 hash is computed once, when a file is added. Opening checks the stored size against the record, so a large file is never read just to open it.
 - On the web, contents are written by a worker through synchronous access handles, in 1 MiB pieces; Android writes them in 1 MiB base64 pieces, so a large file never crosses the native bridge as one string.
+- The viewer reads a PDF's bytes whole into memory: from the stored file on the web, and through the web view's address for the file on Android, so they don't cross the native bridge.
 - On the web, a PDF opened outside Moddue uses a tab the press opens at once, filled in when the contents are ready, because a tab opened later is blocked as a popup; if the tab is blocked anyway, the PDF downloads under its name.
 - Contents travel through Drive as separate, never-changed files in the app folder, found by tag rather than by a Drive ID in the synced records, with resumable uploads and downloads ([file contents](schemas/drive-transport.md#file-contents)).
 - On Android, `@capacitor/network` (MIT, pinned) tells Wi‑Fi from mobile data for the File transfers setting. The web can't tell them apart reliably and treats any connection as allowed.
@@ -353,7 +354,8 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 - Moddue handles some input before the library does, because the library can lose strokes when a finger scrolls just after a stroke, when a palm lands before the pen, or when drawing starts straight from a text box.
 - The permissions Moddue sets to protect a PDF's existing annotations override the file's own rules, so the file is asked first whether it allows annotations.
 - Annotation text boxes cover Latin, Hebrew and Arabic. Fonts for Chinese, Japanese and Korean are left out because of their size (4.5 to 8.3 MB each).
-- Scripts inside a PDF never run.
+- Scripts inside a PDF never run. Only links to `http`, `https` and `mailto` addresses and to places in the same PDF can be followed; the library alone would also allow phone numbers.
+- The library stops presses over the pages before React sees them, so Moddue's buttons there are drawn through a portal.
 
 ## Open decisions
 - **Production Google credentials:** persistent sign-in and automatic renewal on web and Android, replacing the interim sign-in in ADL-008. Decide during release preparation. The browser token model can't renew unattended; a server-assisted authorization-code flow is one candidate.

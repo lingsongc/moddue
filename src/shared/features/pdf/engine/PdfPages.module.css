@@ -1,0 +1,4 @@
+.region { position: relative; flex: 1; min-block-size: 0; outline: none; background: var(--background);
+  --epdf-accent: var(--primary); --epdf-page-shadow: 0 0 0 1px var(--border); }
+.region:focus-visible::after { position: absolute; z-index: 2; inset: 0; outline: 2px solid var(--focus-ring); outline-offset: -2px; content: ''; pointer-events: none; }
+.stage { block-size: 100%; }

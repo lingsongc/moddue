@@ -83,7 +83,8 @@ function offlineShell() {
     manifest: false,
     workbox: {
       globPatterns: ['**/*.{js,css,html,wasm,woff2,svg,png,ico}'],
-      globIgnores: helperPages,
+      // The PDF engine also ships its worker for Node and for pages on another origin, about 2 MB Moddue never loads.
+      globIgnores: [...helperPages, '**/inline-transport-*.js', '**/embedpdf-worker.source-*.js'],
       // SQLite and Automerge ship WebAssembly files of a few megabytes.
       maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
       navigateFallback: '/index.html',

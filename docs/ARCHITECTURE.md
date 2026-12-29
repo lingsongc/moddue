@@ -105,6 +105,7 @@ flowchart TB
   - `src/shared/features/<feature>` holds a feature's domain rules, data access, stores, hooks and any sections or field groups both views use. It has no pages.
   - `src/web` and `src/app` each hold their entry, navigation shell and pages. A view's pages and page-level components for a feature live in `src/<view>/features/<feature>` with colocated styles.
 - `src/web` and `src/app` import from `src/shared` but never from each other, and `src/shared` never imports either. Reuse across screens does not by itself move a component into shared UI.
+- Only `src/shared/features/pdf/engine` uses the PDF library. The rest of the viewer gets plain values and actions from it, such as the page, the zoom and the matches, so the library can be replaced ([ADL-019](ADL.md#adl-019)). One engine starts with the first PDF and is shared; each PDF is let go when it closes.
 - Keep files focused, but do not create a module for every trivial helper.
 - Add only dependencies with a concrete role, reviewed for licence, cost and maintenance.
 
