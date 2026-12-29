@@ -42,7 +42,7 @@ test('every math tool inserts something a note can draw, with its empty slots', 
     const tools = sets.flat();
     for (const { label, face, template } of tools) {
       assert.ok(renderEquation(face, false), label);
-      assert.ok(renderEquation(template.replace(/#[0?]/g, '\\placeholder{}'), false), label);
+      assert.ok(renderEquation(template.replace(/#[0@?]/g, '\\placeholder{}'), false), label);
     }
   }
 });

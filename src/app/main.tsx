@@ -3,6 +3,7 @@ import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nProvider } from 'react-aria-components';
 import App from './App';
+import { handleAndroidBack } from './androidBack';
 import { LocalQueryProvider } from '../shared/data/localQueries';
 import { AcademicTerminologyProvider } from '../shared/features/handbooks/academicTerminology';
 import { ToastRegions } from '../shared/components/Toast/Toast';
@@ -17,6 +18,7 @@ import '../shared/fonts.css';
 const SyncAnnouncements = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncAnnouncements })));
 
 applyStoredTheme();
+handleAndroidBack();
 setDefaultToastPosition('bottom-center');
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

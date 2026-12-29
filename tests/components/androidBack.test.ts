@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { afterEach, test } from 'node:test';
+import { closeOverlay } from '../../src/app/androidBack';
+
+class KeyEvent extends Event {
+  readonly key: string;
+  constructor(type: string, { key, ...init }: KeyboardEventInit) { super(type, init); this.key = key ?? ''; }
+}
+// A stand-in for an element on screen: what it is in, what it holds, and the keys it got.
+function element({ role = 'listbox', dialog, holds = [] }: { role?: string; dialog?: object; holds?: object[] } = {}) {
+  const target = Object.assign(new EventTarget(), { role, keys: [] as string[], getClientRects: () => [{}], closest: () => dialog ?? null,
+    contains: (other: object) => other === target || holds.includes(other) });
+  target.addEventListener('keydown', event => target.keys.push((event as KeyEvent).key));
+  return target;
+}
+function page(open: { role: string }[], focused: object) {
+  Object.assign(globalThis, { KeyboardEvent: KeyEvent, document: { activeElement: focused, querySelectorAll: (selector: string) => open.filter(({ role }) => selector.includes(`[role=${role}]`)) } });
+}
+afterEach(() => { for (const name of ['document', 'KeyboardEvent']) Reflect.deleteProperty(globalThis, name); });
+
+test('with nothing open, Back is left to go to the previous page', () => {
+  page([], element());
+  assert.equal(closeOverlay(), false);
+});
+
+test('Back closes a sheet, not the list with chosen items inside it', () => {
+  const row = element();
+  const sheet = element({ role: 'dialog', holds: [row] });
+  const list = element({ dialog: sheet, holds: [row] });
+  page([sheet, list], row);
+  assert.equal(closeOverlay(), true);
+  assert.deepEqual([sheet.keys, list.keys, row.keys], [['Escape'], [], []]);
+});
+
+test('a message on screen doesn’t hold Back up', () => {
+  page([element({ role: 'alertdialog' })], element());
+  assert.equal(closeOverlay(), false);
+});
+
+test('Back closes a list of files offered while typing, which leaves focus in the text', () => {
+  const text = element();
+  page([element()], text);
+  assert.equal(closeOverlay(), true);
+  assert.deepEqual(text.keys, ['Escape']);
+});

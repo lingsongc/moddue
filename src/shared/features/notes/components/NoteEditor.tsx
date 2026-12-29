@@ -12,6 +12,7 @@ import { showToast } from '../../../components/Toast/toastQueue';
 import { keepNotePlace, notePlace } from '../../../shell/notesReturn';
 import { noteFragment } from '../../../sync/notes/noteText';
 import { announceNoteText, noteTextStore, noteVersionStore, onNoteTextChange } from '../data-access/noteStore';
+import { OpenComposition } from '../editor/composition';
 import { noteContentVersion } from '../editor/noteExtensions';
 import { openNoteSession, type NoteSession } from '../editor/noteSession';
 import { NoteHints, showFound } from '../editor/noteHints';
@@ -120,7 +121,7 @@ function SessionEditor({ ref, session, place, sought, isDeleted, presentation, f
   const canEdit = ready && !readOnly && !isDeleted;
   const input = useRef<NoteInput | null>(null);
   const [search] = useState(createFileSearch);
-  const extensions = useMemo(() => [...withNoteViews(noteViewExtensions()), search.extension, NoteHints,
+  const extensions = useMemo(() => [...withNoteViews(noteViewExtensions()), search.extension, NoteHints, OpenComposition,
     Collaboration.configure({ document: session.doc, field: noteFragment, yUndoOptions: { undoManager: undoHistory(session.doc) }, onFirstRender: () => setReady(true) })], [session, search]);
   const editor = useEditor({ extensions, editable: false, shouldRerenderOnTransaction: false,
     // The cursor is kept scrolled clear of the floating toolbar.

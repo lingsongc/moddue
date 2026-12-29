@@ -1,6 +1,6 @@
 // The math toolbar's tools in their groups, each split into sets of related tools. `face` is the LaTeX drawn on the button,
 // with a box where something is still to be typed, unless a function's name says enough; `template` is what MathLive inserts, where `#0` is the selection or
-// first slot and `#?` an empty one.
+// first slot, `#@` the selection or what is before the cursor, and `#?` an empty slot.
 export type MathTool = { label: string; face: string; template: string };
 export type MathToolGroup = { id: string; label: string; sets: readonly (readonly MathTool[])[] };
 
@@ -13,8 +13,8 @@ export const mathToolGroups: readonly MathToolGroup[] = [
   { id: 'basic', label: 'Basic', sets: [
     [
       tool('Fraction', `\\frac{${slot}}{${slot}}`, '\\frac{#0}{#?}'),
-      tool('Power', `${slot}^{${slot}}`, '#0^{#?}'),
-      tool('Subscript', `${slot}_{${slot}}`, '#0_{#?}'),
+      tool('Power', `${slot}^{${slot}}`, '#@^{#?}'),
+      tool('Subscript', `${slot}_{${slot}}`, '#@_{#?}'),
       tool('Square root', `\\sqrt{${slot}}`, '\\sqrt{#0}'),
       tool('Nth root', `\\sqrt[${slot}]{${slot}}`, '\\sqrt[#?]{#0}'),
       tool('Brackets', `(${slot})`, '\\left(#0\\right)'),
@@ -38,11 +38,11 @@ export const mathToolGroups: readonly MathToolGroup[] = [
       tool('Natural log', '\\ln', '\\ln(#0)'),
       tool('Log base', `\\log_{${slot}}`, '\\log_{#?}(#0)'),
       tool('Function', 'f(x)', 'f(#0)'),
-      tool('Inverse', `${slot}^{-1}`, '#0^{-1}'),
+      tool('Inverse', `${slot}^{-1}`, '#@^{-1}'),
     ],
     [
       tool('Binomial coefficient', `\\binom{${slot}}{${slot}}`, '\\binom{#0}{#?}'),
-      tool('Factorial', `${slot}!`, '#0!'),
+      tool('Factorial', `${slot}!`, '#@!'),
       tool('Sum', `\\sum_{${slot}}^{${slot}}`, '\\sum_{#?}^{#?}#0'),
     ],
     [

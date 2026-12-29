@@ -199,7 +199,7 @@ Repositories, transactions and migrations are shared code above a thin driver ad
   - `\$x\$` typed in Markdown;
   - `$E = mc^2$` becoming an equation and back.
 - **Data URLs:** `allowBase64: false` covers only HTML paste. A small ProseMirror plugin must also strip `data:` images from pasted slices and from every transaction, which covers Markdown import.
-- **Android input:** Gboard checks passed in Chrome. Still to check in the app WebView: the typing line staying above the keyboard, real composition-language input, Samsung Keyboard and screen readers.
+- **Android input:** Gboard works in the app WebView, with the typing line above the keyboard. MathLive asks for no device keyboard, so the equation field sets its input's `inputmode` itself. ProseMirror ends an Android composition after five seconds without a key, which would leave a half-typed Pinyin word as letters, so the note editor stops that timer. Still to check on a phone: Samsung Keyboard and screen readers.
 
 <a id="adl-011"></a>
 

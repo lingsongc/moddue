@@ -18,6 +18,8 @@ export function MathField({ latex, session }: { latex: string; session: MathSess
     field.mathVirtualKeyboardPolicy = 'manual';
     field.menuItems = [];
     field.popoverPolicy = 'off';
+    // MathLive's field asks for no device keyboard, which on Android leaves nothing to type with.
+    field.shadowRoot?.querySelector('[part=keyboard-sink]')?.setAttribute('inputmode', 'text');
     // An equation in the text is set as compactly here as it is drawn.
     field.defaultMode = session.block ? 'math' : 'inline-math';
     const source = written.current;
@@ -49,9 +51,11 @@ export function MathField({ latex, session }: { latex: string; session: MathSess
       session.leave(direction === 'backward' || direction === 'upward' ? 'before' : 'after');
     };
     const blur = () => session.checkFocus();
-    // The math toolbar is taller than the one it replaces, and the equation can grow behind it.
-    const growth = new ResizeObserver(() => scrollClear(field));
+    // The math toolbar is taller than the one it replaces, the keyboard lifts it, and the equation can grow behind it.
+    const keepClear = () => scrollClear(field);
+    const growth = new ResizeObserver(keepClear);
     growth.observe(field);
+    window.visualViewport?.addEventListener('resize', keepClear);
     field.addEventListener('input', sync);
     field.addEventListener('keydown', keyDown, true);
     field.addEventListener('move-out', moveOut);
@@ -75,6 +79,7 @@ export function MathField({ latex, session }: { latex: string; session: MathSess
     return () => {
       cancel();
       growth.disconnect();
+      window.visualViewport?.removeEventListener('resize', keepClear);
       field.removeEventListener('focusout', blur);
       session.caret = field.position;
       field.remove();

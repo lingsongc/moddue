@@ -4,7 +4,7 @@
 // it. A file's row shows whether it is available offline, how many tasks, events and notes link to it and how its upload
 // or download stands.
 import * as v from 'valibot';
-import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { startTransition, useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { DropZone, FileTrigger, isFileDropItem, type DropItem, type Key } from 'react-aria-components';
 import { Plus } from '@keyline-icons/react';
 import { ActionMenu, ContextMenu, type ActionMenuItem } from '../../../components/ActionMenu/ActionMenu';
@@ -58,6 +58,8 @@ type FileListProps = {
 const kindOptions = [{ id: 'note', label: 'Notes' }, { id: 'pdf', label: 'PDFs' }, { id: 'image', label: 'Images' }];
 const nothing: FolderContents = { path: [], folders: [], notes: [], files: [] };
 const filterEntry = 'notesFilter';
+// More than any screen shows at first.
+const firstRows = 40;
 // More than a tile has room for.
 const previewLength = 240;
 const filterSchema = v.object({ query: v.string(), kinds: v.array(v.picklist(['note', 'pdf', 'image'])) });
@@ -68,6 +70,10 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
   const library = query.status === 'loaded' ? query.value : null;
   const place = useMemo<Place>(() => ({ moduleId, folderId }), [moduleId, folderId]);
   const isOverview = overview !== undefined;
+  // Drawing hundreds of rows takes a moment, so a first load shows the top ones before the rest. With the data already here
+  // every row is drawn at once, so Back finds its scroll position.
+  const [drawsAll, setDrawsAll] = useState(library !== null);
+  useEffect(() => { if (library) startTransition(() => setDrawsAll(true)); }, [library]);
   const [filter, setFilter] = useState(keptFilter);
   useEffect(() => { if (keptInEntry(filterEntry) !== undefined) keepInEntry(filterEntry, undefined); }, []);
   const words = useMemo(() => searchWords(filter.query), [filter.query]);
@@ -371,7 +377,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
       onPointerDownCapture={event => { byTouch.current = event.pointerType === 'touch'; }} onDragStartCapture={holdDrag}>
       <FileGrid label="Notes and files" mode={mode} selectionMode="multiple" selectionBehavior="replace" selectedKeys={chosen}
         onSelectionChange={keys => setChosen(keys === 'all' ? new Set(byKey.keys()) : keys)} dragAndDropHooks={dragAndDropHooks}>
-        {shown.map(item => {
+        {(drawsAll ? shown : shown.slice(0, firstRows)).map(item => {
           const key = itemKey(refOf(item));
           const shared = { mode, isCut: isCut(item), found: found.get(key), menu: itemMenu(item, menuContext), onOpen: () => open(item), onAction: (id: string) => act(id as ItemAction, [item]) };
           return item.type === 'attachment'

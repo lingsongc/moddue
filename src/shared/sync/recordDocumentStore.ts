@@ -31,11 +31,14 @@ const saveRequestSchema = v.object({
   ]),
 });
 
+/** createdAt is when the record's first change was made, in seconds. */
+export type ListedRecord<T extends RecordType> = RecordView<T> & { createdAt: number };
+
 export interface RecordDocumentStore {
   read<T extends RecordType>(type: T, id: string): Promise<{ bytes: Uint8Array; view: RecordView<T> } | null>;
   readInTransaction<T extends RecordType>(tx: SqlExecutor, type: T, id: string): Promise<{ bytes: Uint8Array; view: RecordView<T> } | null>;
   creationTime(type: RecordType, id: string): Promise<number>;
-  list<T extends RecordType>(type: T, parentId?: string): Promise<RecordView<T>[]>;
+  list<T extends RecordType>(type: T, parentId?: string): Promise<ListedRecord<T>[]>;
   save<T extends RecordType>(request: RecordSaveRequest<T>): Promise<RecordView<T>>;
   saveAll(requests: readonly RecordSaveRequest[]): Promise<RecordView[]>;
   saveAllInTransaction(tx: SqlExecutor, requests: readonly RecordSaveRequest[]): Promise<RecordView[]>;
@@ -77,11 +80,11 @@ export async function createRecordDocumentStore(db: Database, scope: RecordScope
     const body = encodeBytes(saveRecordDocument(type, doc)), token = JSON.stringify(view.heads);
     await tx.execute(`INSERT INTO sync_record_documents VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(app_data_id, generation, entity_type, entity_id) DO UPDATE SET body=excluded.body`, [...partition, type, record.id, body]);
-    await tx.execute(`INSERT INTO sync_record_views VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    await tx.execute(`INSERT INTO sync_record_views VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(app_data_id, generation, entity_type, entity_id) DO UPDATE SET parent_id=excluded.parent_id, record_json=excluded.record_json,
-      deleted=excluded.deleted, conflicts_json=excluded.conflicts_json, heads_json=excluded.heads_json`,
+      deleted=excluded.deleted, conflicts_json=excluded.conflicts_json, heads_json=excluded.heads_json, created_at=excluded.created_at`,
     [...partition, type, record.id, parentKey ? String((record as Record<string, unknown>)[parentKey]) : null,
-      JSON.stringify(record), Number(view.deleted), JSON.stringify(view.conflicts), token]);
+      JSON.stringify(record), Number(view.deleted), JSON.stringify(view.conflicts), token, firstChangeTime(doc)]);
     if (queueUpload) await tx.execute(`INSERT INTO sync_record_uploads VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(app_data_id, generation, entity_type, entity_id) DO UPDATE SET body=excluded.body, token=excluded.token`,
     [...partition, type, record.id, body, token]);
@@ -161,22 +164,23 @@ export async function createRecordDocumentStore(db: Database, scope: RecordScope
     read: (type, id) => readInTransaction(db, type, id),
     readInTransaction,
 
-    // When the record's first change was made, in seconds; 0 when the record is missing.
+    // In seconds; 0 when the record is missing.
     async creationTime(type, id) {
-      const doc = await load(db, type, id);
-      const root = doc && A.getAllChanges(doc).map(change => A.decodeChange(change)).find(change => change.deps.length === 0);
-      return root ? root.time : 0;
+      const [row] = await db.query('SELECT created_at FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type=? AND entity_id=?',
+        [...partition, type, id]);
+      return row ? Number(row.created_at) : 0;
     },
 
     async list(type, parentId) {
       const rows = parentId === undefined
-        ? await db.query('SELECT record_json, deleted, conflicts_json, heads_json FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type=? ORDER BY entity_id',
+        ? await db.query('SELECT record_json, deleted, conflicts_json, heads_json, created_at FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type=? ORDER BY entity_id',
           [...partition, type])
-        : await db.query('SELECT record_json, deleted, conflicts_json, heads_json FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type=? AND parent_id=? ORDER BY entity_id',
+        : await db.query('SELECT record_json, deleted, conflicts_json, heads_json, created_at FROM sync_record_views WHERE app_data_id=? AND generation=? AND entity_type=? AND parent_id=? ORDER BY entity_id',
           [...partition, type, parentId]);
       return rows.map(row => ({
         record: JSON.parse(String(row.record_json)), deleted: Number(row.deleted) === 1,
         conflicts: JSON.parse(String(row.conflicts_json)), heads: JSON.parse(String(row.heads_json)),
+        createdAt: Number(row.created_at),
       }));
     },
 
@@ -216,6 +220,14 @@ export async function createRecordDocumentStore(db: Database, scope: RecordScope
     },
     acknowledgeInTransaction,
   };
+}
+
+function firstChangeTime(doc: RecordDocument): number {
+  for (const bytes of A.getAllChanges(doc)) {
+    const change = A.decodeChange(bytes);
+    if (change.deps.length === 0) return change.time;
+  }
+  return 0;
 }
 
 function sameHeads(left: RecordView, right: RecordView): boolean {

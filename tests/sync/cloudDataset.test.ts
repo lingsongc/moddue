@@ -234,7 +234,7 @@ test('local-data and lost-race results name the winning claim', async () => {
 test('tasks left in an old local scope do not block joining', async () => {
   const { database } = await device();
   await database.execute("INSERT INTO sync_record_documents VALUES ('old-scope', 1, 'task', 'old-task', 'body')");
-  await database.execute("INSERT INTO sync_record_views VALUES ('old-scope', 1, 'task', 'old-task', NULL, '{}', 0, '{}', '[]')");
+  await database.execute("INSERT INTO sync_record_views VALUES ('old-scope', 1, 'task', 'old-task', NULL, '{}', 0, '{}', '[]', 0)");
   const cloud = fakeClaims();
   cloud.claims.push({ id: 'theirs', appDataId: 'other-id', generation: 1, createdTime: at(1) });
   assert.equal((await resolveCloudDataset(database, cloud)).status, 'ready');

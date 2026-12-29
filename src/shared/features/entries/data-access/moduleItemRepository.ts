@@ -7,7 +7,7 @@ import { checkPlaceLive, placeOf, readLiveRecords } from '../../../sync/liveReco
 import { readPlacement, type Place } from '../../../sync/placement';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import type { RecordEdit, RecordView } from '../../../sync/recordDocument';
-import { createRecordDocumentStore, type RecordDocumentStore } from '../../../sync/recordDocumentStore';
+import { createRecordDocumentStore } from '../../../sync/recordDocumentStore';
 import { readRecordVersions, type RecordVersion } from '../../../sync/recordVersions';
 import type { SyncedRecords } from '../../../sync/recordKinds';
 import * as v from 'valibot';
@@ -54,16 +54,6 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
   const managedDatabase = options.managedDatabase
     ?? createManagedDatabase(() => (options.openDatabase ?? openDefaultDatabase)(databaseName));
   const saveListeners = new Set<() => void>();
-  // An item's creation time never changes, so each document is opened for it only once.
-  const creationTimes = new Map<string, number>();
-  async function creationTime(store: RecordDocumentStore, scope: RecordScope, id: string): Promise<number> {
-    const key = JSON.stringify([scope.appDataId, scope.generation, id]);
-    const known = creationTimes.get(key);
-    if (known !== undefined) return known;
-    const time = await store.creationTime(type, id);
-    creationTimes.set(key, time);
-    return time;
-  }
   const notifySaved = () => {
     notifyChange(databaseName, `${type}s`);
     for (const listener of saveListeners) {
@@ -108,10 +98,7 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
         const placement = await readPlacement(database, scope);
         const views = (await store.list(type)).filter(view => !view.deleted && !placement.isDeleted(placeOf(view.record))
           && (view.record.moduleId === null || moduleIds.has(view.record.moduleId)));
-        const items: ListedItem<T>[] = [];
-        for (const view of views) {
-          items.push({ record: view.record, createdAt: await creationTime(store, scope, view.record.id), ...conflictsIn(view) });
-        }
+        const items = views.map(view => ({ record: view.record, createdAt: view.createdAt, ...conflictsIn(view) }));
         return { items, modules };
       });
     },
@@ -124,7 +111,7 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
         if (!stored) return null;
         const { record, deleted } = stored.view;
         const versions = await readRecordVersions(database, scope, type, stored.bytes);
-        return { record, ...conflictsIn(stored.view), ...(versions.length > 0 && { versions }), context: stored.bytes, createdAt: await creationTime(store, scope, id),
+        return { record, ...conflictsIn(stored.view), ...(versions.length > 0 && { versions }), context: stored.bytes, createdAt: await store.creationTime(type, id),
           deleted: deleted || (await readPlacement(database, scope)).isDeleted(placeOf(record)) };
       });
     },

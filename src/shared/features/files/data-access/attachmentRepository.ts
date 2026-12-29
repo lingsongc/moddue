@@ -145,7 +145,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
         const wanted = new Set(ids);
         const live: { record: AttachmentRecord; createdAt: number }[] = [];
         for (const view of await store.list('attachment')) {
-          if (!view.deleted && wanted.has(view.record.id)) live.push({ record: view.record, createdAt: await store.creationTime('attachment', view.record.id) });
+          if (!view.deleted && wanted.has(view.record.id)) live.push({ record: view.record, createdAt: view.createdAt });
         }
         const { files, connected } = await describeFiles(database, live);
         return { files, connected };

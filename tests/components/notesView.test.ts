@@ -69,6 +69,15 @@ test('Notes without a Handbook shows unassigned files directly', () => {
   assert.doesNotMatch(html, /CS2040S/);
 });
 
+test('a long list that is already loaded shows every item at once, so Back can return to any of them', () => {
+  const { files } = state;
+  state.files = Array.from({ length: 300 }, (_, index) => attached(`long-${index}`, null));
+  try {
+    const html = renderToStaticMarkup(createElement(NotesView, { presentation: 'dialog', onOpenFolder() {} }));
+    assert.equal(new Set(html.match(/long-\d+\.pdf/g)).size, 300);
+  } finally { state.files = files; }
+});
+
 test('a folder names its module, and a deleted module says so', () => {
   const folder = (moduleId: string | undefined) => renderToStaticMarkup(createElement(NotesFolderView,
     { moduleId, presentation: 'dialog', onOpenNotes() {} }));
