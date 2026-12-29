@@ -61,8 +61,14 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
   const managedDatabase = options.managedDatabase ?? createManagedDatabase(() => (options.openDatabase ?? openDefaultDatabase)(databaseName));
   const items = createModuleItemRepository('attachment', newAttachmentSchema, databaseName, { managedDatabase });
   const notify = () => notifyChange(databaseName, 'attachments');
-  // Hear adds and upload retries; the record changes reach save listeners through the item repository.
-  const addListeners = new Set<() => void>();
+  // Hear adds, upload retries and offline marks; the record changes reach save listeners through the item repository.
+  const saveListeners = new Set<() => void>();
+  const notifySaved = () => {
+    notify();
+    for (const listener of saveListeners) {
+      try { listener(); } catch { /* A listener cannot undo a committed save. */ }
+    }
+  };
 
   async function attachmentOf(database: Database, id: string): Promise<AttachmentRecord | null> {
     const store = await createRecordDocumentStore(database, await readLocalScope(database));
@@ -117,8 +123,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
             await tx.execute('INSERT OR REPLACE INTO attachment_contents (content_ref, byte_size, sha256, last_opened_at) VALUES (?, ?, ?, ?)',
               [contentRef, contents.size, hash, Date.now()]);
           });
-          notify();
-          for (const listener of addListeners) listener();
+          notifySaved();
           const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
           const marks = await offlineMarks(database, scope);
           return { attachment, onDevice: true, createdAt: await store.creationTime('attachment', id),
@@ -184,8 +189,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
           WHERE app_data_id = ? AND generation = ? AND content_ref = ? AND state = 'failed'`,
           [scope.appDataId, scope.generation, attachment.contentRef]);
       });
-      notify();
-      for (const listener of addListeners) listener();
+      notifySaved();
     },
 
     async setAvailableOffline(target, on) {
@@ -198,8 +202,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
           : 'DELETE FROM available_offline WHERE app_data_id = ? AND generation = ? AND kind = ? AND target_id = ?',
         [scope.appDataId, scope.generation, kind, targetId]);
       });
-      notify();
-      for (const listener of addListeners) listener();
+      notifySaved();
     },
 
     contents(id, { countsAsOpened = true } = {}) {
@@ -241,10 +244,10 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
 
     subscribe: items.subscribe,
     subscribeSaves(listener) {
-      addListeners.add(listener);
+      saveListeners.add(listener);
       const unsubscribe = items.subscribeSaves(listener);
       return () => {
-        addListeners.delete(listener);
+        saveListeners.delete(listener);
         unsubscribe();
       };
     },

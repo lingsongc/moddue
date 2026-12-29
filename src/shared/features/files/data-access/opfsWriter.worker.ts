@@ -17,10 +17,11 @@ const pieceBytes = 1024 * 1024;
 
 self.onmessage = async (event: MessageEvent<OpfsWriteRequest>) => {
   const { id, folder: folderName, contentRef, contents, mode } = event.data;
-  const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle(folderName, { create: true });
+  let folder: FileSystemDirectoryHandle | undefined;
   let handle: SyncAccessHandle | undefined;
   let start = 0;
   try {
+    folder = await (await navigator.storage.getDirectory()).getDirectoryHandle(folderName, { create: true });
     handle = await (await folder.getFileHandle(contentRef, { create: true }) as SyncFileHandle).createSyncAccessHandle();
     if (mode === 'append') start = handle.getSize();
     else handle.truncate(0);
@@ -36,7 +37,7 @@ self.onmessage = async (event: MessageEvent<OpfsWriteRequest>) => {
       try { handle.truncate(start); handle.flush(); } catch { /* The download's hash check catches what is left. */ }
     }
     handle?.close();
-    if (mode === 'replace') await folder.removeEntry(contentRef).catch(() => undefined);
+    if (mode === 'replace') await folder?.removeEntry(contentRef).catch(() => undefined);
     if (error instanceof DOMException && error.name === 'QuotaExceededError') post({ id, outcome: 'full' });
     else post({ id, outcome: 'failed', message: error instanceof Error ? error.message : 'Couldn’t store the file.' });
   }

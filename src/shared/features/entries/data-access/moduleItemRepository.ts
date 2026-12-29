@@ -3,7 +3,7 @@
 import { notifyChange, subscribeToChanges } from '../../../data/changeNotifications';
 import { createManagedDatabase, type ManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
-import { checkPlaceLive, placeOf, readLiveRecords } from '../../../sync/liveRecords';
+import { checkPlaceLive, checkPlaceTakesItems, placeOf, readLiveRecords } from '../../../sync/liveRecords';
 import { readPlacement, type Place } from '../../../sync/placement';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import type { RecordEdit, RecordView } from '../../../sync/recordDocument';
@@ -73,7 +73,7 @@ export function createModuleItemRepository<T extends ModuleItemType, NewItem ext
         const scope = await readLocalScope(database);
         const store = await createRecordDocumentStore(database, scope);
         const [saved] = await database.transaction(async tx => {
-          checkPlaceLive(await readPlacement(tx, scope), record);
+          await checkPlaceTakesItems(tx, scope, placeOf(record));
           return store.saveAllInTransaction(tx, [{
             requestId: `create:${record.id}`, type, id: record.id,
             command: { kind: 'create', record: { schemaVersion: 1, appDataId: scope.appDataId, ...record } as unknown as SyncedRecords[T] },

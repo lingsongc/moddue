@@ -41,6 +41,13 @@ test('a note can’t move into a deleted folder', async () => {
   await assert.rejects(notes.move('n', { moduleId: 'm', folderId: 'folder' }));
 });
 
+test('a note can’t be created in a folder or module this device doesn’t have', async () => {
+  const { notes } = await setup();
+  await assert.rejects(notes.create({ id: 'stray', moduleId: 'm', folderId: 'missing', title: 'Stray' }));
+  await assert.rejects(notes.create({ id: 'stray', moduleId: 'missing', folderId: null, title: 'Stray' }));
+  assert.equal(await notes.load('stray'), null);
+});
+
 test('a deleted note leaves the list and Restore brings it back with its text', async () => {
   const { notes, text } = await setup();
   await notes.remove('n');

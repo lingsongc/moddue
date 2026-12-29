@@ -110,7 +110,7 @@ export class ResponseLimitError extends Error {
 }
 
 export class DriveContentError extends Error {
-  constructor() { super('Drive object contains invalid UTF-8'); }
+  constructor(message = 'Drive object contains invalid UTF-8') { super(message); }
 }
 
 export async function createDriveTransport(
@@ -396,7 +396,7 @@ export async function createDriveTransport(
       if (!response.ok) throw new DriveTransportError(response.status, await errorReason(response));
       let body: ArrayBuffer;
       try { body = await response.arrayBuffer(); } catch { throw new DriveTransportError(0); }
-      if (body.byteLength !== end - start) throw new DriveContentError();
+      if (body.byteLength !== end - start) throw new DriveContentError('Drive returned a different length than asked for');
       return new Uint8Array(body);
     },
 

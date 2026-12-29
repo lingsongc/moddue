@@ -177,3 +177,26 @@ test('a version with newer content can’t be restored', async () => {
   await assert.rejects(restoreVersion(session, version, noteSchema));
   assert.equal(shown(session), 'now');
 });
+
+test('restoring says when changes from another device that it replaced couldn’t be kept, and Undo brings them back', async () => {
+  const [a, b] = [await noteDevice(), await noteDevice()];
+  const session = await a.open(), other = await b.open();
+  write(session, lines('first'));
+  await session.saveVersion('edit');
+  const [{ versionId }] = await a.history();
+  write(session, lines('changed here'));
+  await a.sendTo(b);
+  write(other, lines('changed here and there'));
+  await other.flush();
+  const restoring = (canKeep: boolean) => async (reason: Parameters<typeof session.saveVersion>[0]) => {
+    if (reason === 'before-merge' && !canKeep) throw new Error('storage is full');
+    await session.saveVersion(reason);
+    if (reason === 'before-restore') await b.sendTo(a);
+  };
+  const { undo, keptChanges } = await restoreVersion({ ...session, saveVersion: restoring(false) }, await a.versions.state(versionId), noteSchema);
+  assert.equal(keptChanges, false);
+  undo();
+  assert.equal(shown(session), 'changed here and there');
+  await b.sendTo(a);
+  assert.equal((await restoreVersion({ ...session, saveVersion: restoring(true) }, await a.versions.state(versionId), noteSchema)).keptChanges, true);
+});

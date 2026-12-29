@@ -211,3 +211,19 @@ test('Retry after a full Drive continues the upload from where it stopped', asyn
   // One piece sent, one refused while Drive was full, and the last two after Retry.
   assert.equal(drive.pieces, 4);
 });
+
+test('a database error leaves the file waiting, the files after it upload, and the next run sends it without Retry', async () => {
+  const { db, files, drive, uploader, transfer } = await setup();
+  await files.add({ id: 'f1', moduleId: null, filename: 'A.pdf', contents: pdf(1000) });
+  await files.add({ id: 'f2', moduleId: null, filename: 'B.pdf', contents: pdf(1000, 8) });
+  let failures = 1;
+  const failing = { ...db, transaction: (async work => {
+    if (failures-- > 0) throw new Error('database is locked');
+    return db.transaction(work);
+  }) as typeof db.transaction };
+  await assert.rejects(uploader({ database: failing }).run(), /database is locked/);
+  assert.deepEqual([await transfer('f1'), await transfer('f2')].map(state => state.kind).sort(), ['done', 'waiting']);
+  assert.equal((await uploader().run()).uploaded, 1);
+  assert.deepEqual([await transfer('f1'), await transfer('f2')], [{ kind: 'done' }, { kind: 'done' }]);
+  assert.equal(drive.contentFiles.size, 2);
+});

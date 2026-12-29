@@ -32,6 +32,8 @@ const hook = registerHooks({ load(url, context, nextLoad) {
         props.name, createElement(Text, { slot: 'description' }, props.description)); }`);
   if (url.endsWith('/Button.tsx')) return mock('export function Button(props) { globalThis.notesPage.presses.set(props.children, props.onPress); return null; }');
   if (url.endsWith('/localQueries.ts') || url.endsWith('/localQueries.tsx')) return mock('export function useLocalQuery([key]) { return { query: { status: "loaded", value: globalThis.notesPageQuery(key) }, retry() {} }; }');
+  // Without a page to measure no row would be on screen, so every row is drawn.
+  if (url.endsWith('/LongFileGrid.tsx')) return mock('export { FileGrid as LongFileGrid } from "./FileRow";');
   if (url.endsWith('/noteStore.ts')) return mock('export const folderRepository = {}, noteRepository = {}, itemMover = {}; export const onNoteTextChange = () => () => {};');
   if (url.endsWith('/useSavedTimetable.ts')) return mock('export function useSavedTimetable() { return { status: globalThis.notesPage.state.timetableStatus, saved: globalThis.notesPage.state.timetable }; }');
   if (url.endsWith('/driveCopyStore.ts')) return mock('export const driveJob = { progress: () => null, busy: () => false, subscribe: () => () => {} }; export const driveActions = {};');
@@ -67,15 +69,6 @@ test('Notes without a Handbook shows unassigned files directly', () => {
   const html = text(renderToStaticMarkup(createElement(NotesView, { presentation: 'sheet', onOpenFolder() {} })));
   assert.match(html, /a.pdf/);
   assert.doesNotMatch(html, /CS2040S/);
-});
-
-test('a long list that is already loaded shows every item at once, so Back can return to any of them', () => {
-  const { files } = state;
-  state.files = Array.from({ length: 300 }, (_, index) => attached(`long-${index}`, null));
-  try {
-    const html = renderToStaticMarkup(createElement(NotesView, { presentation: 'dialog', onOpenFolder() {} }));
-    assert.equal(new Set(html.match(/long-\d+\.pdf/g)).size, 300);
-  } finally { state.files = files; }
 });
 
 test('a folder names its module, and a deleted module says so', () => {

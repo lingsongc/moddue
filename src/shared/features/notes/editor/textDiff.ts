@@ -1,42 +1,25 @@
 // Finds what changed between two lists or texts, and combines two people's changes to one text word by word.
+import { diffArrays } from 'diff';
+
 export type ListChange = { start: number; end: number; insert: { start: number; end: number } };
 export type TextChange = { start: number; end: number; text: string };
 
-// A longer stretch is replaced as a whole, because comparing takes time and memory for every pair.
-const maxComparisons = 4_000_000;
-
 /** The changes that turn before into after, in order: before's start to end is replaced by after's insert range. */
 export function diff(before: readonly string[], after: readonly string[]): ListChange[] {
-  let start = 0;
-  while (start < before.length && start < after.length && before[start] === after[start]) start++;
-  let tail = 0;
-  while (tail < before.length - start && tail < after.length - start && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
-  const rows = before.length - tail - start, columns = after.length - tail - start;
-  if (!rows && !columns) return [];
-  if (!rows || !columns || rows * columns > maxComparisons) {
-    return [{ start, end: start + rows, insert: { start, end: start + columns } }];
-  }
-
-  // The longest common part from each pair of positions to the end.
-  const width = columns + 1;
-  const common = new Uint32Array((rows + 1) * width);
-  for (let row = rows - 1; row >= 0; row--) {
-    for (let column = columns - 1; column >= 0; column--) {
-      common[row * width + column] = before[start + row] === after[start + column] ? common[(row + 1) * width + column + 1] + 1
-        : Math.max(common[(row + 1) * width + column], common[row * width + column + 1]);
-    }
-  }
   const changes: ListChange[] = [];
-  for (let row = 0, column = 0; row < rows || column < columns;) {
-    const [fromRow, fromColumn] = [row, column];
-    while ((row < rows || column < columns) && !(row < rows && column < columns && before[start + row] === after[start + column])) {
-      if (column === columns || (row < rows && common[(row + 1) * width + column] >= common[row * width + column + 1])) row++;
-      else column++;
+  let start = 0, column = 0;
+  let current: ListChange | null = null;
+  for (const { added, removed, value: { length } } of diffArrays([...before], [...after])) {
+    if (!added) start += length;
+    if (!removed) column += length;
+    if (!added && !removed) { current = null; continue; }
+    // What is removed and what is added in its place come as two parts.
+    if (!current) {
+      current = { start: added ? start : start - length, end: start, insert: { start: added ? column - length : column, end: column } };
+      changes.push(current);
     }
-    if (row > fromRow || column > fromColumn) {
-      changes.push({ start: start + fromRow, end: start + row, insert: { start: start + fromColumn, end: start + column } });
-    }
-    while (row < rows && column < columns && before[start + row] === after[start + column]) { row++; column++; }
+    current.end = start;
+    current.insert.end = column;
   }
   return changes;
 }

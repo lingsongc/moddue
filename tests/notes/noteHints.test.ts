@@ -33,3 +33,9 @@ test('an equation’s LaTeX and a file’s name are found as the whole item', ()
 test('letters that change length when compared keep their places', () => {
   assert.equal(foundText(doc(paragraph('eﬃcient cache')), 'cache'), 'cache');
 });
+
+test('an accented letter stored as a letter and an accent is found whole, and later words keep their places', () => {
+  const note = doc(paragraph('Le cafe\u0301 ouvre to\u0302t'));
+  assert.equal(foundText(note, 'caf\u00e9'), 'cafe\u0301');
+  assert.equal(foundText(note, 'ouvre'), 'ouvre');
+});

@@ -11,8 +11,9 @@ import type { NoteSession } from './noteSession';
 /** Newer versions of Moddue can save content this one would drop. */
 export const canRestore = (version: { contentVersion: number }) => version.contentVersion <= noteContentVersion;
 
-/** undo takes back only the restore, not what was typed after it. */
-export async function restoreVersion(session: NoteSession, version: NoteVersion, schema: Schema): Promise<{ undo(): void }> {
+/** undo takes back only the restore, not what was typed after it. keptChanges is false when the restore replaced text from another
+ *  device and no version of that text could be saved. */
+export async function restoreVersion(session: NoteSession, version: NoteVersion, schema: Schema): Promise<{ undo(): void; keptChanges: boolean }> {
   if (!canRestore(version)) throw new Error('This version has newer content');
   const content = readVersion(version);
   const fragment = session.doc.getXmlFragment(noteFragment);
@@ -22,10 +23,12 @@ export async function restoreVersion(session: NoteSession, version: NoteVersion,
   if (session.doc.isDestroyed || session.getState().readOnly) throw new Error('The note can’t be edited now');
 
   const undoing = new Y.UndoManager(fragment, { trackedOrigins: new Set([version]), captureTimeout: 0 });
-  blocks.apply(content, () => { session.saveVersion('before-merge').catch(() => {}); });
+  let keeping = Promise.resolve(true);
+  blocks.apply(content, () => { keeping = session.saveVersion('before-merge').then(() => true, () => false); });
   // The restore is already in the note; if saving fails, the note says so and tries again.
   await session.flush().catch(() => {});
-  return { undo: () => { if (!session.doc.isDestroyed && !session.getState().readOnly) undoing.undo(); } };
+  const keptChanges = await keeping;
+  return { keptChanges, undo: () => { if (!session.doc.isDestroyed && !session.getState().readOnly) undoing.undo(); } };
 }
 
 /** The version's text in a document of its own, which can be shown without changing the note. */

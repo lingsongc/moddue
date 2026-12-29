@@ -3,17 +3,7 @@ import { attachmentMimeTypes } from '../../../shared/features/files/domain/attac
 import type { PickOutcome } from '../../../shared/features/files/drivePicker';
 import { googleProjectNumber } from '../../../shared/sync/google/credentials';
 
-type PickerData = { action: string; docs?: { id: string }[] };
-type View = { setMimeTypes(types: string): View; setMode(mode: string): View };
-type Builder = {
-  setOAuthToken(token: string): Builder; setAppId(id: string): Builder; addView(view: View): Builder;
-  enableFeature(feature: string): Builder; setCallback(callback: (data: PickerData) => void): Builder;
-  build(): { setVisible(visible: boolean): void };
-};
-type PickerApi = {
-  PickerBuilder: new () => Builder; DocsView: new () => View;
-  DocsViewMode: { LIST: string }; Feature: { MULTISELECT_ENABLED: string }; Action: { PICKED: string; CANCEL: string; ERROR?: string };
-};
+type PickerApi = typeof google.picker;
 type Gapi = { load(name: string, options: { callback(): void; onerror(): void }): void };
 
 export function loadGooglePicker(timeoutMs = 20_000): Promise<PickerApi> {
@@ -45,7 +35,7 @@ export function showGooglePicker(api: PickerApi, accessToken: string, onDone: (o
     .setCallback(data => {
       if (data.action === api.Action.PICKED) onDone({ type: 'picked', ids: (data.docs ?? []).map(file => file.id) });
       else if (data.action === api.Action.CANCEL) onDone({ type: 'cancelled' });
-      else if (api.Action.ERROR && data.action === api.Action.ERROR) onDone({ type: 'failed' });
+      else if (data.action === api.Action.ERROR) onDone({ type: 'failed' });
     })
     .build().setVisible(true);
 }

@@ -32,7 +32,7 @@ type FileRowProps = {
 };
 const addedDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
-type FileGridProps = { label: string; children: ReactNode; mode?: NotesDisplayMode }
+export type FileGridProps = { label: string; children: ReactNode; mode?: NotesDisplayMode }
   & Pick<GridListProps<object>, 'selectionMode' | 'selectionBehavior' | 'selectedKeys' | 'onSelectionChange' | 'dragAndDropHooks'>;
 
 /** The grid that holds file rows: one Tab stop, Up and Down between rows. React Aria moves focus to the next row, or the

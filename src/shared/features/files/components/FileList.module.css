@@ -58,6 +58,8 @@
 .list[data-view='grid'] { grid-template-columns: repeat(auto-fill, minmax(min(10rem, calc(50% - 8px)), 1fr)); gap: 16px; }
 .row[data-view='grid'] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; align-content: start; gap: 8px;
   min-inline-size: 0; padding: 8px 16px 16px; border-block-end: 0; }
+/* A long list places its tiles itself, each in a box as tall as its line of tiles. */
+.list[data-view='grid'] [role='presentation'] > .row { block-size: 100%; box-sizing: border-box; }
 .list[data-view='grid'] > .row { justify-self: center; inline-size: 100%; max-inline-size: 13.75rem; box-sizing: border-box; }
 .row[data-view='grid'] .open { display: contents; }
 .row[data-view='grid'] .icon { grid-column: 1 / -1; grid-row: 1; justify-content: center; align-items: center; block-size: 136px; }

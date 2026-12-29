@@ -70,8 +70,9 @@ export function VersionHistory({ session, isDeleted, presentation, onClose }: Ve
     setProblem(null);
     setIsRestoring(true);
     try {
-      const { undo } = await restoreVersion(session, chosen, getSchema(noteExtensions()));
-      const closeToast = showToast({ message: 'Version restored.', tone: 'success', action: { label: 'Undo', onPress: undo } });
+      const { undo, keptChanges } = await restoreVersion(session, chosen, getSchema(noteExtensions()));
+      const closeToast = showToast({ ...(keptChanges ? { message: 'Version restored.', tone: 'success' }
+        : { message: 'Version restored, but the changes it replaced from another device couldn’t be saved. Undo brings them back.', tone: 'warning' }), action: { label: 'Undo', onPress: undo } });
       // Undo needs the open note.
       session.doc.once('destroy', closeToast);
       onClose();

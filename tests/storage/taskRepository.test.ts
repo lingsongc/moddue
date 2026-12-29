@@ -4,10 +4,11 @@ import { notifyChange } from '../../src/shared/data/changeNotifications';
 import { createDatabase } from '../../src/shared/data/sqlite/database';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import { createTaskRepository, type NewTask } from '../../src/shared/features/tasks/data-access/taskRepository';
-import type { SqlDriver, SqlValue } from '../../src/shared/data/sqlite/sqlTypes';
+import type { Database, SqlDriver, SqlValue } from '../../src/shared/data/sqlite/sqlTypes';
 
 import { createDeadline } from '../../src/shared/features/tasks/domain/task';
 import { createAcademicRepository } from '../../src/shared/features/academic/data-access/academicRepository';
+import { ModuleDeletedError } from '../../src/shared/sync/liveRecords';
 import { createTestDriver } from '../helpers/sqliteDriver';
 
 async function setup(name = 'tasks-test') {
@@ -15,6 +16,15 @@ async function setup(name = 'tasks-test') {
   await migrateDatabase(db);
   const repo = createTaskRepository(name, { openDatabase: async () => db });
   return { db, repo };
+}
+
+async function saveModule(db: Database, id: string) {
+  const academic = createAcademicRepository('tasks-modules', { openDatabase: async () => db });
+  const { handbook } = await academic.saveHandbook({ id: 'handbook', name: 'Sample', educationLevel: 'university', studyYear: 2,
+    academicPeriod: 'semester-1', academicYear: '2026/27', institution: null, programmeOrLevel: null, startDate: null, endDate: null,
+    teachingPeriod: null, specialWeeks: [] }, 'timetable');
+  await academic.saveModule({ module: { schemaVersion: 1, id, appDataId: handbook.appDataId, handbookId: 'handbook', code: 'CS2040S', name: null, colour: 'sky' },
+    slots: [], removedSlots: [] });
 }
 
 const task = (id: string, title = 'Write tutorial answers'): NewTask => ({
@@ -146,15 +156,24 @@ test('save commits native state, view, upload and create receipt atomically', as
 
 test('complete deadline round-trips through the native projection and canonical retry', async () => {
   const { db, repo } = await setup();
+  await saveModule(db, 'module-1');
   try {
     const deadline = createDeadline('2026-11-17', '23:59', 'Asia/Singapore');
     const input = { ...task('deadline'), moduleId: 'module-1', category: 'quiz', status: 'ongoing' as const, deadline };
     const saved = await repo.save(input);
-    const [view] = await db.query('SELECT record_json FROM sync_record_views');
+    const [view] = await db.query("SELECT record_json FROM sync_record_views WHERE entity_type = 'task'");
     const { moduleId, category, status, deadline: stored } = JSON.parse(String(view.record_json));
     assert.deepEqual({ moduleId, category, status, deadline: stored }, { moduleId: 'module-1', category: 'quiz', status: 'ongoing', deadline });
     assert.deepEqual(saved.deadline, deadline);
     assert.deepEqual(await repo.save({ ...input, deadline: { enteredTime: deadline.enteredTime, enteredDate: deadline.enteredDate, originalTimezone: deadline.originalTimezone, instant: deadline.instant } }), saved);
+  } finally { await repo.close(); }
+});
+
+test('a task can’t be created in a module this device doesn’t have', async () => {
+  const { db, repo } = await setup();
+  try {
+    await assert.rejects(repo.save({ ...task('stray'), moduleId: 'missing' }), ModuleDeletedError);
+    assert.equal((await db.query('SELECT entity_id FROM sync_record_views')).length, 0);
   } finally { await repo.close(); }
 });
 

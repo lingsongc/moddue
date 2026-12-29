@@ -20,7 +20,18 @@ export function createOpfsContentStore(): AttachmentContentStore {
   };
   const writer = () => {
     if (worker) return worker;
-    worker = new Worker(new URL('./opfsWriter.worker.ts', import.meta.url), { type: 'module', name: 'attachment-writer' });
+    const started = new Worker(new URL('./opfsWriter.worker.ts', import.meta.url), { type: 'module', name: 'attachment-writer' });
+    // A worker that broke answers nothing more, so its writes fail and the next write starts another.
+    const discard = () => {
+      if (worker !== started) return;
+      worker = undefined;
+      started.terminate();
+      for (const [id, settle] of pending) settle({ id, outcome: 'failed', message: 'Couldn’t store the file.' });
+      pending.clear();
+    };
+    started.onerror = discard;
+    started.onmessageerror = discard;
+    worker = started;
     worker.onmessage = (event: MessageEvent<OpfsWriteResult>) => {
       pending.get(event.data.id)?.(event.data);
       pending.delete(event.data.id);

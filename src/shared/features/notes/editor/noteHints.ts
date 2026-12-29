@@ -12,6 +12,8 @@ type Words = readonly string[] | null;
 const key = new PluginKey<Words>('noteHints');
 const emptyHint = 'Start writing, or type @ to add a file';
 const shownFor = 3_000;
+// Splits text into letters with their accents, which may be stored as characters of their own.
+const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 export const NoteHints = Extension.create({
   name: 'noteHints',
@@ -57,13 +59,14 @@ export function findWords(doc: ProseMirrorNode, words: readonly string[]): Found
     let folded = '';
     const places: FoundText[] = [];
     const add = (text: string, from: number, to: number) => {
-      for (const letter of foldText(text)) for (let count = letter.length; count > 0; count--) places.push({ from, to });
-      folded += foldText(text);
+      const added = foldText(text);
+      for (let count = added.length; count > 0; count--) places.push({ from, to });
+      folded += added;
     };
     const read = (node: ProseMirrorNode, at: number) => {
       if (node.isText) {
         let from = at;
-        for (const letter of node.text!) { add(letter, from, from + letter.length); from += letter.length; }
+        for (const { segment } of letters.segment(node.text!)) { add(segment, from, from + segment.length); from += segment.length; }
       } else add(String((node.type.name === fileNode ? node.attrs.name : node.attrs.latex) ?? ' '), at, at + node.nodeSize);
     };
     if (block.isTextblock) block.forEach((node, offset) => read(node, position + 1 + offset));

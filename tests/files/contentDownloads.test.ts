@@ -8,6 +8,7 @@ import { createContentCache } from '../../src/shared/features/files/transfers/co
 import { createContentDownloader, createOfflineDownloader } from '../../src/shared/features/files/transfers/contentDownloads';
 import { createTransferProgress } from '../../src/shared/features/files/transfers/transferProgress';
 import { createContentUploader } from '../../src/shared/features/files/transfers/contentUploads';
+import { DriveContentError } from '../../src/shared/sync/drive/driveTransport';
 import { readLocalScope } from '../../src/shared/sync/localRecords';
 import { FakeDrive } from '../helpers/fakeDrive';
 import { createTestDriver } from '../helpers/sqliteDriver';
@@ -210,4 +211,24 @@ test('a background download for a dataset this device has just left stops the ru
   assert.deepEqual(await run(), { downloaded: 0, more: false });
   assert.equal((await db.query('SELECT 1 FROM attachment_contents')).length, 0);
   void listed;
+});
+
+test('a range of the wrong length fails an open, and in the sync run skips only that file', async () => {
+  const { db, contents, files, drive, scope, attachment, downloader } = await setup();
+  const second = await files.add({ id: 'f2', moduleId: null, filename: 'Other.pdf', contents: pdf(500, 8) });
+  await createContentUploader({ database: db, contents, transport: drive, scope, allowed: async () => 'yes' }).run();
+  await db.execute('DELETE FROM attachment_contents');
+  await contents.remove(second.attachment.contentRef);
+  for (const id of ['f1', 'f2']) await files.setAvailableOffline({ kind: 'file', id }, true);
+  const wrong = new Set((await drive.findContent(scope, attachment.contentRef)).map(copy => copy.id));
+  const downloadRange = drive.downloadRange.bind(drive);
+  drive.downloadRange = async (fileId, start, end) => {
+    if (wrong.has(fileId)) throw new DriveContentError('wrong length');
+    return downloadRange(fileId, start, end);
+  };
+  assert.deepEqual(await downloader().download(attachment), { status: 'failed' });
+  const run = () => createOfflineDownloader({ database: db, contents, transport: drive, scope, allowed: async () => 'yes' }).run();
+  assert.deepEqual(await run(), { downloaded: 1, more: false });
+  wrong.clear();
+  assert.deepEqual(await run(), { downloaded: 1, more: false });
 });

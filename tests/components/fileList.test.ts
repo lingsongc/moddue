@@ -26,6 +26,8 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   const mock = (source: string) => ({ format: 'module' as const, shortCircuit: true, source });
   if (url.endsWith('.css')) return mock('export default {}');
   if (url.endsWith('/localQueries.ts') || url.endsWith('/localQueries.tsx')) return mock('export function useLocalQuery([key]) { return { query: { status: "loaded", value: globalThis.fileListQuery(key) }, retry() {} }; }');
+  // Without a page to measure no row would be on screen, so every row is drawn.
+  if (url.endsWith('/LongFileGrid.tsx')) return mock('export { FileGrid as LongFileGrid } from "./FileRow";');
   if (url.endsWith('/noteStore.ts')) return mock('export const folderRepository = {}, noteRepository = {}, itemMover = {}; export const onNoteTextChange = () => () => {};');
   if (url.endsWith('/attachmentStore.ts')) return mock(`export const attachmentRepository = {};
     export const transferProgress = { get: ref => globalThis.fileListState.progress.get(ref) ?? null,

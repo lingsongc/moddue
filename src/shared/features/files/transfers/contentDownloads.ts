@@ -4,7 +4,7 @@
 // device. A copy with other bytes is removed and the next copy tried. Both kinds take the file's content lock, so an open
 // waits for a background download of the same file and then carries on from what it left.
 import type { Database } from '../../../data/sqlite/sqlTypes';
-import { DriveTransportError, type DriveContentTransport, type DriveScope } from '../../../sync/drive/driveTransport';
+import { DriveContentError, DriveTransportError, type DriveContentTransport, type DriveScope } from '../../../sync/drive/driveTransport';
 import { StorageFullError, type AttachmentContentStore } from '../data-access/attachmentContentStore';
 import type { AttachmentRecord } from '../domain/attachment';
 import { availableOfflineFiles } from './contentCache';
@@ -57,7 +57,7 @@ export function createContentDownloader(options: DownloaderOptions) {
       if (error instanceof StorageFullError) return { status: 'full' };
       if (error instanceof DriveTransportError && error.status === 0) return { status: 'failed' };
       if (error instanceof DriveTransportError && error.status === 401) return { status: 'not-connected' };
-      if (error instanceof DriveTransportError || error instanceof DatasetChangedError) return { status: 'failed' };
+      if (error instanceof DriveTransportError || error instanceof DriveContentError || error instanceof DatasetChangedError) return { status: 'failed' };
       throw error;
     } finally {
       progress?.set(contentRef, null);
@@ -141,7 +141,8 @@ export function createOfflineDownloader(options: OfflineDownloaderOptions) {
             return 'stop';
           }
           if (error instanceof DatasetChangedError) return 'stop';
-          // Offline, rate limits and server errors wait for the next run; any other refusal skips this file for now.
+          // Offline, rate limits and server errors wait for the next run; any other refusal or a wrong reply skips this file for now.
+          if (error instanceof DriveContentError) return 'skipped';
           if (!(error instanceof DriveTransportError) || error.status === 401) throw error;
           return error.status === 0 || error.status === 429 || error.status >= 500 ? 'stop' : 'skipped';
         } finally {

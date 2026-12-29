@@ -169,3 +169,14 @@ test('restoring a file that is not stored says the file is missing', async () =>
   const { files } = await setup();
   await assert.rejects(files.restore('nothing'), { message: 'File is missing' });
 });
+
+test('a save listener that fails doesn’t make a committed add look failed, and the others still hear it', async () => {
+  const { files, listed } = await setup();
+  let heard = 0;
+  files.subscribeSaves(() => { throw new Error('listener broke'); });
+  files.subscribeSaves(() => { heard++; });
+  assert.equal((await files.add({ id: 'f1', moduleId: null, filename: 'Notes.pdf', contents: pdf() })).attachment.id, 'f1');
+  await files.setAvailableOffline({ kind: 'file', id: 'f1' }, true);
+  assert.equal(heard, 2);
+  assert.deepEqual(await listed(), [['f1', 'Notes.pdf', true]]);
+});

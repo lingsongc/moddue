@@ -25,6 +25,9 @@ type UploaderOptions = {
 type Queued = { attachment: AttachmentRecord; session: UploadSession | null };
 type Outcome = 'done' | 'failed' | 'budget';
 
+// The stored contents themselves can't be read, unlike a database or network problem that a later run may not meet.
+class UnreadableContentsError extends Error {}
+
 const MiB = 1024 * 1024;
 export const uploadPieceBytes = 8 * MiB;
 const defaultBudget = 32 * MiB;
@@ -111,7 +114,7 @@ export function createContentUploader(options: UploaderOptions) {
       else session = item.session = null;
     }
     if (!session) {
-      if (await contents.digest(contentRef) !== attachment.sha256) {
+      if (await readContents(contents.digest(contentRef)) !== attachment.sha256) {
         await finish(contentRef, 'failed', 'damaged', null);
         return 'failed';
       }
@@ -125,8 +128,8 @@ export function createContentUploader(options: UploaderOptions) {
       if (sent >= budget) return 'budget';
       await guard();
       const end = Math.min(received + uploadPieceBytes, total);
-      const piece = await contents.readRange(contentRef, received, end);
-      if (piece.size !== end - received) throw new Error('Stored contents were read short');
+      const piece = await readContents(contents.readRange(contentRef, received, end));
+      if (piece.size !== end - received) throw new UnreadableContentsError('Stored contents were read short');
       const step = await transport.uploadPiece(session, piece, received, total);
       sent += piece.size;
       if (step.status === 'done') return confirm(attachment, session.fileId, step.stored);
@@ -145,6 +148,7 @@ export function createContentUploader(options: UploaderOptions) {
       progress?.setWaitingForWifi(allowed === 'ask');
       if (allowed !== 'yes') return { uploaded: 0, more: false, waitingForWifi: allowed === 'ask' };
       let uploaded = 0;
+      let unexpected: { error: unknown } | null = null;
       for (const item of queued) {
         try {
           const outcome = await upload(item);
@@ -154,16 +158,24 @@ export function createContentUploader(options: UploaderOptions) {
           const failure = failureOf(error);
           if (!failure) {
             if (error instanceof DriveTransportError && transient(error)) return { uploaded, more: false, waitingForWifi: false };
-            throw error;
+            if (error instanceof DriveTransportError || error instanceof TransportSessionEndedError) throw error;
+            // The file stays waiting for the next run, and the files after it still upload.
+            unexpected ??= { error };
+            continue;
           }
           await finish(item.attachment.contentRef, 'failed', failure, item.session);
         } finally {
           progress?.set(item.attachment.contentRef, null);
         }
       }
+      if (unexpected) throw unexpected.error;
       return { uploaded, more: false, waitingForWifi: false };
     },
   };
+}
+
+function readContents<T>(reading: Promise<T>): Promise<T> {
+  return reading.catch((error: unknown) => { throw new UnreadableContentsError('Stored contents couldn’t be read', { cause: error }); });
 }
 
 function transient(error: DriveTransportError): boolean {
@@ -172,10 +184,11 @@ function transient(error: DriveTransportError): boolean {
 }
 
 // Failures of one file that won't clear by themselves, so the files after it still upload. An ended session and a 401 are
-// left to the run, which stops or renews access; contents this device can't read fail as damaged.
+// left to the run, which stops or renews access; contents this device can't read fail as damaged, and other errors here
+// leave the file waiting.
 function failureOf(error: unknown): 'quota' | 'denied' | 'damaged' | null {
-  if (error instanceof TransportSessionEndedError) return null;
-  if (!(error instanceof DriveTransportError)) return 'damaged';
+  if (error instanceof UnreadableContentsError) return 'damaged';
+  if (!(error instanceof DriveTransportError)) return null;
   if (transient(error) || error.status === 401) return null;
   if (error.reason === 'storageQuotaExceeded') return 'quota';
   return error.status >= 400 && error.status < 500 ? 'denied' : null;

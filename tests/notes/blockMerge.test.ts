@@ -67,6 +67,17 @@ test('different words changed in one paragraph are both kept, also by a later ed
   assert.equal(saved.length, 1);
 });
 
+test('edits at both ends of a long paragraph keep another device’s edit in the middle', () => {
+  const words = Array.from({ length: 1_100 }, (_, index) => `word${index}`);
+  const withWords = (changes: Record<number, string>) => words.map((word, index) => changes[index] ?? word).join(' ');
+  const { here, there, open, exchange } = setup(words.join(' '));
+  const session = open(here);
+  open(there).apply(doc(withWords({ 550: 'theirs' })), never);
+  exchange();
+  session.apply(doc(withWords({ 0: 'first', 1_099: 'last' })), () => {});
+  assert.equal(shown(here), withWords({ 0: 'first', 550: 'theirs', 1_099: 'last' }));
+});
+
 test('a block added elsewhere stays when its neighbour is edited', () => {
   const { here, there, open, exchange } = setup('one', 'two');
   const session = open(here);
