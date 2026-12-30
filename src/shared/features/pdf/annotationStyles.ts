@@ -1,10 +1,8 @@
-// The colours and text sizes offered for each kind of annotation, and the ones last chosen, remembered on this device. The page is
+// The colours, line widths and text sizes offered for each kind of annotation, and the ones last chosen, remembered on this device. The page is
 // white in both themes, so these are fixed values rather than theme tokens.
 import { devicePreference } from '../../shell/devicePreferences';
 import type { AnnotationKind } from './domain/annotation';
 
-/** The annotations the toolbar makes. */
-export type MarkKind = Extract<AnnotationKind, 'highlight' | 'underline' | 'strikethrough' | 'comment' | 'textBox'>;
 export type AnnotationColour = { name: string; value: string };
 
 const fills = [
@@ -17,24 +15,39 @@ const inks = [
 ] as const;
 const textInks = [inks[4], inks[0], inks[1], inks[2], inks[3]] as const;
 
-export const colours: Record<MarkKind, readonly AnnotationColour[]> = { highlight: fills, underline: inks, strikethrough: inks, comment: fills, textBox: textInks };
+export const colours: Record<AnnotationKind, readonly AnnotationColour[]> = { highlight: fills, underline: inks, strikethrough: inks,
+  pen: textInks, highlighter: fills, comment: fills, textBox: textInks };
 export const textSizes = [10, 12, 14, 18, 24, 32] as const;
+export type LineWidth = { name: string; value: number };
+/** In PDF points. */
+export const lineWidths: Record<'pen' | 'highlighter', readonly LineWidth[]> = {
+  pen: [{ name: 'Thin', value: 1 }, { name: 'Medium', value: 2 }, { name: 'Thick', value: 4 }],
+  highlighter: [{ name: 'Thin', value: 8 }, { name: 'Medium', value: 14 }, { name: 'Thick', value: 22 }],
+};
 
 const chosen = {
   highlight: devicePreference('moddue-pdf-highlight-colour', values(fills)),
   underline: devicePreference('moddue-pdf-underline-colour', values(inks)),
   strikethrough: devicePreference('moddue-pdf-strikethrough-colour', values(inks)),
+  pen: devicePreference('moddue-pdf-pen-colour', values(textInks)),
+  highlighter: devicePreference('moddue-pdf-highlighter-colour', values(fills)),
   comment: devicePreference('moddue-pdf-comment-colour', values(fills)),
   textBox: devicePreference('moddue-pdf-text-colour', values(textInks)),
+};
+const chosenWidth = {
+  pen: devicePreference<string>('moddue-pdf-pen-width', ['2', '1', '4']),
+  highlighter: devicePreference<string>('moddue-pdf-highlighter-width', ['14', '8', '22']),
 };
 const chosenSize = devicePreference<string>('moddue-pdf-text-size', ['14', '10', '12', '18', '24', '32']);
 
 export function useMarkStyles() {
   return {
     colours: { highlight: chosen.highlight.use(), underline: chosen.underline.use(), strikethrough: chosen.strikethrough.use(),
-      comment: chosen.comment.use(), textBox: chosen.textBox.use() } satisfies Record<MarkKind, string>,
+      pen: chosen.pen.use(), highlighter: chosen.highlighter.use(), comment: chosen.comment.use(), textBox: chosen.textBox.use() } satisfies Record<AnnotationKind, string>,
+    widths: { pen: Number(chosenWidth.pen.use()), highlighter: Number(chosenWidth.highlighter.use()) },
     textSize: Number(chosenSize.use()),
-    setColour: (kind: MarkKind, value: string) => chosen[kind].set(value),
+    setColour: (kind: AnnotationKind, value: string) => chosen[kind].set(value),
+    setWidth: (kind: 'pen' | 'highlighter', width: number) => chosenWidth[kind].set(String(width)),
     setTextSize: (size: number) => chosenSize.set(String(size)),
   };
 }

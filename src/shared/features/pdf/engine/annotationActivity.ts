@@ -1,8 +1,8 @@
-// Tells which annotations the person is moving, resizing or typing in, or the library is still writing.
+// Tells which annotations the person is moving, resizing, erasing or typing in, or the library is still writing.
 import type { AnnotationCapability } from '@embedpdf/react/annotation';
 import type { AnnotationActivity } from './annotationView';
 
-export function trackAnnotationActivity(annotation: AnnotationCapability): { activity: AnnotationActivity; stop(): void } {
+export function trackAnnotationActivity(annotation: AnnotationCapability, erasing: () => string[]): { activity: AnnotationActivity; stop(): void } {
   const listeners = new Set<() => void>();
   let someoneWaits = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -13,7 +13,7 @@ export function trackAnnotationActivity(annotation: AnnotationCapability): { act
     // The library gives a selection no place for a menu while it is being moved or resized.
     const isDragging = selected.length > 0 && annotation.selection.getAnchor() === null;
     const ids = [...editing ? [editing] : [], ...isDragging ? selected : [], ...annotation.list().filter(item => annotation.isPending(item.ref))]
-      .flatMap(({ nm }) => nm ? [nm] : []);
+      .flatMap(({ nm }) => nm ? [nm] : []).concat(erasing());
     someoneWaits ||= ids.length > 0;
     return new Set(ids);
   };

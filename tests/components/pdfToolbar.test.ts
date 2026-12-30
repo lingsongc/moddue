@@ -13,15 +13,15 @@ const { nextToClose } = await import('../../src/shared/features/pdf/viewerBack')
 
 const nothing = () => {};
 const render = (props: Partial<ComponentProps<typeof PdfToolbar>>) => renderToStaticMarkup(createElement(PdfToolbar, { tool: null, onTool: nothing,
-  canUndo: false, canRedo: false, onUndo: nothing, onRedo: nothing, style: null, selection: null, ...props }));
+  canUndo: false, canRedo: false, onUndo: nothing, onRedo: nothing, style: null, fingers: null, selection: null, ...props }));
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map(([tag]) => tag);
 const names = (html: string) => buttons(html).map(tag => /aria-label="([^"]+)"/.exec(tag)?.[1]);
-const style = { kind: 'textBox' as const, colour: '#1d4ed8', textSize: 18, setColour: nothing, setTextSize: nothing };
+const style = { kind: 'textBox' as const, colour: '#1d4ed8', textSize: 18, width: null, setColour: nothing, setTextSize: nothing, setWidth: nothing };
 
 test('the toolbar offers every tool by name and says which one is chosen', () => {
   const html = render({ tool: 'underline' });
   assert.match(html, /role="toolbar"[^>]*aria-label="Annotate"|aria-label="Annotate"[^>]*role="toolbar"/);
-  assert.deepEqual(names(html), ['Undo', 'Redo', 'Highlight', 'Underline', 'Strikethrough', 'Comment', 'Text box']);
+  assert.deepEqual(names(html), ['Undo', 'Redo', 'Highlight', 'Underline', 'Strikethrough', 'Pen', 'Highlighter', 'Eraser', 'Comment', 'Text box']);
   assert.deepEqual(buttons(html).filter(tag => tag.includes('aria-pressed="true"')).map(tag => /aria-label="([^"]+)"/.exec(tag)?.[1]), ['Underline']);
 });
 
@@ -34,6 +34,15 @@ test('Undo and Redo are available only when there is something to undo or redo',
 test('a chosen tool says its colour and text size', () => {
   assert.deepEqual(names(render({ tool: 'textBox', style })).slice(-2), ['Colour, Blue', 'Text size, 18']);
   assert.deepEqual(names(render({ tool: 'highlight', style: { ...style, kind: 'highlight', colour: '#ffd54a', textSize: null } })).slice(-1), ['Colour, Yellow']);
+});
+
+test('the pen offers its colour and line width, and on a touch screen whether fingers draw', () => {
+  const pen = { ...style, kind: 'pen' as const, colour: '#c62828', textSize: null, width: 2 };
+  assert.deepEqual(names(render({ tool: 'pen', style: pen })).slice(-2), ['Colour, Red', 'Line width, medium']);
+  const html = render({ tool: 'pen', style: pen, fingers: { draw: true, setDraw: nothing } });
+  assert.equal(names(html).at(-1), 'Draw with finger');
+  assert.match(buttons(html).at(-1)!, /aria-pressed="true"/);
+  assert.deepEqual(names(render({ tool: 'eraser', fingers: { draw: false, setDraw: nothing } })).slice(-2), ['Text box', 'Draw with finger']);
 });
 
 test('a selected annotation offers its own changes and Delete instead of the tools', () => {

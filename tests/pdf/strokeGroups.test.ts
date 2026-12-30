@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { decodeStrokes, encodeStrokes, maxDrawingPoints, simplifyStroke, splitStroke, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
+import { createStrokeGroups, type StrokeGroup } from '../../src/shared/features/pdf/strokeGroups';
+
+const pen = { kind: 'pen', colour: '#c62828', width: 2 } as const;
+
+/** Groups on a clock the test moves by hand. */
+function open() {
+  let time = 0, timer: { at: number; run(): void } | null = null;
+  const saved: StrokeGroup<string>[] = [];
+  const groups = createStrokeGroups<string>({
+    now: () => time,
+    after(delay, run) {
+      const mine = { at: time + delay, run };
+      timer = mine;
+      return () => { if (timer === mine) timer = null; };
+    },
+    save: group => { saved.push(group); },
+  });
+  const wait = (ms: number) => {
+    time += ms;
+    if (timer && timer.at <= time) { const { run } = timer; timer = null; run(); }
+  };
+  const stroke = (y: number, ms = 200, page = 'one', style: typeof pen | { kind: 'highlighter'; colour: string; width: number } = pen) => {
+    groups.press(page, [10, y], style);
+    wait(ms);
+    groups.move([60, y]);
+    groups.lift();
+  };
+  return { groups, saved, wait, stroke, skip: (ms: number) => { time += ms; } };
+}
+const counts = (saved: readonly StrokeGroup<string>[]) => saved.map(({ strokes }) => strokes.length);
+
+test('strokes close together become one drawing once the pen has rested', () => {
+  const { saved, stroke, wait } = open();
+  stroke(10); wait(1000); stroke(20); wait(1400); stroke(30);
+  assert.deepEqual(saved, []);
+  wait(1500);
+  assert.deepEqual(saved, [{ page: 'one', style: pen, strokes: [[[10, 10], [60, 10]], [[10, 20], [60, 20]], [[10, 30], [60, 30]]] }]);
+  stroke(40); wait(1500);
+  assert.deepEqual(counts(saved), [3, 1]);
+});
+
+test('a rest ends the drawing even when the timer runs late', () => {
+  const { saved, stroke, skip } = open();
+  stroke(10); skip(5000); stroke(20);
+  assert.deepEqual(counts(saved), [1]);
+});
+
+test('a slow stroke is never cut off by the rest before it', () => {
+  const { saved, stroke, wait } = open();
+  stroke(10); wait(1000); stroke(20, 4000);
+  assert.deepEqual(saved, []);
+  wait(1500);
+  assert.deepEqual(counts(saved), [2]);
+});
+
+test('writing for 30 seconds without a rest saves along the way', () => {
+  const { groups, saved, stroke, wait } = open();
+  for (let i = 0; i < 75; i++) { stroke(i); wait(200); }
+  assert.ok(saved.length >= 2, `${saved.length} saved while writing`);
+  groups.finish();
+  assert.equal(counts(saved).reduce((sum, count) => sum + count), 75);
+});
+
+test('another page, colour, width or tool starts another drawing', () => {
+  const { groups, saved, stroke } = open();
+  stroke(1); stroke(2, 200, 'two'); stroke(3, 200, 'two', { ...pen, colour: '#1d4ed8' } as never); stroke(4, 200, 'two', { ...pen, colour: '#1d4ed8', width: 4 } as never);
+  stroke(5, 200, 'two', { kind: 'highlighter', colour: '#1d4ed8', width: 4 });
+  groups.finish();
+  assert.deepEqual(saved.map(({ page, style, strokes }) => [page, style.kind, style.width, strokes.length]),
+    [['one', 'pen', 2, 1], ['two', 'pen', 2, 1], ['two', 'pen', 2, 1], ['two', 'pen', 4, 1], ['two', 'highlighter', 4, 1]]);
+});
+
+test('finishing keeps the stroke still being drawn, and only once', () => {
+  const { groups, saved, stroke, wait } = open();
+  stroke(10);
+  groups.press('one', [10, 20], pen); groups.move([30, 20]);
+  groups.finish();
+  groups.move([90, 20]); groups.lift(); groups.finish(); wait(5000);
+  assert.deepEqual(saved.map(({ strokes }) => strokes), [[[[10, 10], [60, 10]], [[10, 20], [30, 20]]]]);
+});
+
+test('a cancelled stroke leaves no mark, and the strokes before it are still saved', () => {
+  const { groups, saved, stroke, wait } = open();
+  groups.press('one', [5, 5], pen); groups.cancel(); wait(5000);
+  assert.deepEqual(saved, []);
+  stroke(10);
+  groups.press('one', [5, 5], pen); groups.move([9, 9]); groups.cancel();
+  wait(1500);
+  assert.deepEqual(saved.map(({ strokes }) => strokes), [[[[10, 10], [60, 10]]]]);
+});
+
+test('a dot is kept', () => {
+  const { groups, saved } = open();
+  groups.press('one', [10, 20], pen); groups.lift(); groups.finish();
+  const [[dot]] = saved.map(({ strokes }) => strokes);
+  assert.ok(dot.length >= 1);
+  dot.forEach(([x, y]) => assert.ok(Math.hypot(x - 10, y - 20) < 0.5));
+});
+
+test('a dot made by a pen that trembles a little is a line too, not one place twice', () => {
+  const { groups, saved } = open();
+  groups.press('one', [10, 20], pen); groups.move([10.003, 20]); groups.move([10.001, 20.002]); groups.lift(); groups.finish();
+  const [[dot]] = saved.map(({ strokes }) => strokes);
+  assert.ok(new Set(dot.map(String)).size > 1);
+});
+
+/** A line every point of which matters. */
+const zigzag = (points: number, y = 0): Stroke => Array.from({ length: points }, (_, i) => [i, y + (i % 2) * 5] as const);
+
+test('a drawing that would hold too many points ends, and the next stroke starts another', () => {
+  const { groups, saved } = open();
+  for (const y of [0, 100, 200]) {
+    const [first, ...rest] = zigzag(2000, y);
+    groups.press('one', first, pen); rest.forEach(groups.move); groups.lift();
+  }
+  groups.finish();
+  assert.deepEqual(counts(saved), [2, 1]);
+});
+
+test('a single stroke with too many points is split without losing one or leaving a gap', () => {
+  const long = zigzag(12_000);
+  const parts = splitStroke(long, maxDrawingPoints);
+  parts.forEach((part, index) => {
+    assert.ok(part.length <= maxDrawingPoints);
+    if (index > 0) assert.deepEqual(part[0], parts[index - 1].at(-1));
+  });
+  assert.deepEqual(parts.flatMap((part, index) => index ? part.slice(1) : part), long);
+
+  const { groups, saved } = open();
+  groups.press('one', long[0], pen); long.slice(1).forEach(groups.move); groups.lift(); groups.finish();
+  assert.deepEqual(saved.flatMap(({ strokes }) => strokes), parts);
+  saved.forEach(({ strokes }) => assert.ok(strokes.flat().length <= maxDrawingPoints));
+});
+
+test('points that barely change a line are dropped, and the line stays within a quarter of a point', () => {
+  const drawn: Stroke = Array.from({ length: 3000 }, (_, i) => [i / 10, 50 + Math.sin(i / 60) * 30 + (i % 3) * 0.02] as const);
+  const kept = simplifyStroke(drawn);
+  assert.ok(kept.length < drawn.length / 10, `${kept.length} points`);
+  assert.deepEqual([kept[0], kept.at(-1)], [drawn[0], drawn.at(-1)]);
+  for (const point of drawn) assert.ok(kept.slice(1).some((end, i) => distance(point, kept[i], end) <= 0.25 + 1e-9));
+  assert.deepEqual(simplifyStroke([[0, 0], [5, 0], [10, 0]]), [[0, 0], [10, 0]]);
+  // Out and back again: the far end matters though both ends are the same.
+  assert.deepEqual(simplifyStroke([[0, 0], [10, 0], [0, 0]]), [[0, 0], [10, 0], [0, 0]]);
+});
+
+test('what is saved is exactly what a record gives back', () => {
+  const { groups, saved } = open();
+  groups.press('one', [10.12345, 20.98765], pen); groups.move([33.33333, 44.44444]); groups.lift(); groups.finish();
+  assert.deepEqual(decodeStrokes(encodeStrokes(saved[0].strokes)), saved[0].strokes);
+});
+
+function distance([x, y]: readonly [number, number], [ax, ay]: readonly [number, number], [bx, by]: readonly [number, number]) {
+  const length = (bx - ax) ** 2 + (by - ay) ** 2;
+  const along = length ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / length)) : 0;
+  return Math.hypot(x - ax - along * (bx - ax), y - ay - along * (by - ay));
+}

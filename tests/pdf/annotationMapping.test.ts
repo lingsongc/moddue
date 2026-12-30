@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { localEngine, type AnnotationPatch } from '@embedpdf/engine';
 import type { AnnotationRecord } from '../../src/shared/features/pdf/domain/annotation';
-import { annotationScope, growBox } from '../../src/shared/features/pdf/engine/annotationMapping';
+import { annotationScope, growBox, inkFields } from '../../src/shared/features/pdf/engine/annotationMapping';
 import { createAnnotationView, type AnnotationActivity } from '../../src/shared/features/pdf/engine/annotationView';
+import { decodeStrokes } from '../../src/shared/features/pdf/domain/strokes';
 import { sampleStrokes, samples } from '../helpers/annotations';
 
 // The real library: its format is what these tests are about. The WebAssembly build is the one browsers use.
@@ -135,4 +136,30 @@ test('a text box grows away from the corner its text starts at, on turned pages 
     const grown = growBox(box, 60, turn);
     assert.deepEqual([grown.width, grown.height, start(grown, turn)], [80, 60, start(box, turn)], String(turn));
   }
+});
+
+test('a new drawing is stored with exactly the strokes it was made of, a dot included', async t => {
+  const { doc, page, changes, leftOut } = await open(t);
+  const strokes = [[[10.12, 20.99], [33.33, 44.44], [90, 12.5]], [[200, 300], [200.01, 300]]] as const;
+  for (const kind of ['pen', 'highlighter'] as const) {
+    await doc.page(page).annotations.create(inkFields({ kind, colour: '#c62828', width: 4 }, strokes));
+    const annotation = changes.splice(0).at(-1)?.annotation;
+    assert.equal(annotation?.kind, kind);
+    assert.deepEqual([annotation?.color, annotation?.width, annotation?.geometry], ['#c62828', 4, { dx: 0, dy: 0, erased: [] }]);
+    assert.deepEqual(decodeStrokes(annotation?.strokes ?? ''), strokes);
+  }
+  assert.equal(leftOut(), 0);
+});
+
+test('one drag of the eraser over a moved drawing and another one is stored, and undone in one step', async t => {
+  const { doc, view, changes, ref } = await open(t);
+  const moved: AnnotationRecord = { ...samples.pen, geometry: { dx: 5, dy: 9, erased: [] } };
+  await view.show(show(moved, samples.highlighter));
+  const left = [sampleStrokes[0], sampleStrokes[2]].map(stroke => stroke.map(([x, y]) => ({ x: x + 5, y: y + 9 })));
+  const { opId } = await doc.apply({ ops: [{ type: 'annotations.update', ref: await ref('pen'), patch: { subtype: 'ink', inkList: left } },
+    { type: 'annotations.delete', ref: await ref('highlighter') }] }).then(({ meta }) => meta);
+  const byId = () => Object.fromEntries(changes.splice(0).map(({ id, annotation }) => [id, annotation]));
+  assert.deepEqual(byId(), { pen: { ...moved, geometry: { dx: 5, dy: 9, erased: [1] } }, highlighter: null });
+  await doc.apply({ undoOf: opId });
+  assert.deepEqual(byId(), { pen: moved, highlighter: samples.highlighter });
 });

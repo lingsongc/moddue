@@ -4,6 +4,7 @@ import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { showToast } from '../../../components/Toast/toastQueue';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { useMarkStyles } from '../annotationStyles';
+import { doFingersDraw, fingerDrawing } from '../fingerDrawing';
 import { openCommentDraft, type CommentDraft } from '../commentDraft';
 import type { AnnotationRecord } from '../domain/annotation';
 import { useAnnotationTools, useCommentPresses, useMissingCharacters, type ScreenPlace } from '../engine/annotationTools';
@@ -17,9 +18,9 @@ export type AnnotationControlsHandle = {
   /** What is open in the pages, for Escape and Back. */
   open(): { typing: boolean; tool: boolean; selection: boolean };
   close(part: 'typing' | 'tool' | 'selection'): void;
-  /** Whether typed text hasn't reached the annotation session yet. */
+  /** Whether typed text or a drawing hasn't reached the annotation session yet. */
   hasUnsent(): boolean;
-  /** Ends typing and hands its text over to be saved. */
+  /** Ends typing and drawing, and hands both over to be saved. */
   finish(): Promise<void>;
   /** Handles a key pressed anywhere in the viewer except in a text field; true when it did something. */
   key(event: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }): boolean;
@@ -80,7 +81,7 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
     else if (wasStored.current === comment.id) comment.draft.setDeleted();
   }, [comment, records]);
 
-  const { chooseTool, endTyping, clearSelection } = tools;
+  const { chooseTool, endTyping, clearSelection, finishDrawing } = tools;
   const putDown = useRef(() => {});
   useEffect(() => { putDown.current = () => { void chooseTool(null); }; });
   useEffect(() => { if (isPdfDeleted) putDown.current(); }, [isPdfDeleted]);
@@ -90,12 +91,13 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
       if (document.visibilityState !== 'hidden') return;
       void comment?.draft.flush().catch(() => {});
       flush();
+      void finishDrawing().then(flush);
       // The library hands over the last typed letters a moment after they are typed.
       setTimeout(flush, 300);
     };
     document.addEventListener('visibilitychange', hide);
     return () => document.removeEventListener('visibilitychange', hide);
-  }, [comment, flush]);
+  }, [comment, flush, finishDrawing]);
 
   const remove = () => { void tools.removeSelected(); region.current?.focus(); };
   useImperativeHandle(handle, () => ({
@@ -106,8 +108,9 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
       else clearSelection();
       region.current?.focus();
     },
-    hasUnsent: () => comment?.draft.isUnsaved() === true || tools.typing !== null,
+    hasUnsent: () => comment?.draft.isUnsaved() === true || tools.typing !== null || tools.isDrawing(),
     async finish() {
+      await finishDrawing();
       await closeComment();
       if (tools.typing !== null) await endTyping();
     },
@@ -129,7 +132,7 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
   const selected = tools.selectedMark;
   /** Set by a choice made while typing, for when its menu gives focus back to the toolbar. */
   const returnsToText = useRef(false);
-  const restyle = (id: string, change: { colour?: string; textSize?: number }) => {
+  const restyle = (id: string, change: { colour?: string; textSize?: number; width?: number }) => {
     returnsToText.current = tools.typing !== null;
     void tools.restyle(id, change);
   };
@@ -139,10 +142,14 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
     // After the menu or list it was chosen from has given its focus back.
     setTimeout(tools.returnToText, 100);
   };
+  const { tool } = tools;
+  const isInk = tool === 'pen' || tool === 'highlighter';
+  const fingers = fingerDrawing.use();
   const style: StyleTarget | null = tools.selectedCount > 0
-    ? selected && { ...selected, setColour: colour => restyle(selected.id, { colour }), setTextSize: size => restyle(selected.id, { textSize: size }) }
-    : tools.tool && { kind: tools.tool, colour: mark.colours[tools.tool], textSize: tools.tool === 'textBox' ? mark.textSize : null,
-      setColour: colour => mark.setColour(tools.tool!, colour), setTextSize: mark.setTextSize };
+    ? selected && { ...selected, setColour: colour => restyle(selected.id, { colour }), setTextSize: size => restyle(selected.id, { textSize: size }),
+      setWidth: width => restyle(selected.id, { width }) }
+    : tool && tool !== 'eraser' ? { kind: tool, colour: mark.colours[tool], textSize: tool === 'textBox' ? mark.textSize : null, width: isInk ? mark.widths[tool] : null,
+      setColour: colour => mark.setColour(tool, colour), setTextSize: mark.setTextSize, setWidth: width => { if (isInk) mark.setWidth(tool, width); } } : null;
 
   return <>
     <div className={styles.floating} onFocus={() => {
@@ -155,6 +162,7 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
       {children}
       {canEdit && <PdfToolbar tool={tools.tool} onTool={kind => { void chooseTool(kind); }} canUndo={tools.canUndo} canRedo={tools.canRedo}
         onUndo={() => { void tools.undo(); }} onRedo={() => { void tools.redo(); }} style={style}
+        fingers={(isInk || tool === 'eraser') && navigator.maxTouchPoints > 0 ? { draw: doFingersDraw(fingers), setDraw: draw => fingerDrawing.set(draw ? 'on' : 'off') } : null}
         selection={tools.selectedCount === 0 ? null : {
           onEdit: selected && tools.typing === null && (selected.kind === 'comment' || selected.kind === 'textBox') ? () => editText(selected) : null, onDelete: remove }} />}
     </div>

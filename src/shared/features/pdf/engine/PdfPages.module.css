@@ -2,3 +2,5 @@
   --epdf-accent: var(--primary); --epdf-page-shadow: 0 0 0 1px var(--border); }
 .region:focus-visible::after { position: absolute; z-index: 2; inset: 0; outline: 2px solid var(--focus-ring); outline-offset: -2px; content: ''; pointer-events: none; }
 .stage { block-size: 100%; }
+.drawing { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; pointer-events: none; }
+.drawing[data-kind='highlighter'], .drawing[data-kind='highlighter'] path { mix-blend-mode: multiply; }

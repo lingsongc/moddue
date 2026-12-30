@@ -24,12 +24,14 @@ import { AnnotationIcon } from '../components/AnnotationIcon';
 import { annotationScope } from './annotationMapping';
 import { toolSettings, useTextMarks } from './annotationTools';
 import { createAnnotationView, type AnnotationView } from './annotationView';
+import { drawingPlugin, useDrawing } from './drawing';
+import { DrawingLayer } from './DrawingLayer';
 import { pdfEngine, readPdfBytes, type PdfSource } from './pdfEngine';
 import { pdfRulesPlugin, useCanAnnotate } from './pdfRules';
 import styles from './PdfPages.module.css';
 
 const plugins = () => [stagePlugin({ zoom: { mode: 'automatic' }, minZoom: 0.25, maxZoom: 8 }), renderPlugin(), interactionPlugin(),
-  selectionPlugin(), linkPlugin(), searchPlugin(), historyPlugin(), fontsPlugin(), pdfRulesPlugin(),
+  selectionPlugin(), linkPlugin(), searchPlugin(), historyPlugin(), fontsPlugin(), pdfRulesPlugin(), drawingPlugin(),
   // A record has no place for a turned annotation.
   annotationPlugin({ chrome: { rotationHandle: { enabled: false } }, afterCreate: { select: false }, tools: toolSettings })];
 
@@ -77,19 +79,20 @@ function Annotations({ fileId, userId, sync, connect }: {
   const annotation = useAnnotation();
   const canAnnotate = useCanAnnotate();
   const documents = useDocuments();
+  const drawing = useDrawing();
   const connected = useRef<() => void>(null);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     clearTimeout(leaving.current);
     if (!connected.current && sync.current && canAnnotate) {
-      const { activity, stop } = trackAnnotationActivity(annotation);
+      const { activity, stop } = trackAnnotationActivity(annotation, drawing.erasing);
       const disconnect = connect(createAnnotationView({ sync: sync.current, pages: documents.listPages(), attachmentId: fileId, userId, activity,
         onLeftOut: () => showToast({ message: 'Couldn’t keep this annotation. Try a smaller one.', tone: 'error' }) }));
       connected.current = () => { disconnect(); stop(); };
     }
     // A moment later, because in development React leaves and returns at once, and two connections would each save every edit.
     return () => { leaving.current = setTimeout(() => { connected.current?.(); connected.current = null; }); };
-  }, [annotation, canAnnotate, documents, fileId, userId, sync, connect]);
+  }, [annotation, canAnnotate, documents, drawing, fileId, userId, sync, connect]);
   return null;
 }
 
@@ -173,6 +176,7 @@ export function PdfPages({ fileId, regionRef, children }: { fileId: string; regi
         <SearchLayer />
         <SelectionLayer />
         <AnnotationLayer />
+        <DrawingLayer />
         {/* A link left out has no address the browser could open by itself either. */}
         <LinkLayer renderLink={({ link, native }) => canFollowLink(link.target) ? native : <></>} />
       </>}

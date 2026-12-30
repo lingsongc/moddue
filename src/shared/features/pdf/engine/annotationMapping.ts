@@ -3,6 +3,7 @@ import type { Annotation, PageRef, SyncRecord } from '@embedpdf/engine';
 import * as v from 'valibot';
 import { annotationRecordSchema, type AnnotationFields, type AnnotationKind, type AnnotationRecord } from '../domain/annotation';
 import { decodeStrokes, encodeStrokes, type Stroke } from '../domain/strokes';
+import type { DrawingStyle } from '../strokeGroups';
 
 export type LibraryAnnotation = NonNullable<SyncRecord['data']>;
 type Point = { x: number; y: number };
@@ -36,8 +37,13 @@ function libraryFields(record: AnnotationRecord, turn: number) {
     rect: { x: geometry.point[0], y: geometry.point[1], width: noteSize, height: noteSize } };
   if ('box' in geometry) return { color, fontColor: color, fontFamily: 'helvetica', fontSize, strokeWidth: 0, contents: text, box: geometry.box, ...turn && { rotation: turn } };
   const strokes = decodeStrokes(record.strokes ?? '').filter((_, number) => !geometry.erased.includes(number));
-  return { color, strokeWidth: width, ...kind === 'highlighter' && { blendMode: 'multiply', intent: 'ink-highlight' },
-    inkList: strokes.map(stroke => stroke.map(([x, y]) => ({ x: x + geometry.dx, y: y + geometry.dy }))) };
+  return inkFields({ kind: kind === 'highlighter' ? kind : 'pen', colour: color, width: width ?? 1 }, strokes, geometry);
+}
+
+/** A drawing as the library holds it, moved by dx and dy. */
+export function inkFields({ kind, colour, width }: DrawingStyle, strokes: readonly Stroke[], { dx, dy } = { dx: 0, dy: 0 }) {
+  return { subtype: 'ink' as const, color: colour, strokeWidth: width, ...kind === 'highlighter' && { blendMode: 'multiply' as const, intent: 'ink-highlight' as const },
+    inkList: strokes.map(stroke => stroke.map(([x, y]) => ({ x: x + dx, y: y + dy }))) };
 }
 
 /** The record for what the library now holds; null when a record can't hold it, such as a stretched drawing or another kind. */
@@ -56,7 +62,7 @@ export function fromLibrary(data: LibraryAnnotation, id: string, pages: readonly
   return checked.success ? checked.output : null;
 }
 
-function kindOf(data: LibraryAnnotation): AnnotationKind | null {
+export function kindOf(data: Annotation | LibraryAnnotation): AnnotationKind | null {
   if (data.subtype === 'ink') return data.intent === 'ink-highlight' ? 'highlighter' : 'pen';
   return (Object.keys(subtypes) as AnnotationKind[]).find(kind => subtypes[kind] === data.subtype) ?? null;
 }

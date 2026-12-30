@@ -345,13 +345,14 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 
 **Decision:** Moddue shows and annotates PDFs with EmbedPDF 3 (Apache-2.0), through its headless React packages `@embedpdf/react` and `@embedpdf/engine`, pinned to exact versions. Moddue supplies its own toolbar and interface.
 
-**Why:** it includes the text markup, pen, highlighter, text boxes, selection, undo and export that Moddue needs, works offline from files in the app, and can apply another device's changes to an open PDF without adding them to the user's undo. `pdfjs-dist` with Moddue's own drawing layer would allow pen pressure, but selecting, moving, text boxes, undo and export would all be custom code.
+**Why:** it includes the text markup, text boxes, selection, undo and export that Moddue needs, works offline from files in the app, and can apply another device's changes to an open PDF without adding them to the user's undo. `pdfjs-dist` with Moddue's own drawing layer would allow pen pressure, but selecting, moving, text boxes, undo and export would all be custom code.
 
 **Constraints:**
 
 - Annotations are Moddue's own synced records, and the library is only a view of them. Its data formats are never stored or synced, so it can be replaced.
 - Pen strokes have one even width: the library doesn't support pen pressure.
-- Moddue handles some input before the library does, because the library can lose strokes when a finger scrolls just after a stroke, when a palm lands before the pen, or when drawing starts straight from a text box. Its pen also selects and moves ink it lands on, so Moddue's pen and highlighter are limited to drawing.
+- The pen, highlighter and eraser are Moddue's own tools, added through the library's tool interface; finished drawings are ordinary library annotations. The library's pen selects and moves ink it lands on, drops dots, and can't drop one cancelled stroke, and it has no eraser.
+- The library ignores a pen while a finger or palm is down, so Moddue cancels those touches before the library sees the pen.
 - The permissions Moddue sets to protect a PDF's existing annotations override the file's own rules, so the file is asked first whether it allows annotations.
 - Annotation text boxes cover Latin, Hebrew and Arabic. Fonts for Chinese, Japanese and Korean are left out because of their size (4.5 to 8.3 MB each).
 - Scripts inside a PDF never run. Only links to `http`, `https` and `mailto` addresses and to places in the same PDF can be followed; the library alone would also allow phone numbers.
