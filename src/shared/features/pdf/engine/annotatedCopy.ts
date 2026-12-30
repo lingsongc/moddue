@@ -2,7 +2,7 @@
 import type { localEngine } from '@embedpdf/engine';
 import type { AnnotationRecord } from '../domain/annotation';
 import { straightLines } from '../domain/strokes';
-import { annotationScope, toLibrary, type LibraryAnnotation } from './annotationMapping';
+import { annotationScope, noteIn, noteSize, toLibrary, type LibraryAnnotation } from './annotationMapping';
 
 /** drawn: marks become part of the page, which every PDF app shows; editable: they stay annotations, which some apps hide. */
 export type CopyForm = 'drawn' | 'editable';
@@ -18,7 +18,8 @@ export async function makeAnnotatedCopy(engine: ReturnType<typeof localEngine>, 
     try {
       const { pages } = await doc.pages.list();
       if (records.some(({ page }) => !pages[page])) return { outcome: 'failed' };
-      const placed = records.flatMap(record => toLibrary(record, pages[record.page], userId).map(mark => ({ ...mark, page: pages[record.page] })));
+      const placed = records.flatMap(record => toLibrary(record, pages[record.page], userId)
+        .flatMap(mark => form === 'drawn' ? withComment(mark, pages[record.page].size) : [mark]).map(mark => ({ ...mark, page: pages[record.page] })));
       const { base } = await doc.sync.snapshot();
       await doc.sync.apply({ base, resources: {}, records: placed.map(({ name, data, page }) => ({ type: 'annotation' as const,
         key: { kind: 'named' as const, page: page.ref, name }, rev: { n: 1, session: 'copy' }, data: inPieces(data), resources: {} })) });
@@ -41,6 +42,27 @@ export async function makeAnnotatedCopy(engine: ReturnType<typeof localEngine>, 
   } catch (error) {
     return { outcome: (error as { code?: string }).code === 'DocPasswordRequired' ? 'password' : 'failed' };
   }
+}
+
+/** A mark that becomes part of the page can't hold its note, so a comment beside it does. */
+function withComment(mark: { name: string; data: LibraryAnnotation }, page: { width: number; height: number }): { name: string; data: LibraryAnnotation }[] {
+  const { name, data } = mark, note = data.subtype === 'text' ? null : noteIn(data);
+  if (note === null) return [mark];
+  const { contents: _, ...bare } = data as LibraryAnnotation & { contents?: string };
+  const corners = cornersOf(data), right = Math.max(...corners.map(({ x }) => x)), top = Math.min(...corners.map(({ y }) => y));
+  const within = (place: number, room: number) => Math.max(0, Math.min(place, room - noteSize));
+  return [{ name, data: bare as LibraryAnnotation }, { name: `${name}/note`, data: { page: data.page, nm: `${name}/note`, reply: null, userId: data.userId, createdAt: data.createdAt,
+    ...data.author && { author: data.author }, subtype: 'text', opacity: 1, color: 'color' in data ? data.color : undefined, contents: note, icon: 'comment', noZoom: true, noRotate: true,
+    rect: { x: within(right + 4, page.width), y: within(top, page.height), width: noteSize, height: noteSize } } as unknown as LibraryAnnotation }];
+}
+
+function cornersOf(data: LibraryAnnotation): { x: number; y: number }[] {
+  if ('quadPoints' in data && data.quadPoints) return data.quadPoints.flatMap(({ upperLeft, upperRight, lowerRight, lowerLeft }) => [upperLeft, upperRight, lowerRight, lowerLeft]);
+  if (data.subtype === 'ink') return data.inkList.flat();
+  if (data.subtype === 'line') return [data.linePoints.start, data.linePoints.end];
+  if (data.subtype === 'polygon' || data.subtype === 'polyline') return data.vertices;
+  const { x, y, width, height } = 'box' in data && data.box ? data.box : (data as { rect: { x: number; y: number; width: number; height: number } }).rect;
+  return [{ x, y }, { x: x + width, y: y + height }];
 }
 
 /** The library refits a longer stroke with curves of its own, which makes small handwriting hard to read, but leaves two points straight. */

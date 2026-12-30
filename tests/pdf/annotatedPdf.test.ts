@@ -3,7 +3,7 @@ import { after, test } from 'node:test';
 import { localEngine } from '@embedpdf/engine';
 import { annotationsFingerprint } from '../../src/shared/features/pdf/annotationsFingerprint';
 import type { AnnotationRecord } from '../../src/shared/features/pdf/domain/annotation';
-import { withStroke } from '../../src/shared/features/pdf/domain/drawingStrokes';
+import { strokeLook, withStroke } from '../../src/shared/features/pdf/domain/drawingStrokes';
 import { encodeStrokes, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
 import { makeAnnotatedCopy } from '../../src/shared/features/pdf/engine/annotatedCopy';
 import { samples } from '../helpers/annotations';
@@ -38,6 +38,19 @@ test('a copy with the marks drawn in keeps only comments as annotations, with th
   const pdf = await copied(await make(original, all.map((record, index) => ({ ...record, page: index % 2 })), 'drawn'));
   assert.deepEqual((await read(pdf)).map(({ name, contents }) => [name, contents]), [['comment', 'Check this']]);
   assert.ok(pdf.length > plain, 'the marks are in the page');
+});
+
+test('the note on a mark drawn into the page is kept as a comment beside it, within the page', async () => {
+  const noted = { ...samples.highlight, geometry: { quads: [[500, 10, 594, 10, 594, 22, 500, 22]] } as AnnotationRecord['geometry'], text: 'Why?', author: 'Tutor' };
+  const stroke = withStroke(samples.pen, 0, { ...strokeLook(samples.pen, 0)!, note: 'This one' });
+  const doc = await engine.open({ kind: 'bytes', bytes: (await copied(await make(emptyPdf(0), [noted, stroke], 'drawn'))).slice() });
+  try {
+    const { annotations } = await doc.annotations.list(), [{ size }] = (await doc.pages.list()).pages;
+    assert.deepEqual(annotations.map(({ subtype, contents, author }) => [subtype, contents, author ?? null]), [['text', 'Why?', 'Tutor'], ['text', 'This one', null]]);
+    assert.ok(annotations.every(mark => 'rect' in mark && mark.rect.x + mark.rect.width <= size.width));
+  } finally { await doc.close(); }
+  const editable = await read(await copied(await make(emptyPdf(0), [noted], 'editable')));
+  assert.deepEqual(editable.map(({ subtype, contents }) => [subtype, contents]), [['highlight', 'Why?']]);
 });
 
 test('small handwriting keeps its shape in a copy, and a highlighter stroke stays whole', async () => {

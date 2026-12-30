@@ -3,6 +3,8 @@
 import { memo, useMemo } from 'react';
 import { useAnnotation, type AnnotationRendererProps } from '@embedpdf/react/annotation';
 import { strokePath } from '../domain/strokes';
+import { noteIn } from './annotationMapping';
+import { NoteBadge } from './NotedMark';
 import styles from './PdfPages.module.css';
 
 type Ink = Extract<AnnotationRendererProps['annotation'], { subtype: 'ink' }>;
@@ -10,7 +12,10 @@ type Ink = Extract<AnnotationRendererProps['annotation'], { subtype: 'ink' }>;
 export function InkMark({ annotation, frame, native }: AnnotationRendererProps) {
   const isOwn = useAnnotation().canUpdate(annotation.ref);
   // Ink that came with the PDF may have an appearance its points don't tell, such as pen pressure.
-  return annotation.subtype === 'ink' && isOwn ? <OwnInk ink={annotation} scale={frame.width / annotation.rect.width} /> : native;
+  return <>
+    {annotation.subtype === 'ink' && isOwn ? <OwnInk ink={annotation} scale={frame.width / annotation.rect.width} /> : native}
+    {noteIn(annotation) !== null && <NoteBadge annotation={annotation} />}
+  </>;
 }
 
 // Kept as it is until it changes, because a change to one of a page's annotations renders them all, and there can be hundreds.

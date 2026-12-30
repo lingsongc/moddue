@@ -2,8 +2,8 @@
 // a mark of its own: it can be moved, restyled and erased without the others.
 import type { AnnotationRecord } from './annotation';
 
-/** How a stroke looks now: how far it was moved from where it was drawn, and its colour and width. */
-export type StrokeLook = { dx: number; dy: number; color: string; width: number };
+/** How a stroke is now: how far it was moved from where it was drawn, its colour and width, and the note on it, if any. */
+export type StrokeLook = { dx: number; dy: number; color: string; width: number; note?: string };
 
 const separator = '/';
 /** What a stroke is called on the page and in an exported PDF. */
@@ -43,12 +43,16 @@ export const withoutStrokes = (record: AnnotationRecord): AnnotationRecord =>
 /** Null when the stroke is erased. */
 export function strokeLook(record: AnnotationRecord, stroke: number): StrokeLook | null {
   const look = editsOf(record).get(stroke);
-  return look === undefined ? { dx: 0, dy: 0, color: record.color, width: record.width ?? 1 } : look;
+  if (look === null) return null;
+  const note = record.strokeNotes?.find(({ stroke: noted }) => noted === stroke)?.text;
+  return { ...look ?? { dx: 0, dy: 0, color: record.color, width: record.width ?? 1 }, ...note && { note } };
 }
 
 /** The drawing with one stroke changed, or erased for null. */
 export function withStroke(record: AnnotationRecord, stroke: number, look: StrokeLook | null): AnnotationRecord {
   const edits = editsOf(record);
   if (look?.dx === 0 && look.dy === 0 && look.color === record.color && look.width === record.width) edits.delete(stroke); else edits.set(stroke, look);
-  return { ...record, strokeEdits: encodeEdits(edits) };
+  const others = (record.strokeNotes ?? []).filter(({ stroke: noted }) => noted !== stroke);
+  const strokeNotes = look?.note ? [...others, { stroke, text: look.note }].sort((a, b) => a.stroke - b.stroke) : others;
+  return { ...record, strokeEdits: encodeEdits(edits), strokeNotes };
 }

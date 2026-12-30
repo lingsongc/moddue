@@ -8,6 +8,7 @@ import { sharedStyle, useMarkStyles } from '../annotationStyles';
 import { doFingersDraw, fingerDrawing } from '../fingerDrawing';
 import { openCommentDraft, type CommentDraft } from '../commentDraft';
 import type { AnnotationRecord } from '../domain/annotation';
+import { recordOfMark, strokeLook } from '../domain/drawingStrokes';
 import { useAnnotationTools, useCommentPresses, useMissingCharacters, type MarkChange, type PdfNote, type ScreenPlace } from '../engine/annotationTools';
 import { CommentPointer } from '../engine/CommentMarker';
 import type { useAnnotationSession } from '../useAnnotationSession';
@@ -37,8 +38,13 @@ type AnnotationControlsProps = {
 };
 
 // The width the tools need in one row with a chosen tool's options.
-const fullToolbarWidth = 616;
-type OpenComment = { id: string; draft: CommentDraft; at: ScreenPlace };
+const fullToolbarWidth = 660;
+type OpenComment = { id: string; isNote: boolean; author: string | null; draft: CommentDraft; at: ScreenPlace };
+/** Whether the mark a comment or note belongs to is still there; a stroke can go without its drawing. */
+const isStored = (records: readonly AnnotationRecord[], mark: string) => {
+  const { id, stroke } = recordOfMark(mark), record = records.find(record => record.id === id);
+  return record !== undefined && (stroke === null || strokeLook(record, stroke) !== null);
+};
 
 export function AnnotationControls({ handle, region, presentation, session, onCanAnnotate }: AnnotationControlsProps) {
   const mark = useMarkStyles();
@@ -54,20 +60,23 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
   const canEdit = canMark && !isPdfDeleted;
   useEffect(() => onCanAnnotate(canMark), [canMark, onCanAnnotate]);
 
+  /** Opens a comment, or the note on another mark, new or not. */
   const editComment = (id: string) => {
-    const found = tools.placeOf(id);
+    const found = tools.placeOf(id), isNote = !tools.isComment(id);
     if (!found || !canEdit || comment) return;
-    setEditing(id);
-    setComment({ id, at: found.at, draft: openCommentDraft(found.text, { save: text => tools.setText(id, text), remove: () => tools.remove(id) }) });
+    setEditing(recordOfMark(id).id);
+    // A mark whose note is cleared stays.
+    setComment({ id, isNote, author: found.author, at: found.at, draft: openCommentDraft(found.text, { save: text => tools.setText(id, text),
+      remove: async () => { if (!isNote) await tools.remove(id); else if (found.text || tools.hasNote(id)) await tools.setText(id, ''); } }) });
   };
   const wasStored = useRef<string | null>(null);
   const closeComment = async (isDeleting = false) => {
     if (!comment) return;
     wasStored.current = null;
     try {
-      if (isDeleting) await tools.remove(comment.id); else await comment.draft.close();
+      if (isDeleting) { comment.draft.change(''); await comment.draft.close(); } else await comment.draft.close();
     } catch (error) {
-      showToast({ message: isDeleting ? 'Couldn’t delete this comment. Try again.' : 'Couldn’t save this comment. Try again.', tone: 'error' });
+      showToast({ message: `Couldn’t ${isDeleting ? 'delete' : 'save'} this ${comment.isNote ? 'note' : 'comment'}. Try again.`, tone: 'error' });
       throw error;
     }
     setComment(null);
@@ -80,7 +89,7 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
   // A comment that was stored and now isn't was deleted somewhere else; this editor forgets it before deleting it itself.
   useEffect(() => {
     if (!comment) { wasStored.current = null; return; }
-    if (records.some(({ id }) => id === comment.id)) wasStored.current = comment.id;
+    if (isStored(records, comment.id)) wasStored.current = comment.id;
     else if (wasStored.current === comment.id) comment.draft.setDeleted();
   }, [comment, records]);
 
@@ -148,11 +157,12 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
   };
   const { tool } = tools;
   const isInk = tool === 'pen' || tool === 'highlighter';
+  const width = tool !== null && tool in mark.widths ? mark.widths[tool as keyof typeof mark.widths] : null;
   const fingers = fingerDrawing.use();
   const style: StyleTarget | null = tools.selectedCount > 0
     ? shared && { ...shared, setColour: colour => restyle({ colour }), setTextSize: textSize => restyle({ textSize }), setWidth: width => restyle({ width }) }
-    : tool && tool !== 'eraser' ? { kind: tool, colour: mark.colours[tool], textSize: tool === 'textBox' ? mark.textSize : null, width: isInk ? mark.widths[tool] : null,
-      setColour: colour => mark.setColour(tool, colour), setTextSize: mark.setTextSize, setWidth: width => { if (isInk) mark.setWidth(tool, width); } } : null;
+    : tool && tool !== 'eraser' ? { kind: tool, colour: mark.colours[tool], textSize: tool === 'textBox' ? mark.textSize : null, width,
+      setColour: colour => mark.setColour(tool, colour), setTextSize: mark.setTextSize, setWidth: width => mark.setWidth(tool, width) } : null;
 
   return <>
     <CommentPointer colour={mark.colours.comment} region={region} />
@@ -167,10 +177,11 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
         onUndo={() => { void tools.undo(); }} onRedo={() => { void tools.redo(); }} style={style}
         fingers={(isInk || tool === 'eraser') && navigator.maxTouchPoints > 0 ? { draw: doFingersDraw(fingers), setDraw: draw => fingerDrawing.set(draw ? 'on' : 'off') } : null}
         selection={tools.selectedCount === 0 ? null : {
-          onEdit: selected && tools.typing === null && (selected.kind === 'comment' || selected.kind === 'textBox') ? () => editText(selected) : null, onDelete: remove }} />}
+          onEdit: selected && tools.typing === null && (selected.kind === 'comment' || selected.kind === 'textBox') ? () => editText(selected) : null,
+          note: selected && selected.kind !== 'comment' && selected.kind !== 'textBox' ? { exists: selected.hasNote, onOpen: () => editComment(selected.id) } : null, onDelete: remove }} />}
     </div>
-    {comment && <CommentEditor presentation={presentation} draft={comment.draft} at={comment.at}
+    {comment && <CommentEditor presentation={presentation} title={comment.isNote ? 'Note' : 'Comment'} author={comment.author} draft={comment.draft} at={comment.at}
       onClose={() => { closeComment().catch(() => {}); }} onDelete={() => { closeComment(true).catch(() => {}); }} />}
-    {note && <CommentReader presentation={presentation} text={note.text} at={note.at} onClose={closeNote} />}
+    {note && <CommentReader presentation={presentation} author={note.author} text={note.text} at={note.at} onClose={closeNote} />}
   </>;
 }

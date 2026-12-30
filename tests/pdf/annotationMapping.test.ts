@@ -4,7 +4,7 @@ import { localEngine, type AnnotationPatch } from '@embedpdf/engine';
 import type { AnnotationRecord } from '../../src/shared/features/pdf/domain/annotation';
 import { annotationScope, growBox, inkFields, noteIn } from '../../src/shared/features/pdf/engine/annotationMapping';
 import { createAnnotationView, type AnnotationActivity } from '../../src/shared/features/pdf/engine/annotationView';
-import { strokeName, withStroke } from '../../src/shared/features/pdf/domain/drawingStrokes';
+import { strokeLook, strokeName, withStroke } from '../../src/shared/features/pdf/domain/drawingStrokes';
 import type { StrokeGroup } from '../../src/shared/features/pdf/strokeGroups';
 import { decodeStrokes, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
 import { sampleStrokes, samples } from '../helpers/annotations';
@@ -51,6 +51,31 @@ test('every kind shows without being reported as a change, and comes back with o
     await update(record.id, patch as AnnotationPatch);
     assert.deepEqual(changes.splice(0), [{ id: record.id, annotation: { ...record, color: '#112233' } }], record.kind);
   }
+});
+
+test('a note on a mark, and on one stroke of a drawing, is shown, changed and taken away', async t => {
+  const { view, changes, update, read } = await open(t);
+  const noted = { ...samples.highlight, text: 'Why?', author: 'Tutor' };
+  await view.show(show(noted, withStroke(samples.pen, 1, { ...strokeLook(samples.pen, 1)!, note: 'This dot' })));
+  assert.deepEqual([(await read('highlight'))?.contents, (await read('highlight'))?.author, (await read('pen/1'))?.contents, (await read('pen/0'))?.contents ?? null], ['Why?', 'Tutor', 'This dot', null]);
+  await update('highlight', { contents: '' } as AnnotationPatch);
+  await update('pen/0', { contents: 'First' } as AnnotationPatch);
+  await update('pen/1', { contents: '' } as AnnotationPatch);
+  assert.deepEqual(changes.map(({ annotation }) => annotation?.strokeNotes ?? annotation?.text), ['', [{ stroke: 0, text: 'First' }, { stroke: 1, text: 'This dot' }], [{ stroke: 0, text: 'First' }]]);
+  assert.equal(changes[0].annotation?.author, 'Tutor');
+  await view.show(show(samples.pen));
+  assert.equal((await read('pen/0'))?.contents ?? null, null, 'a note deleted on another device goes');
+});
+
+test('a shape drawn or reshaped here is stored as it looks', async t => {
+  const { doc, page, view, changes, update } = await open(t);
+  await doc.page(page).annotations.create({ subtype: 'line', nm: 'new', color: '#c62828', strokeWidth: 2, linePoints: { start: { x: 10, y: 20 }, end: { x: 110.126, y: 60 } }, lineEndings: { start: 'none', end: 'open-arrow' } } as never);
+  const [{ annotation }] = changes.splice(0);
+  assert.deepEqual([annotation?.kind, annotation?.geometry, annotation?.width, annotation?.author], ['arrow', { points: [[10, 20], [110.13, 60]], ends: ['none', 'open-arrow'] }, 2, null]);
+  await view.show(show(samples.rectangle));
+  await update('rectangle', { box: { x: 5, y: 6, width: 70, height: 80 } } as AnnotationPatch);
+  await update('rectangle', { strokeWidth: 4 } as AnnotationPatch);
+  assert.deepEqual(changes.at(-1)?.annotation, { ...samples.rectangle, width: 4, geometry: { box: { x: 5, y: 6, width: 70, height: 80 } } });
 });
 
 test('moving, recolouring and erasing one stroke leaves the others of its drawing alone', async t => {

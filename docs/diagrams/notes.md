@@ -40,10 +40,13 @@ classDiagram
         page
         kind
         createdAt
+        author
         strokes
         strokeEdits
+        strokeNotes
         geometry
         color
+        fill
         opacity
         width
         text

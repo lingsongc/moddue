@@ -11,31 +11,36 @@ import type { MarkStyles } from '../annotationStyles';
 import { showToast } from '../../../components/Toast/toastQueue';
 import { maximumAnnotationText, type AnnotationKind } from '../domain/annotation';
 import { stepPastBlanks } from '../historySteps';
-import { growBox, kindOf, noteIn } from './annotationMapping';
+import { authorOf, growBox, kindOf, noteIn, refKey } from './annotationMapping';
 import { drawingToolIds, useDrawing } from './drawing';
 import { useCanAnnotate } from './pdfRules';
 
 /** What the toolbar chooses between. */
-export type ToolKind = AnnotationKind | 'eraser';
-const libraryTools = { highlight: 'highlight', underline: 'underline', strikethrough: 'strikeout', comment: 'note', textBox: 'free-text' } as const;
+export type ToolKind = Exclude<AnnotationKind, 'polygon' | 'polyline'> | 'eraser';
+const shapeTools = { rectangle: 'square', ellipse: 'circle', line: 'line', arrow: 'moddue-arrow' } as const;
+const libraryTools = { ...shapeTools, highlight: 'highlight', underline: 'underline', strikethrough: 'strikeout', comment: 'note', textBox: 'free-text' } as const;
 const toolIds: Record<ToolKind, string> = { ...libraryTools, ...drawingToolIds };
 const kinds = Object.keys(toolIds) as ToolKind[];
 const textMarks = ['highlight', 'underline', 'strikethrough'] as const;
 
+// A drag from a mark already there would select it if the tool could also edit.
+const shapeDrawing = { enables: ['annotation-draw'], ghost: false as const, clickCreate: false as const, afterCreate: { select: true, tool: 'default' as const } };
 /** How the library makes new annotations, so they look the same before and after they are stored. */
 export const toolSettings = [
   // The library's own preview can only have its own icon, so CommentPointer shows where a comment goes instead.
   { id: 'note', defaults: { icon: 'comment' }, ghost: false, afterCreate: { select: true, tool: 'default' } },
   { id: 'free-text', defaults: { fontFamily: 'helvetica', strokeWidth: 0 }, afterCreate: { select: true, editText: true, tool: 'default' } },
+  { id: 'square', ...shapeDrawing }, { id: 'circle', ...shapeDrawing }, { id: 'line', ...shapeDrawing },
+  { id: shapeTools.arrow, extends: 'line', defaults: { lineEndings: { start: 'none', end: 'open-arrow' } }, ...shapeDrawing },
 ] as const;
 
 /** Where a comment is on screen, for its editor to open beside. */
 export type ScreenPlace = { x: number; y: number; height: number };
 /** What the toolbar changes about a mark. */
 export type MarkChange = { colour?: string; textSize?: number; width?: number };
-export type CommentPress = { id: string; text: string; at: ScreenPlace };
+export type CommentPress = { id: string; text: string; author: string | null; at: ScreenPlace };
 /** A note that came with the PDF, which can only be read. */
-export type PdfNote = Pick<CommentPress, 'text' | 'at'>;
+export type PdfNote = Pick<CommentPress, 'text' | 'author' | 'at'>;
 
 /** The marks offered for selected text, or none where the PDF forbids them. */
 export function useTextMarks() {
@@ -50,7 +55,7 @@ const markOf = (shown: Annotation) => {
   const isBox = shown.subtype === 'free-text';
   const colour = isBox ? shown.fontColor : 'color' in shown ? shown.color : null;
   return { id: shown.nm, kind, colour: String(colour ?? '').toLowerCase(), textSize: isBox ? shown.fontSize ?? null : null,
-    width: shown.subtype === 'ink' ? shown.strokeWidth : null };
+    width: !isBox && 'strokeWidth' in shown ? shown.strokeWidth : null, hasNote: noteIn(shown) !== null };
 };
 const restyled = (shown: Annotation, { colour, textSize: fontSize, width }: MarkChange) => ({
   ...colour && { color: colour, ...shown.subtype === 'free-text' && { fontColor: colour } }, ...fontSize && { fontSize }, ...width && { strokeWidth: width },
@@ -78,9 +83,9 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
 
   useEffect(() => {
     for (const kind of Object.keys(libraryTools) as (keyof typeof libraryTools)[]) {
-      annotation.tools.updateDefaults(toolIds[kind], kind === 'textBox' ? { color: colours.textBox, fontColor: colours.textBox, fontSize: textSize } : { color: colours[kind] });
+      annotation.tools.updateDefaults(toolIds[kind], kind === 'textBox' ? { color: colours.textBox, fontColor: colours.textBox, fontSize: textSize } : { color: colours[kind], ...kind in shapeTools && { strokeWidth: widths[kind as keyof typeof shapeTools] } });
     }
-  }, [annotation, colours, textSize]);
+  }, [annotation, colours, textSize, widths]);
 
   // The library also lets these select, so marking text from a place already marked would pick the old mark up instead. Never
   // undone, because taking a tool out doesn't bring the library's own back.
@@ -133,6 +138,8 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
       if (!shown) throw new Error('The comment is no longer on the page.');
       await annotation.update(shown.ref, { contents });
     },
+    isComment: (id: string) => byId(annotation, id)?.subtype === 'text',
+    hasNote: (id: string) => !!byId(annotation, id)?.contents,
     async remove(id: string) {
       const shown = byId(annotation, id);
       if (shown) await annotation.delete(shown.ref);
@@ -154,7 +161,7 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
     clearSelection: () => annotation.selection.clear(),
     placeOf(id: string): CommentPress | null {
       const shown = byId(annotation, id);
-      return shown && { id, text: shown.contents ?? '', at: place(shown) };
+      return shown && { id, text: shown.contents ?? '', author: authorOf(shown), at: place(shown) };
     },
   };
 }
@@ -169,16 +176,27 @@ function usePlace(region: RefObject<HTMLDivElement | null>) {
   }, [stage, region]);
 }
 
-/** Calls back when a comment made in Moddue is placed or pressed, or an annotation with a note that came with the PDF is pressed, but not on a drag. */
+/** The note badge within a finger's reach of a place on screen. Highlights are drawn behind the page's other layers, so the press itself can't tell. */
+function badgeAt(region: HTMLElement, x: number, y: number): string | undefined {
+  const reach = 12;
+  const near = [...region.querySelectorAll<HTMLElement>('[data-note-of]')].map(badge => {
+    const box = badge.getBoundingClientRect();
+    return { badge, distance: Math.hypot(x - box.x - box.width / 2, y - box.y - box.height / 2) };
+  }).filter(({ distance }) => distance <= reach).sort((a, b) => a.distance - b.distance);
+  return near[0]?.badge.dataset.noteOf;
+}
+
+/** Calls back when a comment is placed or pressed, or another mark with a note is pressed, but not on a drag; onRead for one that can't be changed. */
 export function useCommentPresses(region: RefObject<HTMLDivElement | null>, onPress: (id: string) => void, onRead: (note: PdfNote) => void) {
   const annotation = useAnnotation();
+  const interaction = useInteraction();
   const place = usePlace(region);
   const latest = useRef({ onPress, onRead, place });
   useEffect(() => { latest.current = { onPress, onRead, place }; });
   useEffect(() => {
     const element = region.current;
     if (!element) return;
-    let start: { x: number; y: number } | null = null, pressedAt = -Infinity;
+    let start: { x: number; y: number; badge: string | undefined } | null = null, pressedAt = -Infinity;
     const look = () => {
       if (performance.now() - pressedAt > 2000) return;
       const selected = annotation.selection.getSelected();
@@ -187,10 +205,10 @@ export function useCommentPresses(region: RefObject<HTMLDivElement | null>, onPr
       if (!annotation.canUpdate(comment.ref)) {
         const text = noteIn(comment);
         pressedAt = -Infinity;
-        if (text !== null) latest.current.onRead({ text, at: latest.current.place(comment) });
+        if (text !== null) latest.current.onRead({ text, author: authorOf(comment), at: latest.current.place(comment) });
         return;
       }
-      if (comment.subtype !== 'text') return;
+      if (comment.subtype !== 'text' && noteIn(comment) === null) return;
       // A comment just placed gets its name a moment later.
       if (!comment.nm) { setTimeout(look, 50); return; }
       pressedAt = -Infinity;
@@ -198,7 +216,8 @@ export function useCommentPresses(region: RefObject<HTMLDivElement | null>, onPr
     };
     const down = (event: PointerEvent) => {
       // Presses on the bars over the page aren't presses on the comment below them.
-      start = event.isPrimary && !(event.target as Element).closest('button, [role=toolbar]') ? { x: event.clientX, y: event.clientY } : null;
+      const target = event.target as Element;
+      start = event.isPrimary && !target.closest('button, [role=toolbar]') ? { x: event.clientX, y: event.clientY, badge: badgeAt(element, event.clientX, event.clientY) } : null;
       pressedAt = -Infinity;
     };
     const up = (event: PointerEvent) => {
@@ -206,7 +225,9 @@ export function useCommentPresses(region: RefObject<HTMLDivElement | null>, onPr
       start = null;
       if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 6) return;
       pressedAt = performance.now();
-      setTimeout(look);
+      // A note's badge is partly outside its mark, where the library takes a press for one on the page.
+      const noted = from.badge !== undefined && !kinds.some(kind => toolIds[kind] === interaction.getActiveToolId()) && annotation.list().find(({ ref }) => refKey(ref) === from.badge);
+      setTimeout(() => { if (noted) annotation.selection.select([noted.ref]); look(); });
     };
     element.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
@@ -216,7 +237,7 @@ export function useCommentPresses(region: RefObject<HTMLDivElement | null>, onPr
       window.removeEventListener('pointerup', up, true);
       stop();
     };
-  }, [annotation, region]);
+  }, [annotation, interaction, region]);
 }
 
 /** The characters of a text box's text that no font here can draw. */

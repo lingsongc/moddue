@@ -78,10 +78,10 @@ test('what another app changed in the copy comes back changed', async () => {
   assert.deepEqual(records.map(({ text }) => text), ['Changed elsewhere']);
 });
 
-test('a mark given a note in another app stays in the PDF, so the note isn’t lost', async () => {
+test('a note another app put on a mark comes back with it', async () => {
   const { records, bytes } = await takeBack(await changed(await copyOf([samples.highlight, samples.comment]), 'highlight', { contents: 'A note' }));
-  assert.deepEqual(records.map(({ kind }) => kind), ['comment']);
-  assert.deepEqual((await marksIn(bytes)).map(({ contents }) => contents), ['A note']);
+  assert.deepEqual(records.map(({ kind, text }) => [kind, text]), [['highlight', 'A note'], ['comment', 'Check this']]);
+  assert.deepEqual(await marksIn(bytes), []);
 });
 
 test('a comment replied to in another app stays in the PDF with its reply', async () => {
@@ -110,9 +110,10 @@ const theirs = [
   '<</Type/Annot/Subtype/Ink/Rect[80 200 300 240]/F 4/C[1 0 0]/InkList[[80 230 100 240]]/BS<</W 1>>>>',
 ];
 const kept = {
-  square: '<</Type/Annot/Subtype/Square/Rect[80 100 300 140]/F 4/C[1 0 0]>>',
+  dashed: '<</Type/Annot/Subtype/Square/Rect[80 100 300 140]/F 4/C[1 0 0]/BS<</W 2/S/D/D[3 3]>>>>',
+  cloudy: '<</Type/Annot/Subtype/Square/Rect[80 150 300 190]/F 4/C[1 0 0]/BE<</S/C/I 1>>/BS<</W 2>>>>',
+  measured: '<</Type/Annot/Subtype/Line/Rect[80 300 300 340]/L[82 302 290 330]/F 4/C[1 0 0]/Cap true/Contents(5 cm)/BS<</W 2>>>>',
   filledBox: '<</Type/Annot/Subtype/FreeText/Rect[80 400 300 440]/F 4/DA(0 g /Helv 12 Tf)/C[1 1 0]/Contents(Filled)/BS<</W 0>>>>',
-  noted: '<</Type/Annot/Subtype/Underline/Rect[80 600 300 620]/QuadPoints[80 620 300 620 80 600 300 600]/C[1 0 0]/F 4/Contents(A note)>>',
   locked: '<</Type/Annot/Subtype/Text/Rect[400 590 420 610]/F 132/Contents(Locked)>>',
   hidden: '<</Type/Annot/Subtype/Text/Rect[400 490 420 510]/F 2/Contents(Hidden)>>',
 };
@@ -138,5 +139,20 @@ test('they are taken even out of a PDF whose table of contents is damaged', asyn
   const text = new TextDecoder('latin1').decode(pdfWith(theirs));
   const { records, bytes } = await takeBack(new TextEncoder().encode(text.replace(/startxref\n\d+/, 'startxref\n7')));
   assert.equal(records.length, 4);
+  assert.deepEqual(await marksIn(bytes), []);
+});
+
+test('notes, who wrote them, and shapes from another app are kept', async () => {
+  const start = '/Type/Annot/F 4/T(Tutor)/C[1 0 0]/BS<</W 2>>';
+  const { records, bytes } = await takeBack(pdfWith([
+    `<<${start}/Subtype/Highlight/Rect[80 600 300 620]/QuadPoints[80 620 300 620 80 600 300 600]/Contents(Why?)>>`,
+    `<<${start}/Subtype/Ink/Rect[80 200 300 240]/InkList[[80 200 100 210]]/Contents(This stroke)>>`, `<<${start}/Subtype/Ink/Rect[80 200 300 240]/InkList[[180 200 200 210]]>>`,
+    `<<${start}/Subtype/Square/Rect[80 100 300 140]/IC[1 1 0]>>`, `<<${start}/Subtype/Circle/Rect[80 100 300 140]>>`,
+    `<<${start}/Subtype/Line/Rect[80 300 300 340]/L[82 302 290 330]/LE[/None/OpenArrow]>>`, `<<${start}/Subtype/Line/Rect[80 300 300 340]/L[82 302 290 330]>>`,
+    `<<${start}/Subtype/Polygon/Rect[80 400 300 440]/Vertices[82 402 290 402 200 430]>>`, `<<${start}/Subtype/PolyLine/Rect[80 500 300 540]/Vertices[82 502 290 502 200 530]>>`]));
+  assert.deepEqual(records.map(({ kind }) => kind).sort(), ['arrow', 'ellipse', 'highlight', 'line', 'pen', 'polygon', 'polyline', 'rectangle']);
+  assert.ok(records.every(({ author }) => author === 'Tutor'));
+  const of = (kind: string) => records.find(record => record.kind === kind)!;
+  assert.deepEqual([of('highlight').text, of('pen').strokeNotes, of('rectangle').fill], ['Why?', [{ stroke: 0, text: 'This stroke' }], '#ffff00']);
   assert.deepEqual(await marksIn(bytes), []);
 });

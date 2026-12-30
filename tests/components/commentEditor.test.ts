@@ -86,6 +86,13 @@ test('Comment is shown once, as the field’s label unless a title already says 
   assert.match(fields(true), /<textarea[^>]*aria-label="Comment"/);
 });
 
+test('the note on a mark is called a note, says who wrote it, and only the note can be deleted here', () => {
+  const html = renderToStaticMarkup(createElement(CommentFields, { title: 'Note', author: 'Tutor', draft: setup('Hi').draft, onClose() {}, onDelete() {} }));
+  assert.match(html, /<label[^>]*>Note<\/label>/);
+  assert.match(html, /By Tutor/);
+  assert.match(html, /Delete note/);
+});
+
 test('a comment that came with the PDF can be read but not changed or deleted', () => {
   const html = renderToStaticMarkup(createElement(CommentText, { text: 'See page 4', onClose() {} }));
   assert.match(html, /<textarea[^>]*readonly[^>]*>See page 4</i);

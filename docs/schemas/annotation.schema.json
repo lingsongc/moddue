@@ -31,12 +31,27 @@
         "pen",
         "highlighter",
         "comment",
-        "textBox"
+        "textBox",
+        "rectangle",
+        "ellipse",
+        "line",
+        "arrow",
+        "polygon",
+        "polyline"
       ]
     },
     "createdAt": {
       "type": "string",
       "format": "date-time"
+    },
+    "author": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Who made it, where the PDF it came with says so; null for one made in Moddue."
     },
     "strokes": {
       "type": [
@@ -54,6 +69,33 @@
       "pattern": "^(?:\\d{1,4}(?:,-?\\d{1,8},-?\\d{1,8},#[0-9a-f]{6},\\d{1,5})?(?:;\\d{1,4}(?:,-?\\d{1,8},-?\\d{1,8},#[0-9a-f]{6},\\d{1,5})?)*)?$",
       "description": "The strokes of a drawing that aren't as they were drawn, by number from 0, separated by semicolons. An erased stroke is its number alone. Another is its number, how far it was moved as x,y, its colour and its width, in whole hundredths of a point. At least one stroke is left."
     },
+    "strokeNotes": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "maxItems": 100,
+      "description": "The notes on a drawing's strokes, at most one for each.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "stroke": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          }
+        },
+        "required": [
+          "stroke",
+          "text"
+        ]
+      }
+    },
     "geometry": {
       "anyOf": [
         {
@@ -66,6 +108,9 @@
           "$ref": "#/$defs/box"
         },
         {
+          "$ref": "#/$defs/path"
+        },
+        {
           "type": "null"
         }
       ]
@@ -73,6 +118,14 @@
     "color": {
       "type": "string",
       "pattern": "^#[0-9a-f]{6}$"
+    },
+    "fill": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^#[0-9a-f]{6}$",
+      "description": "What a shape is filled with; null for none."
     },
     "opacity": {
       "type": "number",
@@ -89,7 +142,8 @@
     },
     "text": {
       "type": "string",
-      "maxLength": 10000
+      "maxLength": 10000,
+      "description": "The plain text of a comment or text box, or the note on another mark."
     },
     "fontSize": {
       "type": [
@@ -127,10 +181,13 @@
           "width": {
             "type": "null"
           },
-          "text": {
-            "const": ""
-          },
           "fontSize": {
+            "type": "null"
+          },
+          "strokeNotes": {
+            "type": "null"
+          },
+          "fill": {
             "type": "null"
           }
         }
@@ -166,6 +223,12 @@
           },
           "fontSize": {
             "type": "null"
+          },
+          "strokeNotes": {
+            "type": "array"
+          },
+          "fill": {
+            "type": "null"
           }
         }
       }
@@ -195,6 +258,12 @@
             "type": "null"
           },
           "fontSize": {
+            "type": "null"
+          },
+          "strokeNotes": {
+            "type": "null"
+          },
+          "fill": {
             "type": "null"
           }
         }
@@ -226,6 +295,82 @@
           },
           "fontSize": {
             "type": "number"
+          },
+          "strokeNotes": {
+            "type": "null"
+          },
+          "fill": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "rectangle",
+              "ellipse"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "geometry": {
+            "$ref": "#/$defs/box"
+          },
+          "strokes": {
+            "type": "null"
+          },
+          "strokeEdits": {
+            "type": "null"
+          },
+          "strokeNotes": {
+            "type": "null"
+          },
+          "width": {
+            "type": "number"
+          },
+          "fontSize": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "line",
+              "arrow",
+              "polygon",
+              "polyline"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "geometry": {
+            "$ref": "#/$defs/path"
+          },
+          "strokes": {
+            "type": "null"
+          },
+          "strokeEdits": {
+            "type": "null"
+          },
+          "strokeNotes": {
+            "type": "null"
+          },
+          "width": {
+            "type": "number"
+          },
+          "fontSize": {
+            "type": "null"
           }
         }
       }
@@ -314,6 +459,49 @@
       "required": [
         "box"
       ]
+    },
+    "path": {
+      "description": "Corners in order, and what is drawn at the first and last. A line and an arrow have two points, and only an arrow has something at an end. A polygon has at least three points and nothing at its ends.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 500,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/$defs/position"
+            }
+          }
+        },
+        "ends": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "enum": [
+              "none",
+              "square",
+              "circle",
+              "diamond",
+              "open-arrow",
+              "closed-arrow",
+              "butt",
+              "r-open-arrow",
+              "r-closed-arrow",
+              "slash"
+            ]
+          }
+        }
+      },
+      "required": [
+        "points",
+        "ends"
+      ]
     }
   },
   "required": [
@@ -324,10 +512,13 @@
     "page",
     "kind",
     "createdAt",
+    "author",
     "strokes",
     "strokeEdits",
+    "strokeNotes",
     "geometry",
     "color",
+    "fill",
     "opacity",
     "width",
     "text",
@@ -342,10 +533,18 @@
       "page": 0,
       "kind": "pen",
       "createdAt": "2026-12-29T10:00:00Z",
+      "author": null,
       "strokes": "1000,1000,1050,225,950,-325;4000,4000",
       "strokeEdits": "0,4500,700,#c62828,400",
+      "strokeNotes": [
+        {
+          "stroke": 1,
+          "text": "Check this step"
+        }
+      ],
       "geometry": null,
       "color": "#1e66f5",
+      "fill": null,
       "opacity": 1,
       "width": 2,
       "text": "",
@@ -359,8 +558,10 @@
       "page": 0,
       "kind": "comment",
       "createdAt": "2026-12-29T10:00:00Z",
+      "author": null,
       "strokes": null,
       "strokeEdits": null,
+      "strokeNotes": null,
       "geometry": {
         "point": [
           50,
@@ -368,6 +569,7 @@
         ]
       },
       "color": "#ffd54a",
+      "fill": null,
       "opacity": 1,
       "width": null,
       "text": "Check this step",

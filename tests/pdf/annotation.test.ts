@@ -41,9 +41,30 @@ test('fields that belong to another kind are refused', () => {
   assert.equal(valid({ ...pen, strokes: null }), false);
   assert.equal(valid({ ...pen, width: null }), false);
   assert.equal(valid({ ...highlight, width: 2 }), false);
-  assert.equal(valid({ ...highlight, text: 'words' }), false);
+  assert.equal(valid({ ...pen, text: 'words' }), false);
+  assert.equal(valid({ ...highlight, fill: '#ffffff' }), false);
+  assert.equal(valid({ ...highlight, strokeNotes: [] }), false);
   assert.equal(valid({ ...comment, fontSize: 12 }), false);
   assert.equal(valid({ ...textBox, fontSize: null }), false);
+});
+
+test('a shape has the corners and ends its kind is drawn with', () => {
+  const { line, arrow, polygon, polyline, rectangle } = samples;
+  assert.equal(valid({ ...line, geometry: arrow.geometry }), false);
+  assert.equal(valid({ ...arrow, geometry: line.geometry }), false);
+  assert.equal(valid({ ...line, geometry: polygon.geometry }), false);
+  assert.equal(valid({ ...polygon, geometry: polyline.geometry }), false);
+  assert.equal(valid({ ...rectangle, geometry: line.geometry }), false);
+  assert.equal(valid({ ...rectangle, width: null }), false);
+});
+
+test('a mark and each stroke of a drawing can have a note', () => {
+  assert.equal(valid({ ...samples.highlight, text: 'Why?' }), true);
+  assert.equal(valid({ ...samples.rectangle, text: 'Why?' }), true);
+  const notes = (...strokeNotes: unknown[]) => valid({ ...samples.pen, strokeNotes });
+  assert.equal(notes({ stroke: 0, text: 'a' }, { stroke: 2, text: 'b' }), true);
+  assert.equal(notes({ stroke: 0, text: 'a' }, { stroke: 0, text: 'b' }), false);
+  assert.equal(notes({ stroke: 0, text: '' }), false);
 });
 
 test('numbers that aren’t finite, and values out of range, are refused', () => {
@@ -86,7 +107,7 @@ test('malformed strokes and anything over the limits are refused', () => {
 
 test('what an annotation is, and its drawn line, can never be edited', () => {
   const doc = createRecordDocument('annotation', samples.pen);
-  for (const fields of [{ strokes: samples.highlighter.strokes }, { kind: 'highlighter' }, { page: 2 }, { attachmentId: 'other' }, { createdAt: '2027-01-01T00:00:00Z' }]) {
+  for (const fields of [{ strokes: samples.highlighter.strokes }, { kind: 'highlighter' }, { page: 2 }, { author: 'Someone' }, { attachmentId: 'other' }, { createdAt: '2027-01-01T00:00:00Z' }]) {
     assert.throws(() => patch(doc, fields), /Invalid record edit/);
   }
   assert.throws(() => patch(doc, { geometry: samples.comment.geometry }));

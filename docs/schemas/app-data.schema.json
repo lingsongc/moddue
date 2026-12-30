@@ -237,7 +237,10 @@
           "page": 0,
           "kind": "comment",
           "createdAt": "2026-12-29T10:00:00Z",
+          "author": null,
           "strokes": null,
+          "strokeEdits": null,
+          "strokeNotes": null,
           "geometry": {
             "point": [
               50,
@@ -245,6 +248,7 @@
             ]
           },
           "color": "#ffd54a",
+          "fill": null,
           "opacity": 1,
           "width": null,
           "text": "Check this step",

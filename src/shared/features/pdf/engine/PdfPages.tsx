@@ -21,19 +21,21 @@ import { keepPdfPlace, pdfPlace } from '../pdfPlace';
 import { trackAnnotationActivity } from './annotationActivity';
 import { annotationNames } from '../annotationNames';
 import { AnnotationIcon } from '../components/AnnotationIcon';
-import { annotationScope } from './annotationMapping';
+import { annotationScope, noteIn } from './annotationMapping';
 import { toolSettings, useTextMarks } from './annotationTools';
 import { createAnnotationView, type AnnotationView } from './annotationView';
 import { drawingPlugin, useDrawing } from './drawing';
 import { CommentMarker } from './CommentMarker';
 import { DrawingLayer } from './DrawingLayer';
 import { InkMark } from './InkMark';
+import { NotedMark } from './NotedMark';
 import { pdfEngine, readPdfBytes, type PdfSource } from './pdfEngine';
 import { pdfRulesPlugin, useCanAnnotate } from './pdfRules';
 import styles from './PdfPages.module.css';
 
 const annotationRenderers: AnnotationRenderer[] = [
   { id: 'comment', for: ({ subtype }) => subtype === 'text', component: CommentMarker },
+  { id: 'noted', for: mark => mark.subtype !== 'ink' && noteIn(mark) !== null, component: NotedMark, scale: false },
   // Drawn at its size on screen, like the drawing layer.
   { id: 'ink', for: ({ subtype }) => subtype === 'ink', component: InkMark, scale: false },
 ];
@@ -41,7 +43,7 @@ const annotationRenderers: AnnotationRenderer[] = [
 const plugins = () => [stagePlugin({ zoom: { mode: 'automatic' }, minZoom: 0.25, maxZoom: 8 }), renderPlugin(), interactionPlugin(),
   selectionPlugin(), linkPlugin(), searchPlugin(), historyPlugin({ limit: 500 }), fontsPlugin(), pdfRulesPlugin(), drawingPlugin(),
   // A record has no place for a turned annotation.
-  annotationPlugin({ chrome: { rotationHandle: { enabled: false } }, afterCreate: { select: false }, snap: { alignment: false, rotation: false }, tools: toolSettings })];
+  annotationPlugin({ chrome: { rotationHandle: { enabled: false }, outline: { width: 2 }, handles: { shape: 'circle', size: 12 } }, afterCreate: { select: false }, snap: { alignment: false, rotation: false }, tools: toolSettings })];
 
 type PdfDocumentProps = {
   fileId: string;

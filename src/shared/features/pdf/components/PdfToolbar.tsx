@@ -1,6 +1,6 @@
 // The annotation toolbar floating over a PDF's pages: the tools with the chosen one's options, or, while an
 // annotation is selected, what can be changed about it. One Tab stop, with arrow keys between its controls.
-import { ArrowUTurnLeft, ArrowUTurnRight, ChevronDown, Eraser, HandPointer, Pen, Bin } from '@keyline-icons/react';
+import { ArrowUTurnLeft, ArrowUTurnRight, Bin, ChevronDown, Eraser, HandPointer, MessageSquareLines, MessageSquarePlus, Pen, Shapes } from '@keyline-icons/react';
 import { Fragment, useState } from 'react';
 import { ChoiceMenu } from '../../../components/ChoiceMenu/ChoiceMenu';
 import { CompactToolbar, Toolbar, ToolbarButton, ToolbarSeparator, ToolbarToggle } from '../../../components/Toolbar/Toolbar';
@@ -26,15 +26,17 @@ type PdfToolbarProps = {
   style: StyleTarget | null;
   /** Whether one finger draws or scrolls, while a drawing tool is chosen on a touch screen. */
   fingers: { draw: boolean; setDraw(draw: boolean): void } | null;
-  /** What is selected, if anything; onEdit where it has text to edit. */
-  selection: { onEdit: (() => void) | null; onDelete(): void } | null;
+  /** What is selected, if anything; onEdit where it has text to edit, and note where it can have a note. */
+  selection: { onEdit: (() => void) | null; note: { exists: boolean; onOpen(): void } | null; onDelete(): void } | null;
   /** Whether the tools don't fit in one row. */
   isCompact: boolean;
 };
 
 const groups: ToolKind[][] = [['highlight', 'underline', 'strikethrough'], ['pen', 'highlighter', 'eraser'], ['comment', 'textBox']];
+const shapes = ['rectangle', 'ellipse', 'line', 'arrow'] as const satisfies ToolKind[];
+const isShape = (kind: ToolKind | null) => shapes.some(shape => shape === kind);
 // Where space is short, each of these has one place in the main row: its chosen tool, or else its first.
-const compactGroups: ToolKind[][] = [['highlight', 'underline', 'strikethrough'], ['pen', 'highlighter'], ['eraser'], ['comment', 'textBox']];
+const compactGroups: ToolKind[][] = [['highlight', 'underline', 'strikethrough'], ['pen', 'highlighter'], ['eraser'], ['comment', 'textBox', ...shapes]];
 const toolNames: Record<ToolKind, string> = { ...annotationNames, pen: 'Pen', highlighter: 'Highlighter', eraser: 'Eraser' };
 
 export function PdfToolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, style, fingers, selection, isCompact }: PdfToolbarProps) {
@@ -43,6 +45,7 @@ export function PdfToolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sty
   const redo = <ToolbarButton label="Redo" icon={<ArrowUTurnRight />} isDisabled={!canRedo} preventFocusOnPress onPress={onRedo} />;
   const toggle = (kind: ToolKind) => <ToolbarToggle key={kind} label={toolNames[kind]} icon={kind === 'eraser' ? <Eraser /> : <AnnotationIcon kind={kind} />}
     isSelected={tool === kind} onPress={() => onTool(tool === kind ? null : kind)} />;
+  const shapeMenu = <ShapeMenu tool={tool} onTool={onTool} />;
   const drawWithFinger = fingers && <ToolbarToggle label="Draw with finger" icon={<HandPointer />} isSelected={fingers.draw} onPress={() => fingers.setDraw(!fingers.draw)} />;
   const sizes = style && <><WidthMenu {...style} /><TextSizeMenu {...style} /></>;
 
@@ -51,13 +54,15 @@ export function PdfToolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sty
     {redo}
     <ToolbarSeparator />
     {selection.onEdit && <ToolbarButton label="Edit text" icon={<Pen />} onPress={selection.onEdit} />}
+    {selection.note && <ToolbarButton label={selection.note.exists ? 'Open note' : 'Add note'} icon={selection.note.exists ? <MessageSquareLines /> : <MessageSquarePlus />} onPress={selection.note.onOpen} />}
     {style && <ColourMenu {...style} />}
     {sizes}
     <ToolbarButton label="Delete" icon={<Bin />} onPress={selection.onDelete} />
   </Toolbar>;
   // With the rest open the main row keeps its first tools, so nothing moves as one is chosen.
   if (isCompact) return <CompactToolbar label="Annotate" moreLabel="More tools" showsMore={showsMore} onShowsMore={setShowsMore} more={<>
-    {compactGroups.flatMap(([, ...others]) => others).map(toggle)}
+    {compactGroups.flatMap(([, ...others]) => others).filter(kind => !isShape(kind)).map(toggle)}
+    {shapeMenu}
     {redo}
     {sizes}
     {drawWithFinger}
@@ -71,11 +76,21 @@ export function PdfToolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sty
     {undo}
     {redo}
     {groups.map((kinds, index) => <Fragment key={index}><ToolbarSeparator />{kinds.map(toggle)}</Fragment>)}
+    {shapeMenu}
     {(style || fingers) && <ToolbarSeparator />}
     {style && <ColourMenu {...style} />}
     {sizes}
     {drawWithFinger}
   </Toolbar>;
+}
+
+/** The shapes share one place, which shows the chosen one. */
+function ShapeMenu({ tool, onTool }: Pick<PdfToolbarProps, 'tool' | 'onTool'>) {
+  const chosen = shapes.find(shape => shape === tool);
+  return <ChoiceMenu label="Shapes" placement="top" value={chosen ?? null} onChoose={kind => onTool(kind === tool ? null : kind)}
+    choices={shapes.map(value => ({ value, label: toolNames[value], icon: <AnnotationIcon kind={value} /> }))}>
+    <ToolbarToggle label={chosen ? `Shapes, ${toolNames[chosen].toLowerCase()}` : 'Shapes'} icon={chosen ? <AnnotationIcon kind={chosen} /> : <Shapes />} isSelected={chosen !== undefined} />
+  </ChoiceMenu>;
 }
 
 function ColourMenu({ kind, colour, setColour }: StyleTarget) {
@@ -89,11 +104,11 @@ function ColourMenu({ kind, colour, setColour }: StyleTarget) {
 
 function WidthMenu({ kind, width: current, setWidth }: StyleTarget) {
   if (current === null) return null;
-  const widths = kind === 'pen' || kind === 'highlighter' ? lineWidths[kind] : [];
+  const widths = lineWidths[kind] ?? [];
   return <ChoiceMenu label="Line width" placement="top" value={current} onChoose={setWidth}
     choices={widths.map(({ name, value }) => ({ value, label: name, icon: <LineSample width={value} kind={kind} /> }))}>
     <ToolbarButton label={`Line width, ${widths.find(({ value }) => value === current)?.name.toLowerCase() ?? (current === 'mixed' ? 'mixed' : 'custom')}`}
-      icon={<LineSample width={current === 'mixed' ? widths[1].value : current} kind={kind} />} />
+      icon={<LineSample width={current === 'mixed' ? widths[1]?.value ?? 1 : current} kind={kind} />} />
   </ChoiceMenu>;
 }
 

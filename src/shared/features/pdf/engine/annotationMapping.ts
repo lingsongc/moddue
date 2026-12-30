@@ -1,7 +1,7 @@
 // Turns annotation records into the PDF library's form and back, and says what the library may do with a PDF's annotations.
 import type { Annotation, PageRef, SyncRecord } from '@embedpdf/engine';
 import * as v from 'valibot';
-import { annotationRecordSchema, type AnnotationFields, type AnnotationKind, type AnnotationRecord } from '../domain/annotation';
+import { annotationRecordSchema, maximumAnnotationText, type AnnotationFields, type AnnotationKind, type AnnotationRecord, maximumAuthor } from '../domain/annotation';
 import { strokeLook, strokeName, type StrokeLook } from '../domain/drawingStrokes';
 import { decodeStrokes, encodeStrokes, type Stroke } from '../domain/strokes';
 import type { DrawingStyle } from '../strokeGroups';
@@ -15,8 +15,9 @@ export const annotationScope = ['pdf.permissions', 'doc.download', 'doc.annotate
   'annotations:create:self', 'annotations:update:self', 'annotations:delete:self'] as const;
 
 export const subtypes = { highlight: 'highlight', underline: 'underline', strikethrough: 'strikeout', pen: 'ink', highlighter: 'ink', comment: 'text',
-  textBox: 'free-text' } as const satisfies Record<AnnotationKind, Annotation['subtype']>;
-const noteSize = 20;
+  textBox: 'free-text', rectangle: 'square', ellipse: 'circle', line: 'line', arrow: 'line', polygon: 'polygon', polyline: 'polyline' } as const satisfies Record<AnnotationKind, Annotation['subtype']>;
+export const noteSize = 20;
+type LineEnd = Extract<AnnotationFields['geometry'], { points: unknown }>['ends'][number];
 
 const round = (value: number) => Math.round(value * 100) / 100;
 /** A text box reads upright on a turned page, so its own turn undoes the page's. A page's turn never changes, so it isn't stored. */
@@ -27,21 +28,29 @@ const keep = (value: number, previous: number | null | undefined) => previous !=
 /** The marks a record is on the page: one for each stroke of a drawing that isn't erased, and otherwise one with the record's ID as its name. */
 export function toLibrary(record: AnnotationRecord, page: PdfPage, userId: string): { name: string; data: LibraryAnnotation }[] {
   const mark = (name: string, fields: object) => ({ name, data: { page: page.ref, nm: name, reply: null, userId, createdAt: record.createdAt, opacity: record.opacity,
-    subtype: subtypes[record.kind], ...fields } as unknown as LibraryAnnotation });
+    ...record.author && { author: record.author }, subtype: subtypes[record.kind], ...fields } as unknown as LibraryAnnotation });
   if (record.strokes === null) return [mark(record.id, libraryFields(record, turnOn(page)))];
   const kind = record.kind === 'highlighter' ? record.kind : 'pen';
   return decodeStrokes(record.strokes).flatMap((stroke, number) => {
     const look = strokeLook(record, number);
-    return look ? [mark(strokeName(record.id, number), inkFields({ kind, colour: look.color, width: look.width }, stroke, look))] : [];
+    return look ? [mark(strokeName(record.id, number), { ...inkFields({ kind, colour: look.color, width: look.width }, stroke, look), ...look.note && { contents: look.note } })] : [];
   });
 }
 
-function libraryFields({ geometry, color, text, fontSize, kind }: AnnotationRecord, turn: number) {
+function libraryFields({ geometry, color, fill, width, text, fontSize, kind }: AnnotationRecord, turn: number) {
   if (!geometry) throw new Error('A drawing is shown by its strokes');
-  if ('quads' in geometry) return { color, ...kind === 'highlight' && { blendMode: 'multiply' }, quadPoints: geometry.quads.map(([ax, ay, bx, by, cx, cy, dx, dy]) => ({
+  const note = text ? { contents: text } : {};
+  if ('quads' in geometry) return { color, ...note, ...kind === 'highlight' && { blendMode: 'multiply' }, quadPoints: geometry.quads.map(([ax, ay, bx, by, cx, cy, dx, dy]) => ({
     upperLeft: { x: ax, y: ay }, upperRight: { x: bx, y: by }, lowerRight: { x: cx, y: cy }, lowerLeft: { x: dx, y: dy } })) };
   if ('point' in geometry) return { color, contents: text, icon: 'comment', noZoom: true, noRotate: true,
     rect: { x: geometry.point[0], y: geometry.point[1], width: noteSize, height: noteSize } };
+  const shape = { color, ...note, strokeWidth: width, ...fill && { interiorColor: fill } };
+  if ('points' in geometry) {
+    const points = geometry.points.map(([x, y]) => ({ x, y })), [start, end] = geometry.ends;
+    if (kind === 'line' || kind === 'arrow') return { ...shape, linePoints: { start: points[0], end: points[1] }, lineEndings: { start, end } };
+    return { ...shape, vertices: points, ...kind === 'polyline' && { lineEndings: { start, end } } };
+  }
+  if (kind !== 'textBox') return { ...shape, box: geometry.box };
   return { color, fontColor: color, fontFamily: 'helvetica', fontSize, strokeWidth: 0, contents: text, box: geometry.box, ...turn && { rotation: turn } };
 }
 
@@ -55,7 +64,7 @@ export function inkFields({ kind, colour, width }: DrawingStyle, stroke: Stroke,
 export function newDrawing(data: LibraryAnnotation, id: string, { style, strokes }: { style: DrawingStyle; strokes: readonly Stroke[] }, pages: readonly PdfPage[], attachmentId: string): AnnotationRecord | null {
   try {
     const checked = v.safeParse(annotationRecordSchema, { schemaVersion: 1, id, appDataId: unsaved, attachmentId, page: pageOf(data, pages), kind: style.kind,
-      createdAt: data.createdAt ?? new Date().toISOString(), strokes: encodeStrokes(strokes), geometry: null, strokeEdits: '',
+      createdAt: data.createdAt ?? new Date().toISOString(), strokes: encodeStrokes(strokes), geometry: null, strokeEdits: '', strokeNotes: [], fill: null, author: authorOf(data),
       color: style.colour, opacity: 'opacity' in data && typeof data.opacity === 'number' ? round(data.opacity) : 1, width: style.width, text: '', fontSize: null });
     return checked.success ? checked.output : null;
   } catch { return null; }
@@ -69,7 +78,9 @@ export function strokeFromLibrary(data: LibraryAnnotation, record: AnnotationRec
   const before = strokeLook(record, number);
   const dx = keep(drawn[0].x - stroke[0][0], before?.dx ?? 0), dy = keep(drawn[0].y - stroke[0][1], before?.dy ?? 0);
   const isSameShape = stroke.every(([x, y], point) => Math.abs(drawn[point].x - x - dx) < 0.03 && Math.abs(drawn[point].y - y - dy) < 0.03);
-  return isSameShape ? { dx, dy, color: String(data.color).toLowerCase(), width: keep(data.strokeWidth, before?.width ?? record.width) } : null;
+  const note = noteIn(data);
+  if (!isSameShape || note && note.length > maximumAnnotationText) return null;
+  return { dx, dy, color: String(data.color).toLowerCase(), width: keep(data.strokeWidth, before?.width ?? record.width), ...note && { note } };
 }
 
 const pageOf = (data: LibraryAnnotation, pages: readonly PdfPage[]) => pages.findIndex(({ ref }) => ref.objectNumber === data.page.objectNumber);
@@ -86,13 +97,14 @@ export function fromLibrary(data: LibraryAnnotation, id: string, pages: readonly
   if (!fields) return null;
   const record = { schemaVersion: 1, id, attachmentId, page, kind,
     appDataId: previous?.appDataId ?? unsaved,
-    createdAt: previous?.createdAt ?? data.createdAt ?? new Date().toISOString(), strokes: null, ...fields };
+    createdAt: previous?.createdAt ?? data.createdAt ?? new Date().toISOString(), strokes: null, author: previous ? previous.author : authorOf(data), ...fields };
   const checked = v.safeParse(annotationRecordSchema, record);
   return checked.success ? checked.output : null;
 }
 
 export function kindOf(data: Annotation | LibraryAnnotation): AnnotationKind | null {
   if (data.subtype === 'ink') return data.intent === 'ink-highlight' ? 'highlighter' : 'pen';
+  if (data.subtype === 'line') return data.lineEndings && (data.lineEndings.start !== 'none' || data.lineEndings.end !== 'none') ? 'arrow' : 'line';
   return (Object.keys(subtypes) as AnnotationKind[]).find(kind => subtypes[kind] === data.subtype) ?? null;
 }
 
@@ -100,7 +112,17 @@ function fieldsOf(data: LibraryAnnotation, previous: AnnotationRecord | undefine
   const before = previous?.geometry;
   const opacity = 'opacity' in data && typeof data.opacity === 'number' ? keep(data.opacity, previous?.opacity) : 1;
   const text = (data.contents ?? '').replace(/\r\n?/g, '\n');
-  const shared = { color: 'color' in data ? String(data.color).toLowerCase() : '', opacity, width: null, strokeEdits: null, text: '', fontSize: null };
+  const shared = { color: 'color' in data ? String(data.color).toLowerCase() : '', opacity, fill: null, width: null, strokeEdits: null, strokeNotes: null, text: noteIn(data) ?? '', fontSize: null };
+  const boxed = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }) => {
+    const old = before && 'box' in before ? before.box : null;
+    return { box: { x: keep(x, old?.x), y: keep(y, old?.y), width: keep(width, old?.width), height: keep(height, old?.height) } };
+  };
+  const shape = (outline: AnnotationFields['geometry']): AnnotationFields | null => 'strokeWidth' in data && !('rotation' in data && data.rotation) ? { ...shared, geometry: outline,
+    width: keep(data.strokeWidth ?? 0, previous?.width), fill: 'interiorColor' in data && data.interiorColor ? String(data.interiorColor).toLowerCase() : null } : null;
+  const path = (points: readonly { x: number; y: number }[], ends: { start: LineEnd; end: LineEnd } | null | undefined) => {
+    const old = before && 'points' in before ? before.points : [];
+    return shape({ points: points.map(({ x, y }, corner): [number, number] => [keep(x, old[corner]?.[0]), keep(y, old[corner]?.[1])]), ends: [ends?.start ?? 'none', ends?.end ?? 'none'] });
+  };
   switch (data.subtype) {
     case 'highlight': case 'underline': case 'strikeout': {
       const old = before && 'quads' in before ? before.quads : [];
@@ -114,17 +136,25 @@ function fieldsOf(data: LibraryAnnotation, previous: AnnotationRecord | undefine
     }
     case 'free-text': {
       if (((data.rotation ?? 0) + 360) % 360 !== turn) return null;
-      const old = before && 'box' in before ? before.box : null;
-      const { x, y, width, height } = data.box ?? data.rect;
       return { ...shared, color: (data.fontColor ?? shared.color).toLowerCase(), text, fontSize: keep(data.fontSize, previous?.fontSize),
-        geometry: { box: { x: keep(x, old?.x), y: keep(y, old?.y), width: keep(width, old?.width), height: keep(height, old?.height) } } };
+        geometry: boxed(data.box ?? data.rect) };
     }
+    case 'square': case 'circle': return shape(boxed(data.box ?? data.rect));
+    case 'line': return path([data.linePoints.start, data.linePoints.end], data.lineEndings);
+    case 'polygon': return path(data.vertices, null);
+    case 'polyline': return path(data.vertices, data.lineEndings);
     default: return null;
   }
 }
 
+/** An annotation's place in the file as text, which one from another app has even without a name. */
+export const refKey = (ref: Annotation['ref']) => JSON.stringify(ref);
+
+/** Who made an annotation that came with a PDF; null when it doesn't say. */
+export const authorOf = (data: { author?: string | null }) => data.author?.trim().slice(0, maximumAuthor) || null;
+
 /** The text behind an annotation that only shows once it is opened; null when there is none, or the page or a control already uses it. */
-export function noteIn({ subtype, contents }: Pick<Annotation, 'subtype' | 'contents'>): string | null {
+export function noteIn({ subtype, contents }: { subtype: Annotation['subtype']; contents?: string | null }): string | null {
   if (subtype === 'free-text' || subtype === 'link' || subtype === 'widget' || !contents?.trim()) return null;
   return contents.replace(/\r\n?/g, '\n');
 }

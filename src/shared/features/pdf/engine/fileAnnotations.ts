@@ -1,10 +1,10 @@
 // Annotations already in a PDF that is being added, from Moddue or another app: takes the ones that can become records out of it,
 // so they can be edited like any other.
 import type { Annotation, localEngine } from '@embedpdf/engine';
-import type { AnnotationRecord } from '../domain/annotation';
+import { maximumAnnotationText, type AnnotationRecord } from '../domain/annotation';
 import { withStroke } from '../domain/drawingStrokes';
 import { maxDrawingPoints, maxDrawingStrokes, splitStroke, type Stroke } from '../domain/strokes';
-import { annotationScope, fromLibrary, newDrawing, noteIn, type LibraryAnnotation, type PdfPage } from './annotationMapping';
+import { annotationScope, authorOf, fromLibrary, newDrawing, noteIn, type LibraryAnnotation, type PdfPage } from './annotationMapping';
 
 type Engine = ReturnType<typeof localEngine>;
 type Ink = Extract<Annotation, { subtype: 'ink' }>;
@@ -87,11 +87,13 @@ const objectNumber = (ref: Annotation['ref']) => ref.kind === 'objectNumber' ? r
 function fitsRecord(mark: Annotation): boolean {
   if (mark.hidden || mark.invisible || mark.noView || mark.locked || mark.lockedContents || mark.readOnly || mark.reply) return false;
   if (mark.subtype === 'text') return mark.state === null && !!mark.contents?.trim();
-  if (noteIn(mark) !== null) return false;
   if (mark.subtype === 'free-text') return !!mark.contents?.trim() && mark.intent !== 'free-text-callout' && mark.interiorColor === null
     && (mark.strokeWidth === 0 || mark.intent === 'free-text-typewriter');
-  if (mark.subtype === 'ink') return mark.borderStyle === 'solid';
-  return true;
+  if (mark.subtype === 'ink') return mark.borderStyle === 'solid' && (noteIn(mark)?.length ?? 0) <= maximumAnnotationText;
+  if (!('borderStyle' in mark)) return true;
+  // A dashed or cloudy outline, a measurement or its caption.
+  return mark.borderStyle === 'solid' && mark.blendMode === 'normal' && !('intent' in mark && /dimension|cloud/.test(mark.intent ?? ''))
+    && !('cloudyIntensity' in mark && mark.cloudyIntensity) && !('captionEnabled' in mark && mark.captionEnabled) && !('leader' in mark && mark.leader);
 }
 
 /** Strokes of one page are stored together, in as many drawings as they need, which keeps the number of synced files down. */
@@ -99,7 +101,7 @@ function drawingsOf(movable: readonly Annotation[], pages: readonly PdfPage[], a
   const groups = new Map<string, Ink[]>();
   for (const mark of movable) {
     if (mark.subtype !== 'ink') continue;
-    const key = [mark.page.objectNumber, inkKind(mark), mark.opacity].join();
+    const key = [mark.page.objectNumber, inkKind(mark), mark.opacity, authorOf(mark)].join();
     const group = groups.get(key);
     if (group) group.push(mark); else groups.set(key, [mark]);
   }
@@ -115,11 +117,11 @@ function drawingsOf(movable: readonly Annotation[], pages: readonly PdfPage[], a
       count += strokes.length;
     }
     return drawings.map((drawn): Taken => {
-      const strokes = drawn.flatMap(({ mark, strokes: own }) => own.map(stroke => ({ stroke, ...lookOf(mark) })));
+      const strokes = drawn.flatMap(({ mark, strokes: own }) => own.map((stroke, part) => ({ stroke, ...lookOf(mark), ...part === 0 && { note: noteIn(mark) ?? undefined } })));
       const [{ mark: first }] = drawn;
       const drawing = newDrawing(first as LibraryAnnotation, crypto.randomUUID(),
         { style: { kind: inkKind(first), ...lookOf(first) }, strokes: strokes.map(({ stroke }) => stroke) }, pages, attachmentId);
-      const record = drawing && strokes.reduce((styled, { colour, width }, number) => withStroke(styled, number, { dx: 0, dy: 0, color: colour, width }), drawing);
+      const record = drawing && strokes.reduce((styled, { colour, width, note }, number) => withStroke(styled, number, { dx: 0, dy: 0, color: colour, width, note }), drawing);
       return { records: record ? [record] : [], marks: drawn.map(({ mark }) => mark) };
     });
   });

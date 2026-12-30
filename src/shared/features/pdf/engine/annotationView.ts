@@ -151,4 +151,4 @@ export function createAnnotationView({ sync, pages, attachmentId, userId, activi
 }
 
 const isSameLook = (a: StrokeLook | null, b: StrokeLook | null) =>
-  a === b || a !== null && b !== null && a.dx === b.dx && a.dy === b.dy && a.color === b.color && a.width === b.width;
+  a === b || a !== null && b !== null && a.dx === b.dx && a.dy === b.dy && a.color === b.color && a.width === b.width && a.note === b.note;
