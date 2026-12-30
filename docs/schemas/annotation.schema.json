@@ -37,7 +37,8 @@
         "line",
         "arrow",
         "polygon",
-        "polyline"
+        "polyline",
+        "picture"
       ]
     },
     "createdAt": {
@@ -52,6 +53,17 @@
       "minLength": 1,
       "maxLength": 200,
       "description": "Who made it, where the PDF it came with says so; null for one made in Moddue."
+    },
+    "imageId": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "For a picture, the attachment its image is stored as; otherwise null."
     },
     "strokes": {
       "type": [
@@ -189,6 +201,9 @@
           },
           "fill": {
             "type": "null"
+          },
+          "imageId": {
+            "type": "null"
           }
         }
       }
@@ -229,6 +244,9 @@
           },
           "fill": {
             "type": "null"
+          },
+          "imageId": {
+            "type": "null"
           }
         }
       }
@@ -264,6 +282,9 @@
             "type": "null"
           },
           "fill": {
+            "type": "null"
+          },
+          "imageId": {
             "type": "null"
           }
         }
@@ -301,6 +322,9 @@
           },
           "fill": {
             "type": "null"
+          },
+          "imageId": {
+            "type": "null"
           }
         }
       }
@@ -334,6 +358,9 @@
             "type": "number"
           },
           "fontSize": {
+            "type": "null"
+          },
+          "imageId": {
             "type": "null"
           }
         }
@@ -370,6 +397,48 @@
             "type": "number"
           },
           "fontSize": {
+            "type": "null"
+          },
+          "imageId": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "picture"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "geometry": {
+            "$ref": "#/$defs/box"
+          },
+          "imageId": {
+            "type": "string"
+          },
+          "strokes": {
+            "type": "null"
+          },
+          "strokeEdits": {
+            "type": "null"
+          },
+          "strokeNotes": {
+            "type": "null"
+          },
+          "width": {
+            "type": "null"
+          },
+          "fontSize": {
+            "type": "null"
+          },
+          "fill": {
             "type": "null"
           }
         }
@@ -513,6 +582,7 @@
     "kind",
     "createdAt",
     "author",
+    "imageId",
     "strokes",
     "strokeEdits",
     "strokeNotes",
@@ -548,7 +618,8 @@
       "opacity": 1,
       "width": 2,
       "text": "",
-      "fontSize": null
+      "fontSize": null,
+      "imageId": null
     },
     {
       "schemaVersion": 1,
@@ -573,7 +644,8 @@
       "opacity": 1,
       "width": null,
       "text": "Check this step",
-      "fontSize": null
+      "fontSize": null,
+      "imageId": null
     }
   ]
 }

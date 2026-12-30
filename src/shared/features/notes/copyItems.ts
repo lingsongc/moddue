@@ -1,5 +1,5 @@
 // Copies folders, notes and files in the caller's transaction. Each copy is a new record of its own: a file's names the same
-// stored contents, so nothing is stored or uploaded twice, and a PDF's has its own annotations. A note's starts from the
+// stored contents, so nothing is stored or uploaded twice, and a PDF's has its own annotations and pictures. A note's starts from the
 // same text and file links with its own images.
 import type { SqlExecutor } from '../../data/sqlite/sqlTypes';
 import { listedPlace, readLiveRecords, RecordDeletedError } from '../../sync/liveRecords';
@@ -28,11 +28,14 @@ export async function copyItemsIn(tx: SqlExecutor, store: RecordDocumentStore, s
   };
   const find = <T>({ type, id }: ItemRef) => live.find(item => item.type === type && item.record.id === id)?.record as T | undefined;
 
-  const copyFile = async (file: AttachmentRecord, place: NewPlace, filename: string) => {
+  const copyFile = async (file: AttachmentRecord, place: NewPlace, filename: string): Promise<ItemRef> => {
     const copy = await create('attachment', { ...file, ...place, id: crypto.randomUUID(), filename, createdAt: new Date().toISOString() });
     for (const { type, record } of live) {
       if (type !== 'annotation' || (record as AnnotationRecord).attachmentId !== file.id) continue;
-      const annotation: AnnotationRecord = { ...record as AnnotationRecord, id: crypto.randomUUID(), attachmentId: copy.id };
+      const { imageId } = record as AnnotationRecord;
+      const image = imageId === null ? undefined : find<AttachmentRecord>({ type: 'attachment', id: imageId });
+      const annotation: AnnotationRecord = { ...record as AnnotationRecord, id: crypto.randomUUID(), attachmentId: copy.id,
+        imageId: image ? (await copyFile(image, place, image.filename)).id : imageId };
       await store.saveAllInTransaction(tx, [{ requestId: `create:${annotation.id}`, type: 'annotation', id: annotation.id, command: { kind: 'create', record: annotation } }]);
     }
     return copy;

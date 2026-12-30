@@ -18,9 +18,11 @@ const textInks = [inks[4], inks[0], inks[1], inks[2], inks[3]] as const;
 /** The same for every kind of shape. */
 const forShapes = <Value>(value: Value) => Object.fromEntries(shapeKinds.map(kind => [kind, value])) as Record<typeof shapeKinds[number], Value>;
 
+/** A picture has none. */
 export const colours: Record<AnnotationKind, readonly AnnotationColour[]> = { highlight: fills, underline: inks, strikethrough: inks,
-  pen: textInks, highlighter: fills, comment: fills, textBox: textInks, ...forShapes(inks) };
+  pen: textInks, highlighter: fills, comment: fills, textBox: textInks, ...forShapes(inks), picture: [] };
 export const textSizes = [10, 12, 14, 18, 24, 32] as const;
+export type ColouredKind = Exclude<AnnotationKind, 'picture'>;
 export type LineWidth = { name: string; value: number };
 const thinLines = [{ name: 'Thin', value: 1 }, { name: 'Medium', value: 2 }, { name: 'Thick', value: 4 }];
 /** In PDF points; none for a kind that isn't drawn with a line. */
@@ -40,7 +42,7 @@ export function sharedStyle(marks: readonly MarkStyle[]): SharedStyle | null {
   const palette = new Set(colours[kind].map(({ value }) => value));
   const same = <Value extends string | number | null>(values: Value[]): Value | 'mixed' => values.every(value => value === values[0]) ? values[0] : 'mixed';
   const isOneKind = marks.every(mark => mark.kind === kind), hasSameWidths = marks.every(mark => lineWidths[mark.kind] === lineWidths[kind]);
-  const style = { kind, colour: marks.every(mark => colours[mark.kind].every(({ value }) => palette.has(value))) ? same(marks.map(({ colour }) => colour)) : null,
+  const style = { kind, colour: marks.every(mark => colours[mark.kind].length > 0 && colours[mark.kind].every(({ value }) => palette.has(value))) ? same(marks.map(({ colour }) => colour)) : null,
     textSize: isOneKind ? same(marks.map(({ textSize }) => textSize)) : null, width: hasSameWidths ? same(marks.map(({ width }) => width)) : null };
   return style.colour === null && style.textSize === null && style.width === null ? null : style;
 }
@@ -66,10 +68,10 @@ export function useMarkStyles() {
   return {
     colours: { highlight: chosen.highlight.use(), underline: chosen.underline.use(), strikethrough: chosen.strikethrough.use(),
       pen: chosen.pen.use(), highlighter: chosen.highlighter.use(), comment: chosen.comment.use(), textBox: chosen.textBox.use(),
-      ...forShapes(chosen.rectangle.use()) } satisfies Record<AnnotationKind, string>,
+      ...forShapes(chosen.rectangle.use()) } satisfies Record<ColouredKind, string>,
     widths: { pen: Number(chosenWidth.pen.use()), highlighter: Number(chosenWidth.highlighter.use()), ...forShapes(Number(chosenWidth.shape.use())) },
     textSize: Number(chosenSize.use()),
-    setColour: (kind: AnnotationKind, value: string) => chosen[kind].set(value),
+    setColour: (kind: ColouredKind, value: string) => chosen[kind].set(value),
     setWidth: (kind: AnnotationKind, width: number) => chosenWidth[kind === 'pen' || kind === 'highlighter' ? kind : 'shape'].set(String(width)),
     setTextSize: (size: number) => chosenSize.set(String(size)),
   };

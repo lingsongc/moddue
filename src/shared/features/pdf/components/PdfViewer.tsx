@@ -113,7 +113,7 @@ export function PdfViewer({ fileId, presentation, onClose, guardBack }: PdfViewe
           {pdf.status === 'loading' && loading}
           {pdf.status === 'problem' && <div className={styles.message}><InlineNotice tone="error" announcement="assertive"
             action={pdf.canRetry && <Button variant="text" expandTouchTarget onPress={reload}>Try again</Button>}>{pdf.message}</InlineNotice></div>}
-          {pdf.status === 'ready' && <PdfDocument key={fileId} fileId={fileId} connectAnnotations={annotations.connect} source={pdf.contents.source} name={pdf.file.attachment.filename} loading={loading}
+          {pdf.status === 'ready' && <PdfDocument key={fileId} fileId={fileId} connectAnnotations={annotations.connect} pictures={annotations.pictures} source={pdf.contents.source} name={pdf.file.attachment.filename} loading={loading}
             locked={unlock => <div className={styles.message}><PasswordPrompt unlock={async typed => {
               const outcome = await unlock(typed);
               if (outcome === 'opened') password.current = typed;
@@ -128,7 +128,7 @@ export function PdfViewer({ fileId, presentation, onClose, guardBack }: PdfViewe
                 });
               }}>{openElsewhereLabel}</Button>}>This PDF can’t be shown. It may be damaged.</InlineNotice>}</div>}>
             {finding && <FindInPdf onClose={closeFind} />}
-            <PdfPages fileId={fileId} regionRef={pages}>
+            <PdfPages fileId={fileId} pictures={annotations.pictures} regionRef={pages}>
               <AnnotationControls handle={controls} region={pages} presentation={presentation} session={annotations} onCanAnnotate={setCanAnnotate} />
             </PdfPages>
             {toolsPlace && createPortal(<PdfTools presentation={presentation} isWide={isWide} onFind={find} />, toolsPlace)}

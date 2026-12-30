@@ -4,19 +4,22 @@ import type { Annotation, localEngine } from '@embedpdf/engine';
 import { maximumAnnotationText, type AnnotationRecord } from '../domain/annotation';
 import { withStroke } from '../domain/drawingStrokes';
 import { maxDrawingPoints, maxDrawingStrokes, splitStroke, type Stroke } from '../domain/strokes';
+import { imageInCopy, pictureLabel } from './copiedPictures';
 import { annotationScope, authorOf, fromLibrary, newDrawing, noteIn, type LibraryAnnotation, type PdfPage } from './annotationMapping';
 
 type Engine = ReturnType<typeof localEngine>;
 type Ink = Extract<Annotation, { subtype: 'ink' }>;
 /** Records and the marks in the PDF they stand for. */
-type Taken = { records: AnnotationRecord[]; marks: readonly Annotation[] };
+type Taken = { records: AnnotationRecord[]; marks: readonly Annotation[]; picture?: TakenPicture };
+/** A picture's image, under the ID its record names. */
+export type TakenPicture = { id: string; contents: Blob };
 
 /**
  * The PDF without the annotations that became records. Null for one with none, or that forbids annotations or can't be read, such
  * as with a password. An annotation a record can't hold stays in the PDF.
  */
 export async function takeAnnotations(engine: Engine, bytes: Uint8Array, attachmentId: string):
-  Promise<{ bytes: Uint8Array<ArrayBuffer>; records: AnnotationRecord[] } | null> {
+  Promise<{ bytes: Uint8Array<ArrayBuffer>; records: AnnotationRecord[]; pictures: TakenPicture[] } | null> {
   try {
     const doc = await engine.open({ kind: 'bytes', bytes: bytes.slice() }, { scope: annotationScope, identity: { userId: crypto.randomUUID() } });
     let taken: Taken[];
@@ -32,15 +35,20 @@ export async function takeAnnotations(engine: Engine, bytes: Uint8Array, attachm
       }
       if (movable.length === 0) return null;
       const { pages } = await doc.pages.list();
-      taken = [...drawingsOf(movable, pages, attachmentId), ...movable.filter(({ subtype }) => subtype !== 'ink').map((mark): Taken => {
-        const record = fromLibrary(mark as LibraryAnnotation, crypto.randomUUID(), pages, attachmentId, undefined);
-        return { records: record ? [record] : [], marks: [mark] };
-      })].filter(({ records }) => records.length > 0);
+      const others: Taken[] = [];
+      for (const mark of movable) {
+        if (mark.subtype === 'ink') continue;
+        const contents = mark.subtype === 'stamp' ? await imageInCopy(engine, doc, mark).catch(() => null) : null;
+        const picture = contents ? { id: crypto.randomUUID(), contents } : undefined;
+        const record = fromLibrary(mark as LibraryAnnotation, crypto.randomUUID(), pages, attachmentId, undefined, picture?.id);
+        if (record) others.push({ records: [record], marks: [mark], picture });
+      }
+      taken = [...drawingsOf(movable, pages, attachmentId).filter(({ records }) => records.length > 0), ...others];
     } finally {
       await doc.close();
     }
     if (taken.length === 0) return null;
-    return { bytes: await without(engine, bytes, taken.flatMap(({ marks }) => marks)), records: taken.flatMap(({ records }) => records) };
+    return { bytes: await without(engine, bytes, taken.flatMap(({ marks }) => marks)), records: taken.flatMap(({ records }) => records), pictures: taken.flatMap(({ picture }) => picture ?? []) };
   } catch {
     return null;
   }
@@ -86,6 +94,7 @@ const objectNumber = (ref: Annotation['ref']) => ref.kind === 'objectNumber' ? r
 /** Whether a record would keep everything the annotation shows and says. */
 function fitsRecord(mark: Annotation): boolean {
   if (mark.hidden || mark.invisible || mark.noView || mark.locked || mark.lockedContents || mark.readOnly || mark.reply) return false;
+  if (mark.subtype === 'stamp') return mark.name === pictureLabel && mark.opacity === 1 && mark.blendMode === 'normal';
   if (mark.subtype === 'text') return mark.state === null && !!mark.contents?.trim();
   if (mark.subtype === 'free-text') return !!mark.contents?.trim() && mark.intent !== 'free-text-callout' && mark.interiorColor === null
     && (mark.strokeWidth === 0 || mark.intent === 'free-text-typewriter');

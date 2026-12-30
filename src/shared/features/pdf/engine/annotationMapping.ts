@@ -15,13 +15,13 @@ export const annotationScope = ['pdf.permissions', 'doc.download', 'doc.annotate
   'annotations:create:self', 'annotations:update:self', 'annotations:delete:self'] as const;
 
 export const subtypes = { highlight: 'highlight', underline: 'underline', strikethrough: 'strikeout', pen: 'ink', highlighter: 'ink', comment: 'text',
-  textBox: 'free-text', rectangle: 'square', ellipse: 'circle', line: 'line', arrow: 'line', polygon: 'polygon', polyline: 'polyline' } as const satisfies Record<AnnotationKind, Annotation['subtype']>;
+  textBox: 'free-text', rectangle: 'square', ellipse: 'circle', line: 'line', arrow: 'line', polygon: 'polygon', polyline: 'polyline', picture: 'stamp' } as const satisfies Record<AnnotationKind, Annotation['subtype']>;
 export const noteSize = 20;
 type LineEnd = Extract<AnnotationFields['geometry'], { points: unknown }>['ends'][number];
 
 const round = (value: number) => Math.round(value * 100) / 100;
-/** A text box reads upright on a turned page, so its own turn undoes the page's. A page's turn never changes, so it isn't stored. */
-const turnOn = (page: PdfPage) => (360 - page.rotation % 360) % 360;
+/** A text box or picture is upright on a turned page, so its own turn undoes the page's. A page's turn never changes, so it isn't stored. */
+export const turnOn = (page: Pick<PdfPage, 'rotation'>) => (360 - page.rotation % 360) % 360;
 /** The library keeps less exact numbers, so one that only differs in that counts as the one it was given. */
 const keep = (value: number, previous: number | null | undefined) => previous != null && round(previous) === round(value) ? previous : round(value);
 
@@ -44,6 +44,8 @@ function libraryFields({ geometry, color, fill, width, text, fontSize, kind }: A
     upperLeft: { x: ax, y: ay }, upperRight: { x: bx, y: by }, lowerRight: { x: cx, y: cy }, lowerLeft: { x: dx, y: dy } })) };
   if ('point' in geometry) return { color, contents: text, icon: 'comment', noZoom: true, noRotate: true,
     rect: { x: geometry.point[0], y: geometry.point[1], width: noteSize, height: noteSize } };
+  // Its image goes beside this.
+  if (kind === 'picture') return { ...note, fit: 'contain', box: (geometry as { box: object }).box, ...turn && { rotation: turn } };
   const shape = { color, ...note, strokeWidth: width, ...fill && { interiorColor: fill } };
   if ('points' in geometry) {
     const points = geometry.points.map(([x, y]) => ({ x, y })), [start, end] = geometry.ends;
@@ -64,7 +66,7 @@ export function inkFields({ kind, colour, width }: DrawingStyle, stroke: Stroke,
 export function newDrawing(data: LibraryAnnotation, id: string, { style, strokes }: { style: DrawingStyle; strokes: readonly Stroke[] }, pages: readonly PdfPage[], attachmentId: string): AnnotationRecord | null {
   try {
     const checked = v.safeParse(annotationRecordSchema, { schemaVersion: 1, id, appDataId: unsaved, attachmentId, page: pageOf(data, pages), kind: style.kind,
-      createdAt: data.createdAt ?? new Date().toISOString(), strokes: encodeStrokes(strokes), geometry: null, strokeEdits: '', strokeNotes: [], fill: null, author: authorOf(data),
+      createdAt: data.createdAt ?? new Date().toISOString(), strokes: encodeStrokes(strokes), geometry: null, strokeEdits: '', strokeNotes: [], fill: null, author: authorOf(data), imageId: null,
       color: style.colour, opacity: 'opacity' in data && typeof data.opacity === 'number' ? round(data.opacity) : 1, width: style.width, text: '', fontSize: null });
     return checked.success ? checked.output : null;
   } catch { return null; }
@@ -87,8 +89,9 @@ const pageOf = (data: LibraryAnnotation, pages: readonly PdfPage[]) => pages.fin
 /** Filled in when the record is saved. */
 const unsaved = 'unsaved';
 
-/** The record for what the library now holds, except for a drawing; null when a record can't hold it, such as one of another kind. */
-export function fromLibrary(data: LibraryAnnotation, id: string, pages: readonly PdfPage[], attachmentId: string, previous: AnnotationRecord | undefined): AnnotationRecord | null {
+/** The record for what the library now holds, except for a drawing; null when a record can't hold it, such as one of another kind. A new
+ *  picture needs the ID of its image, so one from another app has no record. */
+export function fromLibrary(data: LibraryAnnotation, id: string, pages: readonly PdfPage[], attachmentId: string, previous: AnnotationRecord | undefined, imageId: string | null = null): AnnotationRecord | null {
   const page = pageOf(data, pages);
   if (page < 0) return null;
   const kind = previous?.kind ?? kindOf(data);
@@ -97,7 +100,7 @@ export function fromLibrary(data: LibraryAnnotation, id: string, pages: readonly
   if (!fields) return null;
   const record = { schemaVersion: 1, id, attachmentId, page, kind,
     appDataId: previous?.appDataId ?? unsaved,
-    createdAt: previous?.createdAt ?? data.createdAt ?? new Date().toISOString(), strokes: null, author: previous ? previous.author : authorOf(data), ...fields };
+    createdAt: previous?.createdAt ?? data.createdAt ?? new Date().toISOString(), strokes: null, author: previous ? previous.author : authorOf(data), imageId: previous ? previous.imageId : imageId, ...fields };
   const checked = v.safeParse(annotationRecordSchema, record);
   return checked.success ? checked.output : null;
 }
@@ -139,6 +142,7 @@ function fieldsOf(data: LibraryAnnotation, previous: AnnotationRecord | undefine
       return { ...shared, color: (data.fontColor ?? shared.color).toLowerCase(), text, fontSize: keep(data.fontSize, previous?.fontSize),
         geometry: boxed(data.box ?? data.rect) };
     }
+    case 'stamp': return ((data.rotation ?? 0) + 360) % 360 === turn ? { ...shared, color: '#000000', geometry: boxed(data.box ?? data.rect) } : null;
     case 'square': case 'circle': return shape(boxed(data.box ?? data.rect));
     case 'line': return path([data.linePoints.start, data.linePoints.end], data.lineEndings);
     case 'polygon': return path(data.vertices, null);

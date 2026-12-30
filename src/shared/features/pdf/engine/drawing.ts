@@ -169,10 +169,11 @@ function createDrawing(changes: Changes) {
           writeSoon();
         }),
         interaction.onToolChanged(() => { groups.finish(); writeNow(); endErasing(true); changed(); }),
-        // A stretched drawing goes back to its size, so it is offered no handles to stretch it by.
+        // A stretched drawing goes back to its size, and several marks at once would stretch a picture, so those are offered no handles.
         annotation.onSelectionChanged(() => {
-          const isDrawing = annotation.selection.getSelected().some(({ subtype }) => subtype === 'ink');
-          const { size, hitSize } = isDrawing ? { size: 0, hitSize: 0 } : handles;
+          const selected = annotation.selection.getSelected();
+          const isFixed = selected.some(({ subtype }) => subtype === 'ink' || subtype === 'stamp' && selected.length > 1);
+          const { size, hitSize } = isFixed ? { size: 0, hitSize: 0 } : handles;
           if (annotation.getSettings().chrome.handles.hitSize !== hitSize) annotation.updateSettings({ chrome: { handles: { size, hitSize } } });
         }),
         guardTouches(region),

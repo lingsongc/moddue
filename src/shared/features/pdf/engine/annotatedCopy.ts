@@ -2,27 +2,32 @@
 import type { localEngine } from '@embedpdf/engine';
 import type { AnnotationRecord } from '../domain/annotation';
 import { straightLines } from '../domain/strokes';
+import type { PictureImage } from '../pdfPictures';
 import { annotationScope, noteIn, noteSize, toLibrary, type LibraryAnnotation } from './annotationMapping';
+import { pictureLabel } from './copiedPictures';
 
 /** drawn: marks become part of the page, which every PDF app shows; editable: they stay annotations, which some apps hide. */
 export type CopyForm = 'drawn' | 'editable';
 export type AnnotatedCopy = { outcome: 'ok'; bytes: Uint8Array<ArrayBuffer> } | { outcome: 'password' | 'failed' };
 
 /** The engine takes the bytes over. A copy that would miss an annotation counts as failed. */
-export async function makeAnnotatedCopy(engine: ReturnType<typeof localEngine>, { bytes, records, form, password }: {
-  bytes: Uint8Array; records: readonly AnnotationRecord[]; form: CopyForm; password?: string | null;
+export async function makeAnnotatedCopy(engine: ReturnType<typeof localEngine>, { bytes, records, pictures, form, password }: {
+  bytes: Uint8Array; records: readonly AnnotationRecord[];
+  /** The images of the pictures, by ID. */
+  pictures: ReadonlyMap<string, PictureImage>; form: CopyForm; password?: string | null;
 }): Promise<AnnotatedCopy> {
   try {
     const userId = crypto.randomUUID();
     const doc = await engine.open({ kind: 'bytes', bytes }, { sync: 'client', scope: annotationScope, identity: { userId }, ...password != null && { password } });
     try {
       const { pages } = await doc.pages.list();
-      if (records.some(({ page }) => !pages[page])) return { outcome: 'failed' };
+      if (records.some(({ page, imageId }) => !pages[page] || imageId !== null && !pictures.has(imageId))) return { outcome: 'failed' };
       const placed = records.flatMap(record => toLibrary(record, pages[record.page], userId)
-        .flatMap(mark => form === 'drawn' ? withComment(mark, pages[record.page].size) : [mark]).map(mark => ({ ...mark, page: pages[record.page] })));
+        .flatMap(mark => form === 'drawn' ? withComment(mark, pages[record.page].size) : [mark]).map(mark => ({ ...mark, page: pages[record.page],
+          image: mark.data.subtype === 'stamp' && record.imageId !== null ? pictures.get(record.imageId)! : null })));
       const { base } = await doc.sync.snapshot();
-      await doc.sync.apply({ base, resources: {}, records: placed.map(({ name, data, page }) => ({ type: 'annotation' as const,
-        key: { kind: 'named' as const, page: page.ref, name }, rev: { n: 1, session: 'copy' }, data: inPieces(data), resources: {} })) });
+      await doc.sync.apply({ base, resources: Object.fromEntries(placed.flatMap(({ image }) => image ? [[image.id, image.bytes.slice()]] : [])), records: placed.map(({ name, data, page, image }) => ({ type: 'annotation' as const,
+        key: { kind: 'named' as const, page: page.ref, name }, rev: { n: 1, session: 'copy' }, data: image ? { ...data, name: pictureLabel } as LibraryAnnotation : inPieces(data), resources: image ? { appearance: image.id } : {} })) });
       const names = new Set(placed.map(({ name }) => name));
       const added = (await doc.annotations.list()).annotations.filter(({ nm }) => nm && names.has(nm));
       if (added.length !== names.size) return { outcome: 'failed' };

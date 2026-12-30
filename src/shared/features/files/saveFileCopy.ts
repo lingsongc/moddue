@@ -9,8 +9,9 @@ import type { ListedFile } from './data-access/attachmentRepository';
 import { isDeviceFull, writePieces } from './data-access/nativeContentStore';
 import { download, ensureContents, type openFileMessages } from './openFile';
 
-/** copy-locked and copy-failed: the copy with annotations couldn't be made, without a password or at all. */
-export type SaveCopyResult = { outcome: 'saved' | 'cancelled' } | { outcome: 'confirm'; size: number } | { outcome: 'copy-locked' | 'copy-failed' }
+/** copy-locked, copy-no-picture and copy-failed: the copy with annotations couldn't be made, without a password, without a picture that
+ *  can't be had now, or at all. */
+export type SaveCopyResult = { outcome: 'saved' | 'cancelled' } | { outcome: 'confirm'; size: number } | { outcome: 'copy-locked' | 'copy-no-picture' | 'copy-failed' }
   | { outcome: keyof typeof openFileMessages };
 type SaveCopyOptions = { confirmed?: boolean; form?: CopyForm | 'plain'; password?: string | null; signal?: AbortSignal };
 
@@ -24,9 +25,11 @@ export async function saveFileCopy(file: ListedFile, { confirmed = false, form =
     let { source } = ready.contents;
     if (form !== 'plain') {
       // Loaded when needed, because it brings the PDF library with it.
-      const made = await import('../pdf/annotatedPdf').then(({ annotatedPdf }) => annotatedPdf(file.attachment.id, source, { form, password }))
+      const made = await import('../pdf/annotatedPdf').then(({ annotatedPdf }) => annotatedPdf(file.attachment.id, source, { form, password, confirmed }))
         .catch(() => ({ outcome: 'failed' as const }));
       if (made.outcome === 'password') return { outcome: 'copy-locked' };
+      if (made.outcome === 'no-picture') return { outcome: 'copy-no-picture' };
+      if (made.outcome === 'confirm') return made;
       if (made.outcome === 'failed') return { outcome: 'copy-failed' };
       if (made.outcome === 'ok') source = { kind: 'blob', blob: new Blob([made.bytes], { type: file.attachment.mimeType }) };
     }

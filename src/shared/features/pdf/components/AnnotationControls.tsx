@@ -7,6 +7,9 @@ import { useNarrowerThan } from '../../../shell/useNarrowerThan';
 import { sharedStyle, useMarkStyles } from '../annotationStyles';
 import { doFingersDraw, fingerDrawing } from '../fingerDrawing';
 import { openCommentDraft, type CommentDraft } from '../commentDraft';
+import { readCopiedPicture, readsCopiedPictures } from '../copiedPicture';
+import { preparePicture } from '../preparePicture';
+import { pastedFiles } from '../../notes/editor/noteImages';
 import type { AnnotationRecord } from '../domain/annotation';
 import { recordOfMark, strokeLook } from '../domain/drawingStrokes';
 import { useAnnotationTools, useCommentPresses, useMissingCharacters, type MarkChange, type PdfNote, type ScreenPlace } from '../engine/annotationTools';
@@ -32,13 +35,13 @@ type AnnotationControlsProps = {
   handle: Ref<AnnotationControlsHandle>;
   region: RefObject<HTMLDivElement | null>;
   presentation: Presentation;
-  session: Pick<ReturnType<typeof useAnnotationSession>, 'state' | 'records' | 'setEditing' | 'flush'>;
+  session: Pick<ReturnType<typeof useAnnotationSession>, 'state' | 'records' | 'setEditing' | 'flush' | 'pictures'>;
   /** Told once whether the PDF allows annotations. */
   onCanAnnotate(can: boolean): void;
 };
 
 // The width the tools need in one row with a chosen tool's options.
-const fullToolbarWidth = 660;
+const fullToolbarWidth = 700;
 type OpenComment = { id: string; isNote: boolean; author: string | null; draft: CommentDraft; at: ScreenPlace };
 /** Whether the mark a comment or note belongs to is still there; a stroke can go without its drawing. */
 const isStored = (records: readonly AnnotationRecord[], mark: string) => {
@@ -54,7 +57,7 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
   const missing = useMissingCharacters(tools.typing);
   const [comment, setComment] = useState<OpenComment | null>(null);
   const [note, setNote] = useState<PdfNote | null>(null);
-  const { records, setEditing, flush } = session;
+  const { records, setEditing, flush, pictures } = session;
   const { isPdfDeleted } = session.state;
   const { canMark } = tools;
   const canEdit = canMark && !isPdfDeleted;
@@ -111,6 +114,52 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
     return () => document.removeEventListener('visibilitychange', hide);
   }, [comment, flush, finishDrawing]);
 
+  /** Pictures being added, one after another. */
+  const adding = useRef<{ count: number; last: Promise<void> }>({ count: 0, last: Promise.resolve() });
+  const addPictures = (find: () => Promise<readonly Blob[]>) => {
+    const add = async () => {
+      let position = 0;
+      for (const file of await find()) {
+        const prepared = await preparePicture(file);
+        if (prepared.outcome === 'refused') { showToast({ message: prepared.reason, tone: 'error' }); continue; }
+        const id = crypto.randomUUID(), { bytes } = await pictures.make(id, prepared.contents);
+        if (position === 0) await chooseTool(null);
+        await tools.addPicture(id, { bytes, width: prepared.width, height: prepared.height }, position);
+        position += 1;
+      }
+      if (position > 0) region.current?.focus();
+    };
+    const queue = adding.current;
+    queue.count += 1;
+    queue.last = queue.last.then(add).catch(() => { showToast({ message: 'Couldn’t add this picture. Try again.', tone: 'error' }); }).finally(() => { queue.count -= 1; });
+  };
+  const pasteCopied = () => addPictures(async () => {
+    const copied = await readCopiedPicture();
+    if (!copied) showToast({ message: 'There’s no copied picture to paste.' });
+    return copied ? [copied] : [];
+  });
+  const paste = useRef((_event: ClipboardEvent) => {});
+  useEffect(() => {
+    paste.current = event => {
+      const target = event.target instanceof Element ? event.target : document.body;
+      const isInText = target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea'));
+      // Over the viewer, dialogs and menus have their own place in the page.
+      const isHere = target === document.body || region.current?.closest('[role=dialog]')?.contains(target);
+      if (!canEdit || !isHere || isInText || comment || note || tools.typing !== null) return;
+      const images = pastedFiles({ files: [...event.clipboardData?.files ?? []], html: event.clipboardData?.getData('text/html') ?? '' })
+        ?.filter(({ type }) => type.startsWith('image/')) ?? [];
+      if (images.length === 0) return;
+      event.preventDefault();
+      addPictures(async () => images);
+    };
+  });
+  useEffect(() => {
+    if (readsCopiedPictures) return;
+    const listen = (event: ClipboardEvent) => paste.current(event);
+    document.addEventListener('paste', listen);
+    return () => document.removeEventListener('paste', listen);
+  }, []);
+
   const remove = () => { void tools.removeSelected(); region.current?.focus(); };
   useImperativeHandle(handle, () => ({
     open: () => ({ typing: tools.typing !== null, tool: tools.tool !== null, selection: tools.hasSelection }),
@@ -120,9 +169,10 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
       else clearSelection();
       region.current?.focus();
     },
-    hasUnsent: () => comment?.draft.isUnsaved() === true || tools.typing !== null || tools.isDrawing(),
+    hasUnsent: () => comment?.draft.isUnsaved() === true || tools.typing !== null || tools.isDrawing() || adding.current.count > 0,
     async finish() {
       await finishDrawing();
+      await adding.current.last;
       await closeComment();
       if (tools.typing !== null) await endTyping();
     },
@@ -132,6 +182,7 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
       if (ctrlKey || metaKey) {
         if (letter === 'z' && !shiftKey && tools.canUndo) void tools.undo();
         else if ((letter === 'y' || letter === 'z' && shiftKey) && tools.canRedo) void tools.redo();
+        else if (letter === 'v' && !shiftKey && readsCopiedPictures) pasteCopied();
         else return false;
         return true;
       }
@@ -175,6 +226,7 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
         Text boxes can’t show {missing.slice(0, 5).join(' ')}. Use a comment instead.</InlineNotice></div>}
       {canEdit && <PdfToolbar tool={tools.tool} onTool={kind => { void chooseTool(kind); }} isCompact={isCompact} canUndo={tools.canUndo} canRedo={tools.canRedo}
         onUndo={() => { void tools.undo(); }} onRedo={() => { void tools.redo(); }} style={style}
+        pictures={{ onChoose: files => { if (files.length > 0) addPictures(async () => files); }, onPaste: readsCopiedPictures ? pasteCopied : null }}
         fingers={(isInk || tool === 'eraser') && navigator.maxTouchPoints > 0 ? { draw: doFingersDraw(fingers), setDraw: draw => fingerDrawing.set(draw ? 'on' : 'off') } : null}
         selection={tools.selectedCount === 0 ? null : {
           onEdit: selected && tools.typing === null && (selected.kind === 'comment' || selected.kind === 'textBox') ? () => editText(selected) : null,

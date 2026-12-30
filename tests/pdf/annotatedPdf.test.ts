@@ -6,14 +6,16 @@ import type { AnnotationRecord } from '../../src/shared/features/pdf/domain/anno
 import { strokeLook, withStroke } from '../../src/shared/features/pdf/domain/drawingStrokes';
 import { encodeStrokes, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
 import { makeAnnotatedCopy } from '../../src/shared/features/pdf/engine/annotatedCopy';
-import { samples } from '../helpers/annotations';
+import { pictureImage, type PictureImage } from '../../src/shared/features/pdf/pdfPictures';
+import { samples, samplesWithoutImages } from '../helpers/annotations';
+import { png, testPixel } from '../helpers/images';
 import { emptyPdf } from '../helpers/pdfs';
 
 const engine = localEngine({ runtime: { prefer: 'wasm' } });
 after(() => engine.destroy());
 
-const all = Object.values(samples);
-const make = (bytes: Uint8Array, records: readonly AnnotationRecord[], form: 'drawn' | 'editable') => makeAnnotatedCopy(engine, { bytes, records, form });
+const all = samplesWithoutImages;
+const make = (bytes: Uint8Array, records: readonly AnnotationRecord[], form: 'drawn' | 'editable', pictures: ReadonlyMap<string, PictureImage> = new Map()) => makeAnnotatedCopy(engine, { bytes, records, pictures, form });
 async function read(pdf: Uint8Array) {
   const doc = await engine.open({ kind: 'bytes', bytes: pdf.slice() });
   try {
@@ -31,6 +33,27 @@ test('an editable copy holds every annotation, on its own page, and each stroke 
   const records = all.map((record, index) => ({ ...record, page: index % 2 })).map(record => record.kind === 'pen' ? withStroke(record, 1, null) : record);
   const found = await read(await copied(await make(emptyPdf(0, 90), records, 'editable')));
   assert.deepEqual(found.map(({ name, page }) => [name, page]).sort(), records.flatMap(({ id, page, kind }) => (kind === 'pen' ? ['/0', '/2'] : kind === 'highlighter' ? ['/0', '/1', '/2'] : ['']).map(stroke => [id + stroke, page])).sort());
+});
+
+test('a copy that would miss a picture isn’t made', async () => {
+  for (const form of ['drawn', 'editable'] as const) {
+    assert.deepEqual(await make(emptyPdf(0), [samples.pen, samples.picture], form), { outcome: 'failed' });
+  }
+});
+
+test('a copy with the marks drawn in has the picture’s exact pixels, under the marks made after it', async () => {
+  const picture = { ...samples.picture, geometry: { box: { x: 100, y: 100, width: 60, height: 40 } } };
+  const over = { ...samples.rectangle, color: '#ff0000', fill: '#ff0000', geometry: { box: { x: 110, y: 110, width: 10, height: 10 } } };
+  const images = new Map([['image', await pictureImage(png(60, 40, testPixel))]]);
+  const doc = await engine.open({ kind: 'bytes', bytes: (await copied(await make(emptyPdf(0), [picture, over], 'drawn', images))).slice() });
+  try {
+    assert.deepEqual((await doc.annotations.list()).annotations, []);
+    const [{ ref }] = (await doc.pages.list()).pages;
+    const { data, stride } = await doc.page(ref).render.raw({ viewport: { kind: 'scale', scale: 1 } });
+    const at = (x: number, y: number) => [...new Uint8Array(data, y * stride + x * 4, 3)];
+    for (const [x, y] of [[0, 0], [59, 39], [30, 5], [40, 30]]) assert.deepEqual(at(100 + x, 100 + y), testPixel(x, y));
+    assert.deepEqual(at(115, 115), [255, 0, 0]);
+  } finally { await doc.close(); }
 });
 
 test('a copy with the marks drawn in keeps only comments as annotations, with their text', async () => {

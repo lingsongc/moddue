@@ -4,15 +4,16 @@
 import { createManagedDatabase } from '../../../data/sqlite/managedDatabase';
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { notifyChange } from '../../../data/changeNotifications';
-import { checkPlaceTakesItems } from '../../../sync/liveRecords';
+import { checkPlaceTakesItems, isItemLive, RecordDeletedError } from '../../../sync/liveRecords';
 import { readPlacement, type Place } from '../../../sync/placement';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
-import { createRecordDocumentStore } from '../../../sync/recordDocumentStore';
+import { createRecordDocumentStore, type RecordDocumentStore } from '../../../sync/recordDocumentStore';
 import { createModuleItemRepository, type ModuleItemRepositoryOptions } from '../../entries/data-access/moduleItemRepository';
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
 import { fileMimeType, newFileError, type AttachmentRecord } from '../domain/attachment';
 import { sha256Hex, type AttachmentContentStore } from './attachmentContentStore';
 import type { AnnotationRecord } from '../../pdf/domain/annotation';
+import { movePicturesIn, pictureImages } from '../../pdf/data-access/pictureImages';
 import { filesInNotes } from '../../../sync/notes/noteFiles';
 import { liveLinkCounts } from './linkRepository';
 import * as v from 'valibot';
@@ -28,11 +29,15 @@ export type ListedFile = { attachment: AttachmentRecord; onDevice: boolean; crea
 export type OfflineTarget = { kind: 'file'; id: string } | { kind: 'folder'; moduleId: string | null } | { kind: 'note-folder'; id: string };
 export type FileContents = { status: 'ok'; mimeType: string; source: { kind: 'blob'; blob: Blob } | { kind: 'path'; uri: string } }
   | { status: 'missing' } | { status: 'damaged' };
-/** embedded marks an image pasted into a note, which no file list shows; annotations are a PDF's own, stored together with it. */
+/** embedded marks an image pasted into a note or PDF, which no file list shows; annotations are a PDF's own, stored together with it,
+ *  and pictures the images they name. */
 export type NewFile = { id: string; moduleId: string | null; folderId?: string | null; embedded?: boolean; filename: string; contents: Blob;
-  annotations?: readonly AnnotationRecord[] };
+  annotations?: readonly AnnotationRecord[]; pictures?: readonly { id: string; contents: Blob }[] };
 export interface AttachmentRepository {
   add(file: NewFile): Promise<ListedFile>;
+  /** Adds a picture to a PDF: its image, stored where the PDF is under the ID the picture names, and the annotation, together. Adding it
+   *  again, because the first answer was lost, changes nothing. */
+  addPicture(picture: AnnotationRecord, contents: Blob): Promise<void>;
   /** Every live file except pasted images. offlineFolders lists the modules kept available offline on this device, with null
    *  for General, and offlineNoteFolders the folders inside them; connected says whether a Google account is connected. */
   list(): Promise<{ files: ListedFile[]; modules: ModuleRecord[]; offlineFolders: (string | null)[]; offlineNoteFolders: string[]; connected: boolean }>;
@@ -55,6 +60,7 @@ export interface AttachmentRepository {
 }
 
 const newAttachmentSchema = v.object({ id: v.string(), moduleId: v.nullable(v.string()), filename: v.string() });
+const pictureName = ({ type }: Blob) => `Picture.${type === 'image/jpeg' ? 'jpg' : 'png'}`;
 // Contents written this recently may belong to an add still running in another tab, so cleanup leaves them.
 const sweepGraceMs = 60 * 60 * 1000;
 
@@ -103,44 +109,68 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
     return { files, offlineFolders: marks.modules, offlineNoteFolders: marks.folders, connected };
   }
 
-  return {
-    async add({ id, moduleId, folderId = null, embedded = false, filename, contents, annotations = [] }) {
-      const mimeType = fileMimeType(filename, contents.type);
-      const refused = newFileError({ type: mimeType, size: contents.size });
+  // Stores a file's contents and those of its pictures, then their records and the annotations. placeIn says where it goes, in the transaction, and refuses a place that is gone.
+  async function addFile({ id, embedded = false, filename, contents, annotations = [], pictures = [] }: Omit<NewFile, 'moduleId' | 'folderId'>,
+    placeIn: (tx: SqlExecutor, scope: RecordScope, store: RecordDocumentStore) => Promise<{ moduleId: string | null; folderId: string | null }>): Promise<ListedFile> {
+    const stored: (Pick<AttachmentRecord, 'id' | 'embedded' | 'mimeType' | 'contentRef'> & { name: string; contents: Blob; hash: string })[] = [];
+    for (const file of [{ id, embedded, filename, contents }, ...pictures.map(picture => ({ ...picture, embedded: true, filename: pictureName(picture.contents) }))]) {
+      const mimeType = fileMimeType(file.filename, file.contents.type);
+      const refused = newFileError({ type: mimeType, size: file.contents.size });
       if (refused) throw new Error(refused);
-      const name = filename.trim();
+      const name = file.filename.trim();
       if (!name) throw new Error('Enter a file name.');
-      const contentRef = crypto.randomUUID();
-      const hash = await sha256Hex(contents);
-      await contentStore.write(contentRef, contents);
-      try {
-        return await managedDatabase.run(async database => {
-          const scope = await readLocalScope(database);
-          const store = await createRecordDocumentStore(database, scope);
-          const attachment: AttachmentRecord = { schemaVersion: 1, id, appDataId: scope.appDataId, moduleId, folderId, filename: name,
-            mimeType, byteSize: contents.size, sha256: hash, contentRef, createdAt: new Date().toISOString(), embedded };
-          await database.transaction(async tx => {
-            // A slow add can outlast this device's data being replaced, so its place must be in it.
-            await checkPlaceTakesItems(tx, scope, { moduleId, folderId });
-            await store.saveAllInTransaction(tx, [
-              { requestId: `create:${id}`, type: 'attachment', id, command: { kind: 'create', record: attachment } },
-              ...annotations.map(record => ({ requestId: `create:${record.id}`, type: 'annotation' as const, id: record.id,
-                command: { kind: 'create' as const, record: { ...record, appDataId: scope.appDataId } } })),
-            ]);
+      stored.push({ id: file.id, embedded: file.embedded, contents: file.contents, name, mimeType, contentRef: crypto.randomUUID(), hash: await sha256Hex(file.contents) });
+    }
+    try {
+      for (const file of stored) await contentStore.write(file.contentRef, file.contents);
+      return await managedDatabase.run(async database => {
+        const scope = await readLocalScope(database);
+        const store = await createRecordDocumentStore(database, scope);
+        const attachment = await database.transaction(async tx => {
+          const place = await placeIn(tx, scope, store), createdAt = new Date().toISOString();
+          const records = stored.map((file): AttachmentRecord => ({ schemaVersion: 1, id: file.id, appDataId: scope.appDataId, ...place, filename: file.name,
+            mimeType: file.mimeType, byteSize: file.contents.size, sha256: file.hash, contentRef: file.contentRef, createdAt, embedded: file.embedded }));
+          await store.saveAllInTransaction(tx, [
+            ...records.map(record => ({ requestId: `create:${record.id}`, type: 'attachment' as const, id: record.id, command: { kind: 'create' as const, record } })),
+            ...annotations.map(record => ({ requestId: `create:${record.id}`, type: 'annotation' as const, id: record.id,
+              command: { kind: 'create' as const, record: { ...record, appDataId: scope.appDataId } } })),
+          ]);
+          for (const { contentRef, byteSize, sha256 } of records) {
             await tx.execute('INSERT OR REPLACE INTO attachment_contents (content_ref, byte_size, sha256, last_opened_at) VALUES (?, ?, ?, ?)',
-              [contentRef, contents.size, hash, Date.now()]);
-          });
-          notifySaved();
-          const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
-          const marks = await offlineMarks(database, scope);
-          return { attachment, onDevice: true, createdAt: await store.creationTime('attachment', id),
-            transfer: connected ? { kind: 'waiting' } : { kind: 'none' }, availableOffline: marks.of(attachment), links: 0, annotated: annotations.length > 0 } satisfies ListedFile;
+              [contentRef, byteSize, sha256, Date.now()]);
+          }
+          return records[0];
         });
-      } catch (error) {
-        // A save whose reply was lost may still have committed; its contents must stay with it.
-        if (!await saved(contentRef).catch(() => true)) await contentStore.remove(contentRef);
-        throw error;
-      }
+        notifySaved();
+        const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
+        const marks = await offlineMarks(database, scope);
+        return { attachment, onDevice: true, createdAt: await store.creationTime('attachment', id),
+          transfer: connected ? { kind: 'waiting' } : { kind: 'none' }, availableOffline: marks.of(attachment), links: 0, annotated: annotations.length > 0 } satisfies ListedFile;
+      });
+    } catch (error) {
+      // A save whose reply was lost may still have committed; its contents must stay with it.
+      if (!await saved(stored[0].contentRef).catch(() => true)) for (const { contentRef } of stored) await contentStore.remove(contentRef).catch(() => {});
+      throw error;
+    }
+  }
+
+  return {
+    add: ({ moduleId, folderId = null, ...file }) => addFile(file, async (tx, scope) => {
+      // A slow add can outlast this device's data being replaced, so its place must be in it.
+      await checkPlaceTakesItems(tx, scope, { moduleId, folderId });
+      return { moduleId, folderId };
+    }),
+
+    async addPicture(picture, contents) {
+      if (picture.imageId === null) throw new Error('A picture needs an image');
+      const isSaved = await managedDatabase.run(async database =>
+        await (await createRecordDocumentStore(database, await readLocalScope(database))).read('annotation', picture.id) !== null);
+      if (isSaved) return;
+      await addFile({ id: picture.imageId, embedded: true, filename: pictureName(contents), contents, annotations: [picture] }, async (tx, scope, store) => {
+        if (!await isItemLive(tx, scope, 'attachment', picture.attachmentId)) throw new RecordDeletedError();
+        const { moduleId, folderId } = (await store.readInTransaction(tx, 'attachment', picture.attachmentId))!.view.record;
+        return { moduleId, folderId };
+      });
     },
 
     async list() {
@@ -182,7 +212,12 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
     },
 
     async restore(id) {
-      await items.restore(id);
+      const { moduleId, folderId } = await items.restore(id);
+      await managedDatabase.run(async database => {
+        const scope = await readLocalScope(database);
+        const store = await createRecordDocumentStore(database, scope);
+        await database.transaction(tx => movePicturesIn(tx, store, scope, id, { moduleId, folderId }));
+      });
       notify();
     },
 
@@ -273,6 +308,8 @@ export async function offlineMarks(executor: SqlExecutor, scope: RecordScope) {
     [scope.appDataId, scope.generation]);
   const marked = (kind: OfflineTarget['kind']) => rows.filter(row => row.kind === kind).map(row => String(row.target_id));
   const files = new Set(marked('file'));
+  // A PDF's pictures are kept with it.
+  for (const id of [...files]) for (const imageId of await pictureImages(executor, scope, id)) files.add(imageId);
   const modules = marked('folder').map(id => id || null);
   const folders = marked('note-folder');
   const placement = await readPlacement(executor, scope);

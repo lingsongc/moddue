@@ -24,8 +24,8 @@ type DriveCopiesOptions = CopyGuardOptions & {
   ensure(file: ListedFile, options: { confirmed: boolean }): Promise<{ outcome: string }>;
   /** A PDF's annotations as they are now. */
   annotationsOf(attachmentId: string): Promise<readonly AnnotationRecord[]>;
-  /** The PDF, already on this device, with these annotations' marks drawn in. */
-  draw(attachment: AttachmentRecord, annotations: readonly AnnotationRecord[]): Promise<AnnotatedCopy>;
+  /** The PDF, already on this device, with these annotations' marks drawn in. confirmed: pictures may be downloaded on mobile data. */
+  draw(attachment: AttachmentRecord, annotations: readonly AnnotationRecord[], options: { confirmed: boolean }): Promise<AnnotatedCopy | { outcome: 'no-picture' }>;
   /** Today's date on this device, as YYYY-MM-DD. */
   today(): string;
 };
@@ -57,10 +57,10 @@ export function createDriveCopies({ contents, connect, ensure, annotationsOf, dr
 
   // The marked copy is stored only while it goes up. Cleanup removes one left behind if the app closes first.
   async function uploadMarked(drive: CopyTransport, folderId: string, attachment: AttachmentRecord, annotations: readonly AnnotationRecord[],
-    copyOf: string, run: DriveJobRun, guard: CopyGuard): Promise<Uploaded> {
+    copyOf: string, run: DriveJobRun, guard: CopyGuard, confirmed: boolean): Promise<Uploaded> {
     if (await contents.digest(attachment.contentRef) !== attachment.sha256) return 'failed';
-    const made = await run.orCancel(draw(attachment, annotations));
-    if (made.outcome !== 'ok') return made.outcome === 'password' ? 'locked' : 'not-made';
+    const made = await run.orCancel(draw(attachment, annotations, { confirmed }));
+    if (made.outcome !== 'ok') return made.outcome === 'password' ? 'locked' : made.outcome === 'no-picture' ? made.outcome : 'not-made';
     const contentRef = crypto.randomUUID();
     const marked = new Blob([made.bytes], { type: attachment.mimeType });
     try {
@@ -113,7 +113,7 @@ export function createDriveCopies({ contents, connect, ensure, annotationsOf, dr
           else {
             const { outcome } = await run.orCancel(ensure(file, { confirmed }));
             const uploaded: Uploaded = outcome !== 'ok' ? outcome === 'full' ? 'no-room-first' : 'failed'
-              : fingerprint ? await uploadMarked(drive, folderId, attachment, annotations, copyOf, run, guard)
+              : fingerprint ? await uploadMarked(drive, folderId, attachment, annotations, copyOf, run, guard, confirmed)
               : await upload(drive, folderId, { ...attachment, copyOf }, guard) ? 'saved' : 'failed';
             if (uploaded === 'saved') result.saved++;
             else fail(uploaded, file);

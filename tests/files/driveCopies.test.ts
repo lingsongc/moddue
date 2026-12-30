@@ -30,9 +30,9 @@ async function setup(sizes: number[]) {
   }
   const allowed = { account: drive.accountSub as string | null, reason: null as DriveCopyFailure | null };
   const annotations = new Map<string, AnnotationRecord[]>();
-  const drawn = { size: 20, make: null as (() => Promise<AnnotatedCopy>) | null };
+  const drawn = { size: 20, make: null as (() => Promise<AnnotatedCopy | { outcome: 'no-picture' }>) | null };
   const options = { contents, today: () => '2027-01-12', annotationsOf: async (id: string) => annotations.get(id) ?? [],
-    draw: async (): Promise<AnnotatedCopy> => drawn.make ? drawn.make() : { outcome: 'ok', bytes: new Uint8Array(drawn.size).fill(9) }, currentAccount: () => allowed.account, mayTransfer: async (confirmed: boolean) => confirmed ? null : allowed.reason, connect: async (): Promise<FakeDrive | null> => drive, ensure: async (_file: ListedFile) => ({ outcome: 'ok' }) };
+    draw: async (): Promise<AnnotatedCopy | { outcome: 'no-picture' }> => drawn.make ? drawn.make() : { outcome: 'ok', bytes: new Uint8Array(drawn.size).fill(9) }, currentAccount: () => allowed.account, mayTransfer: async (confirmed: boolean) => confirmed ? null : allowed.reason, connect: async (): Promise<FakeDrive | null> => drive, ensure: async (_file: ListedFile) => ({ outcome: 'ok' }) };
   const copies = () => ({ save: (chosen: ListedFile[], into: typeof folder, confirmed = false) =>
     job.start(run => createDriveCopies(options).save(run, chosen, into, confirmed)) });
   const stored = async () => (await contents.list()).map(({ contentRef }) => contentRef).sort();
@@ -235,6 +235,8 @@ test('a PDF whose marked copy can’t be made is explained, never replaced by th
   assert.deepEqual([locked.saved, locked.failed], [1, 1]);
   assert.deepEqual(drive.savedCopies().map(copy => copy.name), ['f2.pdf']);
   assert.match(saveMessage(locked, null)!.message, /password/);
+  drawn.make = async () => ({ outcome: 'no-picture' });
+  assert.match(saveMessage((await copies().save(files, folder))!, null)!.message, /picture/);
   drawn.make = async () => ({ outcome: 'failed' });
   assert.match(saveMessage((await copies().save(files, folder))!, null)!.message, /annotations couldn’t be made/);
 });

@@ -54,12 +54,14 @@ export const driveActions = createDriveActions({
   picker: Capacitor.isNativePlatform() ? createNativeDrivePicker() : createWebDrivePicker(),
   copies: createDriveCopies({ ...guard, contents: attachmentContents, connect, ensure: ensureContents,
     annotationsOf: id => annotationRepository.list(id),
-    async draw({ id }, annotations) {
+    async draw({ id }, annotations, { confirmed }) {
       const stored = await attachmentRepository.contents(id, { countsAsOpened: false });
       if (stored.status !== 'ok') return { outcome: 'failed' };
       // Loaded when needed, because it brings the PDF library with it.
       const { copyWithAnnotations } = await import('../../pdf/annotatedPdf');
-      return copyWithAnnotations(stored.source, annotations, { form: 'drawn' });
+      const made = await copyWithAnnotations(stored.source, annotations, { form: 'drawn', confirmed });
+      // The device moved to mobile data since the save was allowed.
+      return made.outcome === 'confirm' ? { outcome: 'no-picture' } : made;
     },
     today: () => today(getLocalTimeZone()).toString() }),
   imports: createDriveImports({ ...guard, connect, add: file => attachmentRepository.add({ id: crypto.randomUUID(), ...file }) }),

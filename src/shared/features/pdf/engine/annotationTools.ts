@@ -6,17 +6,20 @@ import { useAnnotation, useAnnotationState, type AnnotationCapability } from '@e
 import { useFonts } from '@embedpdf/react/fonts';
 import { useHistory, useHistoryState } from '@embedpdf/react/history';
 import { useInteraction, useInteractionState, type Tool } from '@embedpdf/react/interaction';
+import { useDocuments } from '@embedpdf/react/runtime';
 import { useStage } from '@embedpdf/react/stage';
 import type { MarkStyles } from '../annotationStyles';
 import { showToast } from '../../../components/Toast/toastQueue';
 import { maximumAnnotationText, type AnnotationKind } from '../domain/annotation';
 import { stepPastBlanks } from '../historySteps';
-import { authorOf, growBox, kindOf, noteIn, refKey } from './annotationMapping';
+import { newPictureBox } from '../pictureFrame';
+import { authorOf, growBox, kindOf, noteIn, refKey, turnOn } from './annotationMapping';
 import { drawingToolIds, useDrawing } from './drawing';
+import { keepPictureProportions, sizeOf } from './pictureResizing';
 import { useCanAnnotate } from './pdfRules';
 
 /** What the toolbar chooses between. */
-export type ToolKind = Exclude<AnnotationKind, 'polygon' | 'polyline'> | 'eraser';
+export type ToolKind = Exclude<AnnotationKind, 'polygon' | 'polyline' | 'picture'> | 'eraser';
 const shapeTools = { rectangle: 'square', ellipse: 'circle', line: 'line', arrow: 'moddue-arrow' } as const;
 const libraryTools = { ...shapeTools, highlight: 'highlight', underline: 'underline', strikethrough: 'strikeout', comment: 'note', textBox: 'free-text' } as const;
 const toolIds: Record<ToolKind, string> = { ...libraryTools, ...drawingToolIds };
@@ -68,6 +71,7 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
   const interaction = useInteraction();
   const history = useHistory();
   const stage = useStage();
+  const documents = useDocuments();
   const { selected, editing } = useAnnotationState();
   const { activeToolId } = useInteractionState();
   const { canUndo, canRedo } = useHistoryState();
@@ -94,6 +98,7 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
   }, [interaction]);
 
   useTextBoxes(annotation, region);
+  useEffect(() => keepPictureProportions(annotation, interaction, stage), [annotation, interaction, stage]);
 
   const place = usePlace(region);
 
@@ -120,6 +125,16 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
       if (annotation.text.getEditing()) await annotation.text.end();
       annotation.selection.clear();
       if (kind) interaction.activateTool(toolIds[kind]); else interaction.activateDefaultTool();
+    },
+    /** Puts a picture in the middle of what is seen of the current page, and selects it. Each further one of several is a little lower. */
+    async addPicture(id: string, image: { bytes: Uint8Array<ArrayBuffer>; width: number; height: number }, position: number) {
+      const current = stage.getCurrentPage(), seen = stage.listVisiblePages().find(({ ref }) => ref.objectNumber === current?.objectNumber);
+      const page = documents.listPages().find(({ ref }) => ref.objectNumber === current?.objectNumber);
+      if (!seen || !page) throw new Error('No page is in view');
+      const { x, y, width, height } = seen.visibleRect, turn = turnOn(page), step = position * 16;
+      const box = newPictureBox(image, { x: x + width / 2 + step, y: y + height / 2 + step }, sizeOf(seen), turn);
+      const { annotation: added } = await annotation.create(page.ref, { subtype: 'stamp', nm: id, box, fit: 'contain', ...turn && { rotation: turn } }, { appearance: image.bytes.slice() });
+      annotation.selection.select([added.ref]);
     },
     async undo() {
       await drawing.finish();

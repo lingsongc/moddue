@@ -12,3 +12,7 @@
 .drawing[data-kind='highlighter'], .drawing[data-kind='highlighter'] path { mix-blend-mode: multiply; }
 /* The page is white in both themes, so these colours are fixed. The edge separates the badge from a red mark. */
 .noteBadge { position: absolute; inset-block-start: 0; right: 0; box-sizing: border-box; inline-size: 14px; block-size: 14px; border: 2px solid #fff; border-radius: 50%; translate: 50% -50%; background: #c62828; pointer-events: none; }
+/* As the library draws its own, with the edge half outside its size. */
+.handle { position: absolute; box-sizing: content-box; border: 1.5px solid #fff; border-radius: 50%; translate: -50% -50%; background: var(--primary); pointer-events: none; }
+/* On the page, which is white in both themes. */
+.missingPicture { position: absolute; box-sizing: border-box; display: grid; place-items: center; overflow: hidden; border: 2px dashed #6b7280; border-radius: 4px; color: #6b7280; pointer-events: none; }

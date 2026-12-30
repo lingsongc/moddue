@@ -5,7 +5,7 @@ import { encodeStrokes, type Stroke } from '../../src/shared/features/pdf/domain
 export const sampleStrokes: Stroke[] = [[[10, 10], [20.5, 12.25], [30, 9]], [[40, 40]], [[5, 60], [6, 70]]];
 
 const shared = { schemaVersion: 1 as const, appDataId: 'app-data-1', attachmentId: 'f', page: 0, createdAt: '2026-12-29T10:00:00Z',
-  color: '#ffd54a', opacity: 1, fill: null, author: null, strokes: null, strokeEdits: null, strokeNotes: null, width: null, text: '', fontSize: null };
+  color: '#ffd54a', opacity: 1, fill: null, author: null, imageId: null, strokes: null, strokeEdits: null, strokeNotes: null, width: null, text: '', fontSize: null };
 const quads: AnnotationRecord['geometry'] = { quads: [[10, 10, 90, 10, 90, 22, 10, 22]] };
 const ink = { strokes: encodeStrokes(sampleStrokes), width: 2, geometry: null, strokeEdits: '', strokeNotes: [] };
 const box = { box: { x: 10, y: 120, width: 80, height: 40 } };
@@ -25,4 +25,8 @@ export const samples: Record<AnnotationRecord['kind'], AnnotationRecord> = {
   arrow: { ...shared, id: 'arrow', kind: 'arrow', width: 2, geometry: { points: [[10, 220], [90, 240]], ends: ['none', 'open-arrow'] } },
   polygon: { ...shared, id: 'polygon', kind: 'polygon', width: 2, geometry: path([10, 260], [90, 260], [50, 290]) },
   polyline: { ...shared, id: 'polyline', kind: 'polyline', width: 2, geometry: { points: [[10, 300], [90, 300], [50, 330]], ends: ['circle', 'closed-arrow'] } },
+  picture: { ...shared, id: 'picture', kind: 'picture', color: '#000000', geometry: box, imageId: 'image' },
 };
+
+/** Every sample but the picture, which also needs its image to be put on a page. */
+export const samplesWithoutImages = Object.values(samples).filter(({ imageId }) => imageId === null);

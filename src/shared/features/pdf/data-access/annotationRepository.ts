@@ -50,7 +50,8 @@ export function createAnnotationRepository(databaseName = 'moddue', options: Mod
     list(attachmentId) {
       return managedDatabase.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
-        return (await store.list('annotation', attachmentId)).filter(view => !view.deleted).map(view => view.record);
+        return (await store.list('annotation', attachmentId)).filter(view => !view.deleted).map(view => view.record)
+          .sort((a, b) => a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0);
       });
     },
 

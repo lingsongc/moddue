@@ -5,9 +5,10 @@ import type { AnnotationRecord } from '../../src/shared/features/pdf/domain/anno
 import { annotationScope, growBox, inkFields, noteIn } from '../../src/shared/features/pdf/engine/annotationMapping';
 import { createAnnotationView, type AnnotationActivity } from '../../src/shared/features/pdf/engine/annotationView';
 import { strokeLook, strokeName, withStroke } from '../../src/shared/features/pdf/domain/drawingStrokes';
+import { createPdfPictures } from '../../src/shared/features/pdf/pdfPictures';
 import type { StrokeGroup } from '../../src/shared/features/pdf/strokeGroups';
 import { decodeStrokes, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
-import { sampleStrokes, samples } from '../helpers/annotations';
+import { sampleStrokes, samples, samplesWithoutImages } from '../helpers/annotations';
 import { emptyPdf } from '../helpers/pdfs';
 
 // The real library: its format is what these tests are about. The WebAssembly build is the one browsers use.
@@ -21,7 +22,12 @@ async function open(t: { after(run: () => unknown): void }, rotation = 0) {
   const activity: AnnotationActivity = { busy: () => new Set(), onIdle: () => () => {}, allowEditing: () => {} };
   let leftOut = 0;
   const made = new Map<string, Pick<StrokeGroup<unknown>, 'style' | 'strokes'>>();
-  const view = createAnnotationView({ sync: doc.sync, pages: [{ ref: page, rotation }], attachmentId: 'f', userId: 'me', activity, drawingOf: id => made.get(id), onLeftOut: () => { leftOut += 1; } });
+  const stored = new Map<string, Blob>(), arrivals = new Set<() => void>();
+  const pictures = createPdfPictures({ open: async id => stored.get(id) ?? null, subscribe: listener => { arrivals.add(listener); return () => { arrivals.delete(listener); }; } });
+  pictures.follow();
+  /** Brings an image onto the device, as a finished download does. */
+  const bring = async (id: string, image: Blob) => { stored.set(id, image); arrivals.forEach(listener => listener()); await new Promise(resolve => setTimeout(resolve, 200)); };
+  const view = createAnnotationView({ sync: doc.sync, pages: [{ ref: page, rotation }], attachmentId: 'f', userId: 'me', activity, drawingOf: id => made.get(id), pictures, onLeftOut: () => { leftOut += 1; } });
   const changes: { id: string; annotation: AnnotationRecord | null }[] = [];
   view.onChange(changed => changes.push(...changed));
   const ref = async (name: string) => (await doc.sync.refOf({ kind: 'named', page, name }))!;
@@ -34,7 +40,7 @@ async function open(t: { after(run: () => unknown): void }, rotation = 0) {
     for (const [number, stroke] of strokes.entries()) steps.push((await doc.page(page).annotations.create({ nm: strokeName(id, number), ...inkFields(style, stroke) })).meta.opId!);
     return steps;
   };
-  return { draw, doc, page, view, changes, ref, read, update, leftOut: () => leftOut };
+  return { pictures, bring, draw, doc, page, view, changes, ref, read, update, leftOut: () => leftOut };
 }
 
 const show = (...put: AnnotationRecord[]) => ({ put, remove: [] });
@@ -44,9 +50,9 @@ const strokesOnPage = async (read: Awaited<ReturnType<typeof open>>['read'], id:
 
 test('every kind shows without being reported as a change, and comes back with only the edited field changed', async t => {
   const { view, changes, update } = await open(t);
-  await view.show(show(...Object.values(samples)));
+  await view.show(show(...samplesWithoutImages));
   assert.deepEqual(changes, []);
-  for (const record of Object.values(samples).filter(({ strokes }) => strokes === null)) {
+  for (const record of samplesWithoutImages.filter(({ strokes }) => strokes === null)) {
     const patch = record.kind === 'textBox' ? { fontColor: '#112233' } : { color: '#112233' };
     await update(record.id, patch as AnnotationPatch);
     assert.deepEqual(changes.splice(0), [{ id: record.id, annotation: { ...record, color: '#112233' } }], record.kind);
@@ -239,4 +245,53 @@ test('one drag of the eraser over a moved drawing and another one is stored, and
   assert.deepEqual(byId(), { pen: withStroke(withStroke(samples.pen, 0, null), 1, null), highlighter: null });
   await doc.apply({ undoOf: opId });
   assert.deepEqual(byId(), { pen: moved, highlighter: last });
+});
+
+/** One black pixel. */
+const image = new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==', 'base64')], { type: 'image/png' });
+
+test('a picture shows once its image is on this device, and comes back moved and with its note', async t => {
+  for (const rotation of [0, 90]) {
+    const { view, changes, doc, page, ref, update, pictures, bring } = await open(t, rotation);
+    await view.show(show(samples.picture));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    assert.deepEqual(pictures.missing(), [samples.picture]);
+    await view.show(show(samples.comment));
+    await bring('image', image);
+    assert.deepEqual(pictures.missing(), []);
+    assert.deepEqual((await doc.annotations.list()).annotations.map(({ subtype }) => subtype), ['stamp', 'text'], 'marks made after it stay over it');
+    assert.deepEqual(changes, []);
+    const box = { x: 50, y: 60, width: 80, height: 40 };
+    await update('picture', { box, contents: 'Look here' } as AnnotationPatch);
+    assert.deepEqual(changes.splice(0), [{ id: 'picture', annotation: { ...samples.picture, geometry: { box }, text: 'Look here' } }]);
+    await view.show(show({ ...samples.picture, text: 'From another device' }));
+    assert.equal((await doc.annotations.list()).annotations[0].contents, 'From another device');
+    await doc.page(page).annotations.delete(await ref('picture'));
+    assert.deepEqual(changes, [{ id: 'picture', annotation: null }]);
+  }
+});
+
+test('a picture deleted while its image is missing doesn’t appear when the image arrives', async t => {
+  const { view, doc, pictures, bring } = await open(t);
+  await view.show(show(samples.picture));
+  await view.show({ put: [], remove: ['picture'] });
+  await bring('image', image);
+  assert.deepEqual(pictures.missing(), []);
+  assert.deepEqual((await doc.annotations.list()).annotations, []);
+});
+
+test('a new picture is reported with its image, and undoing its deletion brings it back', async t => {
+  const { view, doc, page, changes, pictures } = await open(t);
+  const { bytes } = await pictures.make('new', image);
+  const box = { x: 10, y: 20, width: 30, height: 30 };
+  const { annotation } = await doc.page(page).annotations.create({ subtype: 'stamp', nm: 'new', box, fit: 'contain' }, { resources: { appearance: bytes.slice() } });
+  const [made] = changes.splice(0);
+  assert.equal(made.annotation?.kind, 'picture');
+  assert.equal(made.annotation?.imageId, pictures.imageOf('new'));
+  assert.deepEqual(made.annotation?.geometry, { box });
+  assert.equal(pictures.unsaved(made.annotation!.imageId)?.size, image.size);
+  await view.show({ put: [], remove: [] });
+  const { meta } = await doc.page(page).annotations.delete(annotation.ref);
+  await doc.apply({ undoOf: meta.opId! });
+  assert.deepEqual(changes, [{ id: 'new', annotation: null }, { id: 'new', annotation: made.annotation }]);
 });

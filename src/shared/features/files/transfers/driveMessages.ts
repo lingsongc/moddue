@@ -7,7 +7,7 @@ export type SaveResult = { saved: number; already: number; failed: number; stopp
   /** Why files failed and which, when it was the same for all of them and trying again won't help by itself. */
   reason?: { why: SaveFailure; names: string[] } };
 /** no-room-first: contents not on this device couldn't be downloaded first. The others are about a copy with annotations. */
-export type SaveFailure = 'no-room-first' | 'no-room' | 'locked' | 'not-made';
+export type SaveFailure = 'no-room-first' | 'no-room' | 'locked' | 'no-picture' | 'not-made';
 export type DriveMessage = { message: string; tone?: 'error' };
 
 /** Thrown when the copy itself may not go on, rather than Drive refusing it. */
@@ -28,6 +28,7 @@ const saveFailures: Record<SaveFailure, { one: string; many: string }> = {
   'no-room': { one: 'There isn’t enough space on this device to make a copy with its annotations.', many: 'There isn’t enough space on this device to make copies with their annotations.' },
   locked: { one: 'It’s protected with a password. To get it with its annotations, open it and download it from there.',
     many: 'They’re protected with passwords. To get them with their annotations, open each one and download it from there.' },
+  'no-picture': { one: 'A picture on it isn’t on this device and couldn’t be downloaded. Try again later.', many: 'They have pictures that aren’t on this device and couldn’t be downloaded. Try again later.' },
   'not-made': { one: 'A copy with its annotations couldn’t be made. You can download it without them instead.', many: 'Copies with their annotations couldn’t be made. You can download them without annotations instead.' },
 };
 

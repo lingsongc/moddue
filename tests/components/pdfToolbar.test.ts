@@ -14,7 +14,7 @@ const { nextToClose } = await import('../../src/shared/features/pdf/viewerBack')
 
 const nothing = () => {};
 const render = (props: Partial<ComponentProps<typeof PdfToolbar>>) => renderToStaticMarkup(createElement(PdfToolbar, { tool: null, onTool: nothing,
-  canUndo: false, canRedo: false, onUndo: nothing, onRedo: nothing, style: null, fingers: null, selection: null, isCompact: false, ...props }));
+  canUndo: false, canRedo: false, onUndo: nothing, onRedo: nothing, style: null, fingers: null, selection: null, pictures: { onChoose: nothing, onPaste: null }, isCompact: false, ...props }));
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map(([tag]) => tag);
 const names = (html: string) => buttons(html).map(tag => /aria-label="([^"]+)"/.exec(tag)?.[1]);
 const style = { kind: 'textBox' as const, colour: '#1d4ed8', textSize: 18, width: null, setColour: nothing, setTextSize: nothing, setWidth: nothing };
@@ -22,7 +22,7 @@ const style = { kind: 'textBox' as const, colour: '#1d4ed8', textSize: 18, width
 test('the toolbar offers every tool by name and says which one is chosen', () => {
   const html = render({ tool: 'underline' });
   assert.match(html, /role="toolbar"[^>]*aria-label="Annotate"|aria-label="Annotate"[^>]*role="toolbar"/);
-  assert.deepEqual(names(html), ['Undo', 'Redo', 'Highlight', 'Underline', 'Strikethrough', 'Pen', 'Highlighter', 'Eraser', 'Comment', 'Text box', 'Shapes']);
+  assert.deepEqual(names(html), ['Undo', 'Redo', 'Highlight', 'Underline', 'Strikethrough', 'Pen', 'Highlighter', 'Eraser', 'Comment', 'Text box', 'Shapes', 'Picture']);
   assert.deepEqual(buttons(html).filter(tag => tag.includes('aria-pressed="true"')).map(tag => /aria-label="([^"]+)"/.exec(tag)?.[1]), ['Underline']);
 });
 
@@ -35,7 +35,7 @@ test('where space is short, the main tools and the chosen one stay in view and t
 });
 
 test('a chosen shape is named, in the main row where space is short', () => {
-  assert.equal(names(render({ tool: 'arrow' })).at(-1), 'Shapes, arrow');
+  assert.equal(names(render({ tool: 'arrow' })).at(-2), 'Shapes, arrow');
   assert.ok(names(render({ isCompact: true, tool: 'arrow' })).includes('Arrow'));
 });
 
@@ -56,7 +56,7 @@ test('the pen offers its colour and line width, and on a touch screen whether fi
   const html = render({ tool: 'pen', style: pen, fingers: { draw: true, setDraw: nothing } });
   assert.equal(names(html).at(-1), 'Draw with finger');
   assert.match(buttons(html).at(-1)!, /aria-pressed="true"/);
-  assert.deepEqual(names(render({ tool: 'eraser', fingers: { draw: false, setDraw: nothing } })).slice(-2), ['Shapes', 'Draw with finger']);
+  assert.deepEqual(names(render({ tool: 'eraser', fingers: { draw: false, setDraw: nothing } })).slice(-2), ['Picture', 'Draw with finger']);
 });
 
 test('a selected annotation offers its own changes and Delete instead of the tools', () => {

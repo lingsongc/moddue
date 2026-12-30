@@ -163,8 +163,12 @@ test('a PDF’s annotations go with it into the cloud dataset, but not those of 
     await store.save({ requestId: sample.id, type: 'annotation', id: sample.id,
       command: { kind: 'create', record: { ...sample, attachmentId, appDataId: local.appDataId } } });
   }
+  await files.addPicture({ ...samples.picture, attachmentId: 'kept' }, new Blob(['image'], { type: 'image/png' }));
   await files.remove('deleted');
   await mergeIntoCloudDataset(b.database, cloud, claimId);
   const merged = await createRecordDocumentStore(b.database, await readLocalScope(b.database));
-  assert.deepEqual((await merged.list('annotation')).map(item => [item.record.id, item.record.attachmentId, item.record.strokes]), [['pen', 'kept', samples.pen.strokes]]);
+  assert.deepEqual((await merged.list('annotation')).map(item => [item.record.id, item.record.attachmentId, item.record.strokes]),
+    [['pen', 'kept', samples.pen.strokes], ['picture', 'kept', null]]);
+  assert.equal((await merged.read('attachment', 'image'))?.view.record.embedded, true);
+  assert.equal((await files.contents('image')).status, 'ok');
 });

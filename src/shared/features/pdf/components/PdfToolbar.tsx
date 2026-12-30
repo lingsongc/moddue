@@ -1,7 +1,8 @@
 // The annotation toolbar floating over a PDF's pages: the tools with the chosen one's options, or, while an
 // annotation is selected, what can be changed about it. One Tab stop, with arrow keys between its controls.
-import { ArrowUTurnLeft, ArrowUTurnRight, Bin, ChevronDown, Eraser, HandPointer, MessageSquareLines, MessageSquarePlus, Pen, Shapes } from '@keyline-icons/react';
-import { Fragment, useState } from 'react';
+import { ArrowUTurnLeft, ArrowUTurnRight, Bin, ChevronDown, Eraser, HandPointer, Image, MessageSquareLines, MessageSquarePlus, Pen, Shapes } from '@keyline-icons/react';
+import { Fragment, useRef, useState } from 'react';
+import { FileTrigger } from 'react-aria-components';
 import { ChoiceMenu } from '../../../components/ChoiceMenu/ChoiceMenu';
 import { CompactToolbar, Toolbar, ToolbarButton, ToolbarSeparator, ToolbarToggle } from '../../../components/Toolbar/Toolbar';
 import { annotationNames } from '../annotationNames';
@@ -28,6 +29,11 @@ type PdfToolbarProps = {
   fingers: { draw: boolean; setDraw(draw: boolean): void } | null;
   /** What is selected, if anything; onEdit where it has text to edit, and note where it can have a note. */
   selection: { onEdit: (() => void) | null; note: { exists: boolean; onOpen(): void } | null; onDelete(): void } | null;
+  pictures: {
+    onChoose(files: readonly File[]): void;
+    /** In the Android app: adds the picture copied in another app. */
+    onPaste: (() => void) | null;
+  };
   /** Whether the tools don't fit in one row. */
   isCompact: boolean;
 };
@@ -39,13 +45,14 @@ const isShape = (kind: ToolKind | null) => shapes.some(shape => shape === kind);
 const compactGroups: ToolKind[][] = [['highlight', 'underline', 'strikethrough'], ['pen', 'highlighter'], ['eraser'], ['comment', 'textBox', ...shapes]];
 const toolNames: Record<ToolKind, string> = { ...annotationNames, pen: 'Pen', highlighter: 'Highlighter', eraser: 'Eraser' };
 
-export function PdfToolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, style, fingers, selection, isCompact }: PdfToolbarProps) {
+export function PdfToolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, style, fingers, selection, pictures, isCompact }: PdfToolbarProps) {
   const [showsMore, setShowsMore] = useState(false);
   const undo = <ToolbarButton label="Undo" icon={<ArrowUTurnLeft />} isDisabled={!canUndo} preventFocusOnPress onPress={onUndo} />;
   const redo = <ToolbarButton label="Redo" icon={<ArrowUTurnRight />} isDisabled={!canRedo} preventFocusOnPress onPress={onRedo} />;
   const toggle = (kind: ToolKind) => <ToolbarToggle key={kind} label={toolNames[kind]} icon={kind === 'eraser' ? <Eraser /> : <AnnotationIcon kind={kind} />}
     isSelected={tool === kind} onPress={() => onTool(tool === kind ? null : kind)} />;
   const shapeMenu = <ShapeMenu tool={tool} onTool={onTool} />;
+  const picture = <PictureButton {...pictures} />;
   const drawWithFinger = fingers && <ToolbarToggle label="Draw with finger" icon={<HandPointer />} isSelected={fingers.draw} onPress={() => fingers.setDraw(!fingers.draw)} />;
   const sizes = style && <><WidthMenu {...style} /><TextSizeMenu {...style} /></>;
 
@@ -63,6 +70,7 @@ export function PdfToolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sty
   if (isCompact) return <CompactToolbar label="Annotate" moreLabel="More tools" showsMore={showsMore} onShowsMore={setShowsMore} more={<>
     {compactGroups.flatMap(([, ...others]) => others).filter(kind => !isShape(kind)).map(toggle)}
     {shapeMenu}
+    {picture}
     {redo}
     {sizes}
     {drawWithFinger}
@@ -77,6 +85,7 @@ export function PdfToolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sty
     {redo}
     {groups.map((kinds, index) => <Fragment key={index}><ToolbarSeparator />{kinds.map(toggle)}</Fragment>)}
     {shapeMenu}
+    {picture}
     {(style || fingers) && <ToolbarSeparator />}
     {style && <ColourMenu {...style} />}
     {sizes}
@@ -91,6 +100,23 @@ function ShapeMenu({ tool, onTool }: Pick<PdfToolbarProps, 'tool' | 'onTool'>) {
     choices={shapes.map(value => ({ value, label: toolNames[value], icon: <AnnotationIcon kind={value} /> }))}>
     <ToolbarToggle label={chosen ? `Shapes, ${toolNames[chosen].toLowerCase()}` : 'Shapes'} icon={chosen ? <AnnotationIcon kind={chosen} /> : <Shapes />} isSelected={chosen !== undefined} />
   </ChoiceMenu>;
+}
+
+const pictureTypes = ['image/png', 'image/jpeg', 'image/webp'];
+
+function PictureButton({ onChoose, onPaste }: PdfToolbarProps['pictures']) {
+  const input = useRef<HTMLInputElement>(null);
+  if (!onPaste) return <FileTrigger acceptedFileTypes={pictureTypes} onSelect={files => onChoose([...files ?? []])}>
+    <ToolbarButton label="Picture" icon={<Image />} />
+  </FileTrigger>;
+  return <>
+    <ChoiceMenu label="Picture" placement="top" value={null} onChoose={choice => { if (choice === 'paste') onPaste(); else input.current?.click(); }}
+      choices={[{ value: 'choose', label: 'Choose picture' }, { value: 'paste', label: 'Paste picture' }]}>
+      <ToolbarButton label="Picture" icon={<Image />} />
+    </ChoiceMenu>
+    <input ref={input} type="file" hidden accept={pictureTypes.join()} aria-label="Choose picture"
+      onChange={({ target }) => { onChoose([...target.files ?? []]); target.value = ''; }} />
+  </>;
 }
 
 function ColourMenu({ kind, colour, setColour }: StyleTarget) {

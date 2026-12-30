@@ -42,6 +42,8 @@ test('fields that belong to another kind are refused', () => {
   assert.equal(valid({ ...pen, width: null }), false);
   assert.equal(valid({ ...highlight, width: 2 }), false);
   assert.equal(valid({ ...pen, text: 'words' }), false);
+  assert.equal(valid({ ...highlight, imageId: 'image' }), false);
+  assert.equal(valid({ ...samples.picture, imageId: null }), false);
   assert.equal(valid({ ...highlight, fill: '#ffffff' }), false);
   assert.equal(valid({ ...highlight, strokeNotes: [] }), false);
   assert.equal(valid({ ...comment, fontSize: 12 }), false);

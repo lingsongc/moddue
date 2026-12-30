@@ -8,6 +8,7 @@ import { FolderDeletedError, readPlacement, type Place, type Placement } from '.
 import type { RecordEdit } from '../../sync/recordDocument';
 import { createRecordDocumentStore, type RecordDocumentStore } from '../../sync/recordDocumentStore';
 import { copyItemsIn } from './copyItems';
+import { movePicturesIn } from '../pdf/data-access/pictureImages';
 import { moveNoteIn, patchPlace } from './data-access/noteRepository';
 import type { ItemRef } from './folderContents';
 
@@ -144,7 +145,10 @@ async function livePlace({ tx, store }: Change, { type, id }: ItemRef, placement
 async function place(context: Change, item: ItemRef, { moduleId, folderId = null }: Place): Promise<void> {
   const { tx, store, scope } = context;
   if (item.type === 'note') await moveNoteIn(tx, store, scope, item.id, { moduleId, folderId });
-  else if (item.type === 'attachment') await patchPlace(tx, store, 'attachment', item.id, { moduleId, folderId });
+  else if (item.type === 'attachment') {
+    await patchPlace(tx, store, 'attachment', item.id, { moduleId, folderId });
+    await movePicturesIn(tx, store, scope, item.id, { moduleId, folderId });
+  }
   else if ((await store.readInTransaction(tx, 'folder', item.id))!.view.record.parentFolderId !== folderId) {
     await edit(context, item, { kind: 'patch', fields: { parentFolderId: folderId } });
   }

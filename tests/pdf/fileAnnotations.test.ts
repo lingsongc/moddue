@@ -6,14 +6,16 @@ import { strokeCount, strokeLook, withStroke } from '../../src/shared/features/p
 import { decodeStrokes, distanceToLine, encodeStrokes, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
 import { makeAnnotatedCopy } from '../../src/shared/features/pdf/engine/annotatedCopy';
 import { takeAnnotations } from '../../src/shared/features/pdf/engine/fileAnnotations';
-import { samples } from '../helpers/annotations';
+import { pictureImage } from '../../src/shared/features/pdf/pdfPictures';
+import { samples, samplesWithoutImages } from '../helpers/annotations';
+import { pixelsOf, png, smallJpeg, testPixel } from '../helpers/images';
 import { emptyPdf, pdfWith } from '../helpers/pdfs';
 
 const engine = localEngine({ runtime: { prefer: 'wasm' } });
 after(() => engine.destroy());
 
-async function copyOf(records: readonly AnnotationRecord[], { form = 'editable', bytes = emptyPdf(0, 90) }: { form?: 'drawn' | 'editable'; bytes?: Uint8Array } = {}) {
-  const made = await makeAnnotatedCopy(engine, { bytes, records, form });
+async function copyOf(records: readonly AnnotationRecord[], { form = 'editable', bytes = emptyPdf(0, 90), image = png(1, 1, testPixel) }: { form?: 'drawn' | 'editable'; bytes?: Uint8Array; image?: Blob } = {}) {
+  const made = await makeAnnotatedCopy(engine, { bytes, records, pictures: new Map([['image', await pictureImage(image)]]), form });
   if (made.outcome !== 'ok') throw new Error(made.outcome);
   return made.bytes;
 }
@@ -37,7 +39,7 @@ async function changed(bytes: Uint8Array, name: string, patch: object) {
 }
 
 test('every kind comes back from an editable copy as it was, on upright and turned pages', async () => {
-  const records = Object.values(samples).flatMap(record => [record, { ...record, id: `${record.id}-turned`, page: 1 }]);
+  const records = samplesWithoutImages.flatMap(record => [record, { ...record, id: `${record.id}-turned`, page: 1 }]);
   const { records: back, bytes } = await takeBack(await copyOf(records));
   const plain = ({ kind, page, geometry, color, opacity, width, text, fontSize, createdAt, strokes }: AnnotationRecord) =>
     JSON.stringify({ kind, page, geometry, color, opacity, width, text, fontSize, createdAt, strokes: strokes === null ? null : strokes.split(';').length });
@@ -45,6 +47,41 @@ test('every kind comes back from an editable copy as it was, on upright and turn
   assert.ok(back.every(({ attachmentId }) => attachmentId === 'new-file'));
   assert.deepEqual(await marksIn(bytes), [], 'nothing shows twice');
   assert.ok(!new TextDecoder('latin1').decode(bytes).includes('Check this'), 'the removed text isn’t left in the file');
+});
+
+test('a picture comes back from an editable copy with its exact pixels, on upright and turned pages', async () => {
+  const see = (x: number, y: number) => [...testPixel(x, y), (x * 9) % 256];
+  for (const pixel of [testPixel, see]) {
+    const geometry = { box: { x: 20.13, y: 30.7, width: 61.37, height: 61.37 * 17 / 31 } }, picture = { ...samples.picture, geometry, text: 'Look here' };
+    const records = [0, 1, 2, 3].map(page => ({ ...picture, id: `p${page}`, page }));
+    const { records: back, pictures, bytes } = await takeBack(await copyOf(records, { bytes: emptyPdf(0, 90, 180, 270), image: png(31, 17, pixel) }));
+    assert.deepEqual(back.map(({ kind, page, text, createdAt }) => [kind, page, text, createdAt]), records.map(({ kind, page, text, createdAt }) => [kind, page, text, createdAt]));
+    assert.deepEqual(back.map(({ imageId }) => imageId), pictures.map(({ id }) => id));
+    for (const { geometry: found } of back) assert.ok(found && 'box' in found && Math.abs(found.box.width - geometry.box.width) < 0.01 && Math.abs(found.box.x - geometry.box.x) < 0.01);
+    for (const { contents } of pictures) {
+      assert.equal(contents.type, 'image/png');
+      const { width, height, at } = await pixelsOf(contents);
+      assert.deepEqual([width, height], [31, 17]);
+      for (let y = 0; y < 17; y++) for (let x = 0; x < 31; x++) {
+        const [r, g, b, a = 255] = pixel(x, y);
+        assert.equal(at(x, y)[3], a);
+        if (a > 0) assert.deepEqual(at(x, y).slice(0, 3), [r, g, b]);
+      }
+    }
+    assert.deepEqual(await marksIn(bytes), []);
+  }
+});
+
+test('a JPEG picture comes back as the same file', async () => {
+  const { pictures } = await takeBack(await copyOf([{ ...samples.picture, page: 1, geometry: { box: { x: 20, y: 30, width: 32, height: 32 } } }], { image: smallJpeg }));
+  assert.equal(pictures[0].contents.type, 'image/jpeg');
+  assert.deepEqual(Buffer.from(await pictures[0].contents.arrayBuffer()), Buffer.from(await smallJpeg.arrayBuffer()));
+});
+
+test('a stamp from another app stays in the PDF', async () => {
+  const pdf = await changed(await copyOf([samples.picture]), 'picture', { name: 'Approved' });
+  assert.equal(await takeAnnotations(engine, pdf, 'new-file'), null);
+  assert.deepEqual((await marksIn(pdf)).map(({ subtype }) => subtype), ['stamp']);
 });
 
 test('pen strokes keep their shape, colours and widths, without the erased ones', async () => {
@@ -67,7 +104,7 @@ test('a page of dense handwriting comes back whole, in as many drawings as it ne
 });
 
 test('adding the same copy twice gives annotations of their own', async () => {
-  const copy = await copyOf(Object.values(samples));
+  const copy = await copyOf(samplesWithoutImages);
   const ids = [...(await takeBack(copy)).records, ...(await takeBack(copy)).records].map(({ id }) => id);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(ids.every(id => !(id in samples)));

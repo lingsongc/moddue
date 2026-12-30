@@ -8,10 +8,11 @@ import type { SaveCopyResult } from './saveFileCopy';
 /** plain: without the annotations. */
 export type CopyForm = AnnotatedForm | 'plain';
 type Copy = { file: ListedFile; form: CopyForm };
+export type CopyFailure = 'locked' | 'no-picture' | 'failed';
 /** copies starts with the one the question is about. */
 export type CopyStep = { kind: 'form'; files: readonly ListedFile[]; making: boolean }
   | { kind: 'confirm'; copies: readonly Copy[] }
-  | { kind: 'failed'; copies: readonly Copy[]; isLocked: boolean; confirmed: boolean };
+  | { kind: 'failed'; copies: readonly Copy[]; why: CopyFailure; confirmed: boolean };
 
 type FileCopiesOptions = {
   /** The files as they are now, because annotations can be newer than the list a file came from. */
@@ -43,7 +44,9 @@ export function createFileCopies({ list, save, onProblem }: FileCopiesOptions) {
       if (outcome === 'saved') continue;
       const left = copies.slice(index);
       if (outcome === 'confirm') ask(download, { kind: 'confirm', copies: left });
-      else if (outcome === 'copy-locked' || outcome === 'copy-failed') ask(download, { kind: 'failed', copies: left, isLocked: outcome === 'copy-locked', confirmed });
+      else if (outcome === 'copy-locked' || outcome === 'copy-no-picture' || outcome === 'copy-failed') {
+        ask(download, { kind: 'failed', copies: left, why: outcome.slice('copy-'.length) as CopyFailure, confirmed });
+      }
       else { ask(download, null); onProblem(openFileMessages[outcome]); }
       return;
     }

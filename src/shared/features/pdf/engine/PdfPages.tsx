@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type R
 import { createPortal } from 'react-dom';
 import { Copy } from '@keyline-icons/react';
 import type { ClientDocumentSync } from '@embedpdf/engine';
-import { AnnotationLayer, annotationPlugin, useAnnotation, type AnnotationRenderer } from '@embedpdf/react/annotation';
+import { AnnotationLayer, annotationPlugin, useAnnotation, useAnnotationState, type AnnotationLayerProps, type AnnotationRenderer } from '@embedpdf/react/annotation';
 import { fontsPlugin } from '@embedpdf/react/fonts';
 import { historyPlugin } from '@embedpdf/react/history';
 import { interactionPlugin } from '@embedpdf/react/interaction';
@@ -17,6 +17,7 @@ import { Stage, stagePlugin, useStage, useStageState, type Viewpoint } from '@em
 import { Toolbar, ToolbarButton } from '../../../components/Toolbar/Toolbar';
 import { showToast } from '../../../components/Toast/toastQueue';
 import { canFollowLink } from '../pdfLinks';
+import type { PdfPictures } from '../pdfPictures';
 import { keepPdfPlace, pdfPlace } from '../pdfPlace';
 import { trackAnnotationActivity } from './annotationActivity';
 import { annotationNames } from '../annotationNames';
@@ -28,6 +29,7 @@ import { drawingPlugin, useDrawing } from './drawing';
 import { CommentMarker } from './CommentMarker';
 import { DrawingLayer } from './DrawingLayer';
 import { InkMark } from './InkMark';
+import { MissingPictures } from './MissingPictures';
 import { NotedMark } from './NotedMark';
 import { pdfEngine, readPdfBytes, type PdfSource } from './pdfEngine';
 import { pdfRulesPlugin, useCanAnnotate } from './pdfRules';
@@ -40,6 +42,12 @@ const annotationRenderers: AnnotationRenderer[] = [
   { id: 'ink', for: ({ subtype }) => subtype === 'ink', component: InkMark, scale: false },
 ];
 
+/** The library's handles, except that a picture has none on its sides, which would change its proportions. */
+const annotationParts: AnnotationLayerProps['components'] = { Handle({ at, size, kind }) {
+  const isPicture = useAnnotationState().selected.some(({ subtype }) => subtype === 'stamp');
+  return isPicture && kind === 'side' ? null : <span className={styles.handle} style={{ left: at.x, top: at.y, inlineSize: size, blockSize: size }} />;
+} };
+
 const plugins = () => [stagePlugin({ zoom: { mode: 'automatic' }, minZoom: 0.25, maxZoom: 8 }), renderPlugin(), interactionPlugin(),
   selectionPlugin(), linkPlugin(), searchPlugin(), historyPlugin({ limit: 500 }), fontsPlugin(), pdfRulesPlugin(), drawingPlugin(),
   // A record has no place for a turned annotation.
@@ -51,6 +59,7 @@ type PdfDocumentProps = {
   name: string;
   /** Called once the PDF is ready, unless it forbids annotations; returns what to do when it is let go. */
   connectAnnotations(view: AnnotationView): () => void;
+  pictures: PdfPictures;
   loading: ReactNode;
   locked(unlock: (password: string) => Promise<'opened' | 'wrong-password' | 'failed'>): ReactNode;
   /** unreadable: the file couldn't be read from this device, rather than being a PDF that can't be shown. */
@@ -59,7 +68,7 @@ type PdfDocumentProps = {
 };
 
 /** Opens one PDF and shows its children once it is ready. The PDF is let go when this unmounts. */
-export function PdfDocument({ fileId, source, name, connectAnnotations, loading, locked, failed, children }: PdfDocumentProps) {
+export function PdfDocument({ fileId, source, name, connectAnnotations, pictures, loading, locked, failed, children }: PdfDocumentProps) {
   const [registered] = useState(plugins);
   const [unreadable, setUnreadable] = useState(false);
   // New for each opening, so annotations already in a file, even one saved from Moddue, are never taken for the person's own.
@@ -77,14 +86,14 @@ export function PdfDocument({ fileId, source, name, connectAnnotations, loading,
   return <Viewer engine={pdfEngine()} plugins={registered} scope={annotationScope} identity={identity} sync={connection}
     initialDocuments={[{ source: read, name }]} fallback={loading} renderError={() => failed(false)}>
     <DocumentGate fallback={loading} locked={({ id }) => <Locked id={id} prompt={locked} />} error={() => failed(unreadable)}>
-      <Annotations fileId={fileId} userId={identity.userId} sync={sync} connect={connectAnnotations} />
+      <Annotations fileId={fileId} userId={identity.userId} sync={sync} connect={connectAnnotations} pictures={pictures} />
       {children}
     </DocumentGate>
   </Viewer>;
 }
 
-function Annotations({ fileId, userId, sync, connect }: {
-  fileId: string; userId: string; sync: RefObject<ClientDocumentSync | null>; connect: PdfDocumentProps['connectAnnotations'];
+function Annotations({ fileId, userId, sync, connect, pictures }: {
+  fileId: string; userId: string; sync: RefObject<ClientDocumentSync | null>; connect: PdfDocumentProps['connectAnnotations']; pictures: PdfPictures;
 }) {
   const annotation = useAnnotation();
   const canAnnotate = useCanAnnotate();
@@ -96,13 +105,13 @@ function Annotations({ fileId, userId, sync, connect }: {
     clearTimeout(leaving.current);
     if (!connected.current && sync.current && canAnnotate) {
       const { activity, stop } = trackAnnotationActivity(annotation, drawing.erasing);
-      const disconnect = connect(createAnnotationView({ sync: sync.current, pages: documents.listPages(), attachmentId: fileId, userId, activity, drawingOf: drawing.takeMade,
+      const disconnect = connect(createAnnotationView({ sync: sync.current, pages: documents.listPages(), attachmentId: fileId, userId, activity, drawingOf: drawing.takeMade, pictures,
         onLeftOut: () => showToast({ message: 'Couldn’t keep this annotation. Try a smaller one.', tone: 'error' }) }));
       connected.current = () => { disconnect(); stop(); };
     }
     // A moment later, because in development React leaves and returns at once, and two connections would each save every edit.
     return () => { leaving.current = setTimeout(() => { connected.current?.(); connected.current = null; }); };
-  }, [annotation, canAnnotate, documents, drawing, fileId, userId, sync, connect]);
+  }, [annotation, canAnnotate, documents, drawing, fileId, userId, sync, connect, pictures]);
   return null;
 }
 
@@ -144,7 +153,7 @@ export function usePdfSearch() {
   };
 }
 
-export function PdfPages({ fileId, regionRef, children }: { fileId: string; regionRef: Ref<HTMLDivElement>; children?: ReactNode }) {
+export function PdfPages({ fileId, pictures, regionRef, children }: { fileId: string; pictures: PdfPictures; regionRef: Ref<HTMLDivElement>; children?: ReactNode }) {
   const stage = useStage();
   const region = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -185,7 +194,8 @@ export function PdfPages({ fileId, regionRef, children }: { fileId: string; regi
         <RenderLayer />
         <SearchLayer />
         <SelectionLayer />
-        <AnnotationLayer renderers={annotationRenderers} />
+        <MissingPictures pictures={pictures} />
+        <AnnotationLayer renderers={annotationRenderers} components={annotationParts} />
         <DrawingLayer />
         {/* A link left out has no address the browser could open by itself either. */}
         <LinkLayer renderLink={({ link, native }) => canFollowLink(link.target) ? native : <></>} />

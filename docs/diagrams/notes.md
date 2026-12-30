@@ -41,6 +41,7 @@ classDiagram
         kind
         createdAt
         author
+        imageId
         strokes
         strokeEdits
         strokeNotes
@@ -60,6 +61,7 @@ classDiagram
     Folder "0..1" -- "0..*" Note : organises
     Folder "0..1" -- "0..*" Attachment : organises
     Attachment "1" *-- "0..*" Annotation : has
+    Annotation "0..1" --> "0..1" Attachment : shows image
     Note "1" *-- "1" NoteText : has
     Note "0..*" -- "0..*" Attachment : references
 ```

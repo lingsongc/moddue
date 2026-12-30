@@ -9,7 +9,7 @@ export const maximumAnnotationText = 10_000;
 export const maximumAuthor = 200;
 
 export const annotationKinds = ['highlight', 'underline', 'strikethrough', 'pen', 'highlighter', 'comment', 'textBox',
-  'rectangle', 'ellipse', 'line', 'arrow', 'polygon', 'polyline'] as const;
+  'rectangle', 'ellipse', 'line', 'arrow', 'polygon', 'polyline', 'picture'] as const;
 export type AnnotationKind = typeof annotationKinds[number];
 export const shapeKinds = ['rectangle', 'ellipse', 'line', 'arrow', 'polygon', 'polyline'] as const satisfies readonly AnnotationKind[];
 
@@ -28,7 +28,7 @@ const point = v.strictTuple([position, position]);
 /** The corners in order, and what is drawn at the first and last. */
 const path = v.strictObject({ points: v.pipe(v.array(point), v.minLength(2), v.maxLength(500)), ends: v.strictTuple([v.picklist(lineEnds), v.picklist(lineEnds)]) });
 const geometries = { highlight: markedText, underline: markedText, strikethrough: markedText, pen: v.null(), highlighter: v.null(), comment: pin, textBox: box,
-  rectangle: box, ellipse: box, line: path, arrow: path, polygon: path, polyline: path };
+  rectangle: box, ellipse: box, line: path, arrow: path, polygon: path, polyline: path, picture: box };
 const noteText = v.pipe(v.string(), v.maxLength(maximumAnnotationText, 'Text can be up to 10,000 characters.'));
 const colour = v.pipe(v.string(), v.regex(/^#[0-9a-f]{6}$/, 'Invalid colour'));
 
@@ -36,7 +36,7 @@ const colour = v.pipe(v.string(), v.regex(/^#[0-9a-f]{6}$/, 'Invalid colour'));
 export const annotationFieldsSchema = v.strictObject({
   /** Null for a drawing, whose place is in its strokes. */
   geometry: v.nullable(v.union([markedText, pin, box, path], 'Invalid position')),
-  /** For a drawing, the colour it was drawn in, and its width below. */
+  /** For a drawing, the colour it was drawn in, and its width below. A picture has no use for it. */
   color: colour,
   /** What a shape is filled with, if anything. */
   fill: v.nullable(colour),
@@ -61,6 +61,8 @@ const fixedFields = {
   strokes: v.nullable(v.string()),
   /** Who made it, where the PDF it came with says so; null for one made in Moddue. */
   author: v.nullable(v.pipe(v.string(), v.nonEmpty(), v.maxLength(maximumAuthor))),
+  /** For a picture, the file its image is stored as; otherwise null. */
+  imageId: v.nullable(nonBlank('Invalid file ID')),
 };
 export const annotationFixedFields = Object.keys(fixedFields);
 
@@ -75,10 +77,11 @@ export const annotationRecordSchema = v.pipe(v.strictObject({
 export type AnnotationRecord = v.InferOutput<typeof annotationRecordSchema>;
 export type AnnotationFields = v.InferOutput<typeof annotationFieldsSchema>;
 
-function fitsKind({ kind, geometry, strokes, strokeEdits, strokeNotes, width, fill, text, fontSize }: AnnotationFields & { kind: AnnotationKind; strokes: string | null }): boolean {
+function fitsKind({ kind, geometry, imageId, strokes, strokeEdits, strokeNotes, width, fill, text, fontSize }: AnnotationFields & { kind: AnnotationKind; strokes: string | null; imageId: string | null }): boolean {
   const isDrawing = kind === 'pen' || kind === 'highlighter';
   const isShape = (shapeKinds as readonly AnnotationKind[]).includes(kind);
   if (!v.is(geometries[kind], geometry) || [strokes, strokeEdits, strokeNotes].some(value => isDrawing !== (value !== null)) || (isDrawing || isShape) !== (width !== null)) return false;
+  if ((kind === 'picture') !== (imageId !== null)) return false;
   if ((kind === 'textBox') !== (fontSize !== null) || fill !== null && !isShape || isDrawing && text !== '') return false;
   if (geometry && 'points' in geometry && !fitsPath(kind, geometry)) return false;
   if (strokeNotes && new Set(strokeNotes.map(({ stroke }) => stroke)).size !== strokeNotes.length) return false;

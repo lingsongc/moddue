@@ -105,7 +105,7 @@ test('a chosen copy with annotations is what gets downloaded', async () => {
   world.native = false;
   world.clicked = []; world.asked = []; world.blobs = [];
   assert.deepEqual(await saveFileCopy(file('Notes.pdf', true), { form: 'drawn', password: 'open' }), { outcome: 'saved' });
-  assert.deepEqual([world.clicked, world.asked], [['Notes.pdf'], [['f1', { form: 'drawn', password: 'open' }]]]);
+  assert.deepEqual([world.clicked, world.asked], [['Notes.pdf'], [['f1', { form: 'drawn', password: 'open', confirmed: false }]]]);
   assert.deepEqual([world.blobs[0].size, world.blobs[0].type], [3, 'application/pdf']);
 });
 
@@ -134,6 +134,11 @@ test('the original is never handed over in place of a copy that couldn’t be ma
   assert.deepEqual(await saveFileCopy(file('Notes.pdf', true), { form: 'drawn' }), { outcome: 'copy-locked' });
   world.copy = { outcome: 'failed' };
   assert.deepEqual(await saveFileCopy(file('Notes.pdf', true), { form: 'drawn' }), { outcome: 'copy-failed' });
+  world.copy = { outcome: 'no-picture' };
+  assert.deepEqual(await saveFileCopy(file('Notes.pdf', true), { form: 'drawn' }), { outcome: 'copy-no-picture' });
+  // Its pictures would come over mobile data.
+  world.copy = { outcome: 'confirm', size: 5 };
+  assert.deepEqual(await saveFileCopy(file('Notes.pdf', true), { form: 'drawn' }), { outcome: 'confirm', size: 5 });
   assert.deepEqual(world.clicked, []);
 });
 
