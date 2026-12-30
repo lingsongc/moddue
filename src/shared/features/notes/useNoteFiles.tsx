@@ -62,7 +62,7 @@ export function useNoteFiles(ids: readonly string[], presentation: Presentation)
     if (file === 'missing') showToast({ message: fileGoneMessage, tone: 'error' });
     else if (file !== 'loading') void latest.current.open(file);
   }, []);
-  const download = useCallback((file: ListedFile, options?: { original: boolean }) => { void latest.current.saveCopies([file], options); }, []);
+  const download = useCallback((file: ListedFile) => { void latest.current.saveCopies([file]); }, []);
   const files = useMemo<NoteFiles>(() => ({ find: id => read.get(id) ?? 'loading', open, download }), [read, open, download]);
   return { files, dialogs: actions.dialogs };
 }

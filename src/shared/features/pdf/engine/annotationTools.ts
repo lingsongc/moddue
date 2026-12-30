@@ -11,7 +11,7 @@ import type { MarkStyles } from '../annotationStyles';
 import { showToast } from '../../../components/Toast/toastQueue';
 import { maximumAnnotationText, type AnnotationKind } from '../domain/annotation';
 import { stepPastBlanks } from '../historySteps';
-import { growBox, kindOf } from './annotationMapping';
+import { growBox, kindOf, noteIn } from './annotationMapping';
 import { drawingToolIds, useDrawing } from './drawing';
 import { useCanAnnotate } from './pdfRules';
 
@@ -34,6 +34,8 @@ export type ScreenPlace = { x: number; y: number; height: number };
 /** What the toolbar changes about a mark. */
 export type MarkChange = { colour?: string; textSize?: number; width?: number };
 export type CommentPress = { id: string; text: string; at: ScreenPlace };
+/** A note that came with the PDF, which can only be read. */
+export type PdfNote = Pick<CommentPress, 'text' | 'at'>;
 
 /** The marks offered for selected text, or none where the PDF forbids them. */
 export function useTextMarks() {
@@ -88,11 +90,7 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
 
   useTextBoxes(annotation, region);
 
-  const place = useCallback((shown: Annotation): ScreenPlace => {
-    const rect = 'rect' in shown ? stage.pageRectToViewport(shown.page, shown.rect) : null;
-    const corner = region.current?.getBoundingClientRect() ?? { x: 0, y: 0 };
-    return rect ? { x: corner.x + rect.x, y: corner.y + rect.y, height: rect.height } : { x: corner.x + 16, y: corner.y + 16, height: 0 };
-  }, [stage, region]);
+  const place = usePlace(region);
 
   const hasBlank = () => annotation.list().some(shown => (shown.subtype === 'text' || shown.subtype === 'free-text') && isBlank(shown)
     && annotation.canUpdate(shown.ref) && annotation.text.getEditing()?.ref !== shown.ref);
@@ -162,11 +160,21 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
 }
 export type AnnotationTools = ReturnType<typeof useAnnotationTools>;
 
-/** Calls back when a comment made in Moddue is placed or pressed, but not when it is dragged. */
-export function useCommentPresses(region: RefObject<HTMLDivElement | null>, onPress: (id: string) => void) {
+function usePlace(region: RefObject<HTMLDivElement | null>) {
+  const stage = useStage();
+  return useCallback((shown: Annotation): ScreenPlace => {
+    const rect = 'rect' in shown ? stage.pageRectToViewport(shown.page, shown.rect) : null;
+    const corner = region.current?.getBoundingClientRect() ?? { x: 0, y: 0 };
+    return rect ? { x: corner.x + rect.x, y: corner.y + rect.y, height: rect.height } : { x: corner.x + 16, y: corner.y + 16, height: 0 };
+  }, [stage, region]);
+}
+
+/** Calls back when a comment made in Moddue is placed or pressed, or an annotation with a note that came with the PDF is pressed, but not on a drag. */
+export function useCommentPresses(region: RefObject<HTMLDivElement | null>, onPress: (id: string) => void, onRead: (note: PdfNote) => void) {
   const annotation = useAnnotation();
-  const latest = useRef(onPress);
-  useEffect(() => { latest.current = onPress; });
+  const place = usePlace(region);
+  const latest = useRef({ onPress, onRead, place });
+  useEffect(() => { latest.current = { onPress, onRead, place }; });
   useEffect(() => {
     const element = region.current;
     if (!element) return;
@@ -175,11 +183,18 @@ export function useCommentPresses(region: RefObject<HTMLDivElement | null>, onPr
       if (performance.now() - pressedAt > 2000) return;
       const selected = annotation.selection.getSelected();
       const [comment] = selected;
-      if (selected.length !== 1 || comment.subtype !== 'text' || !annotation.canUpdate(comment.ref)) return;
+      if (selected.length !== 1) return;
+      if (!annotation.canUpdate(comment.ref)) {
+        const text = noteIn(comment);
+        pressedAt = -Infinity;
+        if (text !== null) latest.current.onRead({ text, at: latest.current.place(comment) });
+        return;
+      }
+      if (comment.subtype !== 'text') return;
       // A comment just placed gets its name a moment later.
       if (!comment.nm) { setTimeout(look, 50); return; }
       pressedAt = -Infinity;
-      latest.current(comment.nm);
+      latest.current.onPress(comment.nm);
     };
     const down = (event: PointerEvent) => {
       // Presses on the bars over the page aren't presses on the comment below them.

@@ -123,6 +123,12 @@ function fieldsOf(data: LibraryAnnotation, previous: AnnotationRecord | undefine
   }
 }
 
+/** The text behind an annotation that only shows once it is opened; null when there is none, or the page or a control already uses it. */
+export function noteIn({ subtype, contents }: Pick<Annotation, 'subtype' | 'contents'>): string | null {
+  if (subtype === 'free-text' || subtype === 'link' || subtype === 'widget' || !contents?.trim()) return null;
+  return contents.replace(/\r\n?/g, '\n');
+}
+
 /** A box made taller, with the corner its text starts from kept in place; a turned box turns around its middle. */
 export function growBox(box: { x: number; y: number; width: number; height: number }, height: number, rotation: number) {
   const angle = rotation * Math.PI / 180, half = (height - box.height) / 2;

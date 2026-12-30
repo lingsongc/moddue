@@ -12,6 +12,7 @@ import { createModuleItemRepository, type ModuleItemRepositoryOptions } from '..
 import type { ModuleRecord } from '../../academic/domain/academicRecords';
 import { fileMimeType, newFileError, type AttachmentRecord } from '../domain/attachment';
 import { sha256Hex, type AttachmentContentStore } from './attachmentContentStore';
+import type { AnnotationRecord } from '../../pdf/domain/annotation';
 import { filesInNotes } from '../../../sync/notes/noteFiles';
 import { liveLinkCounts } from './linkRepository';
 import * as v from 'valibot';
@@ -27,8 +28,9 @@ export type ListedFile = { attachment: AttachmentRecord; onDevice: boolean; crea
 export type OfflineTarget = { kind: 'file'; id: string } | { kind: 'folder'; moduleId: string | null } | { kind: 'note-folder'; id: string };
 export type FileContents = { status: 'ok'; mimeType: string; source: { kind: 'blob'; blob: Blob } | { kind: 'path'; uri: string } }
   | { status: 'missing' } | { status: 'damaged' };
-/** embedded marks an image pasted into a note, which no file list shows. */
-export type NewFile = { id: string; moduleId: string | null; folderId?: string | null; embedded?: boolean; filename: string; contents: Blob };
+/** embedded marks an image pasted into a note, which no file list shows; annotations are a PDF's own, stored together with it. */
+export type NewFile = { id: string; moduleId: string | null; folderId?: string | null; embedded?: boolean; filename: string; contents: Blob;
+  annotations?: readonly AnnotationRecord[] };
 export interface AttachmentRepository {
   add(file: NewFile): Promise<ListedFile>;
   /** Every live file except pasted images. offlineFolders lists the modules kept available offline on this device, with null
@@ -102,7 +104,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
   }
 
   return {
-    async add({ id, moduleId, folderId = null, embedded = false, filename, contents }) {
+    async add({ id, moduleId, folderId = null, embedded = false, filename, contents, annotations = [] }) {
       const mimeType = fileMimeType(filename, contents.type);
       const refused = newFileError({ type: mimeType, size: contents.size });
       if (refused) throw new Error(refused);
@@ -122,6 +124,8 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
             await checkPlaceTakesItems(tx, scope, { moduleId, folderId });
             await store.saveAllInTransaction(tx, [
               { requestId: `create:${id}`, type: 'attachment', id, command: { kind: 'create', record: attachment } },
+              ...annotations.map(record => ({ requestId: `create:${record.id}`, type: 'annotation' as const, id: record.id,
+                command: { kind: 'create' as const, record: { ...record, appDataId: scope.appDataId } } })),
             ]);
             await tx.execute('INSERT OR REPLACE INTO attachment_contents (content_ref, byte_size, sha256, last_opened_at) VALUES (?, ?, ?, ?)',
               [contentRef, contents.size, hash, Date.now()]);
@@ -130,7 +134,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
           const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
           const marks = await offlineMarks(database, scope);
           return { attachment, onDevice: true, createdAt: await store.creationTime('attachment', id),
-            transfer: connected ? { kind: 'waiting' } : { kind: 'none' }, availableOffline: marks.of(attachment), links: 0, annotated: false } satisfies ListedFile;
+            transfer: connected ? { kind: 'waiting' } : { kind: 'none' }, availableOffline: marks.of(attachment), links: 0, annotated: annotations.length > 0 } satisfies ListedFile;
         });
       } catch (error) {
         // A save whose reply was lost may still have committed; its contents must stay with it.

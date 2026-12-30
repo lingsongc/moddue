@@ -19,12 +19,12 @@ function setup({ now = [] as ListedFile[], answers = {} as Record<string, SaveCo
   });
   return { copies, saved, problems, step: () => copies.state()?.kind ?? null };
 }
-const forms: CopyForm[] = ['drawn', 'editable'];
+const forms: CopyForm[] = ['drawn', 'editable', 'plain'];
 
 test('files without annotations are saved as they are, without a question', async () => {
   const { copies, saved, step } = setup();
   await copies.start([file('a'), file('b')]);
-  assert.deepEqual([saved, step()], [['a original', 'b original'], null]);
+  assert.deepEqual([saved, step()], [['a plain', 'b plain'], null]);
 });
 
 test('an annotated file asks which copy, and saves the one chosen', async () => {
@@ -42,13 +42,7 @@ test('several files ask once, and only the annotated ones follow the answer', as
   await copies.start([file('a'), file('b', true), file('c', true)]);
   assert.equal(step(), 'form');
   await copies.choose('drawn');
-  assert.deepEqual([saved, step()], [['a original', 'b drawn', 'c drawn'], null]);
-});
-
-test('Download original never asks', async () => {
-  const { copies, saved } = setup();
-  await copies.start([file('a', true)], { original: true });
-  assert.deepEqual(saved, ['a original']);
+  assert.deepEqual([saved, step()], [['a plain', 'b drawn', 'c drawn'], null]);
 });
 
 test('annotations made since the file was listed count', async () => {
@@ -66,13 +60,13 @@ test('the chosen copy carries on after the mobile-data question', async () => {
   assert.deepEqual([saved, step()], [['a editable', 'b editable agreed'], null]);
 });
 
-test('a copy that can’t be made is said so, with the original instead or the next file', async () => {
-  for (const [take, expected] of [[true, ['a original', 'b drawn']], [false, ['b drawn']]] as const) {
+test('a copy that can’t be made is said so, with one without annotations instead or the next file', async () => {
+  for (const [take, expected] of [[true, ['a plain', 'b drawn']], [false, ['b drawn']]] as const) {
     const { copies, saved, step } = setup({ answers: { a: ['copy-failed'] } });
     await copies.start([file('a', true), file('b', true)]);
     await copies.choose('drawn');
     assert.deepEqual([saved, step()], [[], 'failed']);
-    await (take ? copies.takeOriginal() : copies.skip());
+    await (take ? copies.takePlain() : copies.skip());
     assert.deepEqual([saved, step()], [expected, null]);
   }
 });
@@ -85,14 +79,14 @@ test('cancelling a question saves nothing more', async () => {
   assert.deepEqual([saved, step()], [[], null]);
 });
 
-test('the files after one take their own form when the original also has to ask', async () => {
+test('the files after one take their own form when one without annotations also has to ask', async () => {
   const { copies, saved, step } = setup({ answers: { a: ['copy-failed', 'confirm'] } });
   await copies.start([file('a', true), file('b', true)]);
   await copies.choose('editable');
-  await copies.takeOriginal();
+  await copies.takePlain();
   assert.equal(step(), 'confirm');
   await copies.agree();
-  assert.deepEqual([saved, step()], [['a original agreed', 'b editable agreed'], null]);
+  assert.deepEqual([saved, step()], [['a plain agreed', 'b editable agreed'], null]);
 });
 
 test('cancelling while a copy is being made hands nothing over', async () => {
@@ -130,7 +124,7 @@ test('a second download leaves the first one going, and their questions take tur
   await copies.start([file('b')]);
   release({ outcome: 'saved' });
   await first;
-  assert.deepEqual(saved, ['b original', 'slow original']);
+  assert.deepEqual(saved, ['b plain', 'slow plain']);
 
   const second = copies.start([file('slow')]);
   await new Promise(setImmediate);
@@ -141,7 +135,7 @@ test('a second download leaves the first one going, and their questions take tur
   await copies.choose('drawn');
   assert.deepEqual(asked(), ['confirm', 'slow']);
   await copies.agree();
-  assert.deepEqual([saved.slice(2), asked()], [['c drawn', 'slow original'], null]);
+  assert.deepEqual([saved.slice(2), asked()], [['c drawn', 'slow plain'], null]);
 });
 
 test('any other problem stops and is reported', async () => {

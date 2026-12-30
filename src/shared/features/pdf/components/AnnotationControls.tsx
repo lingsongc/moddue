@@ -8,10 +8,10 @@ import { sharedStyle, useMarkStyles } from '../annotationStyles';
 import { doFingersDraw, fingerDrawing } from '../fingerDrawing';
 import { openCommentDraft, type CommentDraft } from '../commentDraft';
 import type { AnnotationRecord } from '../domain/annotation';
-import { useAnnotationTools, useCommentPresses, useMissingCharacters, type MarkChange, type ScreenPlace } from '../engine/annotationTools';
+import { useAnnotationTools, useCommentPresses, useMissingCharacters, type MarkChange, type PdfNote, type ScreenPlace } from '../engine/annotationTools';
 import { CommentPointer } from '../engine/CommentMarker';
 import type { useAnnotationSession } from '../useAnnotationSession';
-import { CommentEditor } from './CommentEditor';
+import { CommentEditor, CommentReader } from './CommentEditor';
 import { PdfToolbar, type StyleTarget } from './PdfToolbar';
 import styles from './PdfViewer.module.css';
 
@@ -47,6 +47,7 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
   const isCompact = useNarrowerThan(bar, fullToolbarWidth);
   const missing = useMissingCharacters(tools.typing);
   const [comment, setComment] = useState<OpenComment | null>(null);
+  const [note, setNote] = useState<PdfNote | null>(null);
   const { records, setEditing, flush } = session;
   const { isPdfDeleted } = session.state;
   const { canMark } = tools;
@@ -73,7 +74,8 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
     setEditing(null);
     region.current?.focus();
   };
-  useCommentPresses(region, editComment);
+  useCommentPresses(region, editComment, setNote);
+  const closeNote = () => { setNote(null); region.current?.focus(); };
 
   // A comment that was stored and now isn't was deleted somewhere else; this editor forgets it before deleting it itself.
   useEffect(() => {
@@ -169,5 +171,6 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
     </div>
     {comment && <CommentEditor presentation={presentation} draft={comment.draft} at={comment.at}
       onClose={() => { closeComment().catch(() => {}); }} onDelete={() => { closeComment(true).catch(() => {}); }} />}
+    {note && <CommentReader presentation={presentation} text={note.text} at={note.at} onClose={closeNote} />}
   </>;
 }

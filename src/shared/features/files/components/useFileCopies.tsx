@@ -33,10 +33,10 @@ export function useFileCopies({ presentation, onProblem, password }: FileCopiesP
     {step?.kind === 'form' && <CopyFormDialog key={step.files[0].attachment.id} presentation={presentation} files={step.files} isMaking={step.making}
       onChoose={form => { void copies.choose(form); }} onCancel={copies.cancel} />}
     {step?.kind === 'failed' && <CopyFailedDialog presentation={presentation} name={step.copies[0].file.attachment.filename} isLocked={step.isLocked}
-      hasMore={step.copies.length > 1} onOriginal={() => { void copies.takeOriginal(); }} onSkip={() => { void copies.skip(); }} onCancel={copies.cancel} />}
+      hasMore={step.copies.length > 1} onLeaveOut={() => { void copies.takePlain(); }} onSkip={() => { void copies.skip(); }} onCancel={copies.cancel} />}
     <DownloadConfirmDialog presentation={presentation} onCancel={copies.cancel} onConfirm={() => { void copies.agree(); }}
       request={waiting ? { direction: 'down', name: waiting.length === 1 ? waiting[0].attachment.filename : null,
         size: waiting.reduce((sum, file) => sum + file.attachment.byteSize, 0) } : null} />
   </>;
-  return { start: (files: readonly ListedFile[], options?: { original?: boolean }) => copies.start(files, options), dialogs };
+  return { start: (files: readonly ListedFile[]) => copies.start(files), dialogs };
 }

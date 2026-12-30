@@ -10,6 +10,7 @@ import { ModuleDeletedError } from '../../src/shared/sync/liveRecords';
 import { readLocalScope } from '../../src/shared/sync/localRecords';
 import { createRecordDocumentStore } from '../../src/shared/sync/recordDocumentStore';
 import { moduleDeletionMessage } from '../../src/shared/features/timetable/timetableDraft';
+import { samples } from '../helpers/annotations';
 import { createTestDriver } from '../helpers/sqliteDriver';
 
 const pdf = (text = 'pdf bytes') => new Blob([text], { type: 'application/pdf' });
@@ -29,6 +30,18 @@ async function setup(contents: AttachmentContentStore = createMemoryContentStore
   const listed = async () => (await files.list()).files.map(file => [file.attachment.id, file.attachment.filename, file.onDevice]);
   return { db, academic, module, files, contents, store, listed, appDataId: handbook.appDataId };
 }
+
+test('a PDF added with annotations has them at once, and a failed one leaves neither behind', async () => {
+  const { files, listed, store, appDataId } = await setup();
+  const annotations = [samples.pen, samples.comment].map(record => ({ ...record, attachmentId: 'f1' }));
+  const added = await files.add({ id: 'f1', moduleId: 'm', filename: 'Copy.pdf', contents: pdf(), annotations });
+  assert.equal(added.annotated, true);
+  assert.deepEqual((await (await store()).list('annotation', 'f1')).map(({ record }) => [record.kind, record.appDataId]).sort(), [['comment', appDataId], ['pen', appDataId]]);
+  const broken = { ...samples.comment, id: 'broken', attachmentId: 'f2', color: 'red' };
+  await assert.rejects(files.add({ id: 'f2', moduleId: 'm', filename: 'Broken.pdf', contents: pdf(), annotations: [{ ...samples.pen, id: 'pen-2', attachmentId: 'f2' }, broken] }));
+  assert.deepEqual(await listed(), [['f1', 'Copy.pdf', true]]);
+  assert.deepEqual(await (await store()).list('annotation', 'f2'), []);
+});
 
 test('an added PDF is listed on this device and opens with the same bytes', async () => {
   const { files } = await setup();

@@ -22,7 +22,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
     export const linkRepository = { link: async () => { if (globalThis.linkedState.linkFails) throw new Error('The record is deleted.'); } };
     export const transferProgress = { get: () => null, waitingForWifi: () => false, noSpace: () => false, badDownload: () => false, subscribe: () => () => {} };`);
   if (url.endsWith('/useFileActions.tsx')) return mock('export function useFileActions() { return { problem: null, setProblem() {}, open() {}, saveCopy() {}, dialogs: null }; }');
-  if (url.endsWith('/saveFileCopy.ts')) return mock('export const saveCopyLabel = "Download"; export const saveOriginalLabel = "Download original"; export const downloadEntries = file => [{ id: "download", label: "Download" }, ...file.annotated ? [{ id: "download-original", label: "Download original" }] : []];');
+  if (url.endsWith('/saveFileCopy.ts')) return mock('export const saveCopyLabel = "Download";');
   if (url.endsWith('/ActionMenu.tsx')) return mock(`import { createElement } from 'react';
     export function ActionMenu({ triggerLabel, items }) { return createElement('menu', { 'aria-label': triggerLabel }, items.map(item => createElement('li', { key: item.id }, item.label))); }`);
   if (url.endsWith('/DialogOrSheet.tsx')) return mock(`import { createElement } from 'react';

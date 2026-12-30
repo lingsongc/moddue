@@ -5,9 +5,9 @@ import type { ListedFile } from './data-access/attachmentRepository';
 import { openFileMessages } from './openFile';
 import type { SaveCopyResult } from './saveFileCopy';
 
-export type CopyForm = AnnotatedForm;
-type FileForm = CopyForm | 'original';
-type Copy = { file: ListedFile; form: FileForm };
+/** plain: without the annotations. */
+export type CopyForm = AnnotatedForm | 'plain';
+type Copy = { file: ListedFile; form: CopyForm };
 /** copies starts with the one the question is about. */
 export type CopyStep = { kind: 'form'; files: readonly ListedFile[]; making: boolean }
   | { kind: 'confirm'; copies: readonly Copy[] }
@@ -16,7 +16,7 @@ export type CopyStep = { kind: 'form'; files: readonly ListedFile[]; making: boo
 type FileCopiesOptions = {
   /** The files as they are now, because annotations can be newer than the list a file came from. */
   list(ids: readonly string[]): Promise<readonly ListedFile[]>;
-  save(file: ListedFile, options: { form: FileForm; confirmed: boolean; signal: AbortSignal }): Promise<SaveCopyResult>;
+  save(file: ListedFile, options: { form: CopyForm; confirmed: boolean; signal: AbortSignal }): Promise<SaveCopyResult>;
   onProblem(problem: string | null): void;
 };
 
@@ -57,21 +57,20 @@ export function createFileCopies({ list, save, onProblem }: FileCopiesOptions) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    async start(chosen: readonly ListedFile[], { original = false } = {}) {
+    async start(chosen: readonly ListedFile[]) {
       const download = new AbortController();
       onProblem(null);
-      if (original) { await run(download, chosen.map(file => ({ file, form: 'original' }))); return; }
       const now = new Map((await list(chosen.map(({ attachment }) => attachment.id)).catch(() => [])).map(file => [file.attachment.id, file]));
       const files = chosen.map(file => now.get(file.attachment.id) ?? file);
       if (files.some(({ annotated }) => annotated)) ask(download, { kind: 'form', files, making: false });
-      else await run(download, files.map(file => ({ file, form: 'original' })));
+      else await run(download, files.map(file => ({ file, form: 'plain' })));
     },
     async choose(form: CopyForm) {
       const question = asked('form');
       if (!question || question.step.making) return;
       const { download, step: { files } } = question;
       ask(download, { kind: 'form', files, making: true });
-      await run(download, files.map(file => ({ file, form: file.annotated ? form : 'original' })));
+      await run(download, files.map(file => ({ file, form: file.annotated ? form : 'plain' })));
     },
     /** The person agreed to use mobile data. */
     async agree() {
@@ -80,12 +79,12 @@ export function createFileCopies({ list, save, onProblem }: FileCopiesOptions) {
       ask(question.download, null);
       await run(question.download, question.step.copies, true);
     },
-    async takeOriginal() {
+    async takePlain() {
       const question = asked('failed');
       if (!question) return;
       const { download, step: { copies: [first, ...rest], confirmed } } = question;
       ask(download, null);
-      await run(download, [{ ...first, form: 'original' }, ...rest], confirmed);
+      await run(download, [{ ...first, form: 'plain' }, ...rest], confirmed);
     },
     /** Goes on with the files after the one that failed. */
     async skip() {

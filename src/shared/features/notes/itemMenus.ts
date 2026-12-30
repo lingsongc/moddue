@@ -1,9 +1,9 @@
 // What can be done with one item, from its menu, and with several selected ones, from the bar. An action that doesn't fit
 // every selected item isn't offered.
-import { downloadEntries, saveCopyLabel } from '../files/saveFileCopy';
+import { saveCopyLabel } from '../files/saveFileCopy';
 import type { ListedItem } from './folderContents';
 
-export type ItemAction = 'open' | 'download' | 'download-original' | 'save-to-drive' | 'link' | 'retry' | 'offline' | 'move' | 'cut' | 'copy' | 'rename' | 'delete';
+export type ItemAction = 'open' | 'download' | 'save-to-drive' | 'link' | 'retry' | 'offline' | 'move' | 'cut' | 'copy' | 'rename' | 'delete';
 export type ItemMenuEntry = { id: ItemAction; label: string; isDestructive?: boolean; isDisabled?: boolean; separatorBefore?: boolean };
 export type ItemMenuOption = ItemMenuEntry | { id: 'organise'; label: string; children: ItemMenuEntry[] };
 export type ItemMenuContext = {
@@ -21,7 +21,7 @@ export function itemMenu(item: ListedItem, { linked, copying, offlineOf }: ItemM
   const offlineEntry: ItemMenuEntry[] = offline === 'above' ? [] : [{ id: 'offline', label: offline ? 'Remove offline access' : 'Make available offline' }];
   const saveToDrive = (label: string): ItemMenuEntry[] => linked ? [{ id: 'save-to-drive', label, isDisabled: copying }] : [];
   return groupItemActions([{ id: 'open', label: 'Open' },
-    ...item.type === 'attachment' ? [...downloadEntries(item.file), ...saveToDrive('Save to Google Drive'),
+    ...item.type === 'attachment' ? [{ id: 'download' as const, label: saveCopyLabel }, ...saveToDrive('Save to Google Drive'),
       ...item.file.transfer.kind === 'failed' ? [{ id: 'retry' as const, label: 'Retry upload' }] : []] : [],
     { id: 'rename', label: 'Rename' }, { id: 'move', label: 'Move to…' }, { id: 'cut', label: 'Cut' }, { id: 'copy', label: 'Copy' },
     ...item.type === 'attachment' ? [{ id: 'link' as const, label: 'Link to…' }] : [],

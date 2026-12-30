@@ -7,7 +7,7 @@ import { openCommentDraft } from '../../src/shared/features/pdf/commentDraft';
 
 const hook = registerHooks({ load: (url, context, nextLoad) => url.endsWith('.css')
   ? { format: 'module', shortCircuit: true, source: 'export default {}' } : nextLoad(url, context) });
-const { CommentFields } = await import('../../src/shared/features/pdf/components/CommentEditor');
+const { CommentFields, CommentText } = await import('../../src/shared/features/pdf/components/CommentEditor');
 hook.deregister();
 
 function setup(text = '') {
@@ -84,4 +84,11 @@ test('Comment is shown once, as the field’s label unless a title already says 
   assert.match(fields(false), /<label[^>]*>Comment<\/label>/);
   assert.doesNotMatch(fields(true), /<label/);
   assert.match(fields(true), /<textarea[^>]*aria-label="Comment"/);
+});
+
+test('a comment that came with the PDF can be read but not changed or deleted', () => {
+  const html = renderToStaticMarkup(createElement(CommentText, { text: 'See page 4', onClose() {} }));
+  assert.match(html, /<textarea[^>]*readonly[^>]*>See page 4</i);
+  assert.match(html, /came with the PDF/);
+  assert.deepEqual([...html.matchAll(/<button[^>]*>(?:<[^>]*>)*([^<]+)/g)].map(([, name]) => name), ['Close']);
 });

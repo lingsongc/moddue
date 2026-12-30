@@ -7,7 +7,7 @@ import { FilePdf, Image } from '@keyline-icons/react/fill';
 import { ContextMenu, type ActionMenuItem } from '../../../components/ActionMenu/ActionMenu';
 import type { ListedFile } from '../data-access/attachmentRepository';
 import { fileKind } from '../domain/attachment';
-import { downloadEntries } from '../saveFileCopy';
+import { saveCopyLabel } from '../saveFileCopy';
 import styles from './FileBadge.module.css';
 
 /** Loading until the file's record has been read; missing when there is none, or it is deleted. */
@@ -19,7 +19,7 @@ type FileBadgeProps = {
   /** In a note's text, where the arrow keys reach the badge and Enter opens it. */
   isInText?: boolean;
   onOpen(): void;
-  onDownload(options?: { original: boolean }): void;
+  onDownload(): void;
   onRemove?(): void;
 };
 
@@ -29,7 +29,7 @@ export function FileBadge({ name, file, isInText, onOpen, onDownload, onRemove }
   const known = typeof file === 'string' ? null : file;
   const label = known?.attachment.filename ?? (name || 'File');
   const items: ActionMenuItem[] = [
-    ...known ? [{ id: 'open', label: 'Open' }, ...downloadEntries(known)] : [],
+    ...known ? [{ id: 'open', label: 'Open' }, { id: 'download', label: saveCopyLabel }] : [],
     ...onRemove ? [{ id: 'remove', label: 'Remove from note', isDestructive: true, separatorBefore: true }] : [],
   ];
   const showMenu = () => {
@@ -50,6 +50,6 @@ export function FileBadge({ name, file, isInText, onOpen, onDownload, onRemove }
       <MoreHorizontal size={16} aria-hidden="true" />
     </Button>}
     {menuAt && <ContextMenu at={menuAt} label={`Actions for ${label}`} items={items} onClose={() => setMenuAt(null)}
-      onAction={action => { if (action === 'open') onOpen(); else if (action === 'download') onDownload(); else if (action === 'download-original') onDownload({ original: true }); else onRemove?.(); }} />}
+      onAction={action => { if (action === 'open') onOpen(); else if (action === 'download') onDownload(); else onRemove?.(); }} />}
   </span>;
 }

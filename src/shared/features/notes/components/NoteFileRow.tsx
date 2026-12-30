@@ -39,7 +39,7 @@ export function NoteFileRow({ noteId, inText, files, canEdit, onEmptied }: NoteF
   if (!linked.length) return null;
   return <ul ref={list} className={styles.row} aria-label="Linked files">
     {linked.map(file => <li key={file.attachment.id}>
-      <FileBadge name={file.attachment.filename} file={file} onOpen={() => files.open(file)} onDownload={options => files.download(file, options)}
+      <FileBadge name={file.attachment.filename} file={file} onOpen={() => files.open(file)} onDownload={() => files.download(file)}
         onRemove={canEdit ? () => { void remove(file.attachment.id); } : undefined} />
     </li>)}
   </ul>;

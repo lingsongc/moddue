@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { localEngine, type AnnotationPatch } from '@embedpdf/engine';
 import type { AnnotationRecord } from '../../src/shared/features/pdf/domain/annotation';
-import { annotationScope, growBox, inkFields } from '../../src/shared/features/pdf/engine/annotationMapping';
+import { annotationScope, growBox, inkFields, noteIn } from '../../src/shared/features/pdf/engine/annotationMapping';
 import { createAnnotationView, type AnnotationActivity } from '../../src/shared/features/pdf/engine/annotationView';
 import { strokeName, withStroke } from '../../src/shared/features/pdf/domain/drawingStrokes';
 import type { StrokeGroup } from '../../src/shared/features/pdf/strokeGroups';
@@ -137,6 +137,15 @@ test('a new annotation a record can’t hold leaves the page again and is said t
   await doc.page(page).annotations.create({ subtype: 'free-text', nm: 'long', box: { x: 10, y: 20, width: 200, height: 40 }, contents: 'x'.repeat(10_001) } as never);
   await new Promise(resolve => setTimeout(resolve, 200));
   assert.deepEqual([changes, leftOut(), await read('long') ?? null], [[], 1, null]);
+});
+
+test('a note is read from comments and marks, not from text already on the page or an empty comment', () => {
+  assert.equal(noteIn({ subtype: 'text', contents: 'Why?\rSee page 4' }), 'Why?\nSee page 4');
+  assert.equal(noteIn({ subtype: 'highlight', contents: 'Good point' }), 'Good point');
+  assert.equal(noteIn({ subtype: 'free-text', contents: 'Shown in its box' }), null);
+  assert.equal(noteIn({ subtype: 'link', contents: 'Open the site' }), null);
+  assert.equal(noteIn({ subtype: 'text', contents: ' ' }), null);
+  assert.equal(noteIn({ subtype: 'highlight', contents: null }), null);
 });
 
 test('a text box grows away from the corner its text starts at, on turned pages too', () => {

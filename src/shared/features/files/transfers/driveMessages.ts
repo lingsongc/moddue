@@ -28,7 +28,7 @@ const saveFailures: Record<SaveFailure, { one: string; many: string }> = {
   'no-room': { one: 'There isn’t enough space on this device to make a copy with its annotations.', many: 'There isn’t enough space on this device to make copies with their annotations.' },
   locked: { one: 'It’s protected with a password. To get it with its annotations, open it and download it from there.',
     many: 'They’re protected with passwords. To get them with their annotations, open each one and download it from there.' },
-  'not-made': { one: 'A copy with its annotations couldn’t be made. You can download the original instead.', many: 'Copies with their annotations couldn’t be made. You can download the originals instead.' },
+  'not-made': { one: 'A copy with its annotations couldn’t be made. You can download it without them instead.', many: 'Copies with their annotations couldn’t be made. You can download them without annotations instead.' },
 };
 
 const count = (files: number) => files === 1 ? '1 file' : `${files} files`;

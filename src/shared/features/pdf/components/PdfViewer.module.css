@@ -39,3 +39,4 @@
 .comment { inline-size: min(304px, calc(100vw - 48px)); outline: none; }
 .commentFields { display: grid; gap: 12px; }
 .commentActions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.commentActions > :only-child { margin-inline-start: auto; }

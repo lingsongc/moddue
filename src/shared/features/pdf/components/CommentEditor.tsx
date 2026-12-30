@@ -1,6 +1,6 @@
 // The text of one comment, in a popover beside it on the web and a bottom sheet in the app view. It saves as the person types;
-// if the comment is deleted elsewhere meanwhile, the text stays so it can be copied.
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+// if the comment is deleted elsewhere meanwhile, the text stays so it can be copied. One that came with the PDF can only be read.
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { Dialog, Popover } from 'react-aria-components';
 import menuStyles from '../../../components/ActionMenu/ActionMenu.module.css';
 import { BottomSheet } from '../../../components/BottomSheet/BottomSheet';
@@ -16,19 +16,36 @@ import styles from './PdfViewer.module.css';
 
 type CommentEditorProps = { presentation: Presentation; draft: CommentDraft; at: ScreenPlace; onClose(): void; onDelete(): void };
 
-export function CommentEditor({ presentation, draft, at, onClose, onDelete }: CommentEditorProps) {
+export function CommentEditor({ draft, onDelete, ...frame }: CommentEditorProps) {
+  return <CommentFrame {...frame}>{isTitled => <CommentFields isTitled={isTitled} draft={draft} onClose={frame.onClose} onDelete={onDelete} />}</CommentFrame>;
+}
+
+type FrameProps = Pick<CommentEditorProps, 'presentation' | 'at' | 'onClose'>;
+
+export function CommentReader({ text, ...frame }: FrameProps & { text: string }) {
+  return <CommentFrame {...frame}>{isTitled => <CommentText isTitled={isTitled} text={text} onClose={frame.onClose} />}</CommentFrame>;
+}
+
+/** children: told whether what they are shown in already has Comment as its title. */
+function CommentFrame({ presentation, at, onClose, children }: FrameProps & { children(isTitled: boolean): ReactNode }) {
   const anchor = useRef<HTMLSpanElement>(null);
   const close = (open: boolean) => { if (!open) onClose(); };
-  if (presentation === 'sheet') return <BottomSheet isOpen title="Comment" onOpenChange={close}><CommentFields isTitled draft={draft} onClose={onClose} onDelete={onDelete} /></BottomSheet>;
+  if (presentation === 'sheet') return <BottomSheet isOpen title="Comment" onOpenChange={close}>{children(true)}</BottomSheet>;
   return <>
     <span ref={anchor} aria-hidden="true" style={{ position: 'fixed', insetInlineStart: at.x, insetBlockStart: at.y, inlineSize: 24, blockSize: at.height }} />
     <Popover triggerRef={anchor} isOpen placement="bottom start" className={`${menuStyles.popover} ${styles.commentPopover}`} onOpenChange={close}>
-      <Dialog aria-label="Comment" className={styles.comment}><CommentFields draft={draft} onClose={onClose} onDelete={onDelete} /></Dialog>
+      <Dialog aria-label="Comment" className={styles.comment}>{children(false)}</Dialog>
     </Popover>
   </>;
 }
 
-/** isTitled: what it is shown in already has Comment as its title. */
+export function CommentText({ isTitled = false, text, onClose }: { isTitled?: boolean; text: string; onClose(): void }) {
+  return <div className={styles.commentFields}>
+    <TextField label="Comment" isLabelHidden={isTitled} multiline minRows={3} maxRows={8} value={text} isReadOnly description="This came with the PDF, so it can’t be changed here." />
+    <div className={styles.commentActions}><Button onPress={onClose}>Close</Button></div>
+  </div>;
+}
+
 export function CommentFields({ isTitled = false, draft, onClose, onDelete }: { isTitled?: boolean } & Pick<CommentEditorProps, 'draft' | 'onClose' | 'onDelete'>) {
   const { text, isDeleted } = useSyncExternalStore(draft.subscribe, draft.state, draft.state);
   const field = useRef<HTMLDivElement>(null);

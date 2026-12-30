@@ -18,7 +18,7 @@ function FileView({ node, getPos }: ReactNodeViewProps) {
   const file = files.find(String(node.attrs.id ?? ''));
   return <NodeViewWrapper as="span" data-file-badge>
     <FileBadge name={String(node.attrs.name ?? '')} file={file} isInText onOpen={() => files.open(file)}
-      onDownload={options => { if (typeof file !== 'string') files.download(file, options); }}
+      onDownload={() => { if (typeof file !== 'string') files.download(file); }}
       onRemove={canEdit ? () => { const position = getPos(); if (position !== undefined) removeFile(position); } : undefined} />
   </NodeViewWrapper>;
 }

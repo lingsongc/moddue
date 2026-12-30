@@ -11,7 +11,7 @@ import { useDriveActions } from '../../files/components/useDriveActions';
 import { useFileCopies } from '../../files/components/useFileCopies';
 import type { ListedFile } from '../../files/data-access/attachmentRepository';
 import { openElsewhere, openFileMessages } from '../../files/openFile';
-import { downloadEntries } from '../../files/saveFileCopy';
+import { saveCopyLabel } from '../../files/saveFileCopy';
 import { moduleName, useNotesLibrary } from '../../notes/useNotes';
 import { usePdfView } from '../engine/PdfPages';
 import { PageButton } from './PageButton';
@@ -72,13 +72,12 @@ export function PdfMenu({ file, presentation, onFind, onProblem, onBeforeCopy, p
   return <>
     <ActionMenu triggerLabel="PDF actions" triggerStyle="plain" triggerColor="var(--text-primary)" items={[
       ...onFind ? [{ id: 'find', label: 'Find in PDF' }] : [],
-      ...downloadEntries(file),
+      { id: 'download', label: saveCopyLabel },
       ...library?.connected ? [{ id: 'save-to-drive', label: 'Save to Google Drive', isDisabled: copying }] : [],
       { id: 'elsewhere', label: openElsewhereLabel },
     ]} onAction={id => {
       if (id === 'find') onFind?.();
       else if (id === 'download') void onBeforeCopy().then(ready => { if (ready) void copies.start([file]); });
-      else if (id === 'download-original') void copies.start([file], { original: true });
       else if (id === 'elsewhere') void openOutside();
       else void onBeforeCopy().then(ready => { if (ready) drive.saveFiles([file], filename); });
     }} />

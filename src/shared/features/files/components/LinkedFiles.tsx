@@ -12,7 +12,7 @@ import { attachmentMimeTypes, fileKind } from '../domain/attachment';
 import type { Place } from '../../../sync/placement';
 import type { LinkSource } from '../domain/contentLink';
 import { addFilesProblem, formatFileSize } from '../fileListView';
-import { downloadEntries } from '../saveFileCopy';
+import { saveCopyLabel } from '../saveFileCopy';
 import { useFiles } from '../useFiles';
 import { useLinkedFiles } from '../useLinkedFiles';
 import { ChecklistDialog } from './ChecklistDialog';
@@ -67,11 +67,10 @@ export function LinkedFiles({ source, moduleId, presentation, isDisabled }: Link
     {query.status === 'loaded' && files.length === 0 && <p className={styles.empty}>No files linked</p>}
     {files.length > 0 && <FileGrid label="Linked files">
       {files.map(file => <FileRow key={file.attachment.id} file={file} connected={connected} onOpen={() => { void actions.open(file); }}
-        menu={[{ id: 'open', label: 'Open' }, ...downloadEntries(file), { id: 'remove', label: `Remove from ${source.type}` }]}
+        menu={[{ id: 'open', label: 'Open' }, { id: 'download', label: saveCopyLabel }, { id: 'remove', label: `Remove from ${source.type}` }]}
         onAction={action => {
           if (action === 'open') void actions.open(file);
           else if (action === 'download') void actions.saveCopies([file]);
-          else if (action === 'download-original') void actions.saveCopies([file], { original: true });
           else void removeLink(file);
         }} />)}
     </FileGrid>}
