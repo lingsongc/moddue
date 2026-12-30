@@ -7,12 +7,12 @@ import { Share } from '@capacitor/share';
 import type { CopyForm } from '../pdf/engine/annotatedCopy';
 import type { ListedFile } from './data-access/attachmentRepository';
 import { isDeviceFull, writePieces } from './data-access/nativeContentStore';
-import { download, ensureContents, type openFileMessages } from './openFile';
+import { download, ensureContents, type NeedsConfirm, type OpenFileProblem } from './openFile';
 
 /** copy-locked, copy-no-picture and copy-failed: the copy with annotations couldn't be made, without a password, without a picture that
  *  can't be had now, or at all. */
-export type SaveCopyResult = { outcome: 'saved' | 'cancelled' } | { outcome: 'confirm'; size: number } | { outcome: 'copy-locked' | 'copy-no-picture' | 'copy-failed' }
-  | { outcome: keyof typeof openFileMessages };
+export type SaveCopyResult = { outcome: 'saved' | 'cancelled' } | NeedsConfirm | { outcome: 'copy-locked' | 'copy-no-picture' | 'copy-failed' }
+  | { outcome: OpenFileProblem };
 type SaveCopyOptions = { confirmed?: boolean; form?: CopyForm | 'plain'; password?: string | null; signal?: AbortSignal };
 
 export const saveCopyLabel = Capacitor.isNativePlatform() ? 'Save or share' : 'Download';

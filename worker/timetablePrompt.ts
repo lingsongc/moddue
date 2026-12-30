@@ -35,10 +35,10 @@ and labs under it, and list each class once even if the image shows it in two pl
   shows only period numbers with no clock times, return {"modules":[]}. Split a class that runs past midnight into two
   classes: one ending at 23:59 on its first day and one starting at 00:00 on the next day.
 - location: the venue exactly as shown, or null.
-- sessionType: the kind of class exactly as shown, such as "Lecture", "LEC", "TUT" or "SEM", without its class number,
+- classType: the kind of class exactly as shown, such as "Lecture", "LEC", "TUT" or "SEM", without its class number,
   or null when none is shown.
 - classNumber: only the class, group or section number. A label such as "TUT [06]" or "LEC [1]" has the class type in
-  front and the number inside the square brackets: sessionType is "TUT" or "LEC" and classNumber is "06" or "1", never
+  front and the number inside the square brackets: classType is "TUT" or "LEC" and classNumber is "06" or "1", never
   "TUT [06]" or "[06]". Null when no number is shown.
 - weekPattern: use {"kind":"all"}, {"kind":"odd"} or {"kind":"even"} only when the image says every week, odd weeks or even
   weeks in words. When it lists week numbers or a range, such as "Weeks 3-13" or "Wk 3, 5, 7", return
@@ -70,7 +70,7 @@ export const timetableOutputShape = {
                 startTime: localTime,
                 endTime: localTime,
                 location: optionalText,
-                sessionType: optionalText,
+                classType: optionalText,
                 classNumber: optionalText,
                 weekPattern: {
                   anyOf: [
@@ -84,7 +84,7 @@ export const timetableOutputShape = {
                   ],
                 },
               },
-              required: ['weekday', 'startTime', 'endTime', 'location', 'sessionType', 'classNumber', 'weekPattern'],
+              required: ['weekday', 'startTime', 'endTime', 'location', 'classType', 'classNumber', 'weekPattern'],
             },
           },
         },

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { registerHooks } from 'node:module';
+import type { OpenResult } from '../../src/shared/features/files/openFile';
 import type { ListedFile } from '../../src/shared/features/files/data-access/attachmentRepository';
 
 const saved = new Map<string, string>();
@@ -18,7 +19,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = { contents: async () => globalThis.openWorld.cleared ? { status: "missing" } : ({ status: "ok", mimeType: globalThis.openWorld.mimeType, source: { kind: "path", uri: "file:///notes.pdf" } }) };');
   return nextLoad(url, context);
 } });
-const { openElsewhere, openFile } = await import('../../src/shared/features/files/openFile');
+const { createFileOpener, openElsewhere, openFile } = await import('../../src/shared/features/files/openFile');
 const { setTransferPreference } = await import('../../src/shared/shell/devicePreferences');
 hook.deregister();
 
@@ -72,12 +73,41 @@ test('a file cleared from this device since it was listed is downloaded again', 
 test('a file missing from this device that Drive can’t give back reads as not here yet', async () => {
   world.cleared = true;
   world.download = { status: 'not-connected' };
-  const download = world.download;
   Object.defineProperty(world, 'cleared', { configurable: true, get: () => true, set() {} });
   assert.deepEqual(await openFile({ ...remote, onDevice: true }), { outcome: 'missing' });
   Object.defineProperty(world, 'cleared', { configurable: true, writable: true, value: false });
-  assert.equal(world.download, download);
   world.download = { status: 'done' };
+});
+
+test('a file still downloading never appears once another was opened or the page was left', async () => {
+  const waiting: ((result: OpenResult) => void)[] = [];
+  const shown: string[] = [];
+  let released = 0;
+  const image = (): OpenResult => ({ outcome: 'preview', src: 'blob:image', release() { released += 1; } });
+  const opener = createFileOpener((_, { outcome }) => { shown.push(outcome); }, () => new Promise(resolve => { waiting.push(resolve); }));
+  const slow = opener.open(remote);
+  const quick = opener.open(remote);
+  waiting[1]({ outcome: 'view' });
+  waiting[0](image());
+  await Promise.all([slow, quick]);
+  assert.deepEqual([shown, released], [['view'], 1]);
+  const late = opener.open(remote);
+  opener.leave();
+  waiting[2](image());
+  await late;
+  assert.deepEqual([shown, released], [['view'], 2]);
+});
+
+test('an image is released once, when its preview closes or its page is left', async () => {
+  let released = 0;
+  const opener = createFileOpener(() => {}, async () => ({ outcome: 'preview', src: 'blob:image', release() { released += 1; } }));
+  await opener.open(remote);
+  opener.closePreview();
+  opener.leave();
+  assert.equal(released, 1);
+  await opener.open(remote);
+  opener.leave();
+  assert.equal(released, 2);
 });
 
 test('an image opens its preview, not the PDF viewer', async () => {

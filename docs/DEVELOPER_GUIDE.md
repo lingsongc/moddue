@@ -17,7 +17,7 @@ Only words with an exact meaning here, or a different name in the code. Use the 
 | **Handbook** | One academic period: a semester or trimester, or a whole year at secondary school and JC | `Handbook` |
 | **Module** | One course within a Handbook. The interface says Class at secondary school and JC | `Module` |
 | **General** | Whatever has no module. Not a record | `moduleId: null` |
-| **Timetable class** | One weekly session of a module. One that runs past midnight is stored as two slots | `Slot` |
+| **Timetable class** | One weekly session of a module. One that runs past midnight is stored as two slots | `Slot` when stored, `ClassDraft` while edited or shown |
 | **Teaching period** | Week 1 through the last day of exams. Shorter than the Handbook's own dates | `teachingPeriod` |
 | **Special week** | A school's break within the teaching period, such as recess or finals | `specialWeeks` |
 
@@ -46,22 +46,24 @@ Only words with an exact meaning here, or a different name in the code. Use the 
 | **Yjs** | The library that merges note text | |
 | **Causal history** | Which change came after which. "Later" means made after seeing the earlier change, not at a later clock time | |
 | **Conflict** | Two devices set the same field to different values without seeing each other's change. Both values are kept, and one is shown | |
-| **Deleted** | In the recovery bin, not erased | `trashed` |
+| **Deleted** | In the recovery bin, not erased | `trashed` in the stored record, `deleted` once it is read |
 | **Tombstone** | What remains of a deleted record: its ID, history and last values. It keeps the record recoverable and stops old devices bringing it back | |
 
 ### Interface
 
 | Word | Meaning | In code |
 |---|---|---|
-| **View** | The web view or the app view. The build decides which, never the window's width | `src/web`, `src/app` |
-| **Layout** | The narrow or wide arrangement of a view. The window's width decides | `data-layout` |
+| **Web view, app view** | Moddue in a browser, and Moddue in the Android app. The build decides which, never the window's width | `src/web`, `src/app` |
+| **Layout** | The narrow or wide arrangement of the web view or app view. The window's width decides | `data-layout` |
 
 ### Words with two meanings
 
 | Word | Could mean | Say |
 |---|---|---|
 | Class | A module at secondary school and JC, or a weekly session | "Module" or "timetable class" |
-| Version | A saved copy of a note, a record's place in its history, or the version of a format | "Note version", "document version" or "format version" |
+| Layout | The narrow or wide arrangement, or a calendar's month and week arrangements | "Layout" or "calendar layout" |
+| Version | A saved copy of a note, one device's side of a conflict, a record's place in its history, or the version of a format | "Note version", "conflict version", "document version" or "format version" |
+| View | The web view or app view, or a way of showing a page, such as the timetable's current week | "Web view" or "app view", or the page's name with "view" |
 | Status | A task's progress, or whether data has synced | "Status" or "sync status" |
 
 ## Setup and commands

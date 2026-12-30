@@ -2,7 +2,7 @@ import type { Database } from '../../src/shared/data/sqlite/sqlTypes';
 import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { createTaskDocumentStore } from './taskDocuments';
 
-/** Explicit fixture setup, never a production workspace selection or replacement operation. */
+/** Explicit fixture setup, never a production dataset selection or replacement operation. */
 export async function createHarnessReplica(replica: string, datasetId: string, open?: (name: string) => Promise<Database>) {
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(replica) || !/^[A-Za-z0-9_-]{1,80}$/.test(datasetId)) throw new Error('Use letters, digits, underscores or hyphens for fixture identifiers');
   const name = `drive-manual-${replica}`;

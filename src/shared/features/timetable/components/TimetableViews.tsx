@@ -6,15 +6,15 @@ import { getLocalTimeZone } from '@internationalized/date';
 import { useNow } from '../../../time/useNow';
 import { academicWeeks, initialWeekIndex, runsInWeek, stepWeek, weekIndexOn, weekLabel, type AcademicWeek } from '../academicWeeks';
 import type { TaskRecord } from '../../tasks/domain/task';
-import { examSessions } from '../examBlocks';
-import type { ModuleDraft, SessionDraft } from '../timetableDraft';
+import { examBlocksFor } from '../examBlocks';
+import type { ModuleDraft, ClassDraft } from '../timetableDraft';
 import { timetableDate } from '../timetableLayout';
 import { TimetableGrid } from './TimetableGrid/TimetableGrid';
 import { WeekHeader, type TimetableView } from './WeekHeader/WeekHeader';
 
 type TimetableViewsProps = {
-  calendar: Parameters<typeof academicWeeks>[0]; modules: ModuleDraft[]; sessions: SessionDraft[]; timezone?: string; exams?: TaskRecord[];
-  onSelectClass(sessionId: string): void;
+  calendar: Parameters<typeof academicWeeks>[0]; modules: ModuleDraft[]; classes: ClassDraft[]; timezone?: string; exams?: TaskRecord[];
+  onSelectClass(classId: string): void;
 };
 
 // A week without classes shows its exams in at least this many hours.
@@ -25,7 +25,7 @@ function breakName(week: AcademicWeek): string {
   return week.kind === 'holiday' ? `the ${weekLabel(week)}` : breakNames[week.kind as keyof typeof breakNames];
 }
 
-export function TimetableViews({ calendar, modules, sessions, timezone = getLocalTimeZone(), exams = [], onSelectClass }: TimetableViewsProps) {
+export function TimetableViews({ calendar, modules, classes, timezone = getLocalTimeZone(), exams = [], onSelectClass }: TimetableViewsProps) {
   const weeks = useMemo(() => academicWeeks(calendar), [calendar]);
   const today = timetableDate(timezone, useNow());
   const todayIndex = initialWeekIndex(weeks, today);
@@ -33,10 +33,10 @@ export function TimetableViews({ calendar, modules, sessions, timezone = getLoca
   const [chosen, setChosen] = useState<number | null>(null);
   const index = Math.min(chosen ?? todayIndex, weeks.length - 1);
   const week = weeks[index];
-  const examBlocks = week ? examSessions(exams, week) : [];
+  const examBlocks = week ? examBlocksFor(exams, week) : [];
   // Saturday and Sunday show only in weeks that have something on them. A teaching week's hours follow the
   // overall timetable, widened for its exams; other weeks show their exams in a window of at least eight hours.
-  const classes = week ? sessions.filter(session => runsInWeek(session.weeks, week)) : [];
+  const weekClasses = week ? classes.filter(classDraft => runsInWeek(classDraft.weeks, week)) : [];
   const noClasses = week && week.kind !== 'teaching';
 
   const showing = week ? view : 'overall';
@@ -47,9 +47,9 @@ export function TimetableViews({ calendar, modules, sessions, timezone = getLoca
   return <>
     <WeekHeader view={showing} onViewChange={setView} weekControls={weekControls} />
     {showing === 'current' && week
-      ? <TimetableGrid modules={modules} sessions={sessions} shown={[...classes, ...examBlocks]} timezone={timezone}
-        hoursFrom={noClasses ? examBlocks : [...sessions, ...examBlocks]} minimumHours={noClasses ? minimumExamHours : 0}
+      ? <TimetableGrid modules={modules} classes={classes} shown={[...weekClasses, ...examBlocks]} timezone={timezone}
+        hoursFrom={noClasses ? examBlocks : [...classes, ...examBlocks]} minimumHours={noClasses ? minimumExamHours : 0}
         mutedMessage={noClasses && !examBlocks.length ? `No timetable during ${breakName(week)}` : undefined} showToday={index === weekIndexOn(weeks, today)} onSelectClass={onSelectClass} />
-      : <TimetableGrid modules={modules} sessions={sessions} timezone={timezone} onSelectClass={onSelectClass} />}
+      : <TimetableGrid modules={modules} classes={classes} timezone={timezone} onSelectClass={onSelectClass} />}
   </>;
 }

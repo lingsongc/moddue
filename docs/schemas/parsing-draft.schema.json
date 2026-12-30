@@ -77,8 +77,8 @@
         "location": {
           "$ref": "slot.schema.json#/properties/location"
         },
-        "sessionType": {
-          "$ref": "slot.schema.json#/properties/sessionType"
+        "classType": {
+          "$ref": "slot.schema.json#/properties/classType"
         },
         "classNumber": {
           "$ref": "slot.schema.json#/properties/classNumber"
@@ -92,7 +92,7 @@
         "startTime",
         "endTime",
         "location",
-        "sessionType",
+        "classType",
         "classNumber",
         "weekPattern"
       ]
@@ -111,7 +111,7 @@
               "startTime": "10:00",
               "endTime": "12:00",
               "location": "COM1-0208",
-              "sessionType": "tutorial",
+              "classType": "tutorial",
               "classNumber": "08",
               "weekPattern": {
                 "kind": "odd"

@@ -18,7 +18,7 @@ const freshModule = () => import(`../../src/shared/features/timetable/parsingSto
 const draft: ParsingDraft = {
   draftVersion: 1,
   modules: [{ code: 'CS2030S', name: null, slots: [{
-    weekday: 'MON', startTime: '10:00', endTime: '12:00', location: null, sessionType: null, classNumber: null, weekPattern: null,
+    weekday: 'MON', startTime: '10:00', endTime: '12:00', location: null, classType: null, classNumber: null, weekPattern: null,
   }] }],
 };
 

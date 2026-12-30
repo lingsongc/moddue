@@ -10,7 +10,7 @@ const handbook = { ...base, name: 'AY2026/27 Semester 1', educationLevel: 'unive
 const module = { ...base, handbookId: 'handbook', code: 'CS2040S', name: null, colour: 'sky' };
 const slot = {
   ...base, timetableId: 'timetable', moduleId: 'module', weekday: 'MON', startTime: '10:00', endTime: '12:00', timezone: 'Asia/Singapore',
-  location: null, sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
+  location: null, classType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
 };
 
 test('a module needs a code or a name, and either alone is enough', () => {

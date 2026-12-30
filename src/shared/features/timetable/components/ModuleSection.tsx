@@ -4,7 +4,7 @@ import { Plus, ChevronDown, ChevronUp, Check, Bin } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
 import { TextField } from '../../../components/Fields/TextField';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import { moduleColourValue, moduleLabel, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { moduleColourValue, moduleLabel, type ModuleDraft, type ClassDraft } from '../timetableDraft';
 import { countLabel } from '../../../text/countLabel';
 import { ManualClassFields } from './ManualClassFields';
 import { ClassSummary, ModuleColourField } from './ModuleParts';
@@ -14,7 +14,7 @@ import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 type ModuleSectionProps = {
   module: ModuleDraft;
   index: number;
-  classes: SessionDraft[];
+  classes: ClassDraft[];
   expanded: boolean;
   usesCodes: boolean;
   classTypes: string[];
@@ -32,7 +32,7 @@ type ModuleSectionProps = {
   onChange: (change: Partial<ModuleDraft>) => void;
   onDone: () => void;
   onAddClass: () => void;
-  onChangeClass: (id: string, change: Partial<SessionDraft>) => void;
+  onChangeClass: (id: string, change: Partial<ClassDraft>) => void;
   onRemoveClass: (id: string) => void;
 };
 
@@ -74,14 +74,14 @@ export function ModuleSection({
         <div className={styles.classList}>
           <h4>Classes</h4>
           <div className={styles.rail}>
-            {classes.map((session, classIndex) => <ManualClassFields key={session.id} value={session} index={classIndex} classTypes={classTypes} weekCount={weekCount}
-              autoFocus={session.id === newClassId} expanded={session.id === openClassId}
-              onToggle={() => onToggleClass(session.id)}
+            {classes.map((classDraft, classIndex) => <ManualClassFields key={classDraft.id} value={classDraft} index={classIndex} classTypes={classTypes} weekCount={weekCount}
+              autoFocus={classDraft.id === newClassId} expanded={classDraft.id === openClassId}
+              onToggle={() => onToggleClass(classDraft.id)}
               toggleRef={element => {
-                if (element) classToggles.current.set(session.id, element);
-                else classToggles.current.delete(session.id);
+                if (element) classToggles.current.set(classDraft.id, element);
+                else classToggles.current.delete(classDraft.id);
               }}
-              onChange={change => onChangeClass(session.id, change)} onRemove={() => { onRemoveClass(session.id); addClassButton.current?.focus(); }} />)}
+              onChange={change => onChangeClass(classDraft.id, change)} onRemove={() => { onRemoveClass(classDraft.id); addClassButton.current?.focus(); }} />)}
             <div><Button ref={addClassButton} type="button" variant="tonal" icon={<Plus size={16} />} onPress={onAddClass}>Add class</Button></div>
           </div>
         </div>

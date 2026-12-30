@@ -5,7 +5,7 @@ import type { Place } from '../../../sync/placement';
 import type { AttachmentRepository, FileContents, ListedFile } from '../../files/data-access/attachmentRepository';
 import { fileKind, fileMimeType, newFileError } from '../../files/domain/attachment';
 import { addFilesProblem } from '../../files/fileListView';
-import type { openFileMessages } from '../../files/openFile';
+import type { EnsuredContents, OpenFileProblem } from '../../files/openFile';
 
 export type NoteImage = { status: 'ready'; url: string; release(): void } | { status: 'ask'; size: number }
   | { status: 'unavailable'; reason: keyof typeof imageMessages };
@@ -20,8 +20,7 @@ export interface NoteImages {
 type Ready = Extract<FileContents, { status: 'ok' }>;
 type NoteImageOptions = {
   files: Pick<AttachmentRepository, 'add' | 'remove' | 'listByIds'>;
-  ensure(file: ListedFile, options: { confirmed: boolean }): Promise<
-    { outcome: 'ok'; contents: Ready } | { outcome: 'confirm'; size: number } | { outcome: keyof typeof openFileMessages }>;
+  ensure(file: ListedFile, options: { confirmed: boolean }): Promise<EnsuredContents>;
   address(source: Ready['source']): { src: string; release(): void };
 };
 
@@ -35,7 +34,7 @@ export const imageMessages = {
   'bad-download': 'This image couldn’t be downloaded correctly',
   'download-failed': 'Couldn’t download this image',
   full: 'There isn’t enough space on this device to download this image',
-} as const satisfies Record<keyof typeof openFileMessages, string>;
+} as const satisfies Record<OpenFileProblem, string>;
 
 const extensions: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 

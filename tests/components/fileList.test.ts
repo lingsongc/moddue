@@ -44,7 +44,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
     export function ContextMenu() { return null; }`);
   if (url.endsWith('/DialogOrSheet.tsx')) return mock(`import { createElement } from 'react';
     export function DialogOrSheet({ title, children, footer, isOpen }) { return isOpen === false ? null : createElement('section', { 'aria-label': title }, createElement('h2', null, title), children, footer); }`);
-  if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export function imageAddress() {} export async function openFile() {}');
+  if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export function imageAddress() {} export const createFileOpener = () => ({ async open() {}, closePreview() {}, leave() {} });');
   if (url.endsWith('/LinkToDialog.tsx')) return mock('export function LinkToDialog() { return null; }');
   if (url.endsWith('/saveFileCopy.ts')) return mock('export const saveCopyLabel = "Download"; export async function saveFileCopy() {}');
   return nextLoad(url, context);

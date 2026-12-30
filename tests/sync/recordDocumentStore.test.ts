@@ -14,7 +14,7 @@ const scope: RecordScope = { appDataId: 'workspace', generation: 1 };
 const module: ModuleRecord = { schemaVersion: 1, id: 'module', appDataId: 'workspace', handbookId: 'handbook', code: 'CS2040S', name: null, colour: 'sky' };
 const slot: SlotRecord = {
   schemaVersion: 1, id: 'slot', appDataId: 'workspace', timetableId: 'timetable', moduleId: 'module', weekday: 'MON',
-  startTime: '10:00', endTime: '12:00', timezone: 'Asia/Singapore', location: 'LT19', sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
+  startTime: '10:00', endTime: '12:00', timezone: 'Asia/Singapore', location: 'LT19', classType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
 };
 const createModule: RecordSaveRequest = { requestId: 'create-module', type: 'module', id: module.id, command: { kind: 'create', record: module } };
 const createSlot: RecordSaveRequest = { requestId: 'create-slot', type: 'slot', id: slot.id, command: { kind: 'create', record: slot } };

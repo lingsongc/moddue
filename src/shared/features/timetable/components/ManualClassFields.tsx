@@ -2,13 +2,13 @@
 import type { Ref } from 'react';
 import { ChevronDown, ChevronUp } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
-import type { SessionDraft } from '../timetableDraft';
+import type { ClassDraft } from '../timetableDraft';
 import { ClassFieldsBody } from './ClassFieldsBody';
 import { classText } from './ModuleParts';
 import styles from './ManualTimetableEditor.module.css';
 
 type ManualClassFieldsProps = {
-  value: SessionDraft;
+  value: ClassDraft;
   index: number;
   classTypes: string[];
   /** How many teaching weeks the Handbook has, for choosing selected weeks. */
@@ -17,7 +17,7 @@ type ManualClassFieldsProps = {
   expanded: boolean;
   onToggle(): void;
   toggleRef?: Ref<HTMLButtonElement>;
-  onChange: (change: Partial<SessionDraft>) => void;
+  onChange: (change: Partial<ClassDraft>) => void;
   onRemove: () => void;
 };
 

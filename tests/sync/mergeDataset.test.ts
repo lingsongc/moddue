@@ -92,7 +92,7 @@ test('merging into a cloud dataset leaves out a deleted module’s classes and t
   const { handbook } = await academic.saveHandbook(handbookDraft, 'timetable');
   const { module } = await academic.saveModule({ module: { schemaVersion: 1, id: 'm', appDataId: handbook.appDataId, handbookId: 'handbook',
     code: 'CS2040S', name: null, colour: 'sky' }, slots: [{ schemaVersion: 1, id: 's', appDataId: handbook.appDataId, timetableId: 'timetable',
-    moduleId: 'm', weekday: 'MON', startTime: '10:00', endTime: '12:00', timezone: 'Asia/Singapore', location: null, sessionType: 'Lecture',
+    moduleId: 'm', weekday: 'MON', startTime: '10:00', endTime: '12:00', timezone: 'Asia/Singapore', location: null, classType: 'Lecture',
     classNumber: null, weekPattern: { kind: 'all' } }], removedSlots: [] });
   await b.repository.save({ ...draft('in-module'), moduleId: 'm' });
   await academic.deleteModule(module);

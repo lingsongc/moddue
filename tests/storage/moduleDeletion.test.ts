@@ -25,7 +25,7 @@ async function moduleWithContents() {
     teachingPeriod: null, specialWeeks: [] }, 'timetable');
   const slot = (id: string, startTime: string, endTime: string) => ({ schemaVersion: 1 as const, id, appDataId: handbook.appDataId,
     timetableId: 'timetable', moduleId: 'm', weekday: 'MON' as const, startTime, endTime, timezone: 'Asia/Singapore', location: null,
-    sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' as const } });
+    classType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' as const } });
   const { module } = await academic.saveModule({ module: { schemaVersion: 1, id: 'm', appDataId: handbook.appDataId, handbookId: 'handbook',
     code: 'CS2040S', name: null, colour: 'sky' }, slots: [slot('s1', '08:00', '10:00'), slot('s2', '12:00', '14:00')], removedSlots: [] });
   await tasks.save(task('kept'));

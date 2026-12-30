@@ -49,7 +49,7 @@ async function device() {
 const appDataId = async (database: Database) => String((await database.query('SELECT id FROM app_data'))[0].id);
 const rows = (database: Database) => database.query('SELECT account_sub, app_data_id, claim_file_id, status FROM cloud_datasets');
 
-test('an empty cloud is claimed with the local workspace ID', async () => {
+test('an empty cloud is claimed with the local dataset ID', async () => {
   const { database, localId } = await device();
   const cloud = fakeClaims();
   assert.deepEqual(await resolveCloudDataset(database, cloud), {
@@ -159,7 +159,7 @@ test('a failed claim listing never counts as an empty cloud', async () => {
   assert.deepEqual(await rows(database), []);
 });
 
-test('a workspace bound to another account is never claimed in a new account', async () => {
+test('a dataset bound to another account is never claimed in a new account', async () => {
   const { database, localId } = await device();
   await database.execute('INSERT INTO drive_bindings VALUES (?, 1, ?, NULL, NULL)', [localId, 'account-b']);
   const cloud = fakeClaims();
@@ -168,7 +168,7 @@ test('a workspace bound to another account is never claimed in a new account', a
   assert.deepEqual(await rows(database), []);
 });
 
-test('a claim left unconfirmed in one account blocks claiming the workspace in another', async () => {
+test('a claim left unconfirmed in one account blocks claiming the dataset in another', async () => {
   const { database } = await device();
   const first = fakeClaims();
   const listClaims = first.listClaims;

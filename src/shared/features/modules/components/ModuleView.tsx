@@ -13,7 +13,7 @@ import type { ModuleRecord } from '../../academic/domain/academicRecords';
 import { useSavedTimetable } from '../../academic/useSavedTimetable';
 import { ClassSummary, ModuleColourField } from '../../timetable/components/ModuleParts';
 import { moduleColourValue, moduleError, usesModuleCodes, type ModuleDraft } from '../../timetable/timetableDraft';
-import { recordToModule, slotToSession, withModuleDetails } from '../../timetable/timetableRecords';
+import { recordToModule, slotToClass, withModuleDetails } from '../../timetable/timetableRecords';
 import styles from './ModuleView.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 import { ModulePage, type ModulePageEntries } from './ModulePage';
@@ -48,7 +48,7 @@ export function ModuleView({ moduleId, presentation, onAddEntry, onEditingChange
   </div>;
 
   const { code, name, colour } = module.record;
-  const classes = saved.slots.filter(slot => slot.record.moduleId === module.record.id).map(slot => slotToSession(slot.record));
+  const classes = saved.slots.filter(slot => slot.record.moduleId === module.record.id).map(slot => slotToClass(slot.record));
   return <ModulePage className={className} moduleId={module.record.id} presentation={presentation} onAdd={() => onAddEntry(module.record.id)} onEditingChange={onEditingChange}
     band={<header className={styles.band} style={{ background: moduleColourValue(colour) }}>
       <h1 ref={heading} tabIndex={-1}>{code ?? name}</h1>

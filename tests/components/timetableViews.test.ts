@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createDeadline, type TaskRecord } from '../../src/shared/features/tasks/domain/task';
 import { academicWeeks } from '../../src/shared/features/timetable/academicWeeks';
-import type { ModuleDraft, SessionDraft } from '../../src/shared/features/timetable/timetableDraft';
+import type { ModuleDraft, ClassDraft } from '../../src/shared/features/timetable/timetableDraft';
 
 const cssHook = registerHooks({ load(url, context, nextLoad) {
   return url.endsWith('.css') ? { format: 'module', source: 'export default {}', shortCircuit: true } : nextLoad(url, context);
@@ -19,7 +19,7 @@ cssHook.deregister();
 const calendar = { teachingPeriod: { start: '2020-01-06', end: '2020-01-26' }, specialWeeks: [{ kind: 'recess' as const, start: '2020-01-20', end: '2020-01-26' }] };
 const weeks = academicWeeks(calendar);
 const modules: ModuleDraft[] = [{ id: 'module', code: 'CS1010', title: '', colour: 'sky' }];
-const sessions: SessionDraft[] = [{ id: 'lecture', moduleId: 'module', day: 'monday', start: 600, end: 720, location: 'LT19', type: 'Lecture', group: '' }];
+const classes: ClassDraft[] = [{ id: 'lecture', moduleId: 'module', day: 'monday', start: 600, end: 720, location: 'LT19', type: 'Lecture', group: '' }];
 const exam: TaskRecord = { schemaVersion: 1, appDataId: 'data', id: 'exam', title: 'Midterm', moduleId: 'module', category: 'exam', status: 'pending',
   start: createDeadline('2020-01-22', '09:00', 'Asia/Singapore'), deadline: createDeadline('2020-01-22', '11:00', 'Asia/Singapore') };
 const controls = (index: number) => ({
@@ -27,7 +27,7 @@ const controls = (index: number) => ({
 });
 const button = (html: string, label: string) => html.match(new RegExp(`<button[^>]*aria-label="${label}"[^>]*>[\\s\\S]*?</button>`))?.[0] ?? null;
 const views = (exams: TaskRecord[] = []) => renderToStaticMarkup(createElement(TimetableViews,
-  { calendar, modules, sessions, timezone: 'Asia/Singapore', exams, onSelectClass() {} }));
+  { calendar, modules, classes, timezone: 'Asia/Singapore', exams, onSelectClass() {} }));
 
 test('the week bar names the viewed week with its dates, and its arrows stop at the first week', () => {
   const html = renderToStaticMarkup(createElement(WeekHeader, { view: 'current', onViewChange() {}, weekControls: controls(0) }));
@@ -54,7 +54,7 @@ test('a recess week without exams says there is no timetable, and its exams are 
 });
 
 test('selected weeks beyond the Handbook\'s teaching weeks stay choosable', () => {
-  const value: SessionDraft = { ...sessions[0], weeks: { kind: 'selected', weeks: [12, 14] } };
+  const value: ClassDraft = { ...classes[0], weeks: { kind: 'selected', weeks: [12, 14] } };
   const html = renderToStaticMarkup(createElement(ClassFieldsBody, { value, classTypes: ['Lecture'], weekCount: 13, onChange() {} }));
   assert.match(html, />14</);
   assert.doesNotMatch(html, />15</);

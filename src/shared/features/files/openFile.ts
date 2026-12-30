@@ -12,7 +12,11 @@ import type { DownloadResult } from './transfers/contentDownloads';
 import { fileDownloads } from './transfers/downloadStore';
 
 export type OpenResult = { outcome: 'view' } | { outcome: 'preview'; src: string; release(): void }
-  | { outcome: 'confirm'; size: number } | { outcome: keyof typeof openFileMessages };
+  | NeedsConfirm | { outcome: OpenFileProblem };
+/** The size to download, to ask about first on mobile data. */
+export type NeedsConfirm = { outcome: 'confirm'; size: number };
+export type EnsuredContents = { outcome: 'ok'; contents: Extract<FileContents, { status: 'ok' }> } | NeedsConfirm | { outcome: OpenFileProblem };
+export type OpenFileProblem = keyof typeof openFileMessages;
 
 export const openFileMessages = {
   missing: 'This file isn’t on this device yet.',
@@ -28,15 +32,14 @@ export const openFileMessages = {
 
 export const fileGoneMessage = 'This file was deleted, or hasn’t reached this device yet.';
 
-const downloadOutcomes: Record<Exclude<DownloadResult['status'], 'done'>, keyof typeof openFileMessages> = {
+const downloadOutcomes: Record<Exclude<DownloadResult['status'], 'done'>, OpenFileProblem> = {
   offline: 'offline', 'not-connected': 'not-connected', 'not-uploaded': 'not-uploaded', damaged: 'bad-download',
   failed: 'download-failed', full: 'full',
 };
 
 /** Brings a file's contents onto the device if needed: after asking on mobile data when File transfers is Wi‑Fi only
  *  (confirmed: the person already agreed), never on the web view. */
-export async function ensureContents(file: ListedFile, { confirmed }: { confirmed: boolean }): Promise<
-  { outcome: 'ok'; contents: Extract<FileContents, { status: 'ok' }> } | { outcome: 'confirm'; size: number } | { outcome: keyof typeof openFileMessages }> {
+export async function ensureContents(file: ListedFile, { confirmed }: { confirmed: boolean }): Promise<EnsuredContents> {
   const { attachment } = file;
   if (file.onDevice) {
     const contents = await attachmentRepository.contents(file.attachment.id);
@@ -74,8 +77,39 @@ export async function openFile(file: ListedFile, { confirmed = false } = {}): Pr
   }
 }
 
+/** Opens one file at a time for a page. Opening can wait for a download, so a file must not appear once another was opened or
+ *  the page was left. A preview's image is released when it closes, or when its page is left. */
+export function createFileOpener(onResult: (file: ListedFile, result: OpenResult) => void, open: typeof openFile = openFile) {
+  let latest = 0;
+  let release: (() => void) | null = null;
+  const closePreview = () => {
+    release?.();
+    release = null;
+  };
+  return {
+    async open(file: ListedFile, confirmed = false): Promise<void> {
+      const opening = ++latest;
+      const result = await open(file, { confirmed });
+      if (opening !== latest) {
+        if (result.outcome === 'preview') result.release();
+        return;
+      }
+      if (result.outcome === 'preview') {
+        closePreview();
+        release = result.release;
+      }
+      onResult(file, result);
+    },
+    closePreview,
+    leave(): void {
+      latest += 1;
+      closePreview();
+    },
+  };
+}
+
 /** Opens a PDF outside Moddue: in a new tab on the web, or in another app on Android. */
-export async function openElsewhere(file: ListedFile): Promise<{ outcome: 'opened' } | { outcome: 'confirm' } | { outcome: keyof typeof openFileMessages }> {
+export async function openElsewhere(file: ListedFile): Promise<{ outcome: 'opened' } | NeedsConfirm | { outcome: OpenFileProblem }> {
   // Opened before any wait, while the press still counts; a tab opened later is blocked as a popup.
   const tab = Capacitor.isNativePlatform() ? null : window.open('', '_blank');
   try {

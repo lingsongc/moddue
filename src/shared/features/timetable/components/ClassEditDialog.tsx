@@ -4,7 +4,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../../components/Button/Button';
 import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import { moduleLabel, type ClassToEdit, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { moduleLabel, type ClassToEdit, type ModuleDraft, type ClassDraft } from '../timetableDraft';
 import { ClassFieldsBody } from './ClassFieldsBody';
 import styles from './ClassEditDialog.module.css';
 
@@ -16,7 +16,7 @@ type ClassEditDialogProps = {
   presentation: Presentation;
   onClose(): void;
   /** Resolves to what is wrong with the class, or null once it is saved. */
-  onSave(session: SessionDraft): Promise<string | null>;
+  onSave(classDraft: ClassDraft): Promise<string | null>;
 };
 
 export function ClassEditDialog({ editing, classTypes, weekCount, presentation, onClose, onSave }: ClassEditDialogProps) {
@@ -30,7 +30,7 @@ export function ClassEditDialog({ editing, classTypes, weekCount, presentation, 
 
 function ClassEditForm({ editing, isOpen, classTypes, weekCount, presentation, onClose, onSave }: ClassEditDialogProps & { editing: EditingClass; isOpen: boolean }) {
   const formId = useId();
-  const [draft, setDraft] = useState(editing.session);
+  const [draft, setDraft] = useState(editing.classDraft);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const submit = async (event: FormEvent) => {

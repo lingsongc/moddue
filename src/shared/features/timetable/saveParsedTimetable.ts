@@ -5,7 +5,7 @@ import { classTypeOf } from './classTypes';
 import { importParsingDraft, type ImportedTimetable } from './importParsingDraft';
 import type { ParsingDraft } from './parsingContract';
 import { completeModuleDraft, usesModuleCodes, type ModuleDraft } from './timetableDraft';
-import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from './timetableRecords';
+import { canonicalTimeZone, moduleToRecord, recordToModule, classToSlot, slotToClass } from './timetableRecords';
 
 type DraftModule = ParsingDraft['modules'][number];
 export type ImportRow = { title: string; counts: string; note: string };
@@ -23,14 +23,14 @@ function classCounts(module: DraftModule, level: string, institution: string | n
   if (!module.slots.length) return 'No classes';
   const counts = new Map<string, number>();
   for (const slot of module.slots) {
-    const type = classTypeOf(slot.sessionType ?? '', level, institution) || 'Class';
+    const type = classTypeOf(slot.classType ?? '', level, institution) || 'Class';
     counts.set(type, (counts.get(type) ?? 0) + 1);
   }
   return [...counts].map(([type, count]) => `${count} ${count === 1 ? type : pluralOf(type)}`).join(', ');
 }
 
 function drafts(timetable: SavedTimetable) {
-  return { modules: timetable.modules.map(({ record }) => recordToModule(record)), sessions: timetable.slots.map(({ record }) => slotToSession(record)) };
+  return { modules: timetable.modules.map(({ record }) => recordToModule(record)), classes: timetable.slots.map(({ record }) => slotToClass(record)) };
 }
 
 function noteFor(module: DraftModule, result: ImportedTimetable): string {
@@ -38,7 +38,7 @@ function noteFor(module: DraftModule, result: ImportedTimetable): string {
   if (!entry) return 'Already in your timetable';
   const [id] = entry;
   if (result.modules.some(item => item.id === id)) return 'New';
-  const added = result.sessions.filter(item => item.moduleId === id).length;
+  const added = result.classes.filter(item => item.moduleId === id).length;
   return `Adds ${added} new ${added === 1 ? 'class' : 'classes'}`;
 }
 
@@ -61,20 +61,20 @@ export async function saveParsedTimetable(
   const result = importParsingDraft(draft, { level, institution: timetable.handbook.institution ?? null, ...existing });
   const usesCodes = usesModuleCodes(level);
   let modules: ModuleDraft[] = [...existing.modules, ...result.modules];
-  const sessions = [...existing.sessions, ...result.sessions];
+  const classes = [...existing.classes, ...result.classes];
   const timezone = canonicalTimeZone(timetable.slots[0]?.record.timezone ?? defaultTimeZone) ?? defaultTimeZone;
   const scope = { appDataId: timetable.handbook.appDataId, handbookId: timetable.handbook.id, timetableId: timetable.timetable.id, timezone };
   const unsaved: DraftModule[] = [];
 
   for (const id of result.reviewIds) {
-    const completed = completeModuleDraft(id, modules, sessions, usesCodes);
+    const completed = completeModuleDraft(id, modules, classes, usesCodes);
     if (completed.error !== null) { unsaved.push(...result.sources[id]); continue; }
     modules = modules.map(item => item.id === id ? completed.module : item);
     const saved = timetable.modules.find(item => item.record.id === id);
     const record = moduleToRecord(completed.module, scope);
     await save({
       module: saved ?? record,
-      slots: result.sessions.filter(item => item.moduleId === id).map(session => sessionToSlot(session, scope)),
+      slots: result.classes.filter(item => item.moduleId === id).map(classDraft => classToSlot(classDraft, scope)),
       removedSlots: [],
     });
   }

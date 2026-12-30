@@ -54,7 +54,7 @@ export async function resolveCloudDataset(database: Database, transport: Dataset
   return adopt(database, accountSub, winner);
 }
 
-// Joins the winning dataset when it is this workspace, or when this device has no records to lose.
+// Joins the winning dataset when it is this device's own, or when this device has no records to lose.
 async function adopt(database: Database, accountSub: string, winner: ClaimFile): Promise<CloudDatasetResult> {
   return database.transaction(async tx => {
     const local = await readLocalScope(tx);
@@ -67,10 +67,10 @@ async function adopt(database: Database, accountSub: string, winner: ClaimFile):
   });
 }
 
-// Account A's workspace is never claimed in, or uploaded to, account B. A claim started in A counts even before its
+// Account A's dataset is never claimed in, or uploaded to, account B. A claim started in A counts even before its
 // first sync binds it, because the claim file may already be in A's Drive.
-export async function linkedToOtherAccount(executor: SqlExecutor, workspace: RecordScope, accountSub: string): Promise<boolean> {
-  const scope = [workspace.appDataId, workspace.generation, accountSub];
+export async function linkedToOtherAccount(executor: SqlExecutor, dataset: RecordScope, accountSub: string): Promise<boolean> {
+  const scope = [dataset.appDataId, dataset.generation, accountSub];
   const rows = await executor.query(`SELECT account_sub FROM drive_bindings WHERE app_data_id = ? AND generation = ? AND account_sub <> ?
     UNION ALL SELECT account_sub FROM cloud_datasets WHERE app_data_id = ? AND generation = ? AND account_sub <> ?`, [...scope, ...scope]);
   return rows.length > 0;

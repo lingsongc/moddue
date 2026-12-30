@@ -158,9 +158,9 @@ export async function seedSampleData(managedDatabase: ManagedDatabase, databaseN
     moduleIds.set(code, moduleId);
     await academic.saveModule({
       module: { schemaVersion: 1, id: moduleId, appDataId, handbookId, code, name, colour },
-      slots: classes.map(([weekday, startTime, endTime, sessionType, classNumber, location]) => ({
+      slots: classes.map(([weekday, startTime, endTime, classType, classNumber, location]) => ({
         schemaVersion: 1, id: crypto.randomUUID(), appDataId, timetableId, moduleId, weekday, startTime, endTime, timezone,
-        location, sessionType, classNumber, weekPattern: { kind: 'all' },
+        location, classType, classNumber, weekPattern: { kind: 'all' },
       })),
       removedSlots: [],
     });

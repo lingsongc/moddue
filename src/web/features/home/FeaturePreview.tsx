@@ -30,7 +30,7 @@ import { createDeadline, type TaskRecord } from '../../../shared/features/tasks/
 import { ModuleSection } from '../../../shared/features/timetable/components/ModuleSection';
 import { ClassBlock, TimetableGrid } from '../../../shared/features/timetable/components/TimetableGrid/TimetableGrid';
 import timetableStyles from '../../../shared/features/timetable/components/TimetableGrid/TimetableGrid.module.css';
-import type { ModuleDraft, SessionDraft } from '../../../shared/features/timetable/timetableDraft';
+import type { ModuleDraft, ClassDraft } from '../../../shared/features/timetable/timetableDraft';
 import { useWeekStart } from '../../../shared/shell/devicePreferences';
 import { useNow } from '../../../shared/time/useNow';
 import { PreviewRow } from './PreviewRow';
@@ -46,7 +46,7 @@ const sampleModules: ModuleDraft[] = [
   { id: 'cs2100', code: 'CS2100', title: 'Computer Organisation', colour: 'green' },
   { id: 'es2660', code: 'ES2660', title: 'Communicating in the Information Age', colour: 'ochre' },
 ];
-const sampleSessions: SessionDraft[] = [
+const sampleClasses: ClassDraft[] = [
   sampleClass('1', 'cs2040s', 'monday', 10, 12, 'Lecture', 'LT19'),
   sampleClass('2', 'ma1521', 'monday', 14, 16, 'Lecture', 'LT27'),
   sampleClass('3', 'cs2100', 'tuesday', 12, 14, 'Lecture', 'I3-AUD'),
@@ -88,7 +88,7 @@ const sampleFiles: ListedFile[] = ['Lecture.pdf', 'Weekly_study-plan.notes.final
 export function FeaturePreview() {
   const academicText = useAcademicTerminology();
   const now = useNow();
-  const timetableClass = { session: sampleSessions[3], module: sampleModules[0], lane: 0, lanes: 1 };
+  const timetableClass = { classDraft: sampleClasses[3], module: sampleModules[0], lane: 0, lanes: 1 };
   return <>
     <PreviewRow wide flush label="Folder row" target="[role='row']" contentTarget="[role='gridcell'] > span">
       <FileGrid label="Sample folders">
@@ -151,7 +151,7 @@ export function FeaturePreview() {
     </PreviewRow>
     <section className={styles.wide} aria-label="Timetable">
       <p className={styles.label}>Timetable</p>
-      <TimetableGrid modules={sampleModules} sessions={sampleSessions} onSelectClass={ignore} />
+      <TimetableGrid modules={sampleModules} classes={sampleClasses} onSelectClass={ignore} />
     </section>
     <ManualModulePreview />
     <PreviewRow label="Handbook card" target="button"><div>
@@ -206,7 +206,7 @@ function CalendarPreview({ now }: { now: Date }) {
 // A module in the Manual timetable editor; its edits last until the page closes.
 function ManualModulePreview() {
   const [module, setModule] = useState(sampleModules[0]);
-  const [classes, setClasses] = useState(() => sampleSessions.filter(item => item.moduleId === module.id));
+  const [classes, setClasses] = useState(() => sampleClasses.filter(item => item.moduleId === module.id));
   const [expanded, setExpanded] = useState(false);
   const [openClassId, setOpenClassId] = useState<string | null>(null);
   const label = useAcademicTerminology()('Manual timetable module');
@@ -230,6 +230,6 @@ function sampleTask(title: string, moduleId: string | null, dayOffset: number, s
     deadline: createDeadline(calendarDay.add({ days: dayOffset }).toString(), '23:59', timeZone) } };
 }
 
-function sampleClass(id: string, moduleId: string, day: string, startHour: number, endHour: number, type: string, location: string, group = ''): SessionDraft {
+function sampleClass(id: string, moduleId: string, day: string, startHour: number, endHour: number, type: string, location: string, group = ''): ClassDraft {
   return { id, moduleId, day, start: startHour * 60, end: endHour * 60, location, type, group };
 }

@@ -8,7 +8,7 @@ type DraftSlot = DraftModule['slots'][number];
 const moduleKey = ({ code, name }: DraftModule): string | null =>
   code?.trim() ? `code:${code.trim().toUpperCase()}` : name?.trim() ? `name:${name.trim().toLowerCase()}` : null;
 
-const typeOf = (slot: DraftSlot) => (slot.sessionType ?? '').trim().toLowerCase();
+const typeOf = (slot: DraftSlot) => (slot.classType ?? '').trim().toLowerCase();
 const sameNumber = (a: DraftSlot, b: DraftSlot) => a.classNumber === null || b.classNumber === null || a.classNumber.trim().toLowerCase() === b.classNumber.trim().toLowerCase();
 
 // "TUT [06]" and "[06]" are the number 06, and a type label in front ("Tut 3") is not part of the number.
@@ -45,7 +45,7 @@ function addSlots(kept: DraftSlot[], incoming: DraftSlot[]): DraftSlot[] {
     const first = result[index];
     result[index] = {
       ...first, location: first.location ?? slot.location, classNumber: first.classNumber ?? slot.classNumber,
-      sessionType: first.sessionType ?? slot.sessionType, weekPattern: first.weekPattern ?? slot.weekPattern,
+      classType: first.classType ?? slot.classType, weekPattern: first.weekPattern ?? slot.weekPattern,
     };
   }
   return result;

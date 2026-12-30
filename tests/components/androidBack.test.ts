@@ -8,7 +8,7 @@ class KeyEvent extends Event {
 }
 // A stand-in for an element on screen: what it is in, what it holds, and the keys it got.
 function element({ role = 'listbox', dialog, holds = [] }: { role?: string; dialog?: object; holds?: object[] } = {}) {
-  const target = Object.assign(new EventTarget(), { role, keys: [] as string[], getClientRects: () => [{}], closest: () => dialog ?? null,
+  const target = Object.assign(new EventTarget(), { role, keys: [] as string[], getClientRects: () => [{}], closest: () => role === 'dialog' ? target : dialog ?? null,
     contains: (other: object) => other === target || holds.includes(other) });
   target.addEventListener('keydown', event => target.keys.push((event as KeyEvent).key));
   return target;
@@ -51,6 +51,15 @@ test('Back closes a PDF opened from a sheet and leaves the sheet open', () => {
   page([sheet, viewer], button);
   assert.equal(closeOverlay(), true);
   assert.deepEqual([viewer.keys, sheet.keys], [['Escape'], []]);
+});
+
+test('Back closes a PDF that has just opened, not the sheet that still has focus', () => {
+  const button = element();
+  const sheet = element({ role: 'dialog', holds: [button] });
+  const viewer = element({ role: 'dialog' });
+  page([sheet, viewer], button);
+  assert.equal(closeOverlay(), true);
+  assert.deepEqual([viewer.keys, sheet.keys, button.keys], [['Escape'], [], []]);
 });
 
 test('Back closes a sheet that has just opened, before focus is inside it', () => {

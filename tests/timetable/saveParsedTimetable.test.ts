@@ -6,7 +6,7 @@ import type { ParsingDraft } from '../../src/shared/features/timetable/parsingCo
 
 type Slot = ParsingDraft['modules'][number]['slots'][number];
 const slot = (change: Partial<Slot> = {}): Slot => ({
-  weekday: 'MON', startTime: '10:00', endTime: '12:00', location: null, sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' }, ...change,
+  weekday: 'MON', startTime: '10:00', endTime: '12:00', location: null, classType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' }, ...change,
 });
 const draftOf = (...modules: ParsingDraft['modules']): ParsingDraft => ({ draftVersion: 1, modules });
 const timetable = (educationLevel = 'university', institution: string | null = 'nus'): SavedTimetable => ({
@@ -20,7 +20,7 @@ const recordOf = (input: ModuleSave) => ('record' in input.module ? input.module
 
 test('modules are described by code and name with their classes counted by type', () => {
   const rows = describeImport(timetable(), draftOf({ code: 'CS2030S', name: 'Programming Methodology II', slots: [
-    slot(), slot({ weekday: 'TUE' }), slot({ sessionType: 'tutorial', weekday: 'WED' }), slot({ sessionType: 'Lab', weekday: 'THU' }), slot({ sessionType: null, weekday: 'FRI' }),
+    slot(), slot({ weekday: 'TUE' }), slot({ classType: 'tutorial', weekday: 'WED' }), slot({ classType: 'Lab', weekday: 'THU' }), slot({ classType: null, weekday: 'FRI' }),
   ] }, { code: 'MA1521', name: 'Calculus', slots: [] }));
   assert.deepEqual(rows.map(({ title, counts }) => ({ title, counts })), [
     { title: 'CS2030S · Programming Methodology II', counts: '2 Lectures, 1 Tutorial, 1 Lab, 1 Class' },
@@ -31,7 +31,7 @@ test('modules are described by code and name with their classes counted by type'
 
 test('classes are counted by the school\'s own type names', () => {
   const rows = describeImport(timetable('university', 'ntu'), draftOf({ code: 'SC2002', name: null, slots: [
-    slot({ sessionType: 'LEC/STU' }), slot({ sessionType: 'SEM', weekday: 'TUE' }), slot({ sessionType: 'SEM', weekday: 'WED' }),
+    slot({ classType: 'LEC/STU' }), slot({ classType: 'SEM', weekday: 'TUE' }), slot({ classType: 'SEM', weekday: 'WED' }),
   ] }));
   assert.equal(rows[0].counts, '1 Lecture, 2 Seminars');
 });
@@ -55,7 +55,7 @@ test('a module that cannot be saved as read is returned for review while the res
 
 test('school levels save a subject by its title', async () => {
   const { saved, save } = recorder();
-  const outcome = await saveParsedTimetable(timetable('secondary'), draftOf({ code: null, name: 'Mathematics', slots: [slot({ sessionType: 'Class' })] }), save);
+  const outcome = await saveParsedTimetable(timetable('secondary'), draftOf({ code: null, name: 'Mathematics', slots: [slot({ classType: 'Class' })] }), save);
   assert.equal(outcome.left, null);
   assert.equal(recordOf(saved[0]).name, 'Mathematics');
 });
@@ -64,7 +64,7 @@ test('a module that is already saved gets only its new classes, leaving its save
   const { saved, save } = recorder();
   const savedSlot = {
     schemaVersion: 1, id: 'slot-1', appDataId: 'app', timetableId: 'timetable', moduleId: 'module-1', weekday: 'MON', startTime: '10:00', endTime: '12:00',
-    timezone: 'Europe/London', location: null, sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
+    timezone: 'Europe/London', location: null, classType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
   };
   const existing = {
     ...timetable(),

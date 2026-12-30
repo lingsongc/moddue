@@ -18,7 +18,7 @@ const modelDraft = {
     name: 'Programming Methodology II',
     slots: [{
       weekday: 'MON', startTime: '10:00', endTime: '12:00', location: 'COM1-0208',
-      sessionType: 'tutorial', classNumber: '08', weekPattern: { kind: 'odd' },
+      classType: 'tutorial', classNumber: '08', weekPattern: { kind: 'odd' },
     }],
   }],
 };

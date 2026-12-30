@@ -2,16 +2,16 @@
 // swatches.
 import { Check } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
-import { formatMinutes, moduleColours, weekdayLabel, weeksLabel, type SessionDraft } from '../timetableDraft';
+import { formatMinutes, moduleColours, weekdayLabel, weeksLabel, type ClassDraft } from '../timetableDraft';
 import styles from './ModuleParts.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
-export function classText(item: SessionDraft): string {
+export function classText(item: ClassDraft): string {
   return [weekdayLabel(item.day), `${formatMinutes(item.start)}–${formatMinutes(item.end)}`, weeksLabel(item.weeks), item.type, item.group, item.location]
     .filter(Boolean).join(' · ');
 }
 
-export function ClassSummary({ classes, className = '' }: { classes: SessionDraft[]; className?: string }) {
+export function ClassSummary({ classes, className = '' }: { classes: ClassDraft[]; className?: string }) {
   return <ul className={`${styles.summary} ${className}`}>
     {classes.map(item => <li key={item.id}>{classText(item)}</li>)}
   </ul>;

@@ -21,7 +21,7 @@ export async function mergeIntoCloudDataset(database: Database, transport: Datas
 
   const copied = await database.transaction(async tx => {
     const local = await readLocalScope(tx);
-    if (await linkedToOtherAccount(tx, local, accountSub)) throw new Error('This workspace is linked to a different Google account');
+    if (await linkedToOtherAccount(tx, local, accountSub)) throw new Error('This dataset is linked to a different Google account');
     let count = 0;
     for (const { type, record } of await readLiveRecords(tx, local)) {
       if (await store.createInTransaction(tx, type, { ...record, appDataId: target.appDataId })) count += 1;

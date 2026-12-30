@@ -267,7 +267,7 @@ test('reset clears a pause', async () => {
   assert.deepEqual(b.sync.getState(), { status: 'idle' });
 });
 
-test('a workspace linked to another account explains why it will not sync', async () => {
+test('a dataset linked to another account explains why it will not sync', async () => {
   const cloud = new FakeDrive();
   const a = await device(cloud);
   await a.repository.save(draft('mine'));

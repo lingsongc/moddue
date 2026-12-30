@@ -53,7 +53,7 @@ export const slotFields = v.strictObject({
   endTime: slotEndTime,
   timezone,
   location: optionalText('Invalid location'),
-  sessionType: optionalText('Invalid class type'),
+  classType: optionalText('Invalid class type'),
   classNumber: optionalText('Invalid class group'),
   weekPattern,
 });

@@ -11,10 +11,11 @@ const overlays = '[role=dialog], [role=menu], [role=listbox]';
 export function closeOverlay(): boolean {
   const top = [...document.querySelectorAll(overlays)].filter(element => element.getClientRects().length > 0).at(-1);
   if (!top) return false;
-  // A list in a sheet closes with it: Escape on the list itself could clear what is chosen. The @ list leaves focus in the text.
-  const surface = top.closest('[role=dialog]') ?? top;
+  // A list in a sheet closes with it: Escape on the list itself could clear what is chosen. A dialog that has just opened may
+  // not have focus yet. The @ list leaves focus in the text.
+  const dialog = top.closest('[role=dialog]');
   const focused = document.activeElement;
-  const target = !focused || focused === document.body || surface.contains(focused) ? surface : focused;
+  const target = dialog ?? (!focused || focused === document.body || top.contains(focused) ? top : focused);
   for (const type of ['keydown', 'keyup']) target.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
   return true;
 }
