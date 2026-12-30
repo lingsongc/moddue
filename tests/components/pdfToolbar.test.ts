@@ -13,7 +13,7 @@ const { nextToClose } = await import('../../src/shared/features/pdf/viewerBack')
 
 const nothing = () => {};
 const render = (props: Partial<ComponentProps<typeof PdfToolbar>>) => renderToStaticMarkup(createElement(PdfToolbar, { tool: null, onTool: nothing,
-  canUndo: false, canRedo: false, onUndo: nothing, onRedo: nothing, style: null, fingers: null, selection: null, ...props }));
+  canUndo: false, canRedo: false, onUndo: nothing, onRedo: nothing, style: null, fingers: null, selection: null, isCompact: false, ...props }));
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map(([tag]) => tag);
 const names = (html: string) => buttons(html).map(tag => /aria-label="([^"]+)"/.exec(tag)?.[1]);
 const style = { kind: 'textBox' as const, colour: '#1d4ed8', textSize: 18, width: null, setColour: nothing, setTextSize: nothing, setWidth: nothing };
@@ -23,6 +23,14 @@ test('the toolbar offers every tool by name and says which one is chosen', () =>
   assert.match(html, /role="toolbar"[^>]*aria-label="Annotate"|aria-label="Annotate"[^>]*role="toolbar"/);
   assert.deepEqual(names(html), ['Undo', 'Redo', 'Highlight', 'Underline', 'Strikethrough', 'Pen', 'Highlighter', 'Eraser', 'Comment', 'Text box']);
   assert.deepEqual(buttons(html).filter(tag => tag.includes('aria-pressed="true"')).map(tag => /aria-label="([^"]+)"/.exec(tag)?.[1]), ['Underline']);
+});
+
+test('where space is short, the main tools and the chosen one stay in view and the rest are behind a More button', () => {
+  assert.deepEqual(names(render({ isCompact: true })), ['Highlight', 'Pen', 'Eraser', 'Comment', 'Colour', 'Undo', 'More tools']);
+  const html = render({ isCompact: true, tool: 'underline', style: { ...style, kind: 'underline', textSize: null } });
+  assert.deepEqual(names(html), ['Underline', 'Pen', 'Eraser', 'Comment', 'Colour, Blue', 'Undo', 'More tools']);
+  assert.deepEqual(names(render({ isCompact: true, style, selection: { onEdit: nothing, onDelete: nothing } })),
+    ['Undo', 'Redo', 'Edit text', 'Colour, Blue', 'Text size, 18', 'Delete']);
 });
 
 test('Undo and Redo are available only when there is something to undo or redo', () => {

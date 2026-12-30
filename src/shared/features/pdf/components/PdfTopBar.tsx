@@ -4,7 +4,6 @@ import { Capacitor } from '@capacitor/core';
 import { Minus, Plus, Search, X } from '@keyline-icons/react';
 import { Heading } from 'react-aria-components';
 import { ActionMenu } from '../../../components/ActionMenu/ActionMenu';
-import { Button } from '../../../components/Button/Button';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { ToolbarButton, ToolbarRow, ToolbarSeparator } from '../../../components/Toolbar/Toolbar';
 import { useDriveBusy } from '../../files/components/DriveCopyStatus';
@@ -23,7 +22,7 @@ export const openElsewhereLabel = Capacitor.isNativePlatform() ? 'Open in anothe
 /** toolsRef is where the open PDF puts its controls, so the bar and Close are there before it has loaded. */
 export function PdfTopBar({ title, onClose, toolsRef, menu }: { title: string; onClose(): void; toolsRef: Ref<HTMLDivElement>; menu: ReactNode }) {
   return <header className={styles.bar}>
-    <Button variant="plain" iconOnly icon={<X />} aria-label="Close PDF" onPress={onClose} />
+    <ToolbarButton icon={<X />} label="Close PDF" onPress={onClose} />
     <Heading slot="title" className={styles.title}>{title}</Heading>
     <div ref={toolsRef} className={styles.tools} />
     {menu}
@@ -72,7 +71,7 @@ export function PdfMenu({ file, presentation, onFind, onAnnotations, onProblem, 
     else if (outcome !== 'opened') onProblem(openFileMessages[outcome]);
   };
   return <>
-    <ActionMenu triggerLabel="PDF actions" triggerStyle="plain" items={[
+    <ActionMenu triggerLabel="PDF actions" triggerStyle="plain" triggerColor="var(--text-primary)" items={[
       ...onFind ? [{ id: 'find', label: 'Find in PDF' }] : [],
       ...onAnnotations ? [{ id: 'annotations', label: 'Annotations' }] : [],
       ...downloadEntries(file),

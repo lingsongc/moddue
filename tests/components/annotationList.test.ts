@@ -13,7 +13,7 @@ const { AnnotationList } = await import('../../src/shared/features/pdf/component
 hook.deregister();
 
 const nothing = () => {};
-const render = (records: AnnotationRecord[]) => renderToStaticMarkup(createElement(AnnotationList, { records, isDisabled: false, onGoTo: nothing, onEdit: nothing, onDelete: nothing }));
+const render = (records: AnnotationRecord[], words: Record<string, string> = {}) => renderToStaticMarkup(createElement(AnnotationList, { records, words: new Map(Object.entries(words)), isDisabled: false, onGoTo: nothing, onEdit: nothing, onDelete: nothing }));
 const comment = (id: string, page: number, point: [number, number]): AnnotationRecord => ({ ...samples.comment, id, page, geometry: { point } });
 
 test('annotations are listed by page and down each page, then across', () => {
@@ -34,6 +34,13 @@ test('each annotation is named by its kind and text, under its page', () => {
     assert.ok(html.includes(`>${name}<`), name);
     assert.ok(html.includes(`aria-label="Actions for ${name}"`), name);
   }
+});
+
+test('marked text is named by its words', () => {
+  const html = render([samples.highlight, samples.underline], { highlight: 'binary search' });
+  assert.ok(html.includes('aria-label="Highlight: binary search"'));
+  assert.ok(html.includes('aria-label="Actions for Highlight: binary search"'));
+  assert.ok(html.includes('aria-label="Underline"'), 'words that could not be read are left out');
 });
 
 test('a PDF without annotations says so', () => assert.match(render([]), /No annotations yet/));

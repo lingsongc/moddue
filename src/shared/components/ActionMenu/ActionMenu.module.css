@@ -31,6 +31,7 @@
   overflow-wrap: anywhere;
 }
 .item[data-hovered], .item[data-focused] { background: var(--primary-subtle); }
+.item[data-selected] { background: var(--primary-container); }
 .item[data-focus-visible] { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .item[data-disabled] { opacity: .45; cursor: not-allowed; }
 .item[data-destructive] { color: var(--error); }

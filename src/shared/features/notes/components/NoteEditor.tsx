@@ -10,6 +10,7 @@ import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { showToast } from '../../../components/Toast/toastQueue';
 import { keepNotePlace, notePlace } from '../../../shell/notesReturn';
+import { useNarrowerThan } from '../../../shell/useNarrowerThan';
 import { noteFragment } from '../../../sync/notes/noteText';
 import { announceNoteText, noteTextStore, noteVersionStore, onNoteTextChange } from '../data-access/noteStore';
 import { OpenComposition } from '../editor/composition';
@@ -173,18 +174,6 @@ function SessionEditor({ ref, session, place, sought, isDeleted, presentation, f
       }}>{math ? <MathToolbar math={math} /> : <NoteToolbar editor={editor} isCompact={isCompact} isDisabled={!canEdit} presentation={presentation} insert={insert} />}</div>}
     {dialogs}
   </div>;
-}
-
-function useNarrowerThan(element: RefObject<HTMLElement | null>, width: number): boolean {
-  const [isNarrower, setIsNarrower] = useState(false);
-  useLayoutEffect(() => {
-    const measure = () => setIsNarrower(element.current!.clientWidth < width);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element.current!);
-    return () => observer.disconnect();
-  }, [element, width]);
-  return isNarrower;
 }
 
 type Cursor = { anchor: HeldPosition; head: HeldPosition };

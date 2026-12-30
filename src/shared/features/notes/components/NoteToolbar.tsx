@@ -2,13 +2,13 @@
 // keeps the cursor in the text; one by keyboard keeps focus on the toolbar. Where they don't all fit, it shows the most used
 // ones, with the rest in rows above that More formatting opens.
 import { useState, type ReactNode } from 'react';
-import { Menu, MenuItem, MenuTrigger, Popover, type PressEvent } from 'react-aria-components';
-import { ArrowUpRight, Bold, ChevronDown, Code, Italic, Link, List, ListChecks, ListOrdered, MoreHorizontal, Quote, Redo, SquareCode, Strikethrough, Undo, Unlink } from '@keyline-icons/react';
+import type { PressEvent } from 'react-aria-components';
+import { ArrowUpRight, Bold, ChevronDown, Code, Italic, Link, List, ListChecks, ListOrdered, Quote, Redo, SquareCode, Strikethrough, Undo, Unlink } from '@keyline-icons/react';
 import type { ChainedCommands, Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
-import { Toolbar, ToolbarButton, ToolbarRow, ToolbarSeparator, ToolbarSurface, ToolbarToggle } from '../../../components/Toolbar/Toolbar';
-import menuStyles from '../../../components/ActionMenu/ActionMenu.module.css';
+import { ChoiceMenu } from '../../../components/ChoiceMenu/ChoiceMenu';
+import { CompactToolbar, Toolbar, ToolbarButton, ToolbarSeparator, ToolbarToggle } from '../../../components/Toolbar/Toolbar';
 import { isAllowedLink } from '../editor/noteExtensions';
 import { TableControls } from '../editor/TableControls';
 import { LinkDialog } from './LinkDialog';
@@ -59,20 +59,16 @@ export function NoteToolbar({ editor, isCompact, isDisabled, presentation, inser
 
   const undo = button('Undo', <Undo />, state.canUndo, event => run(event, chain => chain.undo()));
   const redo = button('Redo', <Redo />, state.canRedo, event => run(event, chain => chain.redo()));
-  const styleMenu = <MenuTrigger>
-        <ToolbarButton className={styles.style} label={`Text style, ${textStyles[state.level]}`} isDisabled={isDisabled}>
-          {textStyles[state.level]}<ChevronDown size={20} aria-hidden="true" />
-        </ToolbarButton>
-        <Popover className={menuStyles.popover} placement="top start">
-          <Menu className={menuStyles.menu} aria-label="Text style" selectionMode="single" selectedKeys={[state.level]} onAction={key => {
-            const level = levels.find(item => item === Number(key));
-            if (level) editor.chain().setHeading({ level }).run();
-            else editor.chain().setParagraph().run();
-          }}>
-            {textStyles.map((label, level) => <MenuItem key={level} id={level} className={menuStyles.item}>{label}</MenuItem>)}
-          </Menu>
-        </Popover>
-      </MenuTrigger>;
+  const styleMenu = <ChoiceMenu label="Text style" placement="top start" value={state.level as number} choices={textStyles.map((label, value) => ({ value, label }))}
+    onChoose={value => {
+      const level = levels.find(item => item === value);
+      if (level) editor.chain().setHeading({ level }).run();
+      else editor.chain().setParagraph().run();
+    }}>
+    <ToolbarButton className={styles.style} label={`Text style, ${textStyles[state.level]}`} isDisabled={isDisabled}>
+      {textStyles[state.level]}<ChevronDown size={20} aria-hidden="true" />
+    </ToolbarButton>
+  </ChoiceMenu>;
   const inserting = <>
     <InsertMenu editor={editor} isDisabled={isDisabled} actions={insert} />
     <TableControls editor={editor} isDisabled={isDisabled} />
@@ -85,22 +81,18 @@ export function NoteToolbar({ editor, isCompact, isDisabled, presentation, inser
   </>;
 
   return <>
-    {isCompact ? <ToolbarSurface className={styles.compact}>
-      {showsMore && <ToolbarRow label="More formatting" wraps>
-        {styleMenu}
-        {otherMarks.map(toggle)}
-        {links}
-        {[numberedList, ...blocks].map(toggle)}
-        {redo}
-      </ToolbarRow>}
-      <ToolbarRow label="Formatting">
-        {[...quickLists, bold].map(toggle)}
-        <ToolbarSeparator />
-        {inserting}
-        {undo}
-        <ToolbarToggle label="More formatting" icon={<MoreHorizontal />} isSelected={showsMore} isDisabled={isDisabled} preventFocusOnPress onPress={() => setShowsMore(!showsMore)} />
-      </ToolbarRow>
-    </ToolbarSurface> : <Toolbar label="Formatting">
+    {isCompact ? <CompactToolbar label="Formatting" moreLabel="More formatting" showsMore={showsMore} onShowsMore={setShowsMore} isDisabled={isDisabled} more={<>
+      {styleMenu}
+      {otherMarks.map(toggle)}
+      {links}
+      {[numberedList, ...blocks].map(toggle)}
+      {redo}
+    </>}>
+      {[...quickLists, bold].map(toggle)}
+      <ToolbarSeparator />
+      {inserting}
+      {undo}
+    </CompactToolbar> : <Toolbar label="Formatting">
       {undo}
       {redo}
       <ToolbarSeparator />

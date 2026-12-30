@@ -3,6 +3,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type 
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { showToast } from '../../../components/Toast/toastQueue';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
+import { useNarrowerThan } from '../../../shell/useNarrowerThan';
 import { useMarkStyles } from '../annotationStyles';
 import { doFingersDraw, fingerDrawing } from '../fingerDrawing';
 import { openCommentDraft, type CommentDraft } from '../commentDraft';
@@ -39,11 +40,15 @@ type AnnotationControlsProps = {
   children?: ReactNode;
 };
 
+// The width the tools need in one row with a chosen tool's options.
+const fullToolbarWidth = 616;
 type OpenComment = { id: string; draft: CommentDraft; at: ScreenPlace };
 
 export function AnnotationControls({ handle, region, presentation, session, onCanAnnotate, isListOpen, onCloseList, children }: AnnotationControlsProps) {
   const mark = useMarkStyles();
   const tools = useAnnotationTools(mark, region);
+  const bar = useRef<HTMLDivElement>(null);
+  const isCompact = useNarrowerThan(bar, fullToolbarWidth);
   const missing = useMissingCharacters(tools.typing);
   const [comment, setComment] = useState<OpenComment | null>(null);
   const { records, setEditing, flush } = session;
@@ -152,7 +157,7 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
       setColour: colour => mark.setColour(tool, colour), setTextSize: mark.setTextSize, setWidth: width => { if (isInk) mark.setWidth(tool, width); } } : null;
 
   return <>
-    <div className={styles.floating} onFocus={() => {
+    <div ref={bar} className={styles.floating} onFocus={() => {
       if (!returnsToText.current) return;
       returnsToText.current = false;
       setTimeout(tools.returnToText);
@@ -160,7 +165,7 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
       {missing.length > 0 && <div className={styles.missing}><InlineNotice announcement="polite">
         Text boxes can’t show {missing.slice(0, 5).join(' ')}. Use a comment instead.</InlineNotice></div>}
       {children}
-      {canEdit && <PdfToolbar tool={tools.tool} onTool={kind => { void chooseTool(kind); }} canUndo={tools.canUndo} canRedo={tools.canRedo}
+      {canEdit && <PdfToolbar tool={tools.tool} onTool={kind => { void chooseTool(kind); }} isCompact={isCompact} canUndo={tools.canUndo} canRedo={tools.canRedo}
         onUndo={() => { void tools.undo(); }} onRedo={() => { void tools.redo(); }} style={style}
         fingers={(isInk || tool === 'eraser') && navigator.maxTouchPoints > 0 ? { draw: doFingersDraw(fingers), setDraw: draw => fingerDrawing.set(draw ? 'on' : 'off') } : null}
         selection={tools.selectedCount === 0 ? null : {

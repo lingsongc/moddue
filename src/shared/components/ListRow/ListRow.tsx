@@ -1,5 +1,5 @@
 // Shared list rows for settings-style pages: a titled group of full-width rows, each with an icon, a label, an optional
-// value and, when it opens something, a chevron. A row without onPress only shows information. A destructive row uses the
+// value and, when it opens something, a chevron. A row can have its own menu beside what it opens. A row without onPress only shows information. A destructive row uses the
 // error colour; a pending row shows a spinner.
 import { useId, type ReactNode, type Ref } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
@@ -24,14 +24,23 @@ type ListRowProps = {
   tone?: 'default' | 'destructive';
   isPending?: boolean;
   isDisabled?: boolean;
+  /** An action menu at the end of the row, for a row with onPress. */
+  menu?: ReactNode;
   onPress?(): void;
 };
 
-export function ListRow({ icon, label, value, opens = false, tone = 'default', isPending = false, isDisabled = false, onPress }: ListRowProps) {
+export function ListRow({ icon, label, value, opens = false, tone = 'default', isPending = false, isDisabled = false, menu, onPress }: ListRowProps) {
   if (!onPress) return <div className={styles.row} data-static="">
     <span className={styles.icon} aria-hidden="true">{icon}</span>
     <span className={styles.label}>{label}</span>
     {value && <span className={styles.value}>{value}</span>}
+  </div>;
+  if (menu) return <div className={`${styles.row} ${styles.withMenu}`}>
+    <AriaButton data-row-trigger className={styles.trigger} isDisabled={isDisabled} aria-label={label} onPress={onPress}>
+      <span className={styles.icon} aria-hidden="true">{icon}</span>
+      <span className={styles.label}>{label}</span>
+    </AriaButton>
+    <div className={styles.menu}>{menu}</div>
   </div>;
   return <AriaButton className={styles.row} data-tone={tone} isDisabled={isDisabled || isPending} onPress={onPress}
     aria-label={value ? `${label}, ${value}` : label}>

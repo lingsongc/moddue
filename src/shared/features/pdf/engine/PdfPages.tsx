@@ -25,13 +25,15 @@ import { annotationScope } from './annotationMapping';
 import { toolSettings, useTextMarks } from './annotationTools';
 import { createAnnotationView, type AnnotationView } from './annotationView';
 import { drawingPlugin, useDrawing } from './drawing';
+import { annotationRenderers } from './CommentMarker';
 import { DrawingLayer } from './DrawingLayer';
+import { pageTextsPlugin } from './markedWords';
 import { pdfEngine, readPdfBytes, type PdfSource } from './pdfEngine';
 import { pdfRulesPlugin, useCanAnnotate } from './pdfRules';
 import styles from './PdfPages.module.css';
 
 const plugins = () => [stagePlugin({ zoom: { mode: 'automatic' }, minZoom: 0.25, maxZoom: 8 }), renderPlugin(), interactionPlugin(),
-  selectionPlugin(), linkPlugin(), searchPlugin(), historyPlugin(), fontsPlugin(), pdfRulesPlugin(), drawingPlugin(),
+  selectionPlugin(), linkPlugin(), searchPlugin(), historyPlugin(), fontsPlugin(), pdfRulesPlugin(), pageTextsPlugin(), drawingPlugin(),
   // A record has no place for a turned annotation.
   annotationPlugin({ chrome: { rotationHandle: { enabled: false } }, afterCreate: { select: false }, tools: toolSettings })];
 
@@ -175,7 +177,7 @@ export function PdfPages({ fileId, regionRef, children }: { fileId: string; regi
         <RenderLayer />
         <SearchLayer />
         <SelectionLayer />
-        <AnnotationLayer />
+        <AnnotationLayer renderers={annotationRenderers} />
         <DrawingLayer />
         {/* A link left out has no address the browser could open by itself either. */}
         <LinkLayer renderLink={({ link, native }) => canFollowLink(link.target) ? native : <></>} />

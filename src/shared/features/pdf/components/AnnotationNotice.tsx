@@ -15,8 +15,8 @@ export function AnnotationNotice({ state: { problem, isPdfDeleted }, onRetry, on
     onRestore().catch(() => setRestoreFailed(true));
   };
   return <div className={styles.problem}>{isPdfDeleted
-    ? <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={restore}>Restore</Button>}>
+    ? <InlineNotice tone="error" announcement="assertive" action={<Button variant="text" expandTouchTarget onPress={restore}>Restore</Button>}>
       {restoreFailed ? 'Couldn’t restore this PDF. Try again.' : 'This PDF was deleted. Restore it to keep annotating.'}</InlineNotice>
-    : <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={onRetry}>Try again</Button>}>
+    : <InlineNotice tone="error" announcement="assertive" action={<Button variant="text" expandTouchTarget onPress={onRetry}>Try again</Button>}>
       {problem === 'save' ? 'Couldn’t save this annotation.' : 'Couldn’t load the latest annotations.'}</InlineNotice>}</div>;
 }

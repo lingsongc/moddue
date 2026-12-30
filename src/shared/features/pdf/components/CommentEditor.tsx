@@ -22,7 +22,7 @@ export function CommentEditor({ presentation, draft, at, onClose, onDelete }: Co
   if (presentation === 'sheet') return <BottomSheet isOpen title="Comment" onOpenChange={close}><CommentFields draft={draft} onClose={onClose} onDelete={onDelete} /></BottomSheet>;
   return <>
     <span ref={anchor} aria-hidden="true" style={{ position: 'fixed', insetInlineStart: at.x, insetBlockStart: at.y, inlineSize: 24, blockSize: at.height }} />
-    <Popover triggerRef={anchor} isOpen placement="bottom start" className={menuStyles.popover} onOpenChange={close}>
+    <Popover triggerRef={anchor} isOpen placement="bottom start" className={`${menuStyles.popover} ${styles.commentPopover}`} onOpenChange={close}>
       <Dialog aria-label="Comment" className={styles.comment}><CommentFields draft={draft} onClose={onClose} onDelete={onDelete} /></Dialog>
     </Popover>
   </>;

@@ -28,16 +28,18 @@ type ActionMenuProps = {
   onAction(id: string): void;
   triggerLabel: string;
   triggerStyle?: 'primary' | 'tonal' | 'plain';
+  /** In place of the style's own colour. */
+  triggerColor?: string;
   triggerIcon?: ReactNode;
   triggerSize?: 'default' | 'compact' | 'small';
   isDisabled?: boolean;
   /** Shows the attention dot; say why in the trigger label. */
   isMarked?: boolean;
 };
-export function ActionMenu({ items, onAction, triggerLabel, triggerStyle = 'tonal', triggerIcon = <MoreHorizontal />, triggerSize = 'default', isDisabled = false, isMarked }: ActionMenuProps) {
+export function ActionMenu({ items, onAction, triggerLabel, triggerStyle = 'tonal', triggerColor, triggerIcon = <MoreHorizontal />, triggerSize = 'default', isDisabled = false, isMarked }: ActionMenuProps) {
   return (
     <MenuTrigger>
-      <Button variant={triggerStyle} color={triggerStyle === 'plain' ? 'var(--text-secondary)' : undefined}
+      <Button variant={triggerStyle} color={triggerColor ?? (triggerStyle === 'plain' ? 'var(--text-secondary)' : undefined)}
         height={triggerSize === 'compact' ? 28 : triggerSize === 'small' ? 32 : undefined} iconOnly icon={<>{triggerIcon}{isMarked && <span className={styles.dot} />}</>} expandTouchTarget
         aria-label={triggerLabel} isDisabled={isDisabled} className={triggerSize === 'default' ? styles.trigger : undefined} />
       <Popover className={styles.popover}>

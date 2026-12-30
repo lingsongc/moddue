@@ -2,6 +2,7 @@
 // fit scroll sideways, by touch or mouse wheel. A button showing only an icon is named by its label, which also shows as a
 // tooltip. Its buttons are the shared Button.
 import { useEffect, useRef, type ReactNode } from 'react';
+import { MoreHorizontal } from '@keyline-icons/react';
 import { Separator, Toolbar as AriaToolbar, type ButtonProps, type ToggleButtonProps } from 'react-aria-components';
 import { Button } from '../Button/Button';
 import { Tooltip } from '../Tooltip/Tooltip';
@@ -23,6 +24,26 @@ export function Toolbar({ label, children }: ToolbarProps) {
 /** The bar itself, for one that holds several rows of controls. */
 export function ToolbarSurface({ className, children }: Omit<ToolbarProps, 'label'> & { className?: string }) {
   return <div className={[styles.toolbar, className].filter(Boolean).join(' ')}>{children}</div>;
+}
+
+type CompactToolbarProps = ToolbarProps & {
+  /** Names the More button and the rows it opens. */
+  moreLabel: string;
+  more: ReactNode;
+  showsMore: boolean;
+  onShowsMore(shows: boolean): void;
+  isDisabled?: boolean;
+};
+
+/** For where the controls don't fit in one row: the most used ones and a More button that opens the rest in rows above. */
+export function CompactToolbar({ label, children, moreLabel, more, showsMore, onShowsMore, isDisabled }: CompactToolbarProps) {
+  return <ToolbarSurface className={styles.compact}>
+    {showsMore && <ToolbarRow label={moreLabel} wraps>{more}</ToolbarRow>}
+    <ToolbarRow label={label}>
+      {children}
+      <ToolbarToggle label={moreLabel} icon={<MoreHorizontal />} isSelected={showsMore} isDisabled={isDisabled} preventFocusOnPress onPress={() => onShowsMore(!showsMore)} />
+    </ToolbarRow>
+  </ToolbarSurface>;
 }
 
 /** One row of a bar's controls, scrolling on its own, or going on to more rows when it wraps. */

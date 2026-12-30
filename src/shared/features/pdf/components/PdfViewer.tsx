@@ -115,7 +115,7 @@ export function PdfViewer({ fileId, presentation, onClose, guardBack }: PdfViewe
           {canAnnotate === false && <div className={styles.problem}><InlineNotice announcement="polite">This PDF doesn’t allow annotations.</InlineNotice></div>}
           {pdf.status === 'loading' && loading}
           {pdf.status === 'problem' && <div className={styles.message}><InlineNotice tone="error" announcement="assertive"
-            action={pdf.canRetry && <Button variant="plain" onPress={reload}>Try again</Button>}>{pdf.message}</InlineNotice></div>}
+            action={pdf.canRetry && <Button variant="text" expandTouchTarget onPress={reload}>Try again</Button>}>{pdf.message}</InlineNotice></div>}
           {pdf.status === 'ready' && <PdfDocument key={fileId} fileId={fileId} connectAnnotations={annotations.connect} source={pdf.contents.source} name={pdf.file.attachment.filename} loading={loading}
             locked={unlock => <div className={styles.message}><PasswordPrompt unlock={async typed => {
               const outcome = await unlock(typed);
@@ -123,8 +123,8 @@ export function PdfViewer({ fileId, presentation, onClose, guardBack }: PdfViewe
               return outcome;
             }} /></div>}
             failed={unreadable => <div className={styles.message}>{unreadable
-              ? <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={reload}>Try again</Button>}>{openFileMessages.failed}</InlineNotice>
-              : <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={() => {
+              ? <InlineNotice tone="error" announcement="assertive" action={<Button variant="text" expandTouchTarget onPress={reload}>Try again</Button>}>{openFileMessages.failed}</InlineNotice>
+              : <InlineNotice tone="error" announcement="assertive" action={<Button variant="text" expandTouchTarget onPress={() => {
                 void openElsewhere(pdf.file).then(({ outcome }) => {
                   if (outcome === 'confirm') reload();
                   else if (outcome !== 'opened') setProblem(openFileMessages[outcome]);

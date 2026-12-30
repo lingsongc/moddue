@@ -16,4 +16,8 @@
 .icon svg { inline-size: 100%; block-size: 100%; }
 .label { composes: primaryText from './RowInteraction.module.css'; flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .value { flex: none; color: var(--text-secondary); font: var(--type-support); }
+.withMenu { gap: 0; padding-block: 0; cursor: default; }
+.withMenu:last-child { background-image: none; }
+.trigger { display: flex; flex: 1; align-self: stretch; align-items: center; gap: 16px; min-inline-size: 0; padding: 8px 0; border: 0; background: transparent; color: inherit; text-align: start; cursor: pointer; outline: none; }
+.menu { position: relative; z-index: 1; display: flex; flex: none; }
 .chevron { flex: none; color: var(--text-secondary); }
