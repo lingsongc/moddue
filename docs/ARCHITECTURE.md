@@ -1,20 +1,20 @@
 # Moddue architecture
 
-How Moddue is built: its layers, what each owns, and how data moves between them. This is the starting point for technical work; it links to the detailed contracts rather than repeating them. Why each technology was chosen is in the [ADL](ADL.md). The diagram shows the planned design, including parts not built yet.
+The parts of Moddue, what each one owns, and how data moves between them. This is the starting point for technical work.
 
-## Where details live
+It holds structure: layers, boundaries and main flows. It doesn't hold how one feature or function works, which the code shows, or why a technology was chosen, which is in the [decision log](DECISION_LOG.md). Update it when a layer, a boundary or a main flow changes, not when a feature does. It describes the planned design, including parts not built yet.
 
-| Topic | Document |
+| For | Read |
 |---|---|
 | Record formats and data model rules | [Schemas](schemas/README.md) |
 | How records relate | [Class diagrams](diagrams/README.md) |
 | How synced data is identified, stored and sent | [Sync contracts](schemas/sync-contracts.md) |
-| How the Drive record sync works | [Record transport contract](schemas/drive-transport.md) |
-| What happens on conflicts, deletion, restore and account changes | [CONFLICT.md](CONFLICT.md) |
+| What is written to Google Drive | [Drive transport](schemas/drive-transport.md) |
+| Conflicts, deletion, restore and account changes | [CONFLICT](CONFLICT.md) |
 
-## Layered overview
+## Layers
 
-Arrows show calls/data exchange; dotted arrows show notifications or optional online paths. Each client device has its own local data. Browser and native database branches are alternatives for the platform running the app, not two databases required on each device.
+Solid arrows are calls and data. Dotted arrows are notifications or optional online paths. A device uses either the browser or the native storage branch, never both.
 
 ```mermaid
 flowchart TB
@@ -93,26 +93,29 @@ flowchart TB
     review -->|"User accepts validated draft"| workflows
 ```
 
+## Where code lives
+
+| Place | Holds |
+|---|---|
+| `src/web`, `src/app` | One view each: its entry, navigation, pages and page-level layout |
+| `src/shared/components` | Interface parts that know nothing about the product and adapt to any width |
+| `src/shared/features/<feature>` | A feature's rules, data access, hooks, and any sections both views use. No pages |
+| `src/shared/data` | The database: SQL wrapper, drivers, migrations and change notices |
+| `src/shared/sync` | The sync engine, and the Google and Drive adapters |
+| `worker` | The server that reads timetable images |
+
+A feature keeps its own code together. Reuse on a second screen doesn't by itself make something a shared component.
+
 ## Boundaries
 
-- Separate feature UI, domain rules, local repositories, the sync protocol, provider integrations and platform adapters.
-- UI components never call Drive directly or own reconciliation rules.
-- Keep storage and network boundaries explicit, so persistence and sync can be tested without rendering React or calling real services.
-- Keep externally derived data and indexes distinct from canonical user records. A failed refresh must not erase user changes.
-- Code is split by view ([ADL-013](ADL.md#adl-013)):
-  - `src/shared/components` holds product-neutral UI that adapts to any width; `src/shared/theme.css` and `src/shared/fonts.css` hold the tokens.
-  - `src/shared/data` holds the SQLite wrapper, drivers, migrations and change notifications; `src/shared/sync` holds the sync engine and the Google and Drive adapters.
-  - `src/shared/features/<feature>` holds a feature's domain rules, data access, stores, hooks and any sections or field groups both views use. It has no pages.
-  - `src/web` and `src/app` each hold their entry, navigation shell and pages. A view's pages and page-level components for a feature live in `src/<view>/features/<feature>` with colocated styles.
-- `src/web` and `src/app` import from `src/shared` but never from each other, and `src/shared` never imports either. Reuse across screens does not by itself move a component into shared UI.
-- Keep files focused, but do not create a module for every trivial helper.
-- Add only dependencies with a concrete role, reviewed for licence, cost and maintenance.
+- **The two views never import each other, and shared code imports neither** ([decision 11](DECISION_LOG.md#decision-11)). A test checks this.
+- **Screens reach data only through repositories** ([decision 13](DECISION_LOG.md#decision-13)). They never call Drive or decide how changes are merged.
+- **Storage and network sit behind adapters**, so persistence and sync can be tested without drawing a screen or calling a real service.
+- **Imported data stays apart from the user's records** until they accept it, and a failed refresh never erases their changes.
+- **Only the PDF engine folder uses the PDF library**, so the library can be replaced ([decision 16](DECISION_LOG.md#decision-16)).
+- **The sync engine handles note text without the editor**, and typing in a note never refreshes other screens.
 
 ## Responsibilities
-
-Screens read typed lists and details through repositories and the shared query hook, following [ADL-015](ADL.md#adl-015).
-
-Both view roots mount `AcademicTerminologyProvider` from `academicTerminology.tsx`, which reads the open Handbook through the shared query hook and supplies UI wording through `useAcademicTerminology`. Handbook cards and details use the same pure formatter with their own Handbook's level. This presentation layer follows [the product terminology rule](PRODUCT.md#platforms-and-audience) without changing stored record kinds or route identifiers.
 
 | Layer | Owns | Keeps outside this layer |
 |---|---|---|
@@ -125,11 +128,18 @@ Both view roots mount `AcademicTerminologyProvider` from `academicTerminology.ts
 | Online adapters | OAuth/token boundaries, Drive transport, parsing API requests and NUSMods requests | UI ownership and final decisions about accepted user data |
 | Parsing server | Validate/limit requests, hold any provider API key and call the vision model | Becoming the canonical workspace database or a required intermediary for Drive sync |
 
-After a save, repositories notify listeners on the page, and a BroadcastChannel tells other tabs to refresh. Messages carry only database and topic names, never record contents. The SQL wrapper runs one operation at a time per connection, so transactions never interleave. Screens read from the local database; there is no second in-memory copy of every record.
+## Where data is kept
 
-Notes use Tiptap for editing and Yjs for merging text; SQLite only stores the Yjs updates. Attachment file contents are stored separately from records; exactly where is still open.
+| Data | On the device | In Drive |
+|---|---|---|
+| Records | SQLite, one merged document each | One new file for each version |
+| Note text | SQLite, apart from the note's record | Full copies, which are also its version history |
+| File contents | Private files outside the database ([decision 15](DECISION_LOG.md#decision-15)) | One file each, sent after the records |
+| Device preferences and drafts | On the device only | Never |
 
-## Main journeys
+After a save, repositories tell the page and other tabs what kind of data changed, never its contents, and screens read it again. Copies to and from the user's own My Drive are a separate job outside sync.
+
+## Main flows
 
 1. **Local save:** UI → validation → repository → one SQL transaction → local SQLite. The transaction saves the record, its query row, the pending upload and the save receipt together. Success is reported, and screens refresh, only after it is saved. No network is involved.
 2. **Drive sync:** the sync engine reads pending uploads, uploads them to Drive as files that never change, downloads other devices' files, checks and merges them, and saves the result locally. It runs while the app is open, when it returns to the foreground, on reconnect and on manual retry. Without a connected Google account nothing is sent. The whole database is never uploaded.

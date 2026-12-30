@@ -57,7 +57,7 @@
         }
       ]
     },
-    "sessionType": {
+    "classType": {
       "anyOf": [
         {
           "type": "string"
@@ -138,7 +138,7 @@
     "endTime",
     "timezone",
     "location",
-    "sessionType",
+    "classType",
     "classNumber",
     "weekPattern"
   ],
@@ -154,7 +154,7 @@
       "endTime": "12:00",
       "timezone": "Asia/Singapore",
       "location": null,
-      "sessionType": "tutorial",
+      "classType": "tutorial",
       "classNumber": "1",
       "weekPattern": {
         "kind": "odd"

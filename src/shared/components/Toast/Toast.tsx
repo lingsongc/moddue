@@ -22,7 +22,7 @@ export function ToastRegions() {
 export function ToastMessage({ content: { message, title, tone = 'info', action }, onClose }: { content: ToastContent; onClose(): void }) {
   return <>
     <AriaToastContent className={styles.content}>
-      <InlineNotice title={title} tone={tone} announcement="off" action={action && <Button variant="plain" expandTouchTarget
+      <InlineNotice title={title} tone={tone} announcement="off" action={action && <Button variant="text" expandTouchTarget
         onPress={() => { action.onPress(); onClose(); }}>{action.label}</Button>}>{message}</InlineNotice>
     </AriaToastContent>
     <Button className={styles.close} variant="plain" iconOnly expandTouchTarget color="var(--text-secondary)" icon={<X />} aria-label="Close" onPress={onClose} />

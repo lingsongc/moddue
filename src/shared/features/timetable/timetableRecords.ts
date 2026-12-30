@@ -2,7 +2,7 @@
 // a class's weeks are stored as its week pattern (every week when none is given), and timezones are stored in their
 // canonical spelling.
 import type { ModuleRecord, SlotRecord } from '../academic/domain/academicRecords';
-import type { ModuleDraft, SessionDraft } from './timetableDraft';
+import type { ModuleDraft, ClassDraft } from './timetableDraft';
 import { clockToMinutes, minutesToClock } from '../../time/clockTime';
 
 type Scope = { appDataId: string; handbookId: string; timetableId: string; timezone: string };
@@ -31,25 +31,25 @@ export function recordToModule(record: ModuleRecord): ModuleDraft {
   return { id: record.id, code: record.code ?? '', title: record.name ?? '', colour: record.colour };
 }
 
-export function sessionToSlot(session: SessionDraft, scope: Scope): SlotRecord {
+export function classToSlot(classDraft: ClassDraft, scope: Scope): SlotRecord {
   return {
-    schemaVersion: 1, id: session.id, appDataId: scope.appDataId, timetableId: scope.timetableId, moduleId: session.moduleId,
-    weekday: weekdayCodes[session.day], startTime: minutesToClock(session.start!), endTime: minutesToClock(session.end!), timezone: scope.timezone,
-    location: textOrNull(session.location), sessionType: textOrNull(session.type), classNumber: textOrNull(session.group), weekPattern: session.weeks ?? { kind: 'all' },
+    schemaVersion: 1, id: classDraft.id, appDataId: scope.appDataId, timetableId: scope.timetableId, moduleId: classDraft.moduleId,
+    weekday: weekdayCodes[classDraft.day], startTime: minutesToClock(classDraft.start!), endTime: minutesToClock(classDraft.end!), timezone: scope.timezone,
+    location: textOrNull(classDraft.location), classType: textOrNull(classDraft.type), classNumber: textOrNull(classDraft.group), weekPattern: classDraft.weeks ?? { kind: 'all' },
   };
 }
 
-export function slotToSession(slot: SlotRecord): SessionDraft {
+export function slotToClass(slot: SlotRecord): ClassDraft {
   const day = Object.keys(weekdayCodes).find(key => weekdayCodes[key] === slot.weekday)!;
   return { id: slot.id, moduleId: slot.moduleId, day, start: clockToMinutes(slot.startTime), end: clockToMinutes(slot.endTime),
-    location: slot.location ?? '', type: slot.sessionType ?? '', group: slot.classNumber ?? '', weeks: slot.weekPattern ?? { kind: 'all' } };
+    location: slot.location ?? '', type: slot.classType ?? '', group: slot.classNumber ?? '', weeks: slot.weekPattern ?? { kind: 'all' } };
 }
 
 function textOrNull(text: string): string | null {
   return text.trim() ? text.trim() : null;
 }
 
-export type TimetableContent = { status: 'no-handbook' } | { status: 'setup-incomplete' } | { status: 'empty' } | { status: 'ready'; modules: ModuleDraft[]; sessions: SessionDraft[] };
+export type TimetableContent = { status: 'no-handbook' } | { status: 'setup-incomplete' } | { status: 'empty' } | { status: 'ready'; modules: ModuleDraft[]; classes: ClassDraft[] };
 
 // What the Timetable page shows for the open Handbook's saved timetable: locked until timetable setup is complete (a module
 // is saved), then empty until a class is saved.
@@ -57,5 +57,5 @@ export function timetableContent(saved: { modules: { record: ModuleRecord }[]; s
   if (!saved) return { status: 'no-handbook' };
   if (!saved.modules.length) return { status: 'setup-incomplete' };
   if (!saved.slots.length) return { status: 'empty' };
-  return { status: 'ready', modules: saved.modules.map(({ record }) => recordToModule(record)), sessions: saved.slots.map(({ record }) => slotToSession(record)) };
+  return { status: 'ready', modules: saved.modules.map(({ record }) => recordToModule(record)), classes: saved.slots.map(({ record }) => slotToClass(record)) };
 }

@@ -18,13 +18,23 @@
 .syncStatus { display: inline-flex; color: var(--text-secondary); }
 .setupWarning { inline-size: 100%; max-inline-size: 688px; margin: 0 auto 28px; }
 .header h1 { margin: 0; font: var(--type-page); }
-.header[data-empty] { position: absolute; margin: 0; }
-.header h1[data-hidden] { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .header h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .fullScreen { box-sizing: border-box; min-height: 100dvh; padding: 24px var(--page-gutter) calc(40px + env(safe-area-inset-bottom, 0px)); }
 
-/* The form caps add the side padding. */
-.page[data-width='form'] { max-width: calc(688px + 2 * var(--page-gutter)); }
-.page[data-width='wide-form'] { max-width: calc(1080px + 2 * var(--page-gutter)); }
+/* Headings use the workspace width while fields and their actions share a centred column. */
+.page[data-width='form'] { --page-content-width: 688px; }
+.page[data-width='note'] { --page-content-width: 800px; }
+.page[data-width='wide-form'] { --page-content-width: 1080px; }
+.page > :not(.header):not(.ownHeading):not(.setupWarning), .ownHeading > :not(header):not(h1) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: var(--page-content-width, 100%);
+  min-inline-size: 0;
+  margin-inline: auto;
+}
+/* A note fills the screen's height, so its toolbar floats at the bottom however short the text is. */
+.page[data-width='note'] { display: flex; flex-direction: column; }
+.page[data-width='note'] > .ownHeading { flex: 1; }
+.shell .page[data-width='note'] { padding-block-end: var(--bottom-clearance, calc(16px + env(safe-area-inset-bottom, 0px))); }
 .shell[data-layout='wide-app'] .page { margin-top: 40px; padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
 .shell[data-layout='wide-app'] .page[data-calendar] { margin-top: 0; padding-top: 40px; }

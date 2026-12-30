@@ -1,0 +1,54 @@
+.editor { display: flex; flex: 1; flex-direction: column; gap: 16px; min-inline-size: 0; }
+.content { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
+/* Floats over the text, above whatever the bottom of the screen holds: the app's navigation or the keyboard. */
+.bar { position: sticky; inset-block-end: max(var(--bottom-clearance, calc(16px + env(safe-area-inset-bottom, 0px))), calc(var(--keyboard-overlap, 0px) + 8px));
+  z-index: 2; display: flex; justify-content: center; min-inline-size: 0; pointer-events: none; }
+.bar > * { pointer-events: auto; }
+/* Toasts at the bottom clear the toolbar, which has two rows while an equation is open. */
+:global(:root):has(.bar) { --toast-bottom: calc(var(--bottom-clearance, 16px) + 64px); }
+:global(:root):has(.bar [data-math-toolbar]) { --toast-bottom: calc(var(--bottom-clearance, 16px) + 112px); }
+.text { flex: 1; min-block-size: 30dvh; padding-block-end: 16px; outline: none; font: var(--type-body); line-height: 1.6; overflow-wrap: anywhere; }
+.text > :first-child { margin-block-start: 0; }
+.text > [data-empty-hint]::before { content: attr(data-empty-hint); float: inline-start; block-size: 0; color: var(--text-placeholder); pointer-events: none; }
+.text [data-found] { border-radius: 4px; background: var(--primary-container); color: var(--text-primary); }
+.text :is(p, ul, ol, blockquote, pre, table) { margin-block: 0 12px; }
+.text :is(h1, h2, h3) { margin-block: 24px 8px; line-height: 1.3; }
+.text h1 { font: var(--type-page); }
+.text h2 { font: var(--type-title); }
+.text h3 { font: var(--type-heading); }
+.text :is(ul, ol) { padding-inline-start: 24px; }
+.text li > :is(p, ul, ol) { margin-block-end: 4px; }
+.text ul[data-type='taskList'] { padding: 0; list-style: none; }
+.text [data-checklist-item] { display: flex; gap: 10px; }
+/* The box takes one line and the checkbox's own width, so a larger touch target spills over without moving the text. */
+.text [data-checklist-box] { display: flex; flex: none; align-items: center; justify-content: center; inline-size: 24px; block-size: 1.6em; user-select: none; }
+.text [data-node-view-content] { flex: 1; min-inline-size: 0; }
+.text [data-node-view-content] :is(p, ul, ol) { margin-block-end: 4px; }
+.text blockquote { margin-inline: 0; padding-inline-start: 16px; border-inline-start: 4px solid var(--border-control); color: var(--text-secondary); }
+.text code { padding: 2px 5px; border-radius: 6px; background: var(--surface-strong); font-family: ui-monospace, Consolas, monospace; font-size: .9em; }
+.text pre { padding: 14px 16px; border-radius: 12px; background: var(--surface-strong); overflow-x: auto; }
+.text pre code { padding: 0; background: none; }
+.text a { color: var(--primary); }
+.text :global(.tableWrapper) { overflow-x: auto; }
+.text table { border-collapse: collapse; }
+.text :is(td, th) { min-inline-size: 6rem; padding: 8px 12px; border: 1px solid var(--border-control); text-align: start; vertical-align: top; }
+.text :is(td, th) p { margin: 0; }
+.text hr { margin-block: 24px; border: 0; border-block-start: 2px solid var(--border); }
+.text [data-note-equation='block'] { margin-block-end: 12px; padding-block: 4px; overflow: auto hidden; text-align: center; }
+.text [data-note-equation='inline'] { display: inline-block; max-inline-size: 100%; overflow: auto hidden; padding-block: 6px; vertical-align: middle; text-indent: 0; }
+.text [data-note-equation][data-editable] { cursor: pointer; border-radius: 8px; }
+.text [data-note-equation][data-editable]:hover { background: var(--primary-subtle); }
+.text [data-bad-equation] { color: var(--text-secondary); }
+.text [data-note-image] { position: relative; inline-size: fit-content; max-inline-size: 100%; margin-block-end: 12px; }
+.text [data-note-image] img { display: block; max-inline-size: 100%; max-block-size: 80dvh; border-radius: 20px; }
+.text [data-image-note] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-block-size: 40px; padding: 8px 56px 8px 16px; border-radius: 20px; background: var(--surface-strong); color: var(--text-secondary); overflow-wrap: anywhere; }
+.text [data-image-menu] { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; border-radius: 12px; background: var(--surface); }
+/* Out of the way until the image is pointed at. Focus, an open menu and touch, which can't hover, keep it shown. */
+.text [data-image-menu] { opacity: 0; }
+.text [data-note-image]:hover [data-image-menu], .text [data-image-menu]:focus-within, .text [data-image-menu]:has([aria-expanded='true']), :global(:root[data-touch-first]) .text [data-image-menu] { opacity: 1; }
+.text :global(.ProseMirror-selectednode) { outline: 2px solid var(--focus-ring); border-radius: 8px; }
+/* The open math field reads as the text around it. MathLive's own menu and keyboard buttons aren't used. */
+.text math-field { display: inline-block; min-inline-size: 3em; max-inline-size: 100%; padding: 2px 6px; border: 2px solid var(--focus-ring); border-radius: 8px;
+  background: transparent; color: inherit; font-size: 1.1em; --caret-color: var(--primary); --selection-background-color: var(--primary-container);
+  --selection-color: var(--text-primary); --contains-highlight-background-color: transparent; }
+.text math-field::part(menu-toggle), .text math-field::part(virtual-keyboard-toggle) { display: none; }

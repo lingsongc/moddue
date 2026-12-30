@@ -28,10 +28,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   border: 2px solid var(--border-control);
-  border-radius: 9px;
+  border-radius: 7.5px;
   background: var(--surface);
   color: var(--on-primary);
 }
@@ -43,8 +43,8 @@
   position: absolute;
   opacity: 0;
   transform: scale(.7);
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -55,7 +55,7 @@
 .mixedMark {
   position: absolute;
   opacity: 0;
-  width: 10px;
+  width: 8px;
   height: 2px;
   border-radius: 1px;
   background: currentColor;

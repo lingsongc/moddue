@@ -1,0 +1,24 @@
+/* 48px in all, with 4px around 40px controls and concentric corners, as Tabs are. It has the same surface as the
+   app's navigation and the same shadow as menus. The transparent outline shows in forced-colours mode. */
+.toolbar { --tool-radius: 15px; display: flex; box-sizing: border-box; min-inline-size: 0; max-inline-size: 100%; outline: 2px solid transparent; outline-offset: -2px;
+  border-radius: calc(var(--tool-radius) + 4px); background: var(--surface); box-shadow: 0 8px 28px var(--shadow-color); }
+/* The fade is on the scrolling area alone, so the toolbar's own surface stays solid. */
+.scroller { composes: fadeInline from '../ScrollFade/ScrollFade.module.css'; display: flex; align-items: center; gap: 4px; min-inline-size: 0; padding: 4px;
+  border-radius: calc(var(--tool-radius) + 4px); overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none; }
+.scroller[data-wraps] { flex-wrap: wrap; }
+/* One width with and without the extra rows, so the tools stay under the finger that opened them. */
+.compact { flex-direction: column; inline-size: min(100%, 360px); }
+/* The spare width goes around the divider, so the first and last buttons line up with the rows above and the bar's edges. */
+.compact > :last-child > .separator { margin-inline: auto; }
+/* What a toolbar changes about the shared button, doubled so it wins over the button's own rules. */
+.tool.tool { flex: none; min-inline-size: var(--tool-size, 40px); --button-padding: var(--tool-padding, 8px); }
+.tool.tool[data-selected] { background: var(--primary-container); }
+.tool.tool[data-focus-visible] { outline-offset: -2px; }
+/* Content keeps its own size, such as drawn math, which is wider than an icon. */
+.tool > span { display: inline-flex; align-items: center; justify-content: center; inline-size: auto; block-size: auto; gap: 4px; overflow: visible; }
+.tool.tool > span > svg { inline-size: 20px; block-size: 20px; }
+.tool.tool :global(.katex) svg { block-size: inherit; }
+/* Touch reaches to the toolbar's edge. */
+:global(:root[data-touch-first]) .tool::before { position: absolute; inset: -4px -2px; content: ''; }
+@media (pointer: coarse) { .tool::before { position: absolute; inset: -4px -2px; content: ''; } }
+.separator { flex: none; align-self: center; inline-size: 2px; block-size: 20px; margin: 0 2px; border: 0; background: var(--border); }

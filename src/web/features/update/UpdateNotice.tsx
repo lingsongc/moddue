@@ -10,7 +10,7 @@ export function UpdateNotice({ className }: { className?: string }) {
   if (!ready) return null;
   return <div className={className}>
     <InlineNotice tone="info" announcement="polite"
-      action={<Button variant="plain" aria-label="Reload to update" onPress={() => void appUpdate.apply()}>Reload</Button>}>
+      action={<Button variant="text" expandTouchTarget aria-label="Reload to update" onPress={() => void appUpdate.apply()}>Reload</Button>}>
       A new version is ready.
     </InlineNotice>
   </div>;

@@ -1,0 +1,16 @@
+.body { display: grid; gap: 16px; min-inline-size: 0; }
+.list { display: grid; margin: 0; padding: 0; list-style: none; }
+.list > li { display: grid; min-inline-size: 0; }
+.empty { margin: 0; color: var(--text-secondary); }
+.row {
+  composes: listRow from '../../../components/ListRow/RowInteraction.module.css';
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 16px;
+  text-align: start;
+  cursor: pointer;
+}
+.label { composes: primaryText from '../../../components/ListRow/RowInteraction.module.css'; grid-column: 1; }
+.detail { grid-column: 1; color: var(--text-secondary); font: var(--type-support); }
+.chevron { grid-area: 1 / 2 / span 2; color: var(--text-secondary); }

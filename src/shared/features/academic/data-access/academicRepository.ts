@@ -7,7 +7,8 @@ import { createManagedDatabase, type ManagedDatabase } from '../../../data/sqlit
 import type { Database, SqlExecutor } from '../../../data/sqlite/sqlTypes';
 import { loadRecordDocument, projectRecordDocument } from '../../../sync/recordDocument';
 import { createRecordDocumentStore, type RecordDocumentStore, type RecordSaveRequest } from '../../../sync/recordDocumentStore';
-import { isModuleDeleted, ModuleDeletedError } from '../../../sync/liveRecords';
+import { ModuleDeletedError, readLiveRecords, type LiveRecord } from '../../../sync/liveRecords';
+import { readPlacement } from '../../../sync/placement';
 import { readLocalScope, type RecordScope } from '../../../sync/localRecords';
 import type { AcademicRecordType as RecordType, HandbookRecord, ModuleRecord, SlotRecord, TimetableRecord } from '../domain/academicRecords';
 
@@ -31,7 +32,7 @@ interface AcademicRepository {
   currentHandbook(): Promise<CurrentHandbook | null>;
   loadTimetable(): Promise<SavedTimetable | null>;
   saveModule(save: ModuleSave): Promise<{ module: Editable<ModuleRecord>; slots: Editable<SlotRecord>[] }>;
-  moduleContents(id: string): Promise<{ classes: number; tasks: number; events: number }>;
+  moduleContents(id: string): Promise<{ classes: number; tasks: number; events: number; notes: number; files: number }>;
   deleteModule(module: Editable<ModuleRecord>): Promise<void>;
   restoreModule(id: string): Promise<void>;
   deleteClass(slot: Editable<SlotRecord>): Promise<void>;
@@ -131,7 +132,7 @@ export function createAcademicRepository(databaseName: string, options: Academic
         ].filter(request => request !== null);
         if (requests.length) {
           await database.transaction(async tx => {
-            if (await isModuleDeleted(tx, scope, moduleId)) throw new ModuleDeletedError();
+            if ((await readPlacement(tx, scope)).isModuleDeleted(moduleId)) throw new ModuleDeletedError();
             return store.saveAllInTransaction(tx, requests);
           });
           saved();
@@ -146,14 +147,14 @@ export function createAcademicRepository(databaseName: string, options: Academic
     // What deleting the module moves to the bin with it.
     moduleContents(id) {
       return managedDatabase.run(async database => {
-        const store = await createRecordDocumentStore(database, await readLocalScope(database));
-        const live = async (type: 'slot' | 'task' | 'event') =>
-          (await store.list(type)).filter(view => !view.deleted && view.record.moduleId === id).length;
-        return { classes: await live('slot'), tasks: await live('task'), events: await live('event') };
+        const live = (await readLiveRecords(database, await readLocalScope(database), { withoutAnnotations: true }))
+          .filter(({ record }) => 'moduleId' in record && record.moduleId === id && !('embedded' in record && record.embedded));
+        const count = (type: LiveRecord['type']) => live.filter(item => item.type === type).length;
+        return { classes: count('slot'), tasks: count('task'), events: count('event'), notes: count('note'), files: count('attachment') };
       });
     },
 
-    // Only the module is written: its classes, tasks and events count as deleted until it is restored.
+    // Only the module is written: everything in it counts as deleted until it is restored.
     deleteModule(module) {
       return managedDatabase.run(async database => {
         const store = await createRecordDocumentStore(database, await readLocalScope(database));

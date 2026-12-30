@@ -6,9 +6,21 @@
 :global(html):has(.page[data-calendar]) { overflow: hidden; }
 .page[data-calendar] { min-block-size: 0; overflow: hidden; }
 .page[data-calendar] > .column > .header { flex: none; }
-.column[data-width] { margin-inline: auto; }
-.column[data-width='form'] { max-width: 688px; }
-.column[data-width='wide-form'] { max-width: 1080px; }
+.column[data-width='form'] { --page-content-width: 688px; }
+.column[data-width='note'] { --page-content-width: 800px; }
+.column[data-width='wide-form'] { --page-content-width: 1080px; }
+/* A note fills the window's height, so its toolbar floats at the bottom however short the text is. */
+.page:has(> .column[data-width='note']), .column[data-width='note'] { display: flex; flex-direction: column; }
+.column[data-width='note'], .column[data-width='note'] > .ownHeading { flex: 1; }
+.shell .page:has(> .column[data-width='note']) { padding-block-end: calc(16px + env(safe-area-inset-bottom, 0px)); }
+/* Page headings span the workspace; only their content uses the page's column width. */
+.column > :not(.header):not(.ownHeading):not(.setupWarning), .ownHeading > :not(header):not(h1) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: var(--page-content-width, 100%);
+  min-inline-size: 0;
+  margin-inline: auto;
+}
 .header { display: flex; align-items: center; gap: 16px; margin-bottom: 32px; }
 .header h1 { margin: 0; font: var(--type-page); }
 .headerAction { margin-left: auto; }

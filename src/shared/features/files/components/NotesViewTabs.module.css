@@ -1,0 +1,2 @@
+.content { display: grid; gap: 12px; min-inline-size: 0; }
+.content[data-continuous] { gap: 0; }

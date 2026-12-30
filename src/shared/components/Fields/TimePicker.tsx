@@ -26,7 +26,7 @@ type TimePickerProps = Omit<TimeFieldProps<TimeValue>, 'children' | 'className' 
 };
 
 type TimeWheelProps = { label: string; value: number; values: number[]; onChange: (value: number) => void; onConfirm: () => void };
-const wheelRowHeight = 48;
+const wheelRowHeight = 40;
 // Rows around the whole cylinder; about five of them face the front.
 const wheelRows = 16;
 const hours = Array.from({ length: 24 }, (_, hour) => hour);

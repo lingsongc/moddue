@@ -3,8 +3,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SidebarNavigation } from './layout/SidebarNavigation/SidebarNavigation';
 import { useWebLayout } from './layout/useWebLayout';
-import { pages, type PageId } from './pages';
-import { go, leaveHandbookEdit, pathFor, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
+import { pages, readWebRoute, webPathFor, type PageId, type WebRoute } from './pages';
+import { useFileView } from '../shared/shell/fileView';
+import { go, pathFor, readFileRoute } from '../shared/shell/navigation';
+import { notesDestination, rememberNotesPath } from '../shared/shell/notesReturn';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
@@ -33,6 +35,9 @@ const TimetableView = lazy(() => import('../shared/features/timetable/components
 const TimetableUploadPage = lazy(() => import('../shared/features/timetable/components/TimetableUploadPage').then(module => ({ default: module.TimetableUploadPage })));
 const ManualTimetablePage = lazy(() => import('./features/timetable/ManualTimetablePage').then(module => ({ default: module.ManualTimetablePage })));
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
+const NotesPages = lazy(() => import('../shared/features/files/components/NotesPages').then(module => ({ default: module.NotesPages })));
+const NotePage = lazy(() => import('../shared/features/notes/components/NotePage').then(module => ({ default: module.NotePage })));
+const PdfViewer = lazy(() => import('../shared/features/pdf/components/PdfViewer').then(module => ({ default: module.PdfViewer })));
 const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
 const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
 const AccountPage = lazy(() => import('../shared/features/account/components/AccountPage').then(module => ({ default: module.AccountPage })));
@@ -40,7 +45,8 @@ const AccountPage = lazy(() => import('../shared/features/account/components/Acc
 export default function App() {
   const academicText = useAcademicTerminology();
   const uploadTitle = useTimetableUploadTitle();
-  const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
+  const [route, setRoute] = useState<WebRoute>(() => readWebRoute(location.pathname) ?? { page: readFileRoute(location.pathname) === null ? 'home' : 'notes' });
+  const currentPage = route.page;
   const [addingTask, setAddingTask] = useState(false);
   // The dialog stays mounted while it exits. A new session key gives each opening a fresh form.
   const [taskMounted, setTaskMounted] = useState(false);
@@ -54,6 +60,7 @@ export default function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLElement>(null);
   const shownPage = useRef(currentPage);
+  const fileView = useFileView();
   const notices = useTaskSaveNotices();
   const layout = useWebLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => addTaskButton.current);
@@ -62,15 +69,19 @@ export default function App() {
 
   useEffect(() => {
     const changePage = () => {
-      const nextPage = readPage();
-      if (!nextPage) { go('/', true); return; }
+      if (fileView.changed()) return;
+      const nextRoute = readWebRoute(location.pathname);
+      if (!nextRoute) { go('/', true); return; }
       setAddingTask(false);
-      setCurrentPage(nextPage);
+      rememberNotesPath(location.pathname);
+      setRoute(nextRoute);
     };
-    if (!readPage()) history.replaceState(null, '', '/');
+    if (!readWebRoute(location.pathname) && readFileRoute(location.pathname) === null) history.replaceState(null, '', '/');
+    fileView.changed();
+    rememberNotesPath(location.pathname);
     window.addEventListener('popstate', changePage);
     return () => window.removeEventListener('popstate', changePage);
-  }, []);
+  }, [fileView.changed]);
 
   useEffect(() => {
     if (wasAddingTask.current && !addingTask) {
@@ -101,9 +112,13 @@ export default function App() {
     // A save that finishes after its form was cancelled must not close a newer form.
     if (latestSession.current === taskSession) closeTask();
   };
-  const navigate = (page: PageId, state?: object) => {
-    // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
-    go(pathFor(page), false, pages.find(({ id }) => id === page)!.fullScreen ? { openedInApp: true } : state ?? null);
+  const navigate = (page: PageId, target?: { moduleId?: string; handbookId?: string }) => {
+    // Setup and Handbook editing remember in-app entry so Cancel can return to the previous page.
+    go(page === 'notes' ? notesDestination(location.pathname) : webPathFor(page, target), false, pages.find(({ id }) => id === page)!.fullScreen || page === 'handbook-edit' ? { openedInApp: true } : null);
+  };
+  const leaveHandbookEdit = () => {
+    if (history.state?.openedInApp) history.back();
+    else go(pathFor('handbooks'), true);
   };
   const leaveFullScreen = () => {
     if (history.state?.openedInApp) history.back();
@@ -147,10 +162,10 @@ export default function App() {
             <TimetableUploadPage upload={timetableUpload} onDone={() => navigate('timetable')} onEnterManually={() => navigate('manual-timetable')} onCreateHandbook={() => navigate('handbook-setup')} />
           </Suspense>}
           {currentPage === 'manual-timetable' && <Suspense fallback={<p role="status">Loading manual timetable…</p>}>
-            <ManualTimetablePage onCreateHandbook={() => navigate('handbook-setup')} onUploadOrImport={() => navigate('timetable-setup')} openModuleId={requestedModuleId()} />
+            <ManualTimetablePage key={route.moduleId} onCreateHandbook={() => navigate('handbook-setup')} onUploadOrImport={() => navigate('timetable-setup')} openModuleId={route.moduleId} />
           </Suspense>}
           {currentPage === 'handbook-edit' && <Suspense fallback={<p role="status">Loading Handbook…</p>}>
-            <HandbookEditForm handbookId={requestedHandbookId()} onDone={leaveHandbookEdit} />
+            <HandbookEditForm key={route.handbookId} handbookId={route.handbookId ?? null} onDone={leaveHandbookEdit} />
           </Suspense>}
           {currentPage === 'handbooks' && <Suspense fallback={<p role="status">Loading Handbooks…</p>}>
             <HandbooksView detailsAs="dialog" onNewHandbook={() => navigate('handbook-setup')} onEdit={handbookId => navigate('handbook-edit', { handbookId })} />
@@ -159,11 +174,18 @@ export default function App() {
             <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} onOpenGeneral={() => navigate('general')} />
           </Suspense>}
           {currentPage === 'module' && <Suspense fallback={<p role="status">{academicText('Loading module…')}</p>}>
-            <ModuleView moduleId={requestedModuleId()} presentation="dialog" onAddEntry={openTask} onOpenModules={() => navigate('modules')}
+            <ModuleView key={route.moduleId} className={styles.ownHeading} moduleId={route.moduleId} presentation="dialog" onAddEntry={openTask} onOpenModules={() => navigate('modules')}
               onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
           </Suspense>}
+          {(currentPage === 'notes' || currentPage === 'notes-folder') && <Suspense fallback={<p role="status">Loading notes…</p>}>
+            <NotesPages folder={currentPage === 'notes' ? null : { moduleId: route.notesModuleId, folderId: route.notesFolderId }} folderClassName={styles.ownHeading}
+              presentation="dialog" onOpenNotes={() => navigate('notes')} />
+          </Suspense>}
+          {currentPage === 'note' && route.noteId && <Suspense fallback={<p role="status">Loading note…</p>}>
+            <NotePage key={route.noteId} className={styles.ownHeading} noteId={route.noteId} presentation="dialog" />
+          </Suspense>}
           {currentPage === 'general' && <Suspense fallback={<p role="status">Loading General…</p>}>
-            <GeneralView presentation="dialog" onAdd={() => openTask()} />
+            <GeneralView className={styles.ownHeading} presentation="dialog" onAdd={() => openTask()} />
           </Suspense>}
           {currentPage === 'components' && <Suspense fallback={<p role="status">Loading components…</p>}>
             <ComponentPreview />
@@ -177,6 +199,9 @@ export default function App() {
             onClose={closeTask} onExited={() => setTaskMounted(false)} onSaved={entrySaved} />
         </Suspense>}
       </main>
+      {fileView.fileId !== null && <Suspense fallback={null}>
+        <PdfViewer key={fileView.fileId} fileId={fileView.fileId} presentation="dialog" onClose={fileView.close} guardBack={fileView.guard} />
+      </Suspense>}
     </div>
   );
 }
@@ -186,9 +211,6 @@ function sidebarPage(page: PageId): PageId {
   if (page === 'handbook-edit') return 'handbooks';
   if (page === 'manual-timetable' || page === 'timetable-setup') return 'timetable';
   if (page === 'module' || page === 'general') return 'modules';
+  if (page === 'notes-folder' || page === 'note') return 'notes';
   return page;
-}
-
-function readPage(): PageId | null {
-  return pages.find(({ id }) => location.pathname === pathFor(id))?.id ?? null;
 }

@@ -103,7 +103,7 @@ const module = (appDataId: string, code = 'CS2040S') =>
   ({ schemaVersion: 1 as const, id: 'module', appDataId, handbookId: 'handbook', code, name: null, colour: 'sky' });
 const slot = (appDataId: string, id: string, startTime = '10:00') => ({
   schemaVersion: 1 as const, id, appDataId, timetableId: 'timetable', moduleId: 'module', weekday: 'MON' as const, startTime, endTime: '12:00',
-  timezone: 'Asia/Singapore', location: null, sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' as const },
+  timezone: 'Asia/Singapore', location: null, classType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' as const },
 });
 
 async function withHandbook() {

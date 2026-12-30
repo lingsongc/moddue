@@ -1,0 +1,7 @@
+.list { box-sizing: border-box; inline-size: min(360px, calc(100vw - 32px)); max-block-size: min(280px, 40dvh); padding: 6px; overflow-y: auto; border-radius: 16px; background: var(--surface-raised); color: var(--text-primary); font: var(--type-body); box-shadow: 0 8px 28px var(--shadow-color); }
+.option { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; column-gap: 12px; min-block-size: 28px; padding: 6px 12px; border-radius: 10px; cursor: pointer; }
+.option[aria-selected='true'] { background: var(--primary-subtle); }
+.option > svg { grid-row: 1 / -1; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detail { grid-column: 2; color: var(--text-secondary); font: var(--type-support); }
+.status { margin: 0; padding: 8px 12px; color: var(--text-secondary); }

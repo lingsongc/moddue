@@ -1,4 +1,4 @@
-// Task row for lists, with its deadline badge and status actions.
+// Task row with its deadline, explicit status and available actions.
 import { EntryRow } from '../../../entries/components/EntryRow/EntryRow';
 import { DeadlineBadge } from '../DeadlineBadge';
 import { TaskActionMenu, type TaskAction } from '../TaskActionMenu';
@@ -19,7 +19,8 @@ type TaskRowProps = {
 };
 
 export function TaskRow({ title, moduleLabel, typeLabel, status, deadline, start, now, onAction, hasConflicts, ...row }: TaskRowProps) {
-  return <EntryRow {...row} title={title} meta={`${moduleLabel} · ${typeLabel}`}
-    badge={<DeadlineBadge deadline={deadline} start={start} status={status} now={now} format="compact" />}
+  return <EntryRow {...row} title={title} moduleLabel={moduleLabel} typeLabel={typeLabel}
+    status={status === 'pending' ? 'Pending' : status === 'ongoing' ? 'Ongoing' : 'Done'}
+    badge={deadline ? <DeadlineBadge deadline={deadline} start={start} status={status} now={now} format="compact" appearance="plain" /> : 'No deadline'}
     menu={<TaskActionMenu title={title} status={status} onAction={onAction} hasConflicts={hasConflicts} />} />;
 }

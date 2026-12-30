@@ -9,6 +9,8 @@ import styles from './Fields.module.css';
 
 type TextFieldProps = Omit<AriaTextFieldProps, 'children' | 'className'> & {
   label: string;
+  /** For a field whose dialog title already says the same; the label is then only read out. */
+  isLabelHidden?: boolean;
   placeholder?: string;
   description?: string;
   errorMessage?: string;
@@ -18,6 +20,7 @@ type TextFieldProps = Omit<AriaTextFieldProps, 'children' | 'className'> & {
 };
 export function TextField({
   label,
+  isLabelHidden = false,
   placeholder,
   description,
   errorMessage,
@@ -44,8 +47,8 @@ export function TextField({
   );
 
   return (
-    <AriaTextField {...props} isRequired={isRequired} className={styles.field}>
-      <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>
+    <AriaTextField {...props} aria-label={isLabelHidden ? label : undefined} isRequired={isRequired} className={styles.field}>
+      {!isLabelHidden && <Label className={styles.label}>{label}{!isRequired && ' (Optional)'}</Label>}
       {control}
       <FieldSupport description={description} errorMessage={errorMessage} />
     </AriaTextField>

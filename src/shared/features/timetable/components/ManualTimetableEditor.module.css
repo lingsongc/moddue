@@ -13,5 +13,5 @@
 .classFields { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .classBody { display: flex; flex-direction: column; gap: 16px; padding-block-end: 8px; }
 .classActions { display: flex; justify-content: flex-end; }
-.summary { margin: 8px 18px 4px; }
+ul.summary { margin: 8px 18px 4px; }
 @container timetable-module (max-width: 640px) { .columns { grid-template-columns: minmax(0, 1fr); gap: 28px; } }

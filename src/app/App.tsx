@@ -7,7 +7,9 @@ import { BottomNavigation } from './layout/BottomNavigation/BottomNavigation';
 import { NavigationRail } from './layout/NavigationRail/NavigationRail';
 import { useAppLayout } from './layout/useAppLayout';
 import { pages, type PageId } from './pages';
-import { go, leaveHandbookEdit, pathFor, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
+import { useFileView } from '../shared/shell/fileView';
+import { go, leaveHandbookEdit, pathFor, readFileRoute, readNotesRoute, requestedHandbookId, requestedModuleId } from '../shared/shell/navigation';
+import { notesDestination, rememberNotesPath } from '../shared/shell/notesReturn';
 import { useKeepFocusAcrossLayouts } from '../shared/shell/useKeepFocusAcrossLayouts';
 import { useAutoSync } from '../shared/features/account/useAutoSync';
 import { useFirstSetup } from '../shared/features/handbooks/firstSetup';
@@ -38,6 +40,9 @@ const TimetableView = lazy(() => import('../shared/features/timetable/components
 const TimetableUploadPage = lazy(() => import('../shared/features/timetable/components/TimetableUploadPage').then(module => ({ default: module.TimetableUploadPage })));
 const ManualTimetableEditor = lazy(() => import('../shared/features/timetable/components/ManualTimetableEditor').then(module => ({ default: module.ManualTimetableEditor })));
 const ModulesView = lazy(() => import('../shared/features/modules/components/ModulesView').then(module => ({ default: module.ModulesView })));
+const NotesPages = lazy(() => import('../shared/features/files/components/NotesPages').then(module => ({ default: module.NotesPages })));
+const NotePage = lazy(() => import('../shared/features/notes/components/NotePage').then(module => ({ default: module.NotePage })));
+const PdfViewer = lazy(() => import('../shared/features/pdf/components/PdfViewer').then(module => ({ default: module.PdfViewer })));
 const GeneralView = lazy(() => import('../shared/features/modules/components/GeneralView').then(module => ({ default: module.GeneralView })));
 const ModuleView = lazy(() => import('../shared/features/modules/components/ModuleView').then(module => ({ default: module.ModuleView })));
 const MorePage = lazy(() => import('./features/account/MorePage').then(module => ({ default: module.MorePage })));
@@ -46,7 +51,9 @@ export default function App() {
   const academicText = useAcademicTerminology();
   const uploadTitle = useTimetableUploadTitle();
   // While Add task is open, this stays on the page that opened it.
-  const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? 'home');
+  const [currentPage, setCurrentPage] = useState<PageId>(() => readPage() ?? (readFileRoute(location.pathname) === null ? 'home' : 'notes'));
+  // Which folder or note is open, from the address, since history state can't open one folder from another.
+  const [notesRoute, setNotesRoute] = useState(() => readNotesRoute(location.pathname));
   const [addingTask, setAddingTask] = useState(() => location.pathname === addTaskPath);
   const [addedKind, setAddedKind] = useState<EntryKind>('task');
   const [taskEditor, setTaskEditor] = useState<TaskEditorState | null>(null);
@@ -62,6 +69,7 @@ export default function App() {
   // Where the calendar was left, so it reopens there after adding from it.
   const calendarPlace = useRef<CalendarPlace | undefined>(undefined);
   const keepCalendarPlace = useCallback((place: CalendarPlace) => { calendarPlace.current = place; }, []);
+  const fileView = useFileView();
   const notices = useTaskSaveNotices();
   const layout = useAppLayout();
   const shell = useKeepFocusAcrossLayouts(layout, () => document.querySelector<HTMLElement>('nav[aria-label="Main navigation"] button'));
@@ -79,18 +87,25 @@ export default function App() {
 
   useEffect(() => {
     const changePage = () => {
+      if (fileView.changed()) return;
       closingTask.current = false;
       const opening = location.pathname === addTaskPath;
       const nextPage = readPage();
       if (!opening && !nextPage) { go('/', true); return; }
       showTask(opening);
       if (nextPage && nextPage !== 'calendar') calendarPlace.current = undefined;
-      if (nextPage) setCurrentPage(nextPage);
+      if (nextPage) {
+        rememberNotesPath(location.pathname);
+        setCurrentPage(nextPage);
+        setNotesRoute(readNotesRoute(location.pathname));
+      }
     };
-    if (location.pathname !== addTaskPath && !readPage()) history.replaceState(null, '', '/');
+    if (location.pathname !== addTaskPath && !readPage() && readFileRoute(location.pathname) === null) history.replaceState(null, '', '/');
+    fileView.changed();
+    rememberNotesPath(location.pathname);
     window.addEventListener('popstate', changePage);
     return () => window.removeEventListener('popstate', changePage);
-  }, []);
+  }, [fileView.changed]);
 
   // Opening or closing Add task, or a new page, moves focus to the page heading, so screen readers announce it.
   useEffect(() => {
@@ -123,17 +138,15 @@ export default function App() {
   const navigate = (page: PageId, state?: object) => {
     // Full-screen pages remember they were opened in the app, so Cancel can step back to where the user was.
     const fullScreen = pages.find(({ id }) => id === page)!.fullScreen;
-    go(pathFor(page), location.pathname === addTaskPath, fullScreen ? { openedInApp: true } : state ?? null);
+    go(page === 'notes' ? notesDestination(location.pathname) : pathFor(page), location.pathname === addTaskPath, fullScreen ? { openedInApp: true } : state ?? null);
   };
   const leaveFullScreen = () => {
     if (history.state?.openedInApp) history.back();
     else go('/', true);
   };
 
-  const { title: pageTitle, fullScreen, width, ownHeading, inNavigation } = pages.find(({ id }) => id === currentPage)!;
+  const { title: pageTitle, fullScreen, width, ownHeading } = pages.find(({ id }) => id === currentPage)!;
   const title = addingTask ? `Add ${addedKind}` : editingTask ? `Edit ${taskEditor.kind}` : ownHeading ? null : currentPage === 'timetable-setup' ? uploadTitle : academicText(pageTitle);
-  // The navigation already names its current page, so the page's own title is for screen readers only.
-  const titleHidden = Boolean(inNavigation) && !addingTask && !editingTask;
   const showsSyncStatus = layout === 'app' && currentPage === 'home' && !addingTask;
   const cancelTask = addingTask ? closeTask : editingTask ? taskEditor.cancel : undefined;
 
@@ -150,20 +163,20 @@ export default function App() {
 
   return (
     <div ref={shell} className={styles.shell} data-layout={layout}>
-      {layout === 'wide-app' && <NavigationRail currentPage={addingTask || editingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
+      {layout === 'wide-app' && <NavigationRail currentPage={addingTask || editingTask ? null : navigationPage(currentPage)} onNavigate={navigate} onAddTask={openTask}
         onCancelTask={cancelTask} syncStatus={<Suspense fallback={null}><SyncStatusIndicator /></Suspense>} />}
       <main ref={page} tabIndex={-1} aria-label={title ? undefined : academicText(pageTitle)} className={styles.page}
         data-calendar={!addingTask && !editingTask && currentPage === 'calendar' || undefined}
         data-width={addingTask || editingTask ? 'form' : width}>
-        <header className={styles.header} data-empty={titleHidden && !showsSyncStatus || undefined}>
-          {title && <h1 ref={heading} tabIndex={-1} data-hidden={titleHidden || undefined}>{title}</h1>}
+        {(title || showsSyncStatus) && <header className={styles.header}>
+          {title && <h1 ref={heading} tabIndex={-1}>{title}</h1>}
           <span className={styles.headerStatus}>
             {!addingTask && currentPage === 'timetable' && <EditTimetableButton onPress={() => navigate('timetable-setup')} />}
             {showsSyncStatus && <Suspense fallback={null}>
               <SyncStatusIndicator className={styles.syncStatus} />
             </Suspense>}
           </span>
-        </header>
+        </header>}
         {!addingTask && currentPage !== 'manual-timetable' && currentPage !== 'timetable-setup' && <TimetableSetupWarning className={styles.setupWarning} onCompleteSetup={() => navigate('timetable-setup')} />}
         {!addingTask && currentPage === 'timetable' && <Suspense fallback={<p role="status">Loading timetable…</p>}>
           <TimetableView detailsAs="sheet" onCreateHandbook={() => navigate('handbook-setup')} onEditingChange={setTaskEditor}
@@ -185,11 +198,18 @@ export default function App() {
           <ModulesView onCreateHandbook={() => navigate('handbook-setup')} onOpenModule={moduleId => navigate('module', { moduleId })} onOpenGeneral={() => navigate('general')} />
         </Suspense>}
         {!addingTask && currentPage === 'module' && <Suspense fallback={<p role="status">{academicText('Loading module…')}</p>}>
-          <ModuleView moduleId={requestedModuleId()} presentation="sheet" onAddEntry={openTaskIn} onEditingChange={setTaskEditor} onOpenModules={() => navigate('modules')}
+          <ModuleView className={styles.ownHeading} moduleId={requestedModuleId()} presentation="sheet" onAddEntry={openTaskIn} onEditingChange={setTaskEditor} onOpenModules={() => navigate('modules')}
             onEditClasses={moduleId => navigate('manual-timetable', { moduleId })} />
         </Suspense>}
+        {!addingTask && (currentPage === 'notes' || notesRoute?.page === 'notes-folder') && <Suspense fallback={<p role="status">Loading notes…</p>}>
+          <NotesPages folder={notesRoute?.page === 'notes-folder' ? { moduleId: notesRoute.notesModuleId, folderId: notesRoute.notesFolderId } : null} folderClassName={styles.ownHeading}
+            presentation="sheet" onOpenNotes={() => navigate('notes')} />
+        </Suspense>}
+        {!addingTask && notesRoute?.page === 'note' && <Suspense fallback={<p role="status">Loading note…</p>}>
+          <NotePage key={notesRoute.noteId} className={styles.ownHeading} noteId={notesRoute.noteId} presentation="sheet" />
+        </Suspense>}
         {!addingTask && currentPage === 'general' && <Suspense fallback={<p role="status">Loading General…</p>}>
-          <GeneralView presentation="sheet" onAdd={openTask} onEditingChange={setTaskEditor} />
+          <GeneralView className={styles.ownHeading} presentation="sheet" onAdd={openTask} onEditingChange={setTaskEditor} />
         </Suspense>}
         {!addingTask && currentPage === 'tasks' && <Suspense fallback={<p role="status">Loading tasks…</p>}><TasksPage onEditingChange={setTaskEditor} /></Suspense>}
         {!addingTask && currentPage === 'calendar' && <Suspense fallback={<p role="status">Loading calendar…</p>}><CalendarPage swipeArea={page} onEntrySaved={notices.entrySaved} onEditingChange={setTaskEditor}
@@ -201,12 +221,21 @@ export default function App() {
           <AddTaskPage key={taskSession} kind={addedKind} onKindChange={setAddedKind} onSaved={entrySaved} />
         </Suspense>}
       </main>
-      {layout === 'app' && <BottomNavigation currentPage={addingTask || editingTask ? null : currentPage} onNavigate={navigate} onAddTask={openTask}
+      {layout === 'app' && <BottomNavigation currentPage={addingTask || editingTask ? null : navigationPage(currentPage)} onNavigate={navigate} onAddTask={openTask}
         onCancelTask={cancelTask} />}
+      {fileView.fileId !== null && <Suspense fallback={null}>
+        <PdfViewer key={fileView.fileId} fileId={fileView.fileId} presentation="sheet" onClose={fileView.close} guardBack={fileView.guard} />
+      </Suspense>}
     </div>
   );
 }
 
+// A Notes folder and a note keep Notes current in the navigation.
+function navigationPage(page: PageId): PageId {
+  return page === 'notes-folder' || page === 'note' ? 'notes' : page;
+}
+
 function readPage(): PageId | null {
-  return pages.find(({ id }) => location.pathname === pathFor(id))?.id ?? null;
+  return readNotesRoute(location.pathname)?.page
+    ?? pages.find(({ id }) => id !== 'notes-folder' && id !== 'note' && location.pathname === pathFor(id))?.id ?? null;
 }

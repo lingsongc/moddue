@@ -13,12 +13,15 @@ test('migrations create the current tables and record the schema version', async
   assert.deepEqual(version, [{ user_version: 1 }]);
   assert.deepEqual(tables, [
     { name: 'app_data' },
+    { name: 'attachment_contents' },
+    { name: 'attachment_uploads' },
+    { name: 'available_offline' },
     { name: 'cloud_datasets' },
     { name: 'connected_google_account' },
     { name: 'current_handbook' },
     ...['drive_bindings', 'drive_skipped'].map(name => ({ name })),
     { name: 'handbook_setup_draft' },
-    ...['sync_record_documents', 'sync_record_receipts', 'sync_record_uploads', 'sync_record_views'].map(name => ({ name })),
+    ...['note_bodies', 'note_updates', 'note_versions', 'sqlite_sequence', 'sync_record_documents', 'sync_record_receipts', 'sync_record_uploads', 'sync_record_views'].map(name => ({ name })),
     { name: 'task_save_confirmations' },
   ]);
 
@@ -52,12 +55,15 @@ test('concurrent startup migrations recheck schema version under the write lock'
   assert.deepEqual(await db.query('PRAGMA user_version'), [{ user_version: 1 }]);
   assert.deepEqual(await db.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"), [
     { name: 'app_data' },
+    { name: 'attachment_contents' },
+    { name: 'attachment_uploads' },
+    { name: 'available_offline' },
     { name: 'cloud_datasets' },
     { name: 'connected_google_account' },
     { name: 'current_handbook' },
     ...['drive_bindings', 'drive_skipped'].map(name => ({ name })),
     { name: 'handbook_setup_draft' },
-    ...['sync_record_documents', 'sync_record_receipts', 'sync_record_uploads', 'sync_record_views'].map(name => ({ name })),
+    ...['note_bodies', 'note_updates', 'note_versions', 'sqlite_sequence', 'sync_record_documents', 'sync_record_receipts', 'sync_record_uploads', 'sync_record_views'].map(name => ({ name })),
     { name: 'task_save_confirmations' },
   ]);
   assert.equal((await db.query('SELECT id FROM app_data')).length, 1, 'only one dataset ID is created');

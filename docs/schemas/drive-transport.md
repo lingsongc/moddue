@@ -1,59 +1,97 @@
-# Drive record transport
+# Drive transport
 
-How the sync in `src/shared/sync/drive` uploads and downloads records of every synced kind: tasks, Handbooks, modules, timetables and slots. Replacement, renewing sign-in and trimming history are not part of it. The wider rules are in the [sync contracts](sync-contracts.md) and [CONFLICT.md](../CONFLICT.md).
+What Moddue writes to Google Drive and how devices read it: [records](#record-files), [note text](#note-text), [file contents](#file-contents) and [copies in My Drive](#copies-in-my-drive).
 
-## File format and checks
+It holds the formats, tags and order of work that devices must agree on. It doesn't hold how much one run sends, timings or table names, which the code shows. The wider rules are in the [sync contracts](sync-contracts.md), and what the user sees is in [CONFLICT](../CONFLICT.md) and [PRODUCT](../PRODUCT.md). Replacement, unattended sign-in and trimming history are not covered yet.
 
-Version 1 of the file format is described by the [record snapshot schema](record-snapshot.schema.json). Each Drive file is never changed after upload and holds one record's complete Automerge history, plus:
+## Files and tags
 
-- the record's kind (`entity`), the record schema version (1) and the document's current version markers ("heads"), sorted;
-- the dataset, generation and record ID (`entityId`);
-- the document bytes as base64, their length and their SHA-256 hash;
-- `publicationId`, the Drive file ID chosen before upload.
+Everything synced is in the hidden app folder. A file is never changed after it is written.
 
-The Google account ID is kept on the device to separate accounts; it is not stored in the file and is not a credential.
+| File | Tag | Other tags |
+|---|---|---|
+| Dataset claim | `moddueDataset=dataset-claim-v1` | Dataset and generation |
+| Record | `moddueTransport=record-snapshot-v1` | Dataset, generation, record kind and ID |
+| Note text | `moddueTransport=note-version-v1` | Dataset, generation and note ID |
+| File contents | `moddueContent=attachment-content-v1` | Dataset, generation and content reference |
 
-When a file is received, the app checks: no unexpected fields, valid base64, matching hash, length and heads, a complete history, a known record kind, valid values for that kind (including every conflicting value), an unchanged record ID, and that the document is compatible with any copy already on the device. The hash only detects corruption; it doesn't prove who made the file.
-
-Size limits for testing are **1 MiB** of document bytes, **2 MiB** for the whole file and **256 KiB** for the record as shown on screen, including conflicts and heads. The last is checked after loading the document. These are test limits, not release limits, and they don't bound the memory or time Automerge needs to load a hostile file; that is still open. A local record over the limit stays pending and is reported as too large to sync; the run carries on with other uploads and discovery. An oversized or unreadable download is recorded so it can be recovered; a small malformed or newer-version file keeps its original contents. Nothing is cut short, trimmed or deleted.
+A device ignores files for another account, dataset or generation.
 
 ## Cloud dataset
 
-Each Google account has one active cloud dataset. Before the first sync, this device decides which one it uses:
+Each Google account has one active dataset. Before the first sync, a device decides which one it uses:
 
-1. List the dataset claims in `appDataFolder`: small files that never change, tagged `moddueDataset = dataset-claim-v1` with the dataset and generation. The claim Google timestamped first wins; on a tie, the lowest file ID. Claims with invalid tags are ignored. A listing that fails stops the sync; it never counts as an empty cloud.
-2. With no claims, record a claim for this device's dataset in `cloud_datasets` with a Drive ID chosen in advance, upload it, then list again. An unclear upload reply is settled by that listing, and a retry reuses the same ID. If this claim wins, the device is bound to it.
-3. If another claim wins, this device joins that dataset only when it has no live records of any kind in its current local dataset, checked in the same transaction that switches the local dataset ID. Otherwise it stops without uploading, keeps its records and offers a merge (below). A losing claim file stays in Drive and is harmless.
-4. Every later sync lists the claims again. If a different claim now wins (a race seen late), the device joins it under the same no-records rule, or otherwise stops without uploading, keeps its local data and offers a merge. If no claims are found at all, it stops rather than claiming again.
-5. A local workspace already bound to another Google account is never claimed in, or synced with, a different account.
+1. List the claims. The one Google timestamped first wins, and the lowest file ID breaks a tie. **A listing that fails stops the sync; it never counts as an empty cloud.**
+2. With no claims, upload one for this device's dataset, then list again to see who won. A retry reuses the same file ID.
+3. If another claim wins, join that dataset only when this device has no live records. Otherwise upload nothing, keep the records and offer a merge.
+4. Every later sync checks the claims again, in case an earlier one appears late. If none are found at all, stop and don't claim again.
+5. A workspace already bound to one Google account is never claimed in, or synced with, another.
 
-**Merge.** The offer counts this device's live records and the distinct records among the winning dataset's files (from their `entityType` and `entityId` tags; if any file lacks them, no cloud count is shown). A failed listing is an error, never a count of zero. Confirming re-lists the claims first and stops if the winner is no longer the one previewed. Then, in one transaction, each live local record is created as a new Automerge document in the winning dataset with the same kind, ID and current values, queued for upload; the Handbook this device had open stays open; and the device switches to and binds that dataset. Deleted records aren't copied, and a record that already exists there is left alone, so a repeated merge copies nothing twice. The earlier dataset's rows stay in the database, unread. Copies have fresh histories, so old edit history and conflicting values aren't carried over, and if two devices copy the same record, the second copy is set aside as incompatible.
+**Merging into an account's data.** The offer counts the live records on both sides, or shows no cloud count if it can't be known. Confirming checks that the winner is still the one previewed. Then, in one transaction, each live local record is copied into the winning dataset with the same ID and current values, and the device switches to it.
 
-## Account binding and sessions
+- Deleted records aren't copied, nor is a link unless both of its ends are. A record that already exists there is left alone, so repeating a merge adds nothing.
+- A note's current text is copied and merges with any text already there. Its earlier versions aren't.
+- Copies start a new history. If two devices copy the same record, the second copy is set aside as incompatible.
 
-The app asks Google which account an access token belongs to. The first sync binds the dataset and generation to that account on this device. After that, a different account, or a local workspace with a different identity, is refused. Only one sync runs at a time across the device's tabs and windows: a run holds the browser lock `moddue-sync`, and a run started meanwhile waits for it. Each sync run gets a new session ID, which cancels older sessions; disconnecting cancels only its own session. A run whose session was cancelled stops without reporting an error. Every local write checks, in the same transaction, that its session and the local workspace are still current, so a stale run can't save anything; the run also checks before each discovery page.
+## Sync sessions
 
-Disconnecting cancels the running sync's outstanding Drive requests and ends its session. A request already sent may still complete in its original account after a disconnect, but its reply can't advance progress or clear pending work. Because the upload file never changes, a later signed-in run can check it. Switching accounts and replacing workspaces are not built.
+- One run at a time on a device, across all its tabs.
+- The first sync binds the dataset to the Google account. A different account or workspace is refused after that.
+- Each run has a session, and every local write checks in its own transaction that the session and workspace are still current. A cancelled or outdated run can't save anything.
+- Disconnecting ends the session. An upload already on its way may still land, which is harmless.
 
-## Publication
+## Record files
 
-1. Each run asks Drive for one batch of new file IDs, one per pending record version it will upload, and builds each snapshot file from the pending version under its new ID.
-2. Upload it as a file in the hidden `appDataFolder`, tagged with this format (`record-snapshot-v1`), dataset, generation, record kind and record ID. The kind and ID tags let a device count the account's records without downloading them. Runs start from Sync now or from the automatic triggers (open, reconnect, foreground, coming online, shortly after a local save), one at a time; a failed run is not retried until the next trigger.
-3. The upload reply gives the stored size and Drive's SHA-256 checksum, which must match the file sent. If Drive reports no checksum, download the contents and compare them instead.
-4. Clear the matching pending version. A newer pending version is kept. The "task saved" notices on screen are separate.
+**Format.** Version 1 is the [record snapshot schema](record-snapshot.schema.json): one record's complete Automerge history, its identity, its sorted version markers (heads), and a length and hash to detect damage. The hash doesn't prove who made the file. The Google account isn't in it.
 
-A failed or unclear upload (a timeout, a server error, a lost reply, or a crash before step 4) stops the run and leaves the version pending. The next run uploads it again as a new file under a new ID; the earlier upload may also have landed, leaving two files with the same document version. That is harmless: receiving a document version already merged changes nothing. Removing such duplicates belongs to history trimming ([ADL open decisions](../ADL.md#open-decisions)).
+**Checks on receipt.** No unexpected fields; matching hash, length and version; a complete history; a known kind; valid values, including every conflicting one; and a document compatible with any copy already here.
 
-Google documents [generated IDs](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/generateIds).
+**Limits** for testing are 1 MiB for a document, 2 MiB for its file and 256 KiB for the record as shown. Release limits are still open. A record over the limit stays pending and is reported as too large to sync, while the rest carry on. Nothing is cut short or deleted to fit.
 
-## Discovery and application
+**Sending.**
 
-Before listing files, get and save a starting position in Drive's change list. List the matching files, then read changes from that starting position, so nothing uploaded during the listing is missed. The position is saved in `drive_bindings.progress_json` and moves past a page only after every file on it has been applied or set aside. A page read again after a crash or failed write is handled again from the start; merging a file already applied changes nothing, so this costs only the repeated downloads.
+1. Upload each pending version as a new file. Records go first, then note text, then annotations, then file contents, so a long drawing session never holds up a task.
+2. Confirm that what Drive stored matches what was sent.
+3. Only then clear that pending version.
 
-Each file is downloaded, checked and applied in one transaction with its query row, or its ID and the reason are recorded in `drive_skipped`. The store's `receive` and `acknowledgeInTransaction` run inside transport transactions; ordinary saves keep their own transactions. If the database write fails, the run stops without moving the position, so the next run applies the file again. Incompatible documents, and documents whose combination with the local one breaks a record rule (such as a class ending before it starts), are set aside for review; a set-aside file stays on Drive, so it can be downloaded again for review. Local corruption or storage errors are reported as such, not blamed on the remote file.
+A failed or unclear upload leaves the version pending, and the next run sends it again as a new file. Both may have landed, which changes nothing for whoever receives them.
 
-Files for other accounts, datasets or generations are ignored. A notice that a file was removed never deletes a record, and data already received is kept. A listed file that later can't be downloaded is recorded for review. If Drive rejects a saved listing page token, the listing restarts from its first page with the same starting position, once per run. If Drive rejects the saved Changes position, the run stops and keeps local data and pending work; it doesn't reset the workspace or assume the position expired. Recovering from missing cloud history needs a later contract.
+**Receiving.**
 
-Receiving a record doesn't queue it for upload. If the record also has local unsent changes, the pending version is updated to include what was received, so local edits aren't lost. Screens are told to refresh after a received change is saved; a failing listener never affects saved data.
+1. On the first sync, save a starting place in Drive's change list *before* listing files, then list them, then read changes from that place. Nothing uploaded meanwhile is missed.
+2. Each file is checked and applied in one transaction, or its ID and the reason are recorded.
+3. Progress moves past a page only when every file on it has been applied or set aside. Reading a page again changes nothing.
 
-Each run does a limited amount of work and reports whether another run is needed. Files set aside are counted across runs. Catching up with Drive doesn't mean other devices won't upload more afterwards.
+- Incompatible documents, and ones whose merge would break a record rule, are set aside for review. Damage on this device is never blamed on the remote file.
+- A removed Drive file never deletes a record.
+- If Drive no longer accepts the saved place in its change list, stop and keep everything. Recovering from that needs a later contract.
+- Receiving a record doesn't queue it for upload, but a local change still waiting is updated to include it.
+
+## Note text
+
+Each file is a version: the note's whole text at one moment. A lost, late or repeated file does no harm, because any later one includes it. The files are also the note's [version history](../CONFLICT.md#7-notes-and-files).
+
+- **Format:** the [note version schema](note-version-file.schema.json), holding the text as one Yjs v2 update, with the same size limits as records. A note over the limit stays on the device and is reported.
+- **When:** after a pause in writing, at the latest a few minutes into it, and at once on leaving the note, hiding the app, Sync now, disconnecting, copying the note or merging into an account.
+- **Sending:** every version Drive doesn't have, oldest first. A retry is a new file with the same version ID, and clears only the edits that version holds.
+- **Receiving:** checked like a record, and the text must include every edit it depends on. In one transaction the text is merged and the version is added. A version already here changes nothing. Text may arrive before its note.
+- **Newer notes:** a newer file format is set aside. A newer *content* version is accepted, because only [showing the note](../DECISION_LOG.md#decision-8) depends on it.
+
+## File contents
+
+A file's contents are written once and found by their content reference, so no Drive ID is needed in the synced records. Nothing deletes them from Drive, even when the file is deleted ([CONFLICT section 9](../CONFLICT.md#9-retention-and-cleanup-boundary)).
+
+- **Upload:** once for each dataset and generation, after the records, for every file the dataset names, deleted ones included. It resumes where it stopped. It counts as done only when Drive's size and hash match.
+- **Failures:** being offline, slow or refused for a moment waits for the next run. Full storage, refused access and contents that don't match wait for the user to retry.
+- **Download:** resumes where it stopped, then the whole file is checked against its size and hash before it can be opened.
+- **Duplicates:** two devices may upload the same contents. Any copy that matches will do, and one that doesn't is skipped.
+
+## Copies in My Drive
+
+[Save to Google Drive](../PRODUCT.md#google-drive-copies) writes ordinary files that sync never sees and Moddue never changes afterwards.
+
+- **Folders** are tagged `moddueCopy=folder-v1`, with `moddueFolder` set to `root`, `general` or the module's ID. They are found by tag, so renaming or moving one doesn't make a second.
+- **Files** are tagged `moddueCopy=file-v1`, with `moddueCopyOf` naming what was copied: the content reference and, for an annotated PDF, a colon and the annotations' fingerprint. A copy with that exact tag still in its folder is not made again. Drive limits a tag to 124 bytes, name included.
+- **The fingerprint** is the SHA-256, in lowercase hex, of the [canonical JSON](sync-contracts.md#2-documents-and-changes) of the PDF's live annotations sorted by ID, without `appDataId`. It is the same on every device, and the annotations are read once for both the fingerprint and the drawing.
+- **A copy that arrives damaged** is deleted by its ID. It is the only thing Moddue ever deletes in My Drive.
+- **A picked file** has its name, type and size checked before anything downloads, then the same checks as a file added from the device.

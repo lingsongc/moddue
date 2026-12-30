@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './ComponentPreview.module.css';
 
-export function PreviewRow({ children, label, target, values }: { children: ReactNode; label: string; target?: string; values?: string }) {
+export function PreviewRow({ children, label, target, contentTarget, values, flush = false, wide = false }: { children: ReactNode; label: string; target?: string; contentTarget?: string; values?: string; flush?: boolean; wide?: boolean }) {
   const sample = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState('');
 
@@ -17,7 +17,10 @@ export function PreviewRow({ children, label, target, values }: { children: Reac
       // SVG dimensions stay stable while the spinner rotates.
       const height = element instanceof SVGElement ? parseFloat(style.height) : rect.height;
       const width = element instanceof SVGElement ? parseFloat(style.width) : rect.width;
-      setDimensions(`Height: ${Number(height.toFixed(2))}px · Width: ${Number(width.toFixed(2))}px · Corner radius: ${style.borderRadius} · Padding: ${style.padding}`);
+      const content = contentTarget ? element.querySelector(contentTarget) : null;
+      const contentStyle = content ? getComputedStyle(content) : null;
+      const contentDetails = contentStyle ? ` · Content padding: ${contentStyle.padding} · Content gap: ${contentStyle.gap}` : '';
+      setDimensions(`Height: ${Number(height.toFixed(2))}px · Width: ${Number(width.toFixed(2))}px · Corner radius: ${style.borderRadius} · Padding: ${style.padding}${contentDetails}`);
     };
     const observer = new ResizeObserver(measure);
     const findControl = () => {
@@ -32,10 +35,10 @@ export function PreviewRow({ children, label, target, values }: { children: Reac
     mutations.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['role'] });
     findControl();
     return () => { observer.disconnect(); mutations.disconnect(); };
-  }, [target, values]);
+  }, [target, contentTarget, values]);
 
-  return <div className={styles.row}>
-    <div ref={sample} className={styles.sample}>{children}</div>
+  return <div className={styles.row} data-wide={wide || undefined}>
+    <div ref={sample} className={`${styles.sample} ${flush ? styles.flush : ''}`}>{children}</div>
     <div>
       <p className={styles.label}>{label}</p>
       <p className={styles.values}>{values ?? dimensions}</p>

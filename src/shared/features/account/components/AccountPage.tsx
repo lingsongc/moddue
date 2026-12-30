@@ -1,13 +1,12 @@
-// Account page shared by the web Account page and the app view's More: the account, optional feature tiles, settings and
-// sync.
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Calendar, Clock, LogOut, RefreshCw, SunMoon, User, X } from '@keyline-icons/react';
+// Account page shared by the web Account page and the app view's More: the account, optional feature tiles, settings,
+// file storage and sync.
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { Calendar, Clock, LogOut, RefreshCw, SunMoon, User } from '@keyline-icons/react';
 import { Button } from '../../../components/Button/Button';
-import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
+import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { FeatureTiles, type Feature } from '../../../components/FeatureTile/FeatureTile';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { ListGroup, ListRow } from '../../../components/ListRow/ListRow';
-import { RadioGroup } from '../../../components/RadioGroup/RadioGroup';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '../../../shell/themePreference';
 import { setOngoingStatus, setWeekStart, useOngoingStatus, useWeekStart, type WeekStart } from '../../../shell/devicePreferences';
 import type { RecordCounts } from '../../../sync/drive/syncNow';
@@ -17,7 +16,10 @@ import { syncNow } from '../syncNowStore';
 import { syncStatus } from '../syncStatusStore';
 import { useGoogleAccountActions } from '../useGoogleAccountActions';
 import { GoogleButton } from './GoogleButton';
+import { ChoiceRow } from './ChoiceRow';
 import { DisconnectDialog } from './DisconnectDialog';
+import { FileStorageRows } from '../../files/components/FileStorageRows';
+import { FileTransfersRow } from '../../files/components/FileTransfersRow';
 import styles from './AccountPage.module.css';
 
 type AccountPageProps = { features?: Feature[]; presentation: Presentation };
@@ -79,36 +81,15 @@ export function AccountPage({ features, presentation }: AccountPageProps) {
         <ChoiceRow icon={<Calendar size={20} />} label="Week starts on" options={weekStartOptions} value={weekStart} onChange={setWeekStart} presentation={presentation} />
         <ChoiceRow icon={<Clock size={20} />} label="Ongoing status" options={ongoingOptions} value={ongoing ? 'on' : 'off'}
           onChange={choice => setOngoingStatus(choice === 'on')} presentation={presentation} />
+        <FileTransfersRow presentation={presentation} />
       </ListGroup>
+      <FileStorageRows />
       {linked && <SyncRows canSync={state.status === 'connected'} disconnecting={pending === 'final-sync' || pending === 'disconnect'}
         connecting={pending === 'connect'} onDisconnect={act(account.disconnect)} />}
     </div>
     <DisconnectDialog result={account.unsynced} onRetry={act(account.retry)} onCancel={account.cancelDisconnect}
       onDisconnect={act(account.disconnectAnyway)} />
   </div></div>;
-}
-
-// A setting's row, which opens its choices and closes them once one is picked.
-function ChoiceRow<T extends string>({ icon, label, options, value, onChange, presentation }: {
-  icon: ReactNode;
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange(value: T): void;
-  presentation: Presentation;
-}) {
-  const [open, setOpen] = useState(false);
-  return <>
-    <ListRow icon={icon} label={label} value={options.find(option => option.value === value)?.label} opens onPress={() => setOpen(true)} />
-    <DialogOrSheet presentation={presentation} isOpen={open} onOpenChange={setOpen} title={label}
-      headerActions={<Button variant="plain" iconOnly icon={<X size={16} />} aria-label="Close" expandTouchTarget onPress={() => setOpen(false)} />}>
-      <RadioGroup label={label} isLabelHidden options={options} value={value} isRequired={false} onChange={chosen => {
-        const choice = options.find(option => option.value === chosen);
-        if (choice) onChange(choice.value);
-        setOpen(false);
-      }} />
-    </DialogOrSheet>
-  </>;
 }
 
 function SyncRows({ canSync, disconnecting, connecting, onDisconnect }: {
@@ -128,10 +109,10 @@ function SyncRows({ canSync, disconnecting, connecting, onDisconnect }: {
     wasOffering.current = offering;
   }, [offering]);
 
-  return <>
+  return <div className={styles.sync}>
     <ListGroup title="Sync" headingRef={heading}>
       {!offering && <ListRow icon={<RefreshCw size={20} />} label="Sync now" value={canSync ? undefined : 'Reconnect to sync'}
-        isPending={state.status === 'running'} isDisabled={!canSync} onPress={() => void syncNow.sync()} />}
+        isPending={state.status === 'running'} isDisabled={!canSync} onPress={() => void syncNow.syncAll()} />}
       <ListRow icon={<LogOut size={20} />} label={disconnecting ? 'Syncing before disconnecting…' : 'Disconnect'} tone="destructive"
         isPending={disconnecting} isDisabled={connecting} onPress={onDisconnect} />
     </ListGroup>
@@ -159,7 +140,7 @@ function SyncRows({ canSync, disconnecting, connecting, onDisconnect }: {
       <Button onPress={() => void syncNow.merge(state.claimId)} isDisabled={!canSync}>Merge and sync</Button>
       <Button variant="outline" onPress={() => syncNow.cancelMerge()}>Cancel</Button>
     </div>}
-  </>;
+  </div>;
 }
 
 function statusLine(status: SyncStatus, linked: boolean): string {

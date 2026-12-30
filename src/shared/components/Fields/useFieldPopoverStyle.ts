@@ -3,7 +3,7 @@ import { useRef, useState, type CSSProperties } from 'react';
 
 export function useFieldPopoverStyle() {
   const fieldRef = useRef<HTMLDivElement>(null);
-  const [radius, setRadius] = useState('19.5px');
+  const [radius, setRadius] = useState('18px');
   const [fontSize, setFontSize] = useState('16px');
 
   // Popovers portal to the document body, outside the field's CSS inheritance. The field's radius
@@ -11,7 +11,7 @@ export function useFieldPopoverStyle() {
   function measure() {
     if (!fieldRef.current) return;
     const style = getComputedStyle(fieldRef.current);
-    setRadius(style.getPropertyValue('--field-radius').trim() || '19.5px');
+    setRadius(style.getPropertyValue('--field-radius').trim() || '18px');
     setFontSize(style.fontSize);
   }
 

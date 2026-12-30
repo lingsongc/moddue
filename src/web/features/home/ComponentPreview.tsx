@@ -5,6 +5,7 @@ import { Calendar as CalendarFill, Home as HomeFill, Notebook as NotebookFill } 
 import type { TimeValue } from 'react-aria-components';
 import { Button } from '../../../shared/components/Button/Button';
 import { TextField } from '../../../shared/components/Fields/TextField';
+import { SearchBar } from '../../../shared/components/Fields/SearchBar';
 import { Selector } from '../../../shared/components/Fields/Selector';
 import { DatePicker } from '../../../shared/components/Fields/DatePicker';
 import { DateRangePicker } from '../../../shared/components/Fields/DateRangePicker';
@@ -14,6 +15,7 @@ import { Checkbox } from '../../../shared/components/Checkbox/Checkbox';
 import { Switch } from '../../../shared/components/Switch/Switch';
 import { RadioGroup } from '../../../shared/components/RadioGroup/RadioGroup';
 import { Tooltip } from '../../../shared/components/Tooltip/Tooltip';
+import { Toolbar, ToolbarToggle } from '../../../shared/components/Toolbar/Toolbar';
 import { Tabs } from '../../../shared/components/Tabs/Tabs';
 import { ActionMenu } from '../../../shared/components/ActionMenu/ActionMenu';
 import { FeatureTiles } from '../../../shared/components/FeatureTile/FeatureTile';
@@ -41,7 +43,7 @@ export function ComponentPreview() {
   const [sortReversed, setSortReversed] = useState(false);
 
   return <div className={styles.preview}>
-    {(['primary', 'tonal', 'plain', 'outline'] as const).map(variant =>
+    {(['primary', 'tonal', 'plain', 'outline', 'text'] as const).map(variant =>
       <PreviewRow key={variant} label={`Button · ${variant}`}>
         <Button variant={variant} expandTouchTarget icon={<Plus size={16} />}>
           Button
@@ -54,31 +56,45 @@ export function ComponentPreview() {
           icon={<Plus size={16} />}>Button</Button>
       </PreviewRow>)}
     <PreviewRow label="Icon"><Plus size={16} aria-label="Plus icon" role="img" /></PreviewRow>
-    <PreviewRow label="Text field" target="input"><TextField label="Text Field" placeholder="Placeholder" /></PreviewRow>
-    <PreviewRow label="Text field · multiline" target="textarea"><TextField label="Multiline Field" placeholder="Placeholder" multiline /></PreviewRow>
-    <PreviewRow label="Selector" target="button"><Selector label="Selector" defaultSelectedKey="one"
+    <PreviewRow flush label="Text field" target="input"><TextField label="Text Field" placeholder="Placeholder" /></PreviewRow>
+    <PreviewRow flush label="Text field · multiline" target="textarea"><TextField label="Multiline Field" placeholder="Placeholder" multiline /></PreviewRow>
+    <PreviewRow flush label="Search bar" target="div:has(> input[type='search'])"><SearchBar placeholder="Search files" /></PreviewRow>
+    <PreviewRow flush label="Search bar · populated" target="div:has(> input[type='search'])"><SearchBar placeholder="Search modules" defaultValue="CS2040S" /></PreviewRow>
+    <PreviewRow flush label="Selector" target="button"><Selector label="Selector" defaultSelectedKey="one"
       options={[{ id: 'one', label: 'Option One' }, { id: 'two', label: 'Option Two' }]} /></PreviewRow>
-    <PreviewRow label="Date picker" target="[role='group']"><DatePicker label="Date Picker" /></PreviewRow>
-    <PreviewRow label="Date range picker" target="[role='group']"><DateRangePicker label="Date Range" /></PreviewRow>
-    <PreviewRow label="Time picker" target="[role='group']"><TimePicker label="Time Picker" value={time} onChange={setTime} /></PreviewRow>
-    <PreviewRow label="Field pair" target="[data-kind]"><FieldPair kind="compact">
+    <PreviewRow flush label="Date picker" target="[role='group']"><DatePicker label="Date Picker" /></PreviewRow>
+    <PreviewRow flush label="Date range picker" target="[role='group']"><DateRangePicker label="Date Range" /></PreviewRow>
+    <PreviewRow flush label="Time picker" target="[role='group']"><TimePicker label="Time Picker" value={time} onChange={setTime} /></PreviewRow>
+    <PreviewRow flush label="Field pair" target="[data-kind]"><FieldPair kind="compact">
       <TextField label="First" placeholder="Placeholder" /><TextField label="Second" placeholder="Placeholder" />
     </FieldPair></PreviewRow>
     <PreviewRow label="Checkbox" target="[aria-hidden='true'] > span"><Checkbox defaultSelected>Checkbox</Checkbox></PreviewRow>
     <PreviewRow label="Switch" target="[aria-hidden='true'] > span"><Switch defaultSelected>Switch</Switch></PreviewRow>
     <PreviewRow label="Radio group" target="label [aria-hidden='true'] > span"><RadioGroup label="Radio Group"
       defaultValue="one" orientation="horizontal" options={[{ value: 'one', label: 'First' }, { value: 'two', label: 'Second' }]} /></PreviewRow>
-    <PreviewRow label="Tabs" target="[role='tab']"><Tabs aria-label="Tabs" items={[
+    <PreviewRow label="Tabs" target="[role='tablist']"><Tabs aria-label="Tabs" items={[
       { id: 'one', label: 'First', tone: 'error', children: null }, { id: 'two', label: 'Second', tone: 'info', children: null },
       { id: 'three', label: 'Third', tone: 'success', children: null },
     ]} /></PreviewRow>
-    <PreviewRow label="Tabs · equal width" target="[role='tab']"><Tabs aria-label="Equal tabs" equalWidth items={[
+    <PreviewRow label="Toolbar" target="[role='toolbar']"><Toolbar label="Example toolbar">
+      <ToolbarToggle label="Home view" icon={<Home />} />
+      <ToolbarToggle label="Calendar view" icon={<Calendar />} />
+    </Toolbar></PreviewRow>
+    <PreviewRow label="Tabs · small" target="[role='tablist']"><Tabs size="small" aria-label="Small tabs" items={[
+      { id: 'one', label: 'First', children: null }, { id: 'two', label: 'Second', children: null },
+    ]} /></PreviewRow>
+    <PreviewRow label="Tabs · equal width" target="[role='tablist']"><Tabs aria-label="Equal tabs" equalWidth items={[
       { id: 'one', label: 'All', children: null }, { id: 'two', label: 'Pending', children: null }, { id: 'three', label: 'Done', children: null },
     ]} /></PreviewRow>
     <PreviewRow label="Icon tabs" target="[role='tablist']"><Tabs iconOnly aria-label="Icon tabs" items={[
       { id: 'home', label: 'Home view', icon: <Home size={20} />, selectedIcon: <HomeFill size={20} />, children: null },
       { id: 'calendar', label: 'Calendar view', icon: <Calendar size={20} />, selectedIcon: <CalendarFill size={20} />, children: null },
       { id: 'notes', label: 'Notes view', icon: <Notebook size={20} />, selectedIcon: <NotebookFill size={20} />, children: null },
+    ]} /></PreviewRow>
+    <PreviewRow label="Icon tabs · small" target="[role='tablist']"><Tabs iconOnly size="small" aria-label="Small icon tabs" items={[
+      { id: 'home', label: 'Home view', icon: <Home />, selectedIcon: <HomeFill />, children: null },
+      { id: 'calendar', label: 'Calendar view', icon: <Calendar />, selectedIcon: <CalendarFill />, children: null },
+      { id: 'notes', label: 'Notes view', icon: <Notebook />, selectedIcon: <NotebookFill />, children: null },
     ]} /></PreviewRow>
     <PreviewRow label="Icon button · sort direction" target="button"><Button iconOnly variant="tonal" height={32} iconSize={16} expandTouchTarget
       aria-label={sortReversed ? 'Sort ascending' : 'Sort descending'} icon={sortReversed ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
@@ -126,7 +142,7 @@ export function ComponentPreview() {
     </PreviewRow>
     {tones.map(tone => <PreviewRow key={`badge-${tone}`} label={`Status badge · ${tone}`}><StatusBadge tone={tone}>Status</StatusBadge></PreviewRow>)}
     {tones.map(tone => <PreviewRow key={`notice-${tone}`} label={`Inline notice · ${tone}`}><InlineNotice tone={tone}>Notice</InlineNotice></PreviewRow>)}
-    <PreviewRow label="Inline notice · with action"><InlineNotice tone="warning" action={<Button variant="plain">Action</Button>}>Notice</InlineNotice></PreviewRow>
+    <PreviewRow label="Inline notice · with action"><InlineNotice tone="warning" action={<Button variant="text" expandTouchTarget>Action</Button>}>Notice</InlineNotice></PreviewRow>
     <PreviewRow label="Toast · positions" values="Width: up to 400px · Corner radius: 20px · Closes after 6 seconds">
       <div className={styles.buttons}>{toastPositions.map(position => <Button key={position} variant="tonal"
         onPress={() => { showToast({ message: 'Toast message.', tone: 'success' }, { position }); }}>{position.replace('-', ' ').replace(/^./, letter => letter.toUpperCase())}</Button>)}</div>

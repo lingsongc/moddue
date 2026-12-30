@@ -7,10 +7,10 @@ import { DialogOrSheet, type Presentation } from '../../../components/Dialog/Dia
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import type { Editable } from '../../academic/data-access/academicRepository';
 import type { SlotRecord } from '../../academic/domain/academicRecords';
-import { formatMinutes, moduleLabel, weekdayLabel, weeksLabel, type ModuleDraft, type SessionDraft } from '../timetableDraft';
+import { formatMinutes, moduleLabel, weekdayLabel, weeksLabel, type ModuleDraft, type ClassDraft } from '../timetableDraft';
 import styles from './ClassDetails.module.css';
 
-export type SelectedClass = { slot: Editable<SlotRecord>; session: SessionDraft; module: ModuleDraft; timezone: string };
+export type SelectedClass = { slot: Editable<SlotRecord>; classDraft: ClassDraft; module: ModuleDraft; timezone: string };
 type ClassDetailsProps = {
   selected: SelectedClass | null;
   presentation: Presentation;
@@ -28,15 +28,15 @@ export function ClassDetails({ selected, presentation, onClose, onEdit, onDelete
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState(false);
   if (selected && selected !== shown) {
-    if (selected.session.id !== shown?.session.id) setError(false);
+    if (selected.classDraft.id !== shown?.classDraft.id) setError(false);
     setShown(selected);
   }
   if (!shown) return null;
 
-  const { session, module, timezone } = shown;
+  const { classDraft, module, timezone } = shown;
   const label = moduleLabel(module);
-  const when = `${weekdayLabel(session.day)}, ${formatMinutes(session.start)}–${formatMinutes(session.end)}`;
-  const description = [label, session.type].filter(Boolean).join(' ');
+  const when = `${weekdayLabel(classDraft.day)}, ${formatMinutes(classDraft.start)}–${formatMinutes(classDraft.end)}`;
+  const description = [label, classDraft.type].filter(Boolean).join(' ');
   const remove = async () => {
     // The class was removed meanwhile, by a sync or another tab.
     if (!selected) { onClose(); return; }
@@ -54,10 +54,10 @@ export function ClassDetails({ selected, presentation, onClose, onEdit, onDelete
     {module.code && module.title && <p className={styles.moduleTitle}>{module.title}</p>}
     <dl className={styles.facts}>
       <dt>When</dt><dd>{when}</dd>
-      {weeksLabel(session.weeks) && <><dt>Repeats</dt><dd>{weeksLabel(session.weeks)}</dd></>}
-      {session.type && <><dt>Type</dt><dd>{session.type}</dd></>}
-      {session.location && <><dt>Location</dt><dd>{session.location}</dd></>}
-      {session.group && <><dt>Group</dt><dd>{session.group}</dd></>}
+      {weeksLabel(classDraft.weeks) && <><dt>Repeats</dt><dd>{weeksLabel(classDraft.weeks)}</dd></>}
+      {classDraft.type && <><dt>Type</dt><dd>{classDraft.type}</dd></>}
+      {classDraft.location && <><dt>Location</dt><dd>{classDraft.location}</dd></>}
+      {classDraft.group && <><dt>Group</dt><dd>{classDraft.group}</dd></>}
       {timezone !== Intl.DateTimeFormat().resolvedOptions().timeZone && <><dt>Timezone</dt><dd>{timezone}</dd></>}
     </dl>
     {error && <InlineNotice tone="error" announcement="assertive">{deleteError}</InlineNotice>}

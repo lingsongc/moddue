@@ -59,8 +59,8 @@ test('a link imports each chosen class with its day, time, venue, type, number a
   assert.ok(outcome.ok);
   assert.deepEqual(requested, ['https://api.nusmods.com/v2/2026-2027/modules/CS2102.json']);
   assert.deepEqual(outcome.draft.modules, [{ code: 'CS2102', name: 'Database Systems', slots: [
-    { weekday: 'MON', startTime: '12:00', endTime: '14:00', location: 'I3-LT38', sessionType: 'Lecture', classNumber: '1', weekPattern: { kind: 'selected', weeks: [1, 2, 3] } },
-    { weekday: 'WED', startTime: '10:00', endTime: '11:00', location: 'BIZ2-0201', sessionType: 'Tutorial', classNumber: '06', weekPattern: { kind: 'selected', weeks: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] } },
+    { weekday: 'MON', startTime: '12:00', endTime: '14:00', location: 'I3-LT38', classType: 'Lecture', classNumber: '1', weekPattern: { kind: 'selected', weeks: [1, 2, 3] } },
+    { weekday: 'WED', startTime: '10:00', endTime: '11:00', location: 'BIZ2-0201', classType: 'Tutorial', classNumber: '06', weekPattern: { kind: 'selected', weeks: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] } },
   ] }]);
 });
 

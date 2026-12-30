@@ -1,0 +1,9 @@
+/* One line, which scrolls sideways when it's too long. */
+.path { composes: fadeInline from '../../../components/ScrollFade/ScrollFade.module.css'; display: flex; overflow-x: auto; scrollbar-width: none; align-items: center; gap: 12px; margin: 0; padding: 0; list-style: none; color: var(--text-secondary); font: var(--type-label); }
+.path > li { display: flex; flex: none; align-items: center; white-space: nowrap; }
+.path > li + li::before { content: '/'; margin-inline-end: 12px; }
+/* The links look like text buttons, so the first lines up with the page's edge. */
+.link { display: inline-flex; align-items: center; min-block-size: 24px; box-sizing: border-box; border-radius: 8px; color: inherit; text-decoration: none; outline: none; }
+.link:hover { color: var(--text-primary); text-decoration: underline 2px; text-underline-offset: 3px; }
+.link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.link[data-drop-target] { outline: 2px solid var(--primary); outline-offset: -2px; background: var(--primary-subtle); color: var(--text-primary); }

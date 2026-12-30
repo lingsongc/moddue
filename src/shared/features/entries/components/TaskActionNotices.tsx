@@ -13,5 +13,5 @@ type TaskActionNoticesProps = {
 export function TaskActionNotices({ actions: { busy, failure }, className, showFailure }: TaskActionNoticesProps) {
   if (!failure || !showFailure) return null;
   return <div className={className}><InlineNotice tone="error" announcement="assertive"
-    action={<Button variant="plain" isDisabled={busy} onPress={failure.retry}>Retry</Button>}>Couldn’t save or open this item. Your saved data is kept.</InlineNotice></div>;
+    action={<Button variant="text" expandTouchTarget isDisabled={busy} onPress={failure.retry}>Retry</Button>}>Couldn’t save or open this item. Your saved data is kept.</InlineNotice></div>;
 }

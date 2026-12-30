@@ -5,7 +5,7 @@ import { parseFailureMessage, requestTimetableParse, type ParseFailure } from '.
 const draft = {
   draftVersion: 1,
   modules: [{ code: 'CS2030S', name: null, slots: [{
-    weekday: 'MON', startTime: '10:00', endTime: '12:00', location: null, sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
+    weekday: 'MON', startTime: '10:00', endTime: '12:00', location: null, classType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
   }] }],
 };
 const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });

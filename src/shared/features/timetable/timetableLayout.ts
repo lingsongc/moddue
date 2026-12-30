@@ -1,9 +1,9 @@
 // Weekly timetable layout: which days and hours the grid shows, and each class's place in its day row, with
 // clashing classes split into side-by-side lanes; also the current day and time in the timetable's timezone.
 import { fromDate, toCalendarDate } from '@internationalized/date';
-import { weekdays, type ModuleDraft, type SessionDraft } from './timetableDraft';
+import { weekdays, type ModuleDraft, type ClassDraft } from './timetableDraft';
 
-export type TimetableBlock = { session: SessionDraft; module: ModuleDraft; lane: number; lanes: number };
+export type TimetableBlock = { classDraft: ClassDraft; module: ModuleDraft; lane: number; lanes: number };
 export type TimetableDay = { day: string; blocks: TimetableBlock[] };
 export type TimetableLayout = { startHour: number; endHour: number; days: TimetableDay[] };
 
@@ -12,30 +12,30 @@ const defaultHours = 8;
 const weekendDays = ['saturday', 'sunday'];
 
 type LayoutOptions = {
-  /** The sessions placed; every session by default. */
-  shown?: SessionDraft[];
-  /** The sessions the hours are read from; every session by default. */
-  hoursFrom?: SessionDraft[];
+  /** The classes placed; every class by default. */
+  shown?: ClassDraft[];
+  /** The classes the hours are read from; every class by default. */
+  hoursFrom?: ClassDraft[];
   /** The fewest hours to show, widening the day toward the morning when it is late; no minimum by default. */
   minimumHours?: number;
 };
 
-// Saturday and Sunday appear only when a shown session falls on them. The hours are the whole hours around
-// the sessions in `hoursFrom`; with none they are 09:00 to 17:00. With a minimum, a shorter day is widened to it with
-// the window kept as near 09:00 as the sessions allow, so a late exam leaves its empty hours in the morning.
-export function timetableLayout(modules: ModuleDraft[], sessions: SessionDraft[], { shown = sessions, hoursFrom = sessions, minimumHours = 0 }: LayoutOptions = {}): TimetableLayout {
-  const timeSessions = (list: SessionDraft[]) => list.flatMap(session => {
-    const module = modules.find(item => item.id === session.moduleId);
-    const { start, end } = session;
-    return module && weekdays.includes(session.day) && start !== null && end !== null && start < end
-      ? [{ session, module, start, end }] : [];
+// Saturday and Sunday appear only when a shown class falls on them. The hours are the whole hours around
+// the classes in `hoursFrom`; with none they are 09:00 to 17:00. With a minimum, a shorter day is widened to it with
+// the window kept as near 09:00 as the classes allow, so a late exam leaves its empty hours in the morning.
+export function timetableLayout(modules: ModuleDraft[], classes: ClassDraft[], { shown = classes, hoursFrom = classes, minimumHours = 0 }: LayoutOptions = {}): TimetableLayout {
+  const timedClasses = (list: ClassDraft[]) => list.flatMap(classDraft => {
+    const module = modules.find(item => item.id === classDraft.moduleId);
+    const { start, end } = classDraft;
+    return module && weekdays.includes(classDraft.day) && start !== null && end !== null && start < end
+      ? [{ classDraft, module, start, end }] : [];
   });
-  const timed = timeSessions(sessions);
-  const placed = shown === sessions ? timed : timeSessions(shown);
-  const { startHour, endHour } = hoursAround(hoursFrom === sessions ? timed : timeSessions(hoursFrom), minimumHours);
+  const timed = timedClasses(classes);
+  const placed = shown === classes ? timed : timedClasses(shown);
+  const { startHour, endHour } = hoursAround(hoursFrom === classes ? timed : timedClasses(hoursFrom), minimumHours);
   const days = weekdays
-    .filter(day => !weekendDays.includes(day) || placed.some(item => item.session.day === day))
-    .map(day => ({ day, blocks: assignLanes(placed.filter(item => item.session.day === day)) }));
+    .filter(day => !weekendDays.includes(day) || placed.some(item => item.classDraft.day === day))
+    .map(day => ({ day, blocks: assignLanes(placed.filter(item => item.classDraft.day === day)) }));
   return { startHour, endHour, days };
 }
 
@@ -62,7 +62,7 @@ export function timetableClock(timezone: string, at: Date): { day: string; minut
 
 // Classes that overlap, directly or through a chain, form a cluster; each takes the first free lane and the
 // cluster shares one lane count.
-function assignLanes(items: { session: SessionDraft; module: ModuleDraft; start: number; end: number }[]): TimetableBlock[] {
+function assignLanes(items: { classDraft: ClassDraft; module: ModuleDraft; start: number; end: number }[]): TimetableBlock[] {
   const sorted = [...items].sort((a, b) => a.start - b.start || a.end - b.end);
   const blocks: TimetableBlock[] = [];
   let cluster: TimetableBlock[] = [];
@@ -79,7 +79,7 @@ function assignLanes(items: { session: SessionDraft; module: ModuleDraft; start:
     let lane = laneEnds.findIndex(end => end <= item.start);
     if (lane === -1) lane = laneEnds.push(item.end) - 1;
     else laneEnds[lane] = item.end;
-    cluster.push({ session: item.session, module: item.module, lane, lanes: 1 });
+    cluster.push({ classDraft: item.classDraft, module: item.module, lane, lanes: 1 });
     clusterEnd = cluster.length === 1 ? item.end : Math.max(clusterEnd, item.end);
   }
   flush();

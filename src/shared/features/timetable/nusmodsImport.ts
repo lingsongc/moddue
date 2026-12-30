@@ -172,7 +172,7 @@ function toSlot(lesson: Lesson): ParsingDraft['modules'][number]['slots'][number
     : null;
   return {
     weekday: days[lesson.day], startTime: clock(lesson.startTime), endTime: clock(lesson.endTime),
-    location: lesson.venue?.trim() || null, sessionType: lesson.lessonType, classNumber: lesson.classNo || null, weekPattern: weeks,
+    location: lesson.venue?.trim() || null, classType: lesson.lessonType, classNumber: lesson.classNo || null, weekPattern: weeks,
   };
 }
 

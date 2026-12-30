@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://modulo.example/schemas/v1/note-version-file.schema.json",
+  "title": "Immutable Drive note version envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "encoding", "publicationId", "appDataId", "generation", "versionId", "noteId", "savedAt", "reason", "contentVersion", "stateLength", "digest", "state"],
+  "properties": {
+    "version": { "const": 1 },
+    "encoding": { "const": "yjs-13-v2" },
+    "publicationId": { "type": "string", "minLength": 1 },
+    "appDataId": { "$ref": "common.schema.json#/$defs/id" },
+    "generation": { "type": "integer", "minimum": 1 },
+    "versionId": { "$ref": "common.schema.json#/$defs/id" },
+    "noteId": { "$ref": "common.schema.json#/$defs/id" },
+    "savedAt": { "type": "string", "format": "date-time" },
+    "reason": { "enum": ["edit", "before-markdown", "before-restore", "before-merge"] },
+    "contentVersion": { "type": "integer", "minimum": 1 },
+    "stateLength": { "type": "integer", "minimum": 1 },
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "state": { "type": "string", "minLength": 1, "contentEncoding": "base64", "contentMediaType": "application/octet-stream" }
+  }
+}

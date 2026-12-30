@@ -14,7 +14,7 @@ const scope: RecordScope = { appDataId: 'workspace', generation: 1 };
 const module: ModuleRecord = { schemaVersion: 1, id: 'module', appDataId: 'workspace', handbookId: 'handbook', code: 'CS2040S', name: null, colour: 'sky' };
 const slot: SlotRecord = {
   schemaVersion: 1, id: 'slot', appDataId: 'workspace', timetableId: 'timetable', moduleId: 'module', weekday: 'MON',
-  startTime: '10:00', endTime: '12:00', timezone: 'Asia/Singapore', location: 'LT19', sessionType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
+  startTime: '10:00', endTime: '12:00', timezone: 'Asia/Singapore', location: 'LT19', classType: 'Lecture', classNumber: null, weekPattern: { kind: 'all' },
 };
 const createModule: RecordSaveRequest = { requestId: 'create-module', type: 'module', id: module.id, command: { kind: 'create', record: module } };
 const createSlot: RecordSaveRequest = { requestId: 'create-slot', type: 'slot', id: slot.id, command: { kind: 'create', record: slot } };
@@ -57,6 +57,21 @@ test('records are listed by kind and by the parent they belong to', async t => {
   assert.deepEqual((await store.list('module', 'handbook')).map(view => view.record.id), ['module']);
   assert.deepEqual((await store.list('module')).map(view => view.record.id), ['module', 'other']);
   assert.deepEqual((await store.list('slot', 'timetable')).map(view => view.record.id), ['slot']);
+});
+
+test('a record keeps the time it was created through later edits and on another device', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 1) });
+  const created = Date.UTC(2026, 11, 1) / 1000;
+  const here = await (await setup(t)).open(), there = await (await setup(t)).open();
+  await here.store.save(createModule);
+  t.mock.timers.setTime(Date.UTC(2026, 11, 20));
+  await here.store.save(patch('rename', (await here.store.read('module', module.id))!.bytes, { name: 'Data Structures' }));
+  await there.store.merge('module', module.id, (await here.store.read('module', module.id))!.bytes, scope);
+  for (const { store } of [here, there]) {
+    assert.deepEqual((await store.list('module')).map(view => view.createdAt), [created]);
+    assert.equal(await store.creationTime('module', module.id), created);
+  }
+  assert.equal(await here.store.creationTime('module', 'missing'), 0);
 });
 
 test('saving several records commits all of them or none', async t => {

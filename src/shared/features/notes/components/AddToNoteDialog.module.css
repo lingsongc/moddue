@@ -1,0 +1,4 @@
+.drop { display: grid; justify-items: center; gap: 12px; padding: 24px 16px; border: 2px dashed var(--border-control); border-radius: 16px; text-align: center; }
+.drop[data-drop-target] { border-color: var(--primary); background: var(--primary-subtle); }
+.drop p { margin: 0; color: var(--text-secondary); }
+.choose { display: grid; }

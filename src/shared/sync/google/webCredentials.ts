@@ -1,6 +1,6 @@
 // Browser Google credentials: opens the sign-in helper page and receives its token over a per-attempt BroadcastChannel.
 import * as v from 'valibot';
-import { driveAppDataScope, GoogleSignInError, readGoogleAccount, type GoogleCredentials, type SignInFailure } from './credentials';
+import { driveAppDataScope, driveFileScope, GoogleSignInError, readGoogleAccount, type GoogleCredentials, type SignInFailure } from './credentials';
 
 export type HelperMessage =
   | { type: 'grant'; accessToken: string; expiresAt: number; scope: string }
@@ -67,7 +67,8 @@ export function createWebCredentials(options: WebCredentialsOptions = {}): Googl
           finish();
           if (message.type === 'error') { reject(new GoogleSignInError(message.reason)); return; }
           readGoogleAccount(message.accessToken, options.send)
-            .then(account => resolve({ accessToken: message.accessToken, expiresAt: message.expiresAt, account }), reject);
+            .then(account => resolve({ accessToken: message.accessToken, expiresAt: message.expiresAt, account,
+              fileAccess: message.scope.split(' ').includes(driveFileScope) }), reject);
         };
       });
     },

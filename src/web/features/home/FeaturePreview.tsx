@@ -1,5 +1,6 @@
 // Feature cards, rows and views on the Components page, shown with sample records and no saved data.
 import { useState, type CSSProperties } from 'react';
+import { Folder } from '@keyline-icons/react/fill';
 import { getLocalTimeZone, today, type CalendarDate } from '@internationalized/date';
 import { GoogleButton } from '../../../shared/features/account/components/GoogleButton';
 import { syncPresentation } from '../../../shared/features/account/components/syncStatusDisplay';
@@ -14,6 +15,9 @@ import { EventCard } from '../../../shared/features/events/components/EventCard'
 import { EventRow } from '../../../shared/features/events/components/EventRow';
 import type { ListedEvent } from '../../../shared/features/events/data-access/eventRepository';
 import type { EventRecord } from '../../../shared/features/events/domain/event';
+import { FileGrid, FileRow } from '../../../shared/features/files/components/FileRow';
+import { FileItem } from '../../../shared/features/files/components/FileItem';
+import type { ListedFile } from '../../../shared/features/files/data-access/attachmentRepository';
 import { useAcademicTerminology } from '../../../shared/features/handbooks/academicTerminology';
 import { HandbookCard } from '../../../shared/features/handbooks/components/HandbookCard';
 import { SetupSteps } from '../../../shared/features/handbooks/components/SetupSteps';
@@ -26,7 +30,7 @@ import { createDeadline, type TaskRecord } from '../../../shared/features/tasks/
 import { ModuleSection } from '../../../shared/features/timetable/components/ModuleSection';
 import { ClassBlock, TimetableGrid } from '../../../shared/features/timetable/components/TimetableGrid/TimetableGrid';
 import timetableStyles from '../../../shared/features/timetable/components/TimetableGrid/TimetableGrid.module.css';
-import type { ModuleDraft, SessionDraft } from '../../../shared/features/timetable/timetableDraft';
+import type { ModuleDraft, ClassDraft } from '../../../shared/features/timetable/timetableDraft';
 import { useWeekStart } from '../../../shared/shell/devicePreferences';
 import { useNow } from '../../../shared/time/useNow';
 import { PreviewRow } from './PreviewRow';
@@ -42,7 +46,7 @@ const sampleModules: ModuleDraft[] = [
   { id: 'cs2100', code: 'CS2100', title: 'Computer Organisation', colour: 'green' },
   { id: 'es2660', code: 'ES2660', title: 'Communicating in the Information Age', colour: 'ochre' },
 ];
-const sampleSessions: SessionDraft[] = [
+const sampleClasses: ClassDraft[] = [
   sampleClass('1', 'cs2040s', 'monday', 10, 12, 'Lecture', 'LT19'),
   sampleClass('2', 'ma1521', 'monday', 14, 16, 'Lecture', 'LT27'),
   sampleClass('3', 'cs2100', 'tuesday', 12, 14, 'Lecture', 'I3-AUD'),
@@ -74,12 +78,31 @@ const events: ListedEvent[] = [
 const syncStatuses = [{ kind: 'local' }, { kind: 'syncing' }, { kind: 'synced' }, { kind: 'unsynced', reason: 'pending' }, { kind: 'unsynced', reason: 'failed' }] as const;
 const monthFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 const ignore = () => {};
+const sampleFiles: ListedFile[] = ['Lecture.pdf', 'Weekly_study-plan.notes.final.png', 'A_very_long_filename-for_checking_the_two_line_ellipsis.pdf'].map((filename, index) => ({
+  attachment: { ...base, id: `sample-file-${index}`, moduleId: null, folderId: null, embedded: false, filename,
+    mimeType: filename.endsWith('.png') ? 'image/png' : 'application/pdf', byteSize: 47104,
+    sha256: '0'.repeat(64), contentRef: `sample-content-${index}`, createdAt: sampleDay.toDate('UTC').toISOString() },
+  createdAt: 0, onDevice: true, transfer: { kind: 'none' }, availableOffline: null, links: 0, annotated: false,
+}));
 
 export function FeaturePreview() {
   const academicText = useAcademicTerminology();
   const now = useNow();
-  const timetableClass = { session: sampleSessions[3], module: sampleModules[0], lane: 0, lanes: 1 };
+  const timetableClass = { classDraft: sampleClasses[3], module: sampleModules[0], lane: 0, lanes: 1 };
   return <>
+    <PreviewRow wide flush label="Folder row" target="[role='row']" contentTarget="[role='gridcell'] > span">
+      <FileGrid label="Sample folders">
+        <FileItem id="sample-folder" name="CS2040S Data Structures and Algorithms" icon={<Folder size={20} color="var(--module-sky)" />}
+          description="3 files" meta="3 files" onOpen={ignore} />
+      </FileGrid>
+    </PreviewRow>
+    {(['list', 'grid'] as const).map(mode => <PreviewRow key={mode} wide flush label={mode === 'list' ? 'File rows' : 'File grid'} target="[role='row']"
+      contentTarget={mode === 'list' ? "[role='gridcell'] > span" : undefined}>
+      <FileGrid label={`Sample files · ${mode}`} mode={mode}>
+        {sampleFiles.map(file => <FileRow key={file.attachment.id} file={file} connected={false} mode={mode} onOpen={ignore} onAction={ignore}
+          menu={[{ id: 'open', label: 'Open' }, { id: 'rename', label: 'Rename' }, { id: 'delete', label: 'Delete', isDestructive: true }]} />)}
+      </FileGrid>
+    </PreviewRow>)}
     <PreviewRow label="Task card">
       <TaskCard title="Problem set 3" moduleLabel="CS2040S" moduleColour="sky" typeLabel="Assignment" status="pending"
         now={now} onAction={() => {}} deadline={createDeadline(sampleDay.toString(), '23:59', timeZone)} />
@@ -128,7 +151,7 @@ export function FeaturePreview() {
     </PreviewRow>
     <section className={styles.wide} aria-label="Timetable">
       <p className={styles.label}>Timetable</p>
-      <TimetableGrid modules={sampleModules} sessions={sampleSessions} onSelectClass={ignore} />
+      <TimetableGrid modules={sampleModules} classes={sampleClasses} onSelectClass={ignore} />
     </section>
     <ManualModulePreview />
     <PreviewRow label="Handbook card" target="button"><div>
@@ -183,7 +206,7 @@ function CalendarPreview({ now }: { now: Date }) {
 // A module in the Manual timetable editor; its edits last until the page closes.
 function ManualModulePreview() {
   const [module, setModule] = useState(sampleModules[0]);
-  const [classes, setClasses] = useState(() => sampleSessions.filter(item => item.moduleId === module.id));
+  const [classes, setClasses] = useState(() => sampleClasses.filter(item => item.moduleId === module.id));
   const [expanded, setExpanded] = useState(false);
   const [openClassId, setOpenClassId] = useState<string | null>(null);
   const label = useAcademicTerminology()('Manual timetable module');
@@ -207,6 +230,6 @@ function sampleTask(title: string, moduleId: string | null, dayOffset: number, s
     deadline: createDeadline(calendarDay.add({ days: dayOffset }).toString(), '23:59', timeZone) } };
 }
 
-function sampleClass(id: string, moduleId: string, day: string, startHour: number, endHour: number, type: string, location: string, group = ''): SessionDraft {
+function sampleClass(id: string, moduleId: string, day: string, startHour: number, endHour: number, type: string, location: string, group = ''): ClassDraft {
   return { id, moduleId, day, start: startHour * 60, end: endHour * 60, location, type, group };
 }

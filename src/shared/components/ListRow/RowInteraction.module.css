@@ -1,9 +1,25 @@
 .surface::after {
-  content: ''; position: absolute; inset: 2px -8px; border-radius: 12px; background: currentColor; opacity: 0; pointer-events: none;
+  content: ''; position: absolute; inset: 2px 0; border-radius: 12px; background: currentColor; opacity: 0; pointer-events: none;
 }
+.listRow {
+  composes: surface;
+  position: relative; box-sizing: border-box; min-inline-size: 0;
+  min-block-size: calc(var(--list-row-min-height) + 2px);
+  padding: 8px 12px; border: 0; border-block-end: 2px solid transparent;
+  background: transparent; color: var(--text-primary); font: var(--type-body); text-align: start; outline: none;
+  background-image: linear-gradient(var(--border), var(--border)); background-size: calc(100% - 16px) 2px;
+  background-position: center bottom; background-repeat: no-repeat; background-origin: border-box;
+}
+.primaryText { font: var(--type-button); font-weight: 500; }
+.listRow[data-focus-visible]::before, .listRow:has(> [data-row-trigger][data-focus-visible])::before {
+  content: ''; position: absolute; inset: 2px 0; border-radius: 12px;
+  outline: 2px solid var(--focus-ring); outline-offset: 0; pointer-events: none;
+}
+.tile { box-sizing: border-box; border-radius: 20px; }
+.surface.tile::after { inset: 0; border-radius: inherit; }
 .surface:is([data-hovered], :has(> [data-row-trigger][data-hovered]))::after { opacity: .06; }
 @media (hover: hover) {
-  .surface:not([data-disabled]):hover::after { opacity: .06; }
+  .surface:not([data-disabled]):not([data-static]):hover::after { opacity: .06; }
 }
 .surface:is([data-pressed], :has(> [data-row-trigger][data-pressed]))::after { opacity: .12; }
 

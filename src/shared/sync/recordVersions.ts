@@ -4,7 +4,7 @@ import * as A from '@automerge/automerge';
 import type { SqlExecutor } from '../data/sqlite/sqlTypes';
 import { canonicalJson, decodeBytes } from './encoding';
 import type { RecordScope } from './localRecords';
-import { loadRecordDocument, projectRecordDocument, type RecordDocument, type RecordEdit, type RecordView } from './recordDocument';
+import { loadRecordDocument, plainRecord, projectRecordDocument, type RecordDocument, type RecordEdit, type RecordView } from './recordDocument';
 import type { RecordType } from './recordKinds';
 
 export type RecordVersion = {
@@ -42,7 +42,7 @@ export async function readRecordVersions(executor: SqlExecutor, scope: RecordSco
   const writes = names.flatMap(field => Object.entries(A.getConflicts(doc, field) ?? {})
     .map(([operationId, value]) => ({ field, hash: changeOf(operationId), value: canonicalJson(value) })));
   const versionAt = (hash: string) => {
-    const history = historyOf(hash), then = A.toJS(A.view(doc, [hash]));
+    const history = historyOf(hash), then = plainRecord(A.view(doc, [hash]));
     const fields = Object.fromEntries(names.map(field => [field,
       writes.some(write => write.field === field && history.has(write.hash)) ? then[field] : (record as Record<string, unknown>)[field]]));
     const { deps, time } = byHash.get(hash)!;
@@ -82,7 +82,7 @@ async function localChanges(executor: SqlExecutor, { appDataId, generation }: Re
     const context = canonicalJson(A.getHeads(loadRecordDocument(type, decodeBytes(command.context))).sort());
     const asked = Object.entries(command.edit.fields);
     for (const { hash, deps } of candidates) {
-      const then: Record<string, unknown> = A.toJS(A.view(doc, [hash]));
+      const then = plainRecord(A.view(doc, [hash]));
       if (canonicalJson([...deps].sort()) === context && asked.every(([field, value]) => canonicalJson(then[field]) === canonicalJson(value))) local.add(hash);
     }
   }

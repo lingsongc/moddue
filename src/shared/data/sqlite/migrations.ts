@@ -1,6 +1,7 @@
 // Numbered schema migrations and the runner that applies them in one transaction.
 import type { Database } from './sqlTypes';
 import { driveTransportTables } from '../../sync/drive/driveTransportSchema';
+import { noteTables } from '../../sync/notes/noteTables';
 import { recordDocumentTables } from '../../sync/recordDocumentSchema';
 
 export interface Migration {
@@ -20,6 +21,26 @@ export const schemaMigrations: readonly Migration[] = [
       'INSERT INTO app_data (id, generation) VALUES (lower(hex(randomblob(16))), 1)',
       ...driveTransportTables,
       ...recordDocumentTables,
+      ...noteTables,
+      // Device-local, never synced: which file contents are stored on this device, keyed by content alone because the
+      // stored contents are shared by every dataset on the device.
+      `CREATE TABLE attachment_contents (
+        content_ref TEXT PRIMARY KEY NOT NULL, byte_size INTEGER NOT NULL CHECK (byte_size >= 0), sha256 TEXT NOT NULL,
+        last_opened_at INTEGER NOT NULL DEFAULT 0
+      )`,
+      // Device-local, never synced: the files and folders this device keeps available offline in a dataset. A 'folder'
+      // is a module's ID, or '' for General; a 'note-folder' is a folder inside one.
+      `CREATE TABLE available_offline (
+        app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('file', 'folder', 'note-folder')),
+        target_id TEXT NOT NULL, PRIMARY KEY (app_data_id, generation, kind, target_id)
+      )`,
+      // Device-local, never synced: each file content's upload to Drive in a dataset. No row means waiting to upload.
+      `CREATE TABLE attachment_uploads (
+        app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, content_ref TEXT NOT NULL,
+        drive_file_id TEXT, session_url TEXT, state TEXT NOT NULL CHECK (state IN ('uploading', 'failed', 'done')),
+        failure TEXT CHECK (failure IN ('quota', 'denied', 'damaged')),
+        PRIMARY KEY (app_data_id, generation, content_ref)
+      )`,
       // Device-local, never synced: the Handbook this device has open in each dataset.
       `CREATE TABLE current_handbook (
         app_data_id TEXT NOT NULL, generation INTEGER NOT NULL, handbook_id TEXT NOT NULL,

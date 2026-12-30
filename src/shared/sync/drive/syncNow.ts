@@ -1,12 +1,15 @@
-// Sync now: one run that picks the cloud dataset, syncs records with Drive and reports the result; also offers and runs a
-// merge when this device and the account both have data.
+// Sync now: one run that picks the cloud dataset, syncs records and notes' text with Drive, then uploads file contents, and reports the
+// result; also offers and runs a merge when this device and the account both have data.
 import { databaseThrough, type ManagedDatabase } from '../../data/sqlite/managedDatabase';
+import type { Database } from '../../data/sqlite/sqlTypes';
 import { isStorageFullError } from '../../data/sqlite/storageErrors';
 import type { AccountConnection } from '../google/accountConnection';
 import type { GoogleGrant } from '../google/credentials';
+import { createNoteVersionStore } from '../notes/noteVersionStore';
+import { createNoteVersionSync } from '../notes/noteVersionSync';
 import { createRecordDocumentStore } from '../recordDocumentStore';
 import { resolveCloudDataset } from './cloudDataset';
-import { createDriveTransport, DriveTransportError, type DatasetClaimTransport, type DriveTransport } from './driveTransport';
+import { createDriveTransport, DriveTransportError, type DatasetClaimTransport, type DriveContentTransport, type DriveScope, type DriveTransport } from './driveTransport';
 import { createManualRecordSync } from './manualRecordSync';
 import { mergeIntoCloudDataset } from './mergeDataset';
 import { TransportSessionEndedError } from './recordTransportStore';
@@ -26,6 +29,8 @@ export interface SyncNow {
   getState(): SyncState;
   subscribe(listener: () => void): () => void;
   sync(): Promise<void>;
+  /** Sync that also uploads the text of notes still being typed in, for when the user asks or is about to disconnect. */
+  syncAll(): Promise<void>;
   merge(claimId: string): Promise<void>;
   cancelMerge(): void;
   reset(): void;
@@ -34,9 +39,13 @@ export interface SyncNow {
 interface SyncNowOptions {
   account: Pick<AccountConnection, 'grant' | 'reportRejected'>;
   managedDatabase: ManagedDatabase;
-  openTransport?: (grant: GoogleGrant, signal: AbortSignal) => Promise<DriveTransport & DatasetClaimTransport>;
+  openTransport?: (grant: GoogleGrant, signal: AbortSignal) => Promise<DriveTransport & DatasetClaimTransport & DriveContentTransport>;
   countRecords: () => Promise<RecordCounts>;
   onRemoteCommit?: () => void;
+  /** This note's text was received, or its waiting text was uploaded. */
+  onNoteText?: (noteId: string) => void;
+  /** Uploads file contents once records have synced, sharing the run's Drive session; reports whether more is left. */
+  uploadFiles?: (run: { database: Database; transport: DriveContentTransport; scope: DriveScope; guard: () => Promise<void> }) => Promise<{ more: boolean }>;
 }
 
 const messages = {
@@ -87,19 +96,36 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
       return { status: 'error', message: reasons[dataset.reason] };
     }
     const records = await createRecordDocumentStore(database, dataset.scope);
+    const { scope } = dataset;
+    const notes = createNoteVersionSync({
+      store: createNoteVersionStore(database, async () => scope), scope, limits: interimSnapshotLimits, onChange: options.onNoteText,
+    });
     const runner = await createManualRecordSync({
-      database, records, transport, scope: dataset.scope, limits: interimSnapshotLimits, onRemoteCommit: options.onRemoteCommit,
+      database, records, transport, notes, scope, limits: interimSnapshotLimits, onRemoteCommit: options.onRemoteCommit,
     });
     current.runner = runner;
     try {
       if (current.controller.signal.aborted) throw new TransportSessionEndedError();
       const result = await runner.sync();
+      const files = await uploadFiles(database, transport, dataset.scope, runner.guard);
       return {
         status: 'done', published: result.published, received: result.applied, attention: result.attention, tooLarge: result.tooLarge,
-        more: result.more, local: await countRecords(),
+        more: result.more || files.more, local: await countRecords(),
       };
     } finally {
       await runner.disconnect().catch(() => {});
+    }
+  }
+
+  // A file upload that breaks leaves records synced; only an ended session or lapsed access stops the run.
+  async function uploadFiles(database: Database, transport: DriveContentTransport, scope: DriveScope, guard: () => Promise<void>) {
+    if (!options.uploadFiles) return { more: false };
+    try {
+      return await options.uploadFiles({ database, transport, scope, guard });
+    } catch (error) {
+      if (error instanceof TransportSessionEndedError || (error instanceof DriveTransportError && error.status === 401)) throw error;
+      console.warn(`File upload stopped: ${error instanceof Error ? error.name : typeof error}`);
+      return { more: false };
     }
   }
 
@@ -150,6 +176,14 @@ export function createSyncNow(options: SyncNowOptions): SyncNow {
       return () => { listeners.delete(listener); };
     },
     sync: () => start(),
+    async syncAll() {
+      // A run already going may be past the notes, so a run of its own follows it.
+      const running = pending;
+      // If this fails the text only keeps waiting; the run still reports what is left.
+      await createNoteVersionStore(databaseThrough(managedDatabase)).releaseAll().catch(() => {});
+      await running;
+      return start();
+    },
     merge: claimId => start(claimId),
     cancelMerge() {
       if (state.status === 'merge-offer') setState({ status: 'paused' });

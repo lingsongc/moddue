@@ -47,7 +47,7 @@ export function TaskListResults({ controls, presentation, onEditingChange }: Tas
       && document.activeElement === document.body) restoreDetailsFocus();
   }, [query, details, editing, reviewing]);
   const content = query.status === 'loading' ? <p role="status">Loading your tasks…</p>
-    : query.status === 'failed' ? <InlineNotice tone="error" action={<Button variant="plain" onPress={retry}>Retry</Button>}>Couldn’t load your tasks on this device.</InlineNotice>
+    : query.status === 'failed' ? <InlineNotice tone="error" action={<Button variant="text" expandTouchTarget onPress={retry}>Retry</Button>}>Couldn’t load your tasks on this device.</InlineNotice>
       : entries.length === 0 ? <p role="status">{data.tasks.length || data.events.length ? 'No tasks or events match these filters.' : 'No tasks or events yet. Use Add to create one.'}</p>
         : <ul className={styles.rows} aria-label="Tasks and events">
           {entries.map(entry => {

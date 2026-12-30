@@ -9,6 +9,7 @@ import './features/update/appUpdate';
 import { ToastRegions } from '../shared/components/Toast/Toast';
 import { setDefaultToastPosition } from '../shared/components/Toast/toastQueue';
 import { applyStoredTheme } from '../shared/shell/themePreference';
+import { endHoverWhenPenLeaves } from '../shared/shell/penHover';
 import { dateLocale } from '../shared/shell/dateLocale';
 import '@fontsource-variable/google-sans/full.css';
 import '@fontsource-variable/urbanist';
@@ -16,6 +17,7 @@ import '../shared/theme.css';
 import '../shared/fonts.css';
 
 applyStoredTheme();
+endHoverWhenPenLeaves();
 setDefaultToastPosition('bottom-right');
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

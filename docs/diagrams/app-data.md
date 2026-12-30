@@ -33,7 +33,7 @@ classDiagram
         id
         title
     }
-    class Notebook {
+    class Folder {
         id
         name
     }
@@ -44,11 +44,16 @@ classDiagram
     class Attachment {
         id
         filename
+        moduleId
     }
     class ContentLink {
         id
         source
         target
+    }
+    class Annotation {
+        id
+        attachmentId
     }
     AppData "1" -- "0..*" Handbook : contains
     Handbook "1" -- "0..*" Module : contains
@@ -59,9 +64,12 @@ classDiagram
     Module "0..1" -- "0..*" Task : groups
     AppData "1" -- "0..*" Event : contains all events
     Module "0..1" -- "0..*" Event : groups
-    Module "0..1" -- "1" Notebook : has
-    AppData "0..1" -- "1" Notebook : general notebook
-    Notebook "1" -- "0..*" Note : contains
+    AppData "1" -- "0..*" Folder : contains
+    AppData "1" -- "0..*" Note : contains
+    Folder "0..1" -- "0..*" Note : organises
+    Folder "0..1" -- "0..*" Attachment : organises
     AppData "1" -- "0..*" Attachment : contains
     AppData "1" -- "0..*" ContentLink : contains
+    AppData "1" -- "0..*" Annotation : contains
+    Attachment "1" -- "0..*" Annotation : has
 ```

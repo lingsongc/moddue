@@ -14,8 +14,8 @@ import { countLabel } from '../../../text/countLabel';
 import { importParsingDraft, withoutModules, type ImportSources } from '../importParsingDraft';
 import type { ParsingDraft } from '../parsingContract';
 import { clearPendingParse, loadPendingParse, savePendingParse } from '../parsingStorage';
-import { completeModuleDraft, sessionError, hasOverlaps, joinOvernight, splitOvernight, moduleDeletionMessage, moduleLabel, usesModuleCodes, type ModuleDraft, type SessionDraft } from '../timetableDraft';
-import { canonicalTimeZone, moduleToRecord, recordToModule, sessionToSlot, slotToSession } from '../timetableRecords';
+import { completeModuleDraft, classError, hasOverlaps, joinOvernight, splitOvernight, moduleDeletionMessage, moduleLabel, usesModuleCodes, type ModuleDraft, type ClassDraft } from '../timetableDraft';
+import { canonicalTimeZone, moduleToRecord, recordToModule, classToSlot, slotToClass } from '../timetableRecords';
 import { teachingWeekCount } from '../academicWeeks';
 import { classTypesFor } from '../classTypes';
 import { ModuleSection } from './ModuleSection';
@@ -24,7 +24,7 @@ import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 
 type EditorProps = { onCreateHandbook?: () => void; onUploadOrImport?: () => void; openModuleId?: string };
 // What the last image import added and is still waiting for the user to save.
-type Imported = { moduleIds: string[]; sessionIds: string[] };
+type Imported = { moduleIds: string[]; classIds: string[] };
 type Loaded = { status: 'loading' } | { status: 'failed' } | { status: 'no-handbook' } | { status: 'ready'; current: CurrentHandbook };
 
 const blankModule = (): ModuleDraft => ({ id: crypto.randomUUID(), code: '', title: '', colour: null });
@@ -36,7 +36,7 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
   const academicText = useAcademicTerminology();
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [modules, setModules] = useState<ModuleDraft[]>([]);
-  const [sessions, setSessions] = useState<SessionDraft[]>([]);
+  const [classes, setClasses] = useState<ClassDraft[]>([]);
   // The stored version of each saved module and class, keyed by record ID.
   const [savedModules, setSavedModules] = useState<Record<string, Editable<ModuleRecord>>>({});
   const [savedSlots, setSavedSlots] = useState<Record<string, Editable<SlotRecord>>>({});
@@ -70,11 +70,11 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
       if (!active) return;
       if (!timetable) { setLoaded({ status: 'no-handbook' }); return; }
       const drafts = timetable.modules.map(({ record }) => recordToModule(record));
-      const savedSessions = timetable.slots.map(({ record }) => slotToSession(record));
+      const savedClasses = timetable.slots.map(({ record }) => slotToClass(record));
       const weeksInTerm = teachingWeekCount(timetable.handbook);
       // An image read earlier and not yet saved comes back for review; one that adds nothing new was saved already.
       const stored = loadPendingParse(timetable.handbook.id);
-      const result = stored ? importParsingDraft(stored, { level: timetable.handbook.educationLevel, institution: timetable.handbook.institution ?? null, modules: drafts, sessions: savedSessions }) : null;
+      const result = stored ? importParsingDraft(stored, { level: timetable.handbook.educationLevel, institution: timetable.handbook.institution ?? null, modules: drafts, classes: savedClasses }) : null;
       const review = stored && result?.reviewIds.length ? result : null;
       if (stored && !review) clearPendingParse();
       pendingImport.current = stored && review ? { handbookId: timetable.handbook.id, draft: stored, sources: review.sources } : null;
@@ -84,10 +84,10 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
       const requested = drafts.find(draft => draft.id === openModuleId)?.id ?? review?.reviewIds[0] ?? null;
       setOpenId(first?.id ?? requested);
       setFocusTarget(requested);
-      const shown = joinOvernight(review ? [...savedSessions, ...review.sessions] : savedSessions, weeksInTerm);
+      const shown = joinOvernight(review ? [...savedClasses, ...review.classes] : savedClasses, weeksInTerm);
       nightSlots.current = shown.partners;
-      setSessions(shown.sessions);
-      setImported(review && { moduleIds: review.modules.map(item => item.id), sessionIds: review.sessions.map(item => item.id) });
+      setClasses(shown.classes);
+      setImported(review && { moduleIds: review.modules.map(item => item.id), classIds: review.classes.map(item => item.id) });
       setSavedModules(Object.fromEntries(timetable.modules.map(item => [item.record.id, item])));
       setSavedSlots(Object.fromEntries(timetable.slots.map(item => [item.record.id, item])));
       if (timetable.slots[0]) setTimezone(timetable.slots[0].record.timezone);
@@ -134,13 +134,13 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
   // Checks the module, then saves it with its classes; resolves to false when it couldn't, leaving the draft as it was.
   const saveModule = async (id: string): Promise<boolean> => {
     if (savingId) return false;
-    const nightId = (session: SessionDraft) => () => nightSlots.current[session.id] ??= crypto.randomUUID();
-    const parts = (session: SessionDraft) => splitOvernight(session, nightId(session), weekCount);
-    const split = sessions.flatMap(session => session.moduleId === id ? parts(session) : [session]);
-    for (const session of sessions) if (session.moduleId === id && parts(session).length < 2) delete nightSlots.current[session.id];
+    const nightId = (classDraft: ClassDraft) => () => nightSlots.current[classDraft.id] ??= crypto.randomUUID();
+    const parts = (classDraft: ClassDraft) => splitOvernight(classDraft, nightId(classDraft), weekCount);
+    const split = classes.flatMap(classDraft => classDraft.moduleId === id ? parts(classDraft) : [classDraft]);
+    for (const classDraft of classes) if (classDraft.moduleId === id && parts(classDraft).length < 2) delete nightSlots.current[classDraft.id];
     const result = completeModuleDraft(id, modules, split, usesCodes);
     if (result.error !== null) {
-      const invalidClass = sessions.find(session => session.moduleId === id && parts(session).some(part => sessionError(part, split, modules)));
+      const invalidClass = classes.find(classDraft => classDraft.moduleId === id && parts(classDraft).some(part => classError(part, split, modules)));
       if (invalidClass) setOpenClassId(invalidClass.id);
       setError({ moduleId: id, message: result.error, classId: invalidClass?.id });
       return false;
@@ -149,17 +149,17 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
     if (!zone) { setError({ moduleId: id, message: 'Enter a valid timezone, such as Asia/Singapore.' }); return false; }
     setTimezone(zone);
     const scope = { appDataId: current!.handbook.appDataId, handbookId: current!.handbook.id, timetableId: current!.timetable.id, timezone: zone };
-    const classes = split.filter(item => item.moduleId === id);
+    const moduleClasses = split.filter(item => item.moduleId === id);
     const record = moduleToRecord(result.module, scope);
     setSavingId(id);
     try {
       const saved = await academicRepository.saveModule({
         module: savedModules[id] ? { ...savedModules[id], record } : record,
-        slots: classes.map(session => {
-          const slot = sessionToSlot(session, scope);
-          return savedSlots[session.id] ? { ...savedSlots[session.id], record: slot } : slot;
+        slots: moduleClasses.map(classDraft => {
+          const slot = classToSlot(classDraft, scope);
+          return savedSlots[classDraft.id] ? { ...savedSlots[classDraft.id], record: slot } : slot;
         }),
-        removedSlots: Object.values(savedSlots).filter(slot => slot.record.moduleId === id && !classes.some(item => item.id === slot.record.id)),
+        removedSlots: Object.values(savedSlots).filter(slot => slot.record.moduleId === id && !moduleClasses.some(item => item.id === slot.record.id)),
       });
       updateModule(id, result.module);
       setSavedModules(items => ({ ...items, [id]: saved.module }));
@@ -199,12 +199,12 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
     const index = modules.findIndex(item => item.id === id);
     const neighbour = modules[index + 1] ?? modules[index - 1];
     setModules(items => items.filter(item => item.id !== id));
-    setSessions(items => items.filter(item => item.moduleId !== id));
+    setClasses(items => items.filter(item => item.moduleId !== id));
     if (openId === id) setOpenId(null);
     setError(null);
     setFocusTarget(neighbour?.id ?? 'add');
   };
-  const unspecifiedWeeks = imported ? sessions.filter(item => imported.sessionIds.includes(item.id) && !savedSlots[item.id] && !item.weeks).length : 0;
+  const unspecifiedWeeks = imported ? classes.filter(item => imported.classIds.includes(item.id) && !savedSlots[item.id] && !item.weeks).length : 0;
   const labelOf = (module: ModuleDraft) => moduleLabel(module) || academicText('this module');
   const confirmDeletion = async (module: ModuleDraft) => {
     try {
@@ -237,9 +237,9 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
       setSavedModules(items => ({ ...items, [id]: module }));
       setSavedSlots(items => ({ ...items, ...Object.fromEntries(slots.map(slot => [slot.record.id, slot])) }));
       setModules(items => [...items, recordToModule(module.record)]);
-      const restored = joinOvernight(slots.map(({ record }) => slotToSession(record)), weekCount);
+      const restored = joinOvernight(slots.map(({ record }) => slotToClass(record)), weekCount);
       Object.assign(nightSlots.current, restored.partners);
-      setSessions(items => [...items, ...restored.sessions]);
+      setClasses(items => [...items, ...restored.classes]);
       setDeleted(null);
       setFocusTarget(id);
     } catch {
@@ -270,7 +270,7 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
     const keptModules = modules.filter(item => !imported.moduleIds.includes(item.id) || savedModules[item.id]);
     const fallback = keptModules.length ? null : blankModule();
     setModules(fallback ? [fallback] : keptModules);
-    setSessions(items => items.filter(item => !imported.sessionIds.includes(item.id) || savedSlots[item.id]));
+    setClasses(items => items.filter(item => !imported.classIds.includes(item.id) || savedSlots[item.id]));
     setOpenId(fallback?.id ?? (keptModules.some(item => item.id === openId) ? openId : null));
     setNewClassId(null);
     setOpenClassId(null);
@@ -281,7 +281,7 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
   };
   const addClass = (moduleId: string) => {
     const id = crypto.randomUUID();
-    setSessions(items => [...items, { id, moduleId, day: 'monday', start: 540, end: 600, location: '', type: '', group: '' }]);
+    setClasses(items => [...items, { id, moduleId, day: 'monday', start: 540, end: 600, location: '', type: '', group: '' }]);
     setNewClassId(id);
     setOpenClassId(id);
     setError(null);
@@ -296,17 +296,17 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
 
   return <div className={styles.editor}>
     {deleted && <InlineNotice tone={deleted.failed ? 'error' : 'info'} announcement={deleted.failed ? 'assertive' : 'polite'}
-      action={<Button variant="plain" isDisabled={restoring} onPress={() => { void restoreModule(deleted.id); }}>Restore</Button>}>
+      action={<Button variant="text" expandTouchTarget isDisabled={restoring} onPress={() => { void restoreModule(deleted.id); }}>Restore</Button>}>
       {deleted.failed ? `Couldn’t restore ${deleted.label}. Try again.` : `${deleted.label} moved to bin.`}
     </InlineNotice>}
     {imported && <InlineNotice tone="info" title="Check your imported timetable"
-      action={<Button variant="plain" onPress={discardImport}>Discard</Button>}>
+      action={<Button variant="text" expandTouchTarget onPress={discardImport}>Discard</Button>}>
       {academicText('Open each module to check it, then press Done to save it.')}{unspecifiedWeeks > 0 && ` ${countLabel(unspecifiedWeeks, 'class', 'classes')} didn’t show which weeks ${unspecifiedWeeks === 1 ? 'it runs' : 'they run'}, so ${unspecifiedWeeks === 1 ? 'it is' : 'they are'} set to every week.`}
     </InlineNotice>}
-    {hasOverlaps(sessions) && <InlineNotice tone="warning">Some classes overlap.</InlineNotice>}
+    {hasOverlaps(classes) && <InlineNotice tone="warning">Some classes overlap.</InlineNotice>}
     <div className={styles.moduleList}>
       {modules.map((module, index) => <ModuleSection key={module.id} module={module} index={index}
-        classes={sessions.filter(item => item.moduleId === module.id)} expanded={openId === module.id} usesCodes={usesCodes} classTypes={classTypes} weekCount={weekCount}
+        classes={classes.filter(item => item.moduleId === module.id)} expanded={openId === module.id} usesCodes={usesCodes} classTypes={classTypes} weekCount={weekCount}
         error={error?.moduleId === module.id ? error : null}
         onRestore={error?.moduleId === module.id && error.restorable ? () => { void restoreAndSave(module.id); } : undefined} newClassId={newClassId} openClassId={openClassId}
         onToggleClass={id => setOpenClassId(current => current === id ? null : id)} saving={savingId === module.id}
@@ -318,8 +318,8 @@ export function ManualTimetableEditor({ onCreateHandbook, onUploadOrImport, open
         onRemove={() => savedModules[module.id] ? void confirmDeletion(module) : dropModule(module.id)}
         onChange={change => updateModule(module.id, change)} onDone={() => finishModule(module.id)}
         onAddClass={() => addClass(module.id)}
-        onChangeClass={(id, change) => { setSessions(items => items.map(item => item.id === id ? { ...item, ...change } : item)); setError(null); }}
-        onRemoveClass={id => { setSessions(items => items.filter(item => item.id !== id)); setError(null); }} />)}
+        onChangeClass={(id, change) => { setClasses(items => items.map(item => item.id === id ? { ...item, ...change } : item)); setError(null); }}
+        onRemoveClass={id => { setClasses(items => items.filter(item => item.id !== id)); setError(null); }} />)}
     </div>
     <div className={styles.addRow}>
       <Button ref={addModuleButton} variant="tonal" icon={<Plus size={16} />} onPress={addModule}>{academicText('Add module')}</Button>

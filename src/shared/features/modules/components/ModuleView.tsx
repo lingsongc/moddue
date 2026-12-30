@@ -13,7 +13,7 @@ import type { ModuleRecord } from '../../academic/domain/academicRecords';
 import { useSavedTimetable } from '../../academic/useSavedTimetable';
 import { ClassSummary, ModuleColourField } from '../../timetable/components/ModuleParts';
 import { moduleColourValue, moduleError, usesModuleCodes, type ModuleDraft } from '../../timetable/timetableDraft';
-import { recordToModule, slotToSession, withModuleDetails } from '../../timetable/timetableRecords';
+import { recordToModule, slotToClass, withModuleDetails } from '../../timetable/timetableRecords';
 import styles from './ModuleView.module.css';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 import { ModulePage, type ModulePageEntries } from './ModulePage';
@@ -25,7 +25,7 @@ type ModuleViewProps = Omit<ModulePageEntries, 'onAdd'> & {
   onOpenModules: () => void;
 };
 
-export function ModuleView({ moduleId, presentation, onAddEntry, onEditingChange, onEditClasses, onOpenModules }: ModuleViewProps) {
+export function ModuleView({ moduleId, presentation, onAddEntry, onEditingChange, onEditClasses, onOpenModules, className }: ModuleViewProps) {
   const academicText = useAcademicTerminology();
   const timetable = useSavedTimetable();
   const [editing, setEditing] = useState(false);
@@ -48,8 +48,8 @@ export function ModuleView({ moduleId, presentation, onAddEntry, onEditingChange
   </div>;
 
   const { code, name, colour } = module.record;
-  const classes = saved.slots.filter(slot => slot.record.moduleId === module.record.id).map(slot => slotToSession(slot.record));
-  return <ModulePage moduleId={module.record.id} presentation={presentation} onAdd={() => onAddEntry(module.record.id)} onEditingChange={onEditingChange}
+  const classes = saved.slots.filter(slot => slot.record.moduleId === module.record.id).map(slot => slotToClass(slot.record));
+  return <ModulePage className={className} moduleId={module.record.id} presentation={presentation} onAdd={() => onAddEntry(module.record.id)} onEditingChange={onEditingChange}
     band={<header className={styles.band} style={{ background: moduleColourValue(colour) }}>
       <h1 ref={heading} tabIndex={-1}>{code ?? name}</h1>
       <Button variant="plain" color="var(--on-module)" icon={<SquarePen />} onPress={() => { setEditSession(session => session + 1); setEditing(true); }}>Edit</Button>

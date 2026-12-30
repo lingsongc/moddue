@@ -11,7 +11,7 @@ function fakeSync(results: SyncState[], initial: SyncState = { status: 'idle' })
   let runs = 0;
   return {
     getState: () => state,
-    async sync() { runs += 1; state = results.shift() ?? done(); },
+    async syncAll() { runs += 1; state = results.shift() ?? done(); },
     get runs() { return runs; },
   };
 }
@@ -60,7 +60,7 @@ test('a sync already running is joined and then judged on its result', async () 
   let finish!: () => void;
   let state: SyncState = { status: 'running' };
   const running = new Promise<void>(resolve => { finish = () => { state = done(); resolve(); }; });
-  const sync = { getState: () => state, sync: () => running };
+  const sync = { getState: () => state, syncAll: () => running };
   const result = runFinalSync({ sync, pendingUploads: async () => 1, canSync: () => true });
   finish();
   assert.deepEqual(await result, { ok: false, pending: 1, reason: 'failed' });
@@ -74,6 +74,6 @@ test('an unreadable pending count is never reported as a clean sync', async () =
 
 test('access ending during the final sync asks to reconnect', async () => {
   let allowed = true;
-  const sync = { getState: () => ({ status: 'error', message: 'ended' }) as SyncState, async sync() { allowed = false; } };
+  const sync = { getState: () => ({ status: 'error', message: 'ended' }) as SyncState, async syncAll() { allowed = false; } };
   assert.deepEqual(await runFinalSync({ sync, pendingUploads: async () => 1, canSync: () => allowed }), { ok: false, pending: 1, reason: 'reconnect' });
 });

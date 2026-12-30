@@ -11,8 +11,8 @@ import type { TaskEditorState } from '../../entries/components/TaskEditor';
 import { examTaskId } from '../examBlocks';
 import { teachingWeekCount } from '../academicWeeks';
 import { classTypesFor } from '../classTypes';
-import { classEditResult, classToEdit, type SessionDraft } from '../timetableDraft';
-import { sessionToSlot, slotToSession, timetableContent } from '../timetableRecords';
+import { classEditResult, classToEdit, type ClassDraft } from '../timetableDraft';
+import { classToSlot, slotToClass, timetableContent } from '../timetableRecords';
 import { useTaskList } from '../../entries/useTaskList';
 import type { TaskRecord } from '../../tasks/domain/task';
 import { ExamDetails } from './ExamDetails';
@@ -52,22 +52,22 @@ export function TimetableView({ detailsAs, onCreateHandbook, onEnterTimetable, o
 
   const examId = selectedId && examTaskId(selectedId);
   const slot = saved?.slots.find(item => item.record.id === selectedId);
-  const session = loaded.sessions.find(item => item.id === selectedId);
-  const module = loaded.modules.find(item => item.id === session?.moduleId);
-  const selected = slot && session && module ? { slot, session, module, timezone: slot.record.timezone } : null;
+  const classDraft = loaded.classes.find(item => item.id === selectedId);
+  const module = loaded.modules.find(item => item.id === classDraft?.moduleId);
+  const selected = slot && classDraft && module ? { slot, classDraft, module, timezone: slot.record.timezone } : null;
   const weekCount = teachingWeekCount(saved!.handbook);
   const classTypes = classTypesFor(saved!.handbook.educationLevel, saved!.handbook.institution ?? null);
   const startEdit = () => {
     if (!slot || !module) return;
-    const found = classToEdit(slot.record.id, saved!.slots.filter(item => item.record.moduleId === module.id).map(item => slotToSession(item.record)), weekCount);
+    const found = classToEdit(slot.record.id, saved!.slots.filter(item => item.record.moduleId === module.id).map(item => slotToClass(item.record)), weekCount);
     setSelectedId(null);
     if (found) setEditing({ ...found, module });
   };
   // Stores the edited class over its slots, adding or removing the second slot of a class running past midnight.
-  const saveClass = async (edited: SessionDraft): Promise<string | null> => {
+  const saveClass = async (edited: ClassDraft): Promise<string | null> => {
     if (!editing) return null;
     const moduleSlots = saved!.slots.filter(item => item.record.moduleId === editing.module.id);
-    const result = classEditResult(edited, editing.partnerId, moduleSlots.map(item => slotToSession(item.record)), loaded.modules, weekCount, () => crypto.randomUUID());
+    const result = classEditResult(edited, editing.partnerId, moduleSlots.map(item => slotToClass(item.record)), loaded.modules, weekCount, () => crypto.randomUUID());
     if ('error' in result) return result.error;
     const moduleRecord = saved!.modules.find(item => item.record.id === editing.module.id);
     const zone = moduleSlots.find(item => item.record.id === edited.id)?.record.timezone;
@@ -78,7 +78,7 @@ export function TimetableView({ detailsAs, onCreateHandbook, onEnterTimetable, o
         module: moduleRecord,
         slots: result.slots.map(item => {
           const stored = moduleSlots.find(existing => existing.record.id === item.id);
-          const record = sessionToSlot(item, scope);
+          const record = classToSlot(item, scope);
           return stored ? { ...stored, record } : record;
         }),
         removedSlots: moduleSlots.filter(item => result.removedIds.includes(item.record.id)),
@@ -89,7 +89,7 @@ export function TimetableView({ detailsAs, onCreateHandbook, onEnterTimetable, o
     }
   };
   return <>
-    <TimetableViews calendar={saved!.handbook} modules={loaded.modules} sessions={loaded.sessions}
+    <TimetableViews calendar={saved!.handbook} modules={loaded.modules} classes={loaded.classes}
       timezone={saved?.slots[0]?.record.timezone} exams={exams} onSelectClass={setSelectedId} />
     {examId && <ExamDetails taskId={examId} presentation={detailsAs} onClose={() => setSelectedId(null)} onEditingChange={onEditingChange} />}
     <ClassDetails selected={selected} presentation={detailsAs} onClose={() => setSelectedId(null)}

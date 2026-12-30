@@ -7,19 +7,19 @@ import { TextField } from '../../../components/Fields/TextField';
 import { Selector } from '../../../components/Fields/Selector';
 import { TimePicker } from '../../../components/Fields/TimePicker';
 import { lastMinute, minutesToTime, timeToMinutes } from '../../../time/clockTime';
-import { classTypeOptions, weekdayOptions, type SessionDraft, type WeekPattern } from '../timetableDraft';
+import { classTypeOptions, weekdayOptions, type ClassDraft, type WeekPattern } from '../timetableDraft';
 
 const repeatOptions: { id: WeekPattern['kind']; label: string }[] = [
   { id: 'all', label: 'Every Week' }, { id: 'odd', label: 'Odd Weeks' }, { id: 'even', label: 'Even Weeks' }, { id: 'selected', label: 'Selected Weeks' },
 ];
 
 type ClassFieldsBodyProps = {
-  value: SessionDraft;
+  value: ClassDraft;
   classTypes: string[];
   /** How many teaching weeks the Handbook has, for choosing selected weeks. */
   weekCount: number;
   autoFocus?: boolean;
-  onChange: (change: Partial<SessionDraft>) => void;
+  onChange: (change: Partial<ClassDraft>) => void;
 };
 
 export function ClassFieldsBody({ value, classTypes, weekCount, autoFocus, onChange }: ClassFieldsBodyProps) {

@@ -53,30 +53,10 @@
       },
       "uniqueItems": true
     },
-    "notebooks": {
+    "folders": {
       "type": "array",
       "items": {
-        "$ref": "notebook.schema.json"
-      },
-      "uniqueItems": true,
-      "contains": {
-        "type": "object",
-        "properties": {
-          "moduleId": {
-            "type": "null"
-          }
-        },
-        "required": [
-          "moduleId"
-        ]
-      },
-      "minContains": 1,
-      "maxContains": 1
-    },
-    "noteFolders": {
-      "type": "array",
-      "items": {
-        "$ref": "note-folder.schema.json"
+        "$ref": "folder.schema.json"
       },
       "uniqueItems": true
     },
@@ -87,13 +67,6 @@
       },
       "uniqueItems": true
     },
-    "noteDocuments": {
-      "type": "array",
-      "items": {
-        "$ref": "note-document.schema.json"
-      },
-      "uniqueItems": true
-    },
     "attachments": {
       "type": "array",
       "items": {
@@ -101,17 +74,17 @@
       },
       "uniqueItems": true
     },
-    "attachmentVersions": {
-      "type": "array",
-      "items": {
-        "$ref": "attachment-version.schema.json"
-      },
-      "uniqueItems": true
-    },
     "contentLinks": {
       "type": "array",
       "items": {
         "$ref": "content-link.schema.json"
+      },
+      "uniqueItems": true
+    },
+    "annotations": {
+      "type": "array",
+      "items": {
+        "$ref": "annotation.schema.json"
       },
       "uniqueItems": true
     }
@@ -125,13 +98,11 @@
     "slots",
     "tasks",
     "events",
-    "notebooks",
-    "noteFolders",
+    "folders",
     "notes",
-    "noteDocuments",
     "attachments",
-    "attachmentVersions",
-    "contentLinks"
+    "contentLinks",
+    "annotations"
   ],
   "examples": [
     {
@@ -186,7 +157,7 @@
           "endTime": "12:00",
           "timezone": "Asia/Singapore",
           "location": null,
-          "sessionType": "tutorial",
+          "classType": "tutorial",
           "classNumber": "1",
           "weekPattern": {
             "kind": "odd"
@@ -206,28 +177,12 @@
         }
       ],
       "events": [],
-      "notebooks": [
+      "folders": [
         {
           "schemaVersion": 1,
-          "id": "notebook-1",
+          "id": "folder-1",
           "appDataId": "app-data-1",
           "moduleId": "module-1",
-          "name": "CS2030S notes"
-        },
-        {
-          "schemaVersion": 1,
-          "id": "general-notebook-1",
-          "appDataId": "app-data-1",
-          "moduleId": null,
-          "name": "General notebook"
-        }
-      ],
-      "noteFolders": [
-        {
-          "schemaVersion": 1,
-          "id": "note-folder-1",
-          "appDataId": "app-data-1",
-          "notebookId": "notebook-1",
           "parentFolderId": null,
           "name": "Lectures"
         }
@@ -237,18 +192,9 @@
           "schemaVersion": 1,
           "id": "note-1",
           "appDataId": "app-data-1",
-          "notebookId": "notebook-1",
-          "folderId": "note-folder-1",
-          "documentId": "note-document-1",
+          "moduleId": "module-1",
+          "folderId": "folder-1",
           "title": "Lecture 1"
-        }
-      ],
-      "noteDocuments": [
-        {
-          "schemaVersion": 1,
-          "id": "note-document-1",
-          "appDataId": "app-data-1",
-          "contentRef": "note-content-1"
         }
       ],
       "attachments": [
@@ -256,23 +202,15 @@
           "schemaVersion": 1,
           "id": "attachment-1",
           "appDataId": "app-data-1",
-          "filename": "lecture-1.pdf"
-        }
-      ],
-      "attachmentVersions": [
-        {
-          "schemaVersion": 1,
-          "id": "attachment-version-1",
-          "appDataId": "app-data-1",
-          "attachmentId": "attachment-1",
+          "moduleId": null,
+          "folderId": null,
+          "filename": "lecture-1.pdf",
           "mimeType": "application/pdf",
           "byteSize": 1024,
-          "contentHash": {
-            "algorithm": "sha256",
-            "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-          },
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "contentRef": "binary-1",
-          "createdAt": "2026-11-17T02:00:00Z"
+          "createdAt": "2026-11-17T02:00:00Z",
+          "embedded": false
         }
       ],
       "contentLinks": [
@@ -288,6 +226,33 @@
             "type": "attachment",
             "id": "attachment-1"
           }
+        }
+      ],
+      "annotations": [
+        {
+          "schemaVersion": 1,
+          "id": "annotation-2",
+          "appDataId": "app-data-1",
+          "attachmentId": "attachment-1",
+          "page": 0,
+          "kind": "comment",
+          "createdAt": "2026-12-29T10:00:00Z",
+          "author": null,
+          "strokes": null,
+          "strokeEdits": null,
+          "strokeNotes": null,
+          "geometry": {
+            "point": [
+              50,
+              60
+            ]
+          },
+          "color": "#ffd54a",
+          "fill": null,
+          "opacity": 1,
+          "width": null,
+          "text": "Check this step",
+          "fontSize": null
         }
       ]
     }

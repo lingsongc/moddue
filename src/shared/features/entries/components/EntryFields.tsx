@@ -18,7 +18,7 @@ export function useEntryFields(initial?: { title: string; moduleId: string | nul
   const [title, setTitle] = useState(initial?.title ?? '');
   const [moduleId, setModuleId] = useState(initial?.moduleId ?? null);
   const [description, setDescription] = useState(initial?.description ?? '');
-  const [chosenType, setTaskType] = useState(initial?.category ?? 'assignment');
+  const [chosenCategory, setCategory] = useState(initial?.category ?? 'assignment');
   const [moduleOptions, setModuleOptions] = useState([generalModuleOption]);
   const [educationLevel, setEducationLevel] = useState<string | null>(null);
   useEffect(() => {
@@ -35,8 +35,8 @@ export function useEntryFields(initial?: { title: string; moduleId: string | nul
   const typeOptions: { id: string; label: string }[] = taskCategoriesFor(educationLevel);
   const savedType = initial?.category;
   if (savedType && !typeOptions.some(option => option.id === savedType)) typeOptions.push({ id: savedType, label: taskCategoryLabel(savedType) });
-  const taskType = typeOptions.some(option => option.id === chosenType) ? chosenType : typeOptions[0].id;
-  return { title, setTitle, moduleId, setModuleId, taskType, setTaskType, typeOptions, description, setDescription, moduleOptions,
+  const category = typeOptions.some(option => option.id === chosenCategory) ? chosenCategory : typeOptions[0].id;
+  return { title, setTitle, moduleId, setModuleId, category, setCategory, typeOptions, description, setDescription, moduleOptions,
     /** The values as saved. */
     values: () => ({ title: title.trim(), moduleId, description: description.trim() || null }) };
 }
@@ -56,10 +56,10 @@ export function EntryModule({ fields, onEdit }: EntryFieldProps) {
 /** The task types, with Event after them when the form can change to one. */
 export function EntryType({ fields, onEdit, kind, onKindChange, ...state }: EntryFieldProps & EntryTypeState & { kind: EntryKind; onKindChange?(kind: EntryKind): void }) {
   return <Selector {...state} label="Type" name="type" options={onKindChange ? [...fields.typeOptions, eventTypeOption] : fields.typeOptions}
-    selectedKey={kind === 'event' ? eventTypeOption.id : fields.taskType}
+    selectedKey={kind === 'event' ? eventTypeOption.id : fields.category}
     onSelectionChange={key => {
       const next: EntryKind = onKindChange && key === eventTypeOption.id ? 'event' : 'task';
-      if (next === 'task') fields.setTaskType(String(key));
+      if (next === 'task') fields.setCategory(String(key));
       if (next !== kind) onKindChange?.(next);
       onEdit();
     }} />;

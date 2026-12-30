@@ -3,14 +3,18 @@ import { test } from 'node:test';
 import { createManagedDatabase } from '../../src/shared/data/sqlite/managedDatabase';
 import { migrateDatabase } from '../../src/shared/data/sqlite/migrations';
 import type { Database } from '../../src/shared/data/sqlite/sqlTypes';
+import { createMemoryContentStore } from '../../src/shared/features/files/data-access/attachmentContentStore';
+import { createAttachmentRepository } from '../../src/shared/features/files/data-access/attachmentRepository';
 import { createAcademicRepository } from '../../src/shared/features/academic/data-access/academicRepository';
 import { createEventRepository } from '../../src/shared/features/events/data-access/eventRepository';
 import { createTaskRepository } from '../../src/shared/features/tasks/data-access/taskRepository';
 import { DriveTransportError } from '../../src/shared/sync/drive/driveTransport';
 import { mergeIntoCloudDataset } from '../../src/shared/sync/drive/mergeDataset';
 import { createSyncNow } from '../../src/shared/sync/drive/syncNow';
-import { countPendingUploads } from '../../src/shared/sync/localRecords';
+import { countPendingUploads, readLocalScope } from '../../src/shared/sync/localRecords';
+import { createRecordDocumentStore } from '../../src/shared/sync/recordDocumentStore';
 import type { GoogleGrant } from '../../src/shared/sync/google/credentials';
+import { samples } from '../helpers/annotations';
 import { FakeDrive } from '../helpers/fakeDrive';
 import { openTestDatabase } from '../helpers/sqliteDriver';
 
@@ -88,7 +92,7 @@ test('merging into a cloud dataset leaves out a deleted module’s classes and t
   const { handbook } = await academic.saveHandbook(handbookDraft, 'timetable');
   const { module } = await academic.saveModule({ module: { schemaVersion: 1, id: 'm', appDataId: handbook.appDataId, handbookId: 'handbook',
     code: 'CS2040S', name: null, colour: 'sky' }, slots: [{ schemaVersion: 1, id: 's', appDataId: handbook.appDataId, timetableId: 'timetable',
-    moduleId: 'm', weekday: 'MON', startTime: '10:00', endTime: '12:00', timezone: 'Asia/Singapore', location: null, sessionType: 'Lecture',
+    moduleId: 'm', weekday: 'MON', startTime: '10:00', endTime: '12:00', timezone: 'Asia/Singapore', location: null, classType: 'Lecture',
     classNumber: null, weekPattern: { kind: 'all' } }], removedSlots: [] });
   await b.repository.save({ ...draft('in-module'), moduleId: 'm' });
   await academic.deleteModule(module);
@@ -147,4 +151,24 @@ test('a live event is copied into the cloud dataset and counted in the offer', a
   await b.sync.merge(offer.claimId);
   const { events } = await createEventRepository('merge-dataset', { openDatabase: async () => b.database }).list();
   assert.deepEqual(events.map(item => item.record.id).sort(), ['cloud-event', 'local-event']);
+});
+
+test('a PDF’s annotations go with it into the cloud dataset, but not those of a deleted PDF', async () => {
+  const { cloud, b, claimId } = await twoDevices();
+  const files = createAttachmentRepository(createMemoryContentStore(), 'merge-annotations', { openDatabase: async () => b.database });
+  const local = await readLocalScope(b.database);
+  const store = await createRecordDocumentStore(b.database, local);
+  for (const [attachmentId, sample] of [['kept', samples.pen], ['deleted', samples.comment]] as const) {
+    await files.add({ id: attachmentId, moduleId: null, filename: `${attachmentId}.pdf`, contents: new Blob([attachmentId], { type: 'application/pdf' }) });
+    await store.save({ requestId: sample.id, type: 'annotation', id: sample.id,
+      command: { kind: 'create', record: { ...sample, attachmentId, appDataId: local.appDataId } } });
+  }
+  await files.addPicture({ ...samples.picture, attachmentId: 'kept' }, new Blob(['image'], { type: 'image/png' }));
+  await files.remove('deleted');
+  await mergeIntoCloudDataset(b.database, cloud, claimId);
+  const merged = await createRecordDocumentStore(b.database, await readLocalScope(b.database));
+  assert.deepEqual((await merged.list('annotation')).map(item => [item.record.id, item.record.attachmentId, item.record.strokes]),
+    [['pen', 'kept', samples.pen.strokes], ['picture', 'kept', null]]);
+  assert.equal((await merged.read('attachment', 'image'))?.view.record.embedded, true);
+  assert.equal((await files.contents('image')).status, 'ok');
 });

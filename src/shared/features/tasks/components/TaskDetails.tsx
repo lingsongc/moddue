@@ -1,26 +1,28 @@
 // Live task details with edit and shared task actions: on their own in a web dialog or app bottom sheet, or as a body
 // and footer that the calendar's day view shows in place of the day.
-import { DialogOrSheet, type Presentation } from '../../../components/Dialog/DialogOrSheet';
+import { DialogOrSheet } from '../../../components/Dialog/DialogOrSheet';
 import { DetailsDescription, DetailsFooter, DetailsFrame, liveItem, type DetailsBodyProps, type DetailsFooterProps } from '../../entries/components/EntryDetailsParts';
 import { useAcademicTerminology } from '../../handbooks/academicTerminology';
 import { taskDetailValues } from '../taskDetails';
 import { useTaskDetails } from '../../entries/useTaskList';
 import { TaskStatusChips } from './TaskActionMenu';
+import { LinkedFiles } from '../../files/components/LinkedFiles';
 
 type TaskDetailsBodyProps = DetailsBodyProps & { taskId: string };
 type TaskDetailsFooterProps = DetailsFooterProps & { taskId: string };
-type TaskDetailsProps = TaskDetailsFooterProps & Omit<TaskDetailsBodyProps, 'onBack'> & { presentation: Presentation };
+type TaskDetailsProps = TaskDetailsFooterProps & Omit<TaskDetailsBodyProps, 'onBack'>;
 
-export function TaskDetails({ presentation, ...props }: TaskDetailsProps) {
-  return <DialogOrSheet presentation={presentation} title="Task details" size="large" isOpen
+export function TaskDetails(props: TaskDetailsProps) {
+  return <DialogOrSheet presentation={props.presentation} title="Task details" size="large" contentPadding="vertical" isOpen
     onOpenChange={open => { if (!open) props.onClose(); }} footer={<TaskDetailsFooter {...props} />}><TaskDetailsBody {...props} /></DialogOrSheet>;
 }
 
-export function TaskDetailsBody({ taskId, modules, busy, failure, onBack, onAction }: TaskDetailsBodyProps) {
+export function TaskDetailsBody({ taskId, modules, presentation, busy, failure, onBack, onAction }: TaskDetailsBodyProps) {
   const academicText = useAcademicTerminology();
   const details = useTaskDetails(taskId);
   return <DetailsFrame kind="task" details={details} busy={busy} failure={failure} onBack={onBack}
-    onReview={item => onAction({ kind: 'task', item }, 'review')}>{live => {
+    onReview={item => onAction({ kind: 'task', item }, 'review')}
+    after={live => <LinkedFiles source={{ type: 'task', id: live.record.id }} moduleId={live.record.moduleId} presentation={presentation} isDisabled={busy} />}>{live => {
     const values = taskDetailValues(live.record, modules.find(module => module.id === live.record.moduleId),
       Intl.DateTimeFormat().resolvedOptions().timeZone, academicText('Module'));
     return <>

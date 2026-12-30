@@ -2,6 +2,8 @@ package com.moddue.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
 import ee.forgr.capacitor.social.login.GoogleProvider;
@@ -12,7 +14,29 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(GoogleAuthorizationPlugin.class);
+        registerPlugin(CopiedPicturePlugin.class);
         super.onCreate(savedInstanceState);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                goBack(this);
+            }
+        });
+    }
+
+    // Back closes what is open over the page, then goes to the previous page, and leaves the app from the first one.
+    private void goBack(OnBackPressedCallback callback) {
+        WebView page = getBridge().getWebView();
+        page.evaluateJavascript("window.moddueCloseOverlay?.() ?? false", closed -> {
+            if ("true".equals(closed)) return;
+            if (page.canGoBack()) {
+                page.goBack();
+                return;
+            }
+            callback.setEnabled(false);
+            getOnBackPressedDispatcher().onBackPressed();
+            callback.setEnabled(true);
+        });
     }
 
     // Google's authorization screen returns here; hand the result to the sign-in plugin.

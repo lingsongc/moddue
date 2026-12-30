@@ -45,7 +45,7 @@ export function TaskForm({ id: formId, fields, typeField, onKindChange, editing,
   const [endTime, setEndTime] = useState<TimeValue | null>(wasExam && initialDeadline ? toTime(initialDeadline) : null);
   const endEdited = useRef(endTime !== null);
   const [examProblem, setExamProblem] = useState<{ field: 'start' | 'end'; message: string } | null>(null);
-  const isExam = fields.taskType === 'exam';
+  const isExam = fields.category === 'exam';
   const [submitted, setSubmitted] = useState(false);
   const [dateProblem, setDateProblem] = useState<'incomplete' | 'invalid' | null>(null);
   const [timeProblem, setTimeProblem] = useState<keyof typeof timeErrors | null>(null);
@@ -114,7 +114,7 @@ export function TaskForm({ id: formId, fields, typeField, onKindChange, editing,
         return focus(isExam ? '#task-exam-end [role="spinbutton"]' : '#task-deadline-time [role="spinbutton"]');
       }
     }
-    const draft = { title, moduleId, category: fields.taskType, status: editing?.record.status ?? 'pending' as const, deadline, start, description };
+    const draft = { title, moduleId, category: fields.category, status: editing?.record.status ?? 'pending' as const, deadline, start, description };
     const saved = await save(draft, editing, {
       create: (id, task) => taskRepository.save({ id, ...task }),
       change: (current, changed, requestId) => taskRepository.change(current, { kind: 'patch', fields: changed }, requestId),

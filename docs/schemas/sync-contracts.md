@@ -1,79 +1,76 @@
 # Sync contracts
 
-How synced data is identified, stored and sent. Automerge merges structured records, SQLite stores them on the device, and Google Drive optionally carries them between devices. What should happen in a conflict, deletion, restore or account change is decided in [CONFLICT.md](../CONFLICT.md); this document covers the mechanics. Why these technologies were chosen is in [ADL-009](../ADL.md#adl-009). Terms such as causal history, tombstone and generation are explained at the top of CONFLICT.md. The Drive sync is described in the [record transport contract](drive-transport.md).
+The rules that keep synced data correct on every device: how it is identified, changed, saved, sent and received. Automerge merges records, SQLite stores them on the device, and Google Drive optionally carries them between devices.
+
+It holds rules that every device must follow or data is lost, duplicated or mixed up. It doesn't hold table layouts or function names, which the code shows. What the user sees in a conflict, deletion or account change is in [CONFLICT](../CONFLICT.md); the terms are in the [glossary](../DEVELOPER_GUIDE.md#storage-and-sync); what is written to Drive is in [Drive transport](drive-transport.md); why these technologies were chosen is in the [decision log](../DECISION_LOG.md#decision-7).
 
 ## 1. Identities
 
 | Identity | What it means |
 |---|---|
-| `appDataId` | The ID of one dataset (a whole workspace). Each Google account has one active cloud dataset. |
-| `generation` | A number that goes up when a cloud dataset is wholly replaced. Documents from an old generation are never merged into the active one automatically. |
-| Record identity | `(appDataId, generation, entityType, entityId)`. Every Automerge document and query row is scoped by it. Names never decide identity. |
-| Automerge actor | Automerge's own ID for whoever is writing. It is not a Google account or device ID, and two writers must never share one at the same time. |
-| Local request ID | A stable ID for one user action and its save receipt, so a retry is recognised. It doesn't replace Automerge's own change IDs. |
-| Google account | The account's stable ID (`sub`). Credentials, workspaces, pending uploads and sync progress are kept separate per account. |
+| Dataset (`appDataId`) | One whole workspace. Each Google account has one active cloud dataset. |
+| Generation | A number that goes up when a cloud dataset is wholly replaced. Documents from an old generation are never merged into the active one automatically. |
+| Record | Dataset, generation, kind and record ID together. Names never decide identity. |
+| Automerge actor | Automerge's own ID for whoever is writing. Two writers must never share one at the same time. |
+| Request ID | One user action and its save receipt, so a retry is recognised. |
+| Google account | The account's stable ID. Credentials, workspaces, pending uploads and sync progress are kept separate for each. |
 
-Let Automerge create a fresh actor for each writable copy of a document, including edits based on an older version shown in a form. Don't build actor IDs from task or device IDs. Test multiple tabs and reopening: loading the same stored bytes twice must not produce two writers with the same actor.
+Let Automerge create a fresh actor for each writable copy of a document, including an edit based on an older version shown in a form. Never build one from a task or device ID.
 
 ## 2. Documents and changes
 
-Task list creation order is read from the timestamp on the Automerge document's root change, with record ID as a stable tie-breaker. It is display metadata, not a field in the task record or a clock used for conflict resolution.
+Each record is one Automerge document holding its fields and a `trashed` flag ([CONFLICT section 4](../CONFLICT.md#4-task-lifecycle-protocol)). Records stay at schema version 1 until the first release. The record, Automerge's format and the Drive file format each have a version of their own.
 
-Each record (a task, event, Handbook, module, timetable or slot) is one Automerge document holding its fields and a `trashed` flag ([CONFLICT.md section 4](../CONFLICT.md#4-task-lifecycle-protocol)). Records stay at schema version 1 until the first release. Automerge's file format and the Drive file format have their own versions.
+- **Edit what was shown.** Apply an edit to the exact version the form showed, then merge it into the current state, so values that arrived in the background aren't treated as seen.
+- **Compare values and write Drive files as RFC 8785 canonical JSON**, so equal values have identical bytes on every device.
+- **Long text that is replaced whole**, such as an annotation's strokes, is stored as a single value, because Automerge otherwise tracks every character.
+- **Write plain values**, never toggles that would flip again if repeated. A value with several parts, such as a deadline, is always written whole. A record's ID and scope never change.
+- **Check wherever data enters**, including every conflicting value. Loading a document successfully doesn't mean its contents make sense. Limit its size, and reject bad data before it can replace good data.
+- **Keep what isn't understood.** Data from an unsupported version is kept for recovery, not treated as empty. Incompatible documents are set aside, not combined.
+- **Separate documents never become one record** because their IDs or names match.
+- **A repeated request changes nothing.** The same request ID returns the first result, even if other edits arrived since. Using it for a different change is an error.
 
-- Use Automerge's own `change`, `merge`, `save`, `load` and conflict functions directly.
-- Remember the exact version shown in a form. Apply the edit to that version and merge it into the current state, so values that arrived in the background aren't silently treated as seen.
-- Write plain values, never toggles that would flip again if replayed. Deadlines are always written whole, so a conflict inside a deadline is rejected as invalid. A record's ID and scope never change. Check values, including every conflicting value, wherever data enters.
-- Loading Automerge bytes doesn't check that they make sense for Moddue. Limit input size and reject corrupt or invalid data before it can replace good data. Keep data from unsupported versions for recovery instead of treating it as empty. Exact limits and supported versions are still to be set before release.
-- Documents created separately never become one record because their IDs or names match. Check where an incoming document came from and that its scope is right; set aside incompatible documents instead of combining them.
-- Retrying a save with the same request ID returns the stored receipt, even if other edits arrived since. Reusing a request ID for a different change is an error. A saved request is never re-applied to the latest document.
+## 3. Order and restart
 
-## 3. Change order and restart
+Automerge's change history decides what came after what. Clock times may be shown, but never pick a winner. Moddue keeps no counters or clocks of its own, and writes nothing about devices into synced records.
 
-Automerge's change history decides which change came after which, ignores duplicates and keeps simultaneous values as conflicts. It also picks the displayed value consistently. Clock time may be shown to the user but never picks a winner. Moddue keeps no device counters, clocks or field history of its own. A conflict review groups values by the change history that produced them, and recognises this device's changes from its own save receipts; nothing about devices is written to the synced document.
+- **Saving is one transaction**: the document, the values screens read, the pending upload and the receipt. The check that a record isn't deleted is part of it. Report success only after it. If the result is unclear, look for the receipt before trying again.
+- **Receiving works the same way**: save the checked document before recording that it was received. Receiving something twice is harmless.
+- **Sync progress never moves past data** that hasn't been saved or recorded as invalid.
+- **Values kept for screens are a copy.** They can be rebuilt from the documents and are never merged from.
+- **A finished upload clears only the version it sent**, so a save made meanwhile stays pending.
 
-To save: prepare the change against the remembered version, then apply it to the latest saved document. Local read–merge–write goes through the SQL wrapper and the platform's database lock. Save the document, its query values, the upload marker and the request receipt together, and only report success after they are saved. A failed transaction leaves the previous state. If the result is unclear, look up the request receipt before doing anything else. Keeping the request ID across a real app restart is the app's job.
+## 4. Note text
 
-Receiving works the same way: save the checked document and its query row before recording that it was received. Receiving the same page twice is harmless. Never move the sync position past data that hasn't been saved or recorded as invalid; failures stay retryable and never silently drop records.
+Yjs merges note text, and Automerge is not used for it. Revision rules are in [CONFLICT section 7](../CONFLICT.md#7-notes-and-files).
 
-## 4. Note bodies (Yjs)
-
-Note text uses Tiptap and Yjs ([ADL-010](../ADL.md#adl-010)); Automerge is not used for note text. Store each note's Yjs updates and its pending upload together in SQLite. Don't lose unsent updates when compacting them locally. Revision and file-version rules are in [CONFLICT.md section 7](../CONFLICT.md#7-notes-and-binary-versions). How note updates are sent over Drive needs its own contract before it is built.
+- Text is stored under its note's ID, whether or not the note's record has arrived.
+- Each edit is added, never written over another, so two tabs can't lose each other's text.
+- Edits still unsaved when the page closes are saved on the next start. Applying one twice changes nothing.
+- Whether text still needs uploading is counted separately, because deleting text doesn't show in Yjs's own state.
+- Unsent edits are never lost when local storage is tidied.
+- Yjs's garbage collection stays on, so an old version is kept only by saving a full copy.
 
 ## 5. Replacement and generations
 
-Connection, replacement, backup copies, account separation and disconnect are decided in [CONFLICT.md section 8](../CONFLICT.md#8-connection-replacement-and-account-safeguards). Automerge doesn't handle any of this. Generation is chosen outside merging: the store's `merge(taskId, bytes, sourceScope)` takes the dataset and generation from the caller, because the task document doesn't contain them, and rejects a mismatch before writing. Replacement still needs staged data, saved backups and a tested way to switch over safely when two devices race. A document's current version is not a replacement lock and doesn't prove Drive has a copy.
+What the user is offered is in [CONFLICT section 8](../CONFLICT.md#8-connection-replacement-and-account-safeguards). Merging doesn't handle any of it: a document doesn't say which dataset or generation it belongs to, so the caller always supplies both, and a mismatch is refused before anything is written. A document's version is not a lock and doesn't prove that Drive has a copy.
 
-## 6. Local tables (SQLite)
+## 6. What stays on the device
 
-Tasks, events, Handbooks, modules, timetables and slots share one set of tables for every record kind, keyed by `entity_type` and `entity_id`: `sync_record_documents`, `sync_record_views`, `sync_record_uploads` and `sync_record_receipts`. Each record is one Automerge document with a `trashed` flag, saved and checked the same way for every kind. Its query row keeps the record as JSON with its parent ID (`handbookId` or `timetableId`; tasks and events have none, since they can change module); the parent never changes after creation. Several records can be saved in one transaction, such as a module and its classes. Every kind is sent to Drive the same way. The app's migration and the record store share these table definitions. `app_data` holds the active dataset and generation (1 for a new local database). Before the first release, development databases are reset rather than upgraded. `current_handbook` holds the Handbook this device has open in each dataset; it is a device preference and is never synced. `handbook_setup_draft` holds this device's unfinished Handbook setup in each dataset as versioned JSON (`version` 1: the step, the details as typed and the dates); it is checked when read, removed when the Handbook is saved or the draft is discarded, and never synced. `task_save_confirmations` records that a "task saved" notice was shown; it has nothing to do with uploads. `connected_google_account` holds the one Google account remembered on this device (`sub` and email); access tokens are never stored. `cloud_datasets` records, per account, which cloud dataset this device syncs with and the claim file that decided it ([record transport](drive-transport.md#cloud-dataset)). Tables for sync progress and notes come later:
+These are never synced: which Handbook is open, unfinished setup and import drafts, display settings, available-offline choices, which file contents are stored here, upload progress, and the connected account. Access tokens are not stored at all.
 
-| Storage | Contents | Saved together with |
-|---|---|---|
-| Documents | The Automerge document, its ID and format version | Its query row and pending upload |
-| Query rows (`sync_record_views`) | The record as JSON, parent ID, deleted flag and conflict summary for screens | Rebuilt from the same saved document |
-| Pending uploads | The latest version waiting to upload, or the exact file prepared for Drive | The local change; a finished upload clears only the version it sent |
-| Save receipts | Request ID, what was asked for and the saved result | The user's change; reusing a request ID for something else is rejected |
-| Sync progress | Per-account, per-dataset, per-generation position in Drive's change list | The received page it refers to |
-| Note updates and revisions | Yjs content and saved revisions | Their pending upload |
+Links between a file and a task, event or note are records with random IDs, one for each device that made the link, because records created separately with the same ID can't be merged. The two are linked while any of those records is live, and unlinking deletes them all.
 
-Documents are stored as base64 text so the existing SQL wrapper works unchanged. Query rows can always be rebuilt from documents and are never used as a merge source.
+## 7. Sending through Drive
 
-Pending uploads must never lose newer work: if upload A finishes after local save B, B stays pending. Sending a document again after a lost reply is safe. Save the exact upload file and its Drive ID before sending when the format requires it.
+- Drive only carries data and merges nothing.
+- Files never change once written, so two devices can't overwrite each other's only copy. Never use one editable "latest" file.
+- Files are tagged so that each account, dataset and generation finds its own. Duplicates must be harmless.
+- New files are found through Drive's change list. Nothing uploaded during the first full listing may be missed.
+- A successful upload is never a reason to delete history. Checkpoints may replace history only once they are proven to include all of it.
 
-## 7. Drive publication (outline)
+## 8. Open decisions
 
-The [record transport](drive-transport.md) implements this for every record kind. The points below also apply to what comes later, such as note updates.
-
-- Use the hidden app-data folder and the `drive.appdata` permission. Drive only carries Automerge data and separately stored note and file contents; it doesn't merge anything.
-- Prefer unchangeable, size-limited files so two devices never overwrite each other's only copy. Don't use one editable "latest" file per task.
-- Tag files so each account, dataset and generation finds its own. Duplicate files must be harmless.
-- Discover new files with Drive's change list and saved page tokens. Before relying on it, handle the race between the first full listing and the change list, expired tokens, paging and missing or deleted files.
-- Checkpoints can speed up setting up a new device, but only once they are proven to include all the history they replace. A successful upload is never a reason to delete history.
-
-
-## 8. Open decisions and validation gaps
-
-- A new cloud dataset is set up with claim files, and the earliest claim wins ([record transport](drive-transport.md#cloud-dataset)). Still to design: supported versions and size limits for release, and switching over during replacement.
-- How note updates are sent over Drive (section 4).
-- Choices still open for the user are tracked in the [ADL open decisions](../ADL.md#open-decisions) and [CONFLICT.md](../CONFLICT.md#10-open-decisions).
+- Supported versions and size limits for release.
+- Replacement: staged data, saved backups, and switching over safely when two devices race.
+- Choices still open for the user are in the [decision log](../DECISION_LOG.md#open-decisions) and [CONFLICT](../CONFLICT.md#10-open-decisions).

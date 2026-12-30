@@ -10,6 +10,7 @@ import { createDeadline } from '../../src/shared/features/tasks/domain/task';
 
 const cssHook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('.css')) return { format: 'module', source: 'export default {}', shortCircuit: true };
+  if (url.endsWith('/LinkedFiles.tsx')) return { format: 'module', shortCircuit: true, source: 'export function LinkedFiles() { return null; }' };
   if (url.endsWith('/DialogOrSheet.tsx')) return { format: 'module', shortCircuit: true,
     source: `import { createElement } from 'react'; export function DialogOrSheet({title, headerActions, children, footer}) {
       return createElement('section', null, createElement('header', null, createElement('h2', null, title), headerActions), children, footer); }` };

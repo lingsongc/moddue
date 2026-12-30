@@ -381,3 +381,81 @@ test('renewing when already connected does nothing', async () => {
   assert.equal(renewCalls.length, 0);
   await connection.disconnect();
 });
+
+const withFiles = (account: GoogleAccount, fileAccess: boolean, token = 'new-token') =>
+  () => Promise.resolve({ accessToken: token, expiresAt: Date.now() + hour, account, fileAccess });
+
+async function connectedWithoutFiles(...next: (() => Promise<GoogleGrant>)[]) {
+  const store = fakeStore();
+  const { credentials, calls } = fakeCredentials([withFiles(alice, false, 'old-token'), ...next]);
+  const online = { value: true };
+  const connection = createAccountConnection({ credentials, store, isOnline: () => online.value });
+  await connection.load();
+  await connection.connect();
+  return { connection, store, calls, online };
+}
+const noFiles = { status: 'connected', account: alice, fileAccess: false };
+
+test('allowing file access later keeps the account connected and uses the new access', async () => {
+  const { connection } = await connectedWithoutFiles(withFiles(alice, true));
+  assert.deepEqual(connection.getState(), noFiles);
+  assert.deepEqual(await connection.allowFiles(), { allowed: true });
+  assert.deepEqual(connection.getState(), { ...noFiles, fileAccess: true });
+  assert.equal(connection.grant()?.accessToken, 'new-token');
+  await connection.disconnect();
+});
+
+test('a cancelled, blocked, offline or different-account answer leaves the connection as it was', async () => {
+  const fail = (reason: 'cancelled' | 'blocked') => () => Promise.reject(new GoogleSignInError(reason));
+  const { connection, store, online } = await connectedWithoutFiles(fail('cancelled'), fail('blocked'), withFiles(bob, true));
+  const messages: (string | null)[] = [];
+  const ask = async () => {
+    const answer = await connection.allowFiles();
+    messages.push(answer.allowed ? 'allowed' : answer.message);
+    assert.deepEqual(connection.getState(), noFiles);
+    assert.equal(connection.grant()?.accessToken, 'old-token');
+  };
+  await ask();
+  await ask();
+  await ask();
+  online.value = false;
+  await ask();
+  assert.match(messages[0]!, /cancelled/);
+  assert.match(messages[1]!, /pop-ups/);
+  assert.equal(messages[2], differentCopy);
+  assert.equal(messages[3], offlineCopy);
+  assert.deepEqual(store.current(), alice);
+  await connection.disconnect();
+});
+
+test('leaving the box unticked again says so and stays connected', async () => {
+  const { connection } = await connectedWithoutFiles(withFiles(alice, false));
+  const answer = await connection.allowFiles();
+  assert.ok(!answer.allowed && /tick/.test(answer.message!));
+  assert.deepEqual(connection.getState(), noFiles);
+  await connection.disconnect();
+});
+
+test('file access allowed after a disconnect is ignored', async () => {
+  let finish!: (grant: GoogleGrant) => void;
+  const { connection } = await connectedWithoutFiles(() => new Promise(resolve => { finish = resolve; }));
+  const asking = connection.allowFiles();
+  await connection.disconnect();
+  finish(await withFiles(alice, true)());
+  assert.deepEqual(await asking, { allowed: false, message: null });
+  assert.deepEqual(connection.getState(), { status: 'disconnected' });
+  assert.equal(connection.grant(), null);
+});
+
+test('Drive refusing files marks only the access it refused', async () => {
+  const store = fakeStore();
+  const connection = createAccountConnection({ credentials: fakeCredentials([grantFor(alice)]).credentials, store });
+  await connection.load();
+  await connection.connect();
+  connection.reportNoFileAccess('an-older-token');
+  assert.deepEqual(connection.getState(), { status: 'connected', account: alice });
+  connection.reportNoFileAccess('alice-token');
+  assert.deepEqual(connection.getState(), noFiles);
+  assert.equal(connection.grant()?.fileAccess, false);
+  await connection.disconnect();
+});

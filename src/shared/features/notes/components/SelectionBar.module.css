@@ -1,0 +1,6 @@
+.bar { composes: fadeInline from '../../../components/ScrollFade/ScrollFade.module.css';
+  --selection-height: var(--field-height, 48px); --selection-radius: calc(var(--selection-height) * 3 / 8); --selection-inset: calc((var(--selection-height) - 40px) / 2);
+  display: flex; align-self: start; align-items: center; min-block-size: var(--selection-height); box-sizing: border-box; z-index: 1; gap: 4px; min-inline-size: 0; padding: var(--selection-inset); border-radius: var(--selection-radius); background: var(--primary-subtle); overflow-x: auto; scrollbar-width: none; }
+.bar > * { flex: none; }
+.bar .action { --button-radius: max(0px, calc(var(--selection-radius) - var(--selection-inset))); scroll-margin-inline: 24px; }
+.count { margin-inline: 4px auto; font: var(--type-button); white-space: nowrap; }

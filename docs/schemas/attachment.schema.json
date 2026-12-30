@@ -14,24 +14,81 @@
     "appDataId": {
       "$ref": "common.schema.json#/$defs/id"
     },
+    "moduleId": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "folderId": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "filename": {
       "type": "string",
       "minLength": 1,
       "pattern": "\\S"
+    },
+    "mimeType": {
+      "type": "string",
+      "pattern": "^[^\\s/]+/[^\\s/]+$"
+    },
+    "byteSize": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "contentRef": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "createdAt": {
+      "$ref": "common.schema.json#/$defs/instant"
+    },
+    "embedded": {
+      "type": "boolean"
     }
   },
   "required": [
     "schemaVersion",
     "id",
     "appDataId",
-    "filename"
+    "moduleId",
+    "folderId",
+    "filename",
+    "mimeType",
+    "byteSize",
+    "sha256",
+    "contentRef",
+    "createdAt",
+    "embedded"
   ],
   "examples": [
     {
       "schemaVersion": 1,
       "id": "attachment-1",
       "appDataId": "app-data-1",
-      "filename": "lecture-1.pdf"
+      "moduleId": null,
+      "folderId": null,
+      "filename": "lecture-1.pdf",
+      "mimeType": "application/pdf",
+      "byteSize": 1024,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contentRef": "binary-1",
+      "createdAt": "2026-11-17T02:00:00Z",
+      "embedded": false
     }
   ]
 }

@@ -1,0 +1,25 @@
+/* The text style button keeps one width whichever style it names. */
+.style[data-rac] { min-inline-size: 7rem; padding-inline-start: 12px; white-space: nowrap; }
+.style > span { flex: 1; justify-content: space-between; }
+/* Fits the longest group's tools, so choosing a group doesn't change the bar's size. */
+.math { flex: 0 1 48.625rem; min-inline-size: 0; container: math-toolbar / inline-size; }
+/* The group tabs' own box is skipped, so their rail shares the top row with the equation's controls and their panel, the
+   tool row, spans the bar below. A group on its way out stays in the same cell, so the bar's height never changes. */
+.mathBar.mathBar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.mathBar > div:not(.equationControls) { display: contents; }
+.mathBar > div:not(.equationControls) > :first-child { grid-area: 1 / 1; justify-self: start; min-inline-size: 0; }
+.equationControls { grid-area: 1 / 2; display: flex; align-items: center; }
+.mathBar .toolPanel { grid-area: 2 / 1 / auto / -1; min-inline-size: 0; padding: 0; }
+.mathBar .toolPanel[inert] { visibility: hidden; }
+/* Inline and Block have nothing to show below them. */
+.mathBar .noPanel { display: none; }
+/* Where the controls don't fit beside the groups, they take a row of their own. */
+@container math-toolbar (max-width: 32rem) {
+  .equationControls { grid-area: 2 / 1 / auto / -1; justify-self: end; }
+  .mathBar .toolPanel { grid-row: 3; }
+}
+/* Every tool is square. */
+.mathBar .toolPanel > * { gap: 2px; }
+.mathBar .toolPanel button { inline-size: var(--tool-size, 40px); padding: 0; }
+/* The tools are drawn at the size of the text, not KaTeX's larger default. */
+.mathBar .toolPanel :global(.katex) { font-size: 1em; }

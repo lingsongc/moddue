@@ -13,6 +13,8 @@ const cssHook = registerHooks({ load(url, context, nextLoad) {
     source: `export function useTaskDetails() { return { query: { status: 'loaded', value: { deleted: false, record: {
       id: 'task', title: 'Read chapter', category: 'assignment', moduleId: null, status: 'pending', deadline: null, description: 'Bring <b>notes</b>'
     } } }, retry() {} }; }` };
+  if (url.endsWith('/LinkedFiles.tsx')) return { format: 'module', shortCircuit: true,
+    source: `import { createElement } from 'react'; export function LinkedFiles({ source }) { return createElement('section', { 'aria-label': 'Files of ' + source.type + ' ' + source.id }); }` };
   if (url.endsWith('/DialogOrSheet.tsx')) return { format: 'module', shortCircuit: true,
     source: `import { createElement } from 'react'; export function DialogOrSheet({children, footer}) {
       return createElement('section', null, children, footer); }` };
@@ -25,6 +27,28 @@ const { TaskFormActions } = await import('../../src/shared/features/tasks/compon
 const { EntryForm } = await import('../../src/shared/features/entries/components/EntryForm');
 const { TaskDetails } = await import('../../src/shared/features/tasks/components/TaskDetails');
 cssHook.deregister();
+
+test('undated task rows expose their saved status without needing a deadline', () => {
+  for (const status of ['pending', 'ongoing', 'done'] as const) {
+    const html = renderToStaticMarkup(createElement(TaskRow, { title: 'Read', moduleLabel: 'General', moduleColour: null,
+      typeLabel: 'Assignment', status, deadline: null, now: new Date(), onOpen() {}, onAction() {} }));
+    const words = html.replace(/<[^>]*>/g, ' ');
+    assert.match(words, new RegExp(status[0].toUpperCase() + status.slice(1)));
+    assert.match(words, /No deadline/);
+  }
+});
+
+test('a task details trigger describes its module, deadline and saved status', () => {
+  const html = renderToStaticMarkup(createElement(TaskRow, { title: 'Read', moduleLabel: 'General', moduleColour: null,
+    typeLabel: 'Assignment', status: 'ongoing', deadline: null, now: new Date(), onOpen() {}, onAction() {} }));
+  const trigger = html.match(/<button[^>]*aria-label="Open Read"[^>]*>/)?.[0] ?? '';
+  const ids = trigger.match(/aria-describedby="([^"]+)"/)?.[1].split(' ') ?? [];
+  assert.equal(ids.length, 3);
+  const descriptions = ids.map(id => html.match(new RegExp(`id="${id}"[^>]*>([\\s\\S]*?)</span>`))?.[1] ?? '').join(' ');
+  assert.match(descriptions, /General/);
+  assert.match(descriptions, /No deadline/);
+  assert.match(descriptions, /Ongoing/);
+});
 
 test('task details offers Close to dismiss alongside Edit and Delete', () => {
   const html = renderToStaticMarkup(createElement(TaskDetails, { taskId: 'task', modules: [], presentation: 'dialog',
@@ -116,4 +140,10 @@ test('a calendar date prefills the task date without changing the default deadli
   assert.ok(segments.some(segment => /aria-label="year, /.test(segment) && /aria-valuenow="2026"/.test(segment)));
   assert.ok(segments.some(segment => /aria-label="hour, /.test(segment) && /aria-valuenow="23"/.test(segment)));
   assert.ok(segments.some(segment => /aria-label="minute, /.test(segment) && /aria-valuenow="59"/.test(segment)));
+});
+
+test('task details show the task’s Files section after the description', () => {
+  const html = renderToStaticMarkup(createElement(TaskDetails, { taskId: 'task', modules: [], presentation: 'dialog',
+    busy: false, failure: null, onClose() {}, onAction() {} }));
+  assert.match(html, /<dt>Description<\/dt>[\s\S]*aria-label="Files of task task"/);
 });

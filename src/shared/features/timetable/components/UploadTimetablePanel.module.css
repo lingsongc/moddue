@@ -13,7 +13,7 @@
 .zoneButton:has(.preview) .hint { margin-block-start: auto; }
 .actions { display: flex; flex-wrap: wrap; gap: 16px; }
 .end { justify-content: flex-end; }
-.nusmods { display: flex; flex-direction: column; gap: 12px; padding-block-start: 20px; border-block-start: 1px solid var(--border); }
+.nusmods { display: flex; flex-direction: column; gap: 12px; padding-block-start: 20px; border-block-start: 2px solid var(--border); }
 .nusmodsHeading { margin: 0; font: var(--type-heading); }
 .examsFound { display: flex; flex-direction: column; gap: 12px; margin-block-start: 24px; }
 .examsFoundTitle { margin: 0; font: var(--type-title); }

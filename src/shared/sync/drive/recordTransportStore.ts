@@ -11,7 +11,7 @@ import type { ValidatedRecordSnapshot } from './recordSnapshot';
 export type Progress = { phase: 'listing' | 'changes'; baseline: string; token: string | null };
 export type SkipReason = 'invalid' | 'unsupported' | 'oversize' | 'unavailable' | 'incompatible';
 
-// This run's session was ended by a disconnect, a newer run or a workspace change; the run stops without writing.
+// This run's session was ended by a disconnect, a newer run or a dataset change; the run stops without writing.
 export class TransportSessionEndedError extends Error {
   constructor() { super('Transport session is no longer active'); }
 }
@@ -22,9 +22,9 @@ export async function createRecordTransportStore(database: Database, records: Re
   if (!scope.accountSub?.trim() || !scope.appDataId?.trim() || !Number.isSafeInteger(scope.generation) || scope.generation < 1) throw new Error('Invalid transport binding');
   await database.transaction(async tx => {
     const rows = await tx.query('SELECT id,generation FROM app_data');
-    if (rows.length !== 1 || rows[0].id !== scope.appDataId || rows[0].generation !== scope.generation) throw new Error('Transport dataset does not match the local workspace');
+    if (rows.length !== 1 || rows[0].id !== scope.appDataId || rows[0].generation !== scope.generation) throw new Error('Transport dataset does not match the local dataset');
     const [binding] = await tx.query('SELECT account_sub FROM drive_bindings WHERE app_data_id=? AND generation=?', [scope.appDataId, scope.generation]);
-    if (binding && binding.account_sub !== scope.accountSub) throw new Error('This local workspace is already bound to another account');
+    if (binding && binding.account_sub !== scope.accountSub) throw new Error('This local dataset is already bound to another account');
     await tx.execute(`INSERT INTO drive_bindings VALUES (?,?,?,?,NULL)
       ON CONFLICT(app_data_id,generation) DO UPDATE SET session_id=excluded.session_id`,
     [scope.appDataId, scope.generation, scope.accountSub, session]);
@@ -50,6 +50,8 @@ export async function createRecordTransportStore(database: Database, records: Re
 
   return {
     async guard() { await database.transaction(guard); },
+    /** Runs other sync work in a transaction that writes nothing once this session has ended. */
+    run<T>(work: (tx: SqlExecutor) => Promise<T>) { return database.transaction(async tx => { await guard(tx); return work(tx); }); },
     async disconnect() {
       await database.execute('UPDATE drive_bindings SET session_id=NULL WHERE app_data_id=? AND generation=? AND session_id=?', [scope.appDataId, scope.generation, session]);
     },

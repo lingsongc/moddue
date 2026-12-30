@@ -13,6 +13,7 @@ const presses = new Map<string, () => void>();
 Object.assign(globalThis, { reviewPresses: presses });
 const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('.css')) return { format: 'module', source: 'export default {}', shortCircuit: true };
+  if (url.endsWith('/LinkedFiles.tsx')) return { format: 'module', shortCircuit: true, source: 'export function LinkedFiles() { return null; }' };
   if (url.endsWith('/Button.tsx')) return { format: 'module', shortCircuit: true, source: `import { createElement } from 'react';
     export function Button(props) { globalThis.reviewPresses.set(props.children ?? props['aria-label'], props.onPress);
       return createElement('button', { disabled: props.isDisabled, 'aria-label': props['aria-label'] }, props.children); }` };
