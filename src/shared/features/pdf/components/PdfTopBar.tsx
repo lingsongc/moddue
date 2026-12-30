@@ -1,4 +1,4 @@
-// The viewer's top bar: Close, the PDF's name, a wide window's page and zoom controls, and the menu for the file itself.
+// The viewer's top bar: Close, the PDF's name, the page, a wide window's Find and zoom controls, and the menu for the file itself.
 import type { ReactNode, Ref } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Minus, Plus, Search, X } from '@keyline-icons/react';
@@ -29,8 +29,9 @@ export function PdfTopBar({ title, onClose, toolsRef, menu }: { title: string; o
   </header>;
 }
 
-export function PdfTools({ presentation, onFind }: { presentation: Presentation; onFind(): void }) {
+export function PdfTools({ presentation, isWide, onFind }: { presentation: Presentation; isWide: boolean; onFind(): void }) {
   const view = usePdfView();
+  if (!isWide) return <ToolbarRow label="Pages"><PageButton presentation={presentation} /></ToolbarRow>;
   return <ToolbarRow label="Pages and zoom">
     <ToolbarButton label="Find in PDF" icon={<Search />} onPress={onFind} />
     <PageButton presentation={presentation} />
@@ -46,8 +47,6 @@ type PdfMenuProps = {
   presentation: Presentation;
   /** Offered where the bar has no room for its own Find button. */
   onFind: (() => void) | null;
-  /** Null while there is no list to show. */
-  onAnnotations: (() => void) | null;
   onProblem(message: string | null): void;
   /** Saves what is on the page, so a copy has it; false when something couldn't be saved. */
   onBeforeCopy(): Promise<boolean>;
@@ -56,7 +55,7 @@ type PdfMenuProps = {
   onMissing(): void;
 };
 
-export function PdfMenu({ file, presentation, onFind, onAnnotations, onProblem, onBeforeCopy, password, onMissing }: PdfMenuProps) {
+export function PdfMenu({ file, presentation, onFind, onProblem, onBeforeCopy, password, onMissing }: PdfMenuProps) {
   const { query } = useNotesLibrary();
   const library = query.status === 'loaded' ? query.value : null;
   const copying = useDriveBusy();
@@ -73,13 +72,11 @@ export function PdfMenu({ file, presentation, onFind, onAnnotations, onProblem, 
   return <>
     <ActionMenu triggerLabel="PDF actions" triggerStyle="plain" triggerColor="var(--text-primary)" items={[
       ...onFind ? [{ id: 'find', label: 'Find in PDF' }] : [],
-      ...onAnnotations ? [{ id: 'annotations', label: 'Annotations' }] : [],
       ...downloadEntries(file),
       ...library?.connected ? [{ id: 'save-to-drive', label: 'Save to Google Drive', isDisabled: copying }] : [],
       { id: 'elsewhere', label: openElsewhereLabel },
     ]} onAction={id => {
       if (id === 'find') onFind?.();
-      else if (id === 'annotations') onAnnotations?.();
       else if (id === 'download') void onBeforeCopy().then(ready => { if (ready) void copies.start([file]); });
       else if (id === 'download-original') void copies.start([file], { original: true });
       else if (id === 'elsewhere') void openOutside();

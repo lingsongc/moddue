@@ -1,12 +1,12 @@
-// One drag of the eraser over the drawings on a page: which strokes it has touched, and what is left of each drawing.
+// One drag of the eraser over the strokes on a page: which of them it has touched.
 import { distanceToLine, type Stroke } from './domain/strokes';
 
 type Point = { x: number; y: number };
-export type ErasableDrawing = { id: string; width: number; strokes: readonly (readonly Point[])[] };
+export type ErasableStroke = { width: number; points: readonly Point[] };
 
 /** radius is how far from the pointer the eraser reaches, in the page's own units. */
-export function createErasing(drawings: readonly ErasableDrawing[], radius: number) {
-  const targets = drawings.map(({ id, width, strokes }) => ({ id, reach: radius + width / 2, strokes: strokes.map(points => ({ points, box: boxOf(points), isErased: false })) }));
+export function createErasing(strokes: readonly ErasableStroke[], radius: number) {
+  const targets = strokes.map(({ width, points }) => ({ points, reach: radius + width / 2, box: boxOf(points), isErased: false }));
   let last: Point | null = null;
   return {
     /** Moves the eraser to a point, touching everything on the way there; true when that erased something more. */
@@ -15,18 +15,16 @@ export function createErasing(drawings: readonly ErasableDrawing[], radius: numb
       const path = boxOf([from, point]);
       last = point;
       let isMore = false;
-      for (const { reach, strokes } of targets) {
-        for (const stroke of strokes) {
-          if (stroke.isErased || !isNear(path, stroke.box, reach) || !touches(stroke.points, from, point, reach)) continue;
-          stroke.isErased = true;
-          isMore = true;
-        }
+      for (const target of targets) {
+        const { points, reach, box, isErased } = target;
+        if (isErased || !isNear(path, box, reach) || !touches(points, from, point, reach)) continue;
+        target.isErased = true;
+        isMore = true;
       }
       return isMore;
     },
-    /** The drawings touched so far, each with its strokes that are left. */
-    left: () => targets.filter(({ strokes }) => strokes.some(({ isErased }) => isErased))
-      .map(({ id, strokes }) => ({ id, strokes: strokes.filter(({ isErased }) => !isErased).map(({ points }) => points) })),
+    /** The numbers of the strokes touched so far. */
+    erased: () => targets.flatMap(({ isErased }, number) => isErased ? [number] : []),
   };
 }
 

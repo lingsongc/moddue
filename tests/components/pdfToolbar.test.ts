@@ -8,6 +8,7 @@ const hook = registerHooks({ load: (url, context, nextLoad) => url.endsWith('.cs
   ? { format: 'module', shortCircuit: true, source: 'export default {}' } : nextLoad(url, context) });
 const { PdfToolbar } = await import('../../src/shared/features/pdf/components/PdfToolbar');
 hook.deregister();
+const { sharedStyle } = await import('../../src/shared/features/pdf/annotationStyles');
 const { stepPastBlanks } = await import('../../src/shared/features/pdf/historySteps');
 const { nextToClose } = await import('../../src/shared/features/pdf/viewerBack');
 
@@ -56,6 +57,19 @@ test('the pen offers its colour and line width, and on a touch screen whether fi
 test('a selected annotation offers its own changes and Delete instead of the tools', () => {
   assert.deepEqual(names(render({ style, selection: { onEdit: nothing, onDelete: nothing } })), ['Undo', 'Redo', 'Edit text', 'Colour, Blue', 'Text size, 18', 'Delete']);
   assert.deepEqual(names(render({ selection: { onEdit: null, onDelete: nothing } })), ['Undo', 'Redo', 'Delete']);
+});
+
+test('several selected annotations offer only what all of them can be given, and say where they differ', () => {
+  const pen = { kind: 'pen' as const, colour: '#c62828', textSize: null, width: 2 }, highlighter = { ...pen, kind: 'highlighter' as const, colour: '#ffd54a', width: 14 };
+  const offered = (...marks: Parameters<typeof sharedStyle>[0]) => {
+    const shared = sharedStyle(marks);
+    return names(render({ style: shared && { ...style, ...shared }, selection: { onEdit: null, onDelete: nothing } })).slice(2, -1);
+  };
+  assert.deepEqual(offered(pen, pen), ['Colour, Red', 'Line width, medium']);
+  assert.deepEqual(offered(pen, { ...pen, colour: '#1d4ed8', width: 4 }), ['Colour, mixed', 'Line width, mixed']);
+  assert.deepEqual(offered(pen, { ...pen, kind: 'underline', width: null }), ['Colour, Red']);
+  assert.deepEqual(offered({ ...pen, kind: 'textBox', textSize: 12, width: null }, { ...pen, kind: 'textBox', textSize: 14, width: null }), ['Colour, Red', 'Text size, mixed']);
+  assert.deepEqual(offered(pen, highlighter), []);
 });
 
 test('Escape and Back put down what is in use before closing the viewer', () => {

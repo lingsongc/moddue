@@ -44,7 +44,15 @@
         "null"
       ],
       "pattern": "^-?\\d{1,8}(?:,-?\\d{1,8})*(?:;-?\\d{1,8}(?:,-?\\d{1,8})*)*$",
-      "description": "A pen or highlighter drawing: strokes separated by semicolons, each its first point and then each step from the last, as x,y in whole hundredths of a point. At most 5,000 points in all."
+      "description": "A pen or highlighter drawing: strokes separated by semicolons, each its first point and then each step from the last, as x,y in whole hundredths of a point. At most 100 strokes and 5,000 points in all."
+    },
+    "strokeEdits": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^(?:\\d{1,4}(?:,-?\\d{1,8},-?\\d{1,8},#[0-9a-f]{6},\\d{1,5})?(?:;\\d{1,4}(?:,-?\\d{1,8},-?\\d{1,8},#[0-9a-f]{6},\\d{1,5})?)*)?$",
+      "description": "The strokes of a drawing that aren't as they were drawn, by number from 0, separated by semicolons. An erased stroke is its number alone. Another is its number, how far it was moved as x,y, its colour and its width, in whole hundredths of a point. At least one stroke is left."
     },
     "geometry": {
       "anyOf": [
@@ -58,7 +66,7 @@
           "$ref": "#/$defs/box"
         },
         {
-          "$ref": "#/$defs/drawing"
+          "type": "null"
         }
       ]
     },
@@ -113,6 +121,9 @@
           "strokes": {
             "type": "null"
           },
+          "strokeEdits": {
+            "type": "null"
+          },
           "width": {
             "type": "null"
           },
@@ -139,9 +150,12 @@
       "then": {
         "properties": {
           "geometry": {
-            "$ref": "#/$defs/drawing"
+            "type": "null"
           },
           "strokes": {
+            "type": "string"
+          },
+          "strokeEdits": {
             "type": "string"
           },
           "width": {
@@ -174,6 +188,9 @@
           "strokes": {
             "type": "null"
           },
+          "strokeEdits": {
+            "type": "null"
+          },
           "width": {
             "type": "null"
           },
@@ -199,6 +216,9 @@
             "$ref": "#/$defs/box"
           },
           "strokes": {
+            "type": "null"
+          },
+          "strokeEdits": {
             "type": "null"
           },
           "width": {
@@ -294,33 +314,6 @@
       "required": [
         "box"
       ]
-    },
-    "drawing": {
-      "description": "How far the drawing was moved from where it was drawn, and the numbers of its erased strokes, from 0. At least one stroke is left.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "dx": {
-          "$ref": "#/$defs/position"
-        },
-        "dy": {
-          "$ref": "#/$defs/position"
-        },
-        "erased": {
-          "type": "array",
-          "uniqueItems": true,
-          "maxItems": 5000,
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          }
-        }
-      },
-      "required": [
-        "dx",
-        "dy",
-        "erased"
-      ]
     }
   },
   "required": [
@@ -332,6 +325,7 @@
     "kind",
     "createdAt",
     "strokes",
+    "strokeEdits",
     "geometry",
     "color",
     "opacity",
@@ -349,11 +343,8 @@
       "kind": "pen",
       "createdAt": "2026-12-29T10:00:00Z",
       "strokes": "1000,1000,1050,225,950,-325;4000,4000",
-      "geometry": {
-        "dx": 0,
-        "dy": 0,
-        "erased": []
-      },
+      "strokeEdits": "0,4500,700,#c62828,400",
+      "geometry": null,
       "color": "#1e66f5",
       "opacity": 1,
       "width": 2,
@@ -369,6 +360,7 @@
       "kind": "comment",
       "createdAt": "2026-12-29T10:00:00Z",
       "strokes": null,
+      "strokeEdits": null,
       "geometry": {
         "point": [
           50,

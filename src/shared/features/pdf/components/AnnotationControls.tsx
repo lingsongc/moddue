@@ -1,16 +1,16 @@
-// Everything for annotating the open PDF: its toolbar, the comment editor and the list, and the keys for them.
-import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
+// Everything for annotating the open PDF: its toolbar and the comment editor, and the keys for them.
+import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
 import { showToast } from '../../../components/Toast/toastQueue';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { useNarrowerThan } from '../../../shell/useNarrowerThan';
-import { useMarkStyles } from '../annotationStyles';
+import { sharedStyle, useMarkStyles } from '../annotationStyles';
 import { doFingersDraw, fingerDrawing } from '../fingerDrawing';
 import { openCommentDraft, type CommentDraft } from '../commentDraft';
 import type { AnnotationRecord } from '../domain/annotation';
-import { useAnnotationTools, useCommentPresses, useMissingCharacters, type ScreenPlace } from '../engine/annotationTools';
+import { useAnnotationTools, useCommentPresses, useMissingCharacters, type MarkChange, type ScreenPlace } from '../engine/annotationTools';
+import { CommentPointer } from '../engine/CommentMarker';
 import type { useAnnotationSession } from '../useAnnotationSession';
-import { AnnotationListDialog } from './AnnotationList';
 import { CommentEditor } from './CommentEditor';
 import { PdfToolbar, type StyleTarget } from './PdfToolbar';
 import styles from './PdfViewer.module.css';
@@ -34,17 +34,13 @@ type AnnotationControlsProps = {
   session: Pick<ReturnType<typeof useAnnotationSession>, 'state' | 'records' | 'setEditing' | 'flush'>;
   /** Told once whether the PDF allows annotations. */
   onCanAnnotate(can: boolean): void;
-  isListOpen: boolean;
-  onCloseList(): void;
-  /** Floats above the toolbar. */
-  children?: ReactNode;
 };
 
 // The width the tools need in one row with a chosen tool's options.
 const fullToolbarWidth = 616;
 type OpenComment = { id: string; draft: CommentDraft; at: ScreenPlace };
 
-export function AnnotationControls({ handle, region, presentation, session, onCanAnnotate, isListOpen, onCloseList, children }: AnnotationControlsProps) {
+export function AnnotationControls({ handle, region, presentation, session, onCanAnnotate }: AnnotationControlsProps) {
   const mark = useMarkStyles();
   const tools = useAnnotationTools(mark, region);
   const bar = useRef<HTMLDivElement>(null);
@@ -134,29 +130,30 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
     },
   }));
 
-  const selected = tools.selectedMark;
+  const selected = tools.selectedMarks.length === 1 && tools.selectedCount === 1 ? tools.selectedMarks[0] : null;
+  const shared = tools.selectedMarks.length === tools.selectedCount ? sharedStyle(tools.selectedMarks) : null;
   /** Set by a choice made while typing, for when its menu gives focus back to the toolbar. */
   const returnsToText = useRef(false);
-  const restyle = (id: string, change: { colour?: string; textSize?: number; width?: number }) => {
+  const restyle = (change: MarkChange) => {
     returnsToText.current = tools.typing !== null;
-    void tools.restyle(id, change);
+    void tools.restyle(selected?.id ?? null, change);
   };
   const editText = ({ id, kind }: Pick<AnnotationRecord, 'id' | 'kind'>) => {
     if (kind === 'comment') { editComment(id); return; }
     tools.type(id);
-    // After the menu or list it was chosen from has given its focus back.
+    // After the toolbar it was chosen from has given its focus back.
     setTimeout(tools.returnToText, 100);
   };
   const { tool } = tools;
   const isInk = tool === 'pen' || tool === 'highlighter';
   const fingers = fingerDrawing.use();
   const style: StyleTarget | null = tools.selectedCount > 0
-    ? selected && { ...selected, setColour: colour => restyle(selected.id, { colour }), setTextSize: size => restyle(selected.id, { textSize: size }),
-      setWidth: width => restyle(selected.id, { width }) }
+    ? shared && { ...shared, setColour: colour => restyle({ colour }), setTextSize: textSize => restyle({ textSize }), setWidth: width => restyle({ width }) }
     : tool && tool !== 'eraser' ? { kind: tool, colour: mark.colours[tool], textSize: tool === 'textBox' ? mark.textSize : null, width: isInk ? mark.widths[tool] : null,
       setColour: colour => mark.setColour(tool, colour), setTextSize: mark.setTextSize, setWidth: width => { if (isInk) mark.setWidth(tool, width); } } : null;
 
   return <>
+    <CommentPointer colour={mark.colours.comment} region={region} />
     <div ref={bar} className={styles.floating} onFocus={() => {
       if (!returnsToText.current) return;
       returnsToText.current = false;
@@ -164,7 +161,6 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
     }}>
       {missing.length > 0 && <div className={styles.missing}><InlineNotice announcement="polite">
         Text boxes can’t show {missing.slice(0, 5).join(' ')}. Use a comment instead.</InlineNotice></div>}
-      {children}
       {canEdit && <PdfToolbar tool={tools.tool} onTool={kind => { void chooseTool(kind); }} isCompact={isCompact} canUndo={tools.canUndo} canRedo={tools.canRedo}
         onUndo={() => { void tools.undo(); }} onRedo={() => { void tools.redo(); }} style={style}
         fingers={(isInk || tool === 'eraser') && navigator.maxTouchPoints > 0 ? { draw: doFingersDraw(fingers), setDraw: draw => fingerDrawing.set(draw ? 'on' : 'off') } : null}
@@ -173,9 +169,5 @@ export function AnnotationControls({ handle, region, presentation, session, onCa
     </div>
     {comment && <CommentEditor presentation={presentation} draft={comment.draft} at={comment.at}
       onClose={() => { closeComment().catch(() => {}); }} onDelete={() => { closeComment(true).catch(() => {}); }} />}
-    <AnnotationListDialog presentation={presentation} isOpen={isListOpen} onClose={onCloseList} records={records} isDisabled={!canEdit}
-      onGoTo={record => { onCloseList(); tools.goTo(record); }}
-      onEdit={record => { onCloseList(); tools.goTo(record); editText(record); }}
-      onDelete={({ id }) => { void tools.remove(id); }} />
   </>;
 }

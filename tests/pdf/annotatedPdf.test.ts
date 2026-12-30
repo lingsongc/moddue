@@ -3,6 +3,8 @@ import { after, test } from 'node:test';
 import { localEngine } from '@embedpdf/engine';
 import { annotationsFingerprint } from '../../src/shared/features/pdf/annotationsFingerprint';
 import type { AnnotationRecord } from '../../src/shared/features/pdf/domain/annotation';
+import { withStroke } from '../../src/shared/features/pdf/domain/drawingStrokes';
+import { encodeStrokes, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
 import { makeAnnotatedCopy } from '../../src/shared/features/pdf/engine/annotatedCopy';
 import { samples } from '../helpers/annotations';
 import { emptyPdf } from '../helpers/pdfs';
@@ -25,10 +27,10 @@ async function copied(result: Awaited<ReturnType<typeof make>>): Promise<Uint8Ar
   return result.outcome === 'ok' ? result.bytes : new Uint8Array();
 }
 
-test('an editable copy holds every annotation, on its own page', async () => {
-  const records = all.map((record, index) => ({ ...record, page: index % 2 }));
+test('an editable copy holds every annotation, on its own page, and each stroke by itself', async () => {
+  const records = all.map((record, index) => ({ ...record, page: index % 2 })).map(record => record.kind === 'pen' ? withStroke(record, 1, null) : record);
   const found = await read(await copied(await make(emptyPdf(0, 90), records, 'editable')));
-  assert.deepEqual(found.map(({ name, page }) => [name, page]).sort(), records.map(({ id, page }) => [id, page]).sort());
+  assert.deepEqual(found.map(({ name, page }) => [name, page]).sort(), records.flatMap(({ id, page, kind }) => (kind === 'pen' ? ['/0', '/2'] : kind === 'highlighter' ? ['/0', '/1', '/2'] : ['']).map(stroke => [id + stroke, page])).sort());
 });
 
 test('a copy with the marks drawn in keeps only comments as annotations, with their text', async () => {
@@ -38,12 +40,28 @@ test('a copy with the marks drawn in keeps only comments as annotations, with th
   assert.ok(pdf.length > plain, 'the marks are in the page');
 });
 
+test('small handwriting keeps its shape in a copy, and a highlighter stroke stays whole', async () => {
+  // A loop six points across; the library redraws any stroke of more than two points up to 1.4 points away.
+  const loop: Stroke = Array.from({ length: 20 }, (_, i) => [50 + 3 * Math.cos(i / 3), 50 + 3 * Math.sin(i / 3)] as const);
+  const records = [samples.pen, samples.highlighter].map(record => ({ ...record, strokes: encodeStrokes([loop]) }));
+  const doc = await engine.open({ kind: 'bytes', bytes: (await copied(await make(emptyPdf(0), records, 'editable'))).slice() });
+  try {
+    const { annotations } = await doc.annotations.list();
+    const strokesOf = (name: string) => annotations.flatMap(mark => mark.nm === `${name}/0` && mark.subtype === 'ink' ? mark.inkList : []);
+    const pieces = strokesOf('pen');
+    assert.ok(pieces.every(piece => piece.length === 2));
+    pieces.flat().forEach(({ x, y }) => assert.ok(Math.abs(Math.hypot(x - 50, y - 50) - 3) < 0.1));
+    pieces.slice(1).forEach(([from], i) => assert.ok(Math.hypot(from.x - pieces[i][1].x, from.y - pieces[i][1].y) < 0.01, 'no gap'));
+    assert.equal(strokesOf('highlighter').length, 1);
+  } finally { await doc.close(); }
+});
+
 test('annotations already in the PDF stay annotations', async () => {
   const theirs = { ...samples.highlight, id: 'theirs' };
   const file = await copied(await make(emptyPdf(0), [theirs], 'editable'));
   for (const form of ['drawn', 'editable'] as const) {
     const names = (await read(await copied(await make(file.slice(), [samples.pen], form)))).map(({ name }) => name).sort();
-    assert.deepEqual(names, form === 'drawn' ? ['theirs'] : ['pen', 'theirs']);
+    assert.deepEqual(names, form === 'drawn' ? ['theirs'] : ['pen/0', 'pen/1', 'pen/2', 'theirs']);
   }
 });
 
@@ -64,7 +82,7 @@ test('the fingerprint is the same for the same annotations on every device', asy
 test('any edit that shows changes the fingerprint', async () => {
   const { comment, pen } = samples;
   const edits: AnnotationRecord[][] = [[pen], [pen, { ...comment, text: 'Other' }], [pen, { ...comment, color: '#000000' }], [pen, { ...comment, geometry: { point: [1, 2] } }],
-    [{ ...pen, geometry: { dx: 0, dy: 0, erased: [1] } }, comment], [{ ...pen, width: 4 }, comment], [pen, { ...comment, page: 1 }]];
+    [withStroke(pen, 1, null), comment], [withStroke(pen, 1, { dx: 0, dy: 0, color: '#112233', width: 2 }), comment], [{ ...pen, width: 4 }, comment], [pen, { ...comment, page: 1 }]];
   const prints = await Promise.all([[pen, comment], ...edits].map(annotationsFingerprint));
   assert.equal(new Set(prints).size, prints.length);
 });

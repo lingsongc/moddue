@@ -78,3 +78,10 @@ test('the comment field is named and stops at 10,000 characters', () => {
   assert.match(html, /<label[^>]*>Comment/);
   assert.match(html, /maxLength="10000"/i);
 });
+
+test('Comment is shown once, as the field’s label unless a title already says it, and always read out', () => {
+  const fields = (isTitled: boolean) => renderToStaticMarkup(createElement(CommentFields, { isTitled, draft: setup().draft, onClose() {}, onDelete() {} }));
+  assert.match(fields(false), /<label[^>]*>Comment<\/label>/);
+  assert.doesNotMatch(fields(true), /<label/);
+  assert.match(fields(true), /<textarea[^>]*aria-label="Comment"/);
+});

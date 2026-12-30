@@ -1,19 +1,18 @@
 // The annotation toolbar floating over a PDF's pages: the tools with the chosen one's options, or, while an
 // annotation is selected, what can be changed about it. One Tab stop, with arrow keys between its controls.
-import { ChevronDown, Eraser, HandPointer, Pen, Redo, Bin, Undo } from '@keyline-icons/react';
+import { ArrowUTurnLeft, ArrowUTurnRight, ChevronDown, Eraser, HandPointer, Pen, Bin } from '@keyline-icons/react';
 import { Fragment, useState } from 'react';
 import { ChoiceMenu } from '../../../components/ChoiceMenu/ChoiceMenu';
 import { CompactToolbar, Toolbar, ToolbarButton, ToolbarSeparator, ToolbarToggle } from '../../../components/Toolbar/Toolbar';
-import { annotationNames } from '../annotationGroups';
-import { colours, lineWidths, textSizes } from '../annotationStyles';
+import { annotationNames } from '../annotationNames';
+import { colours, lineWidths, textSizes, type SharedStyle } from '../annotationStyles';
 import type { AnnotationKind } from '../domain/annotation';
 import type { ToolKind } from '../engine/annotationTools';
 import { AnnotationIcon } from './AnnotationIcon';
 import styles from './PdfViewer.module.css';
 
-/** What the colour, line width and text size controls show and change: the chosen tool, or the selected annotation. */
-export type StyleTarget = {
-  kind: AnnotationKind; colour: string; textSize: number | null; width: number | null;
+/** What the colour, line width and text size controls show and change: the chosen tool, or the selected annotations. */
+export type StyleTarget = SharedStyle & {
   setColour(value: string): void; setTextSize(size: number): void; setWidth(width: number): void;
 };
 
@@ -40,8 +39,8 @@ const toolNames: Record<ToolKind, string> = { ...annotationNames, pen: 'Pen', hi
 
 export function PdfToolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, style, fingers, selection, isCompact }: PdfToolbarProps) {
   const [showsMore, setShowsMore] = useState(false);
-  const undo = <ToolbarButton label="Undo" icon={<Undo />} isDisabled={!canUndo} preventFocusOnPress onPress={onUndo} />;
-  const redo = <ToolbarButton label="Redo" icon={<Redo />} isDisabled={!canRedo} preventFocusOnPress onPress={onRedo} />;
+  const undo = <ToolbarButton label="Undo" icon={<ArrowUTurnLeft />} isDisabled={!canUndo} preventFocusOnPress onPress={onUndo} />;
+  const redo = <ToolbarButton label="Redo" icon={<ArrowUTurnRight />} isDisabled={!canRedo} preventFocusOnPress onPress={onRedo} />;
   const toggle = (kind: ToolKind) => <ToolbarToggle key={kind} label={toolNames[kind]} icon={kind === 'eraser' ? <Eraser /> : <AnnotationIcon kind={kind} />}
     isSelected={tool === kind} onPress={() => onTool(tool === kind ? null : kind)} />;
   const drawWithFinger = fingers && <ToolbarToggle label="Draw with finger" icon={<HandPointer />} isSelected={fingers.draw} onPress={() => fingers.setDraw(!fingers.draw)} />;
@@ -80,10 +79,11 @@ export function PdfToolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, sty
 }
 
 function ColourMenu({ kind, colour, setColour }: StyleTarget) {
+  if (colour === null) return null;
   const current = colours[kind].find(({ value }) => value === colour);
   return <ChoiceMenu label="Colour" placement="top" value={colour} onChoose={setColour}
     choices={colours[kind].map(({ name, value }) => ({ value, label: name, icon: <Swatch value={value} /> }))}>
-    <ToolbarButton label={`Colour, ${current?.name ?? 'custom'}`} icon={<Swatch value={colour} />} />
+    <ToolbarButton label={`Colour, ${current?.name ?? (colour === 'mixed' ? 'mixed' : 'custom')}`} icon={<Swatch value={colour === 'mixed' ? 'transparent' : colour} />} />
   </ChoiceMenu>;
 }
 
@@ -92,14 +92,15 @@ function WidthMenu({ kind, width: current, setWidth }: StyleTarget) {
   const widths = kind === 'pen' || kind === 'highlighter' ? lineWidths[kind] : [];
   return <ChoiceMenu label="Line width" placement="top" value={current} onChoose={setWidth}
     choices={widths.map(({ name, value }) => ({ value, label: name, icon: <LineSample width={value} kind={kind} /> }))}>
-    <ToolbarButton label={`Line width, ${widths.find(({ value }) => value === current)?.name.toLowerCase() ?? 'custom'}`} icon={<LineSample width={current} kind={kind} />} />
+    <ToolbarButton label={`Line width, ${widths.find(({ value }) => value === current)?.name.toLowerCase() ?? (current === 'mixed' ? 'mixed' : 'custom')}`}
+      icon={<LineSample width={current === 'mixed' ? widths[1].value : current} kind={kind} />} />
   </ChoiceMenu>;
 }
 
 function TextSizeMenu({ textSize, setTextSize }: StyleTarget) {
   if (textSize === null) return null;
   return <ChoiceMenu label="Text size" placement="top" value={textSize} onChoose={setTextSize} choices={textSizes.map(value => ({ value, label: String(value) }))}>
-    <ToolbarButton label={`Text size, ${textSize}`} className={styles.size}>{textSize}<ChevronDown size={20} aria-hidden="true" /></ToolbarButton>
+    <ToolbarButton label={`Text size, ${textSize}`} className={styles.size}>{textSize === 'mixed' ? '–' : textSize}<ChevronDown size={20} aria-hidden="true" /></ToolbarButton>
   </ChoiceMenu>;
 }
 

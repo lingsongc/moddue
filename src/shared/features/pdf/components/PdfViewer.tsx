@@ -5,7 +5,6 @@ import { Dialog, Modal, ModalOverlay } from 'react-aria-components';
 import { Button } from '../../../components/Button/Button';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { InlineNotice } from '../../../components/InlineNotice/InlineNotice';
-import { ToolbarRow, ToolbarSurface } from '../../../components/Toolbar/Toolbar';
 import { useWideWindow } from '../../../shell/useWideWindow';
 import { DownloadConfirmDialog } from '../../files/components/DownloadConfirmDialog';
 import { openElsewhere, openFileMessages } from '../../files/openFile';
@@ -18,7 +17,6 @@ import { AnnotationControls, type AnnotationControlsHandle } from './AnnotationC
 import { AnnotationNotice } from './AnnotationNotice';
 import { FindInPdf } from './FindInPdf';
 import { LeaveUnsavedDialog } from './LeaveUnsavedDialog';
-import { PageButton } from './PageButton';
 import { PasswordPrompt } from './PasswordPrompt';
 import { openElsewhereLabel, PdfMenu, PdfTools, PdfTopBar } from './PdfTopBar';
 import styles from './PdfViewer.module.css';
@@ -38,7 +36,6 @@ export function PdfViewer({ fileId, presentation, onClose, guardBack }: PdfViewe
   const [toolsPlace, setToolsPlace] = useState<HTMLDivElement | null>(null);
   const pages = useRef<HTMLDivElement>(null);
   const controls = useRef<AnnotationControlsHandle>(null);
-  const [isListOpen, setListOpen] = useState(false);
   const [canAnnotate, setCanAnnotate] = useState<boolean | null>(null);
   const annotations = useAnnotationSession(fileId);
   // Kept only while the PDF is open, for a copy made from here.
@@ -109,7 +106,7 @@ export function PdfViewer({ fileId, presentation, onClose, guardBack }: PdfViewe
           find();
         }}>
           <PdfTopBar title={file?.attachment.filename ?? 'PDF'} onClose={leave} toolsRef={setToolsPlace}
-            menu={pdf.status === 'ready' && <PdfMenu file={{ ...pdf.file, annotated: annotations.records.length > 0 || (canAnnotate === null && pdf.file.annotated) }} onBeforeCopy={saveBeforeCopy} password={() => password.current} presentation={presentation} onFind={isWide ? null : find} onAnnotations={canAnnotate ? () => setListOpen(true) : null} onProblem={setProblem} onMissing={reload} />} />
+            menu={pdf.status === 'ready' && <PdfMenu file={{ ...pdf.file, annotated: annotations.records.length > 0 || (canAnnotate === null && pdf.file.annotated) }} onBeforeCopy={saveBeforeCopy} password={() => password.current} presentation={presentation} onFind={isWide ? null : find} onProblem={setProblem} onMissing={reload} />} />
           {problem && <div className={styles.problem}><InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice></div>}
           <AnnotationNotice state={annotations.state} onRetry={annotations.retry} onRestore={() => attachmentRepository.restore(fileId)} />
           {canAnnotate === false && <div className={styles.problem}><InlineNotice announcement="polite">This PDF doesn’t allow annotations.</InlineNotice></div>}
@@ -132,12 +129,9 @@ export function PdfViewer({ fileId, presentation, onClose, guardBack }: PdfViewe
               }}>{openElsewhereLabel}</Button>}>This PDF can’t be shown. It may be damaged.</InlineNotice>}</div>}>
             {finding && <FindInPdf onClose={closeFind} />}
             <PdfPages fileId={fileId} regionRef={pages}>
-              <AnnotationControls handle={controls} region={pages} presentation={presentation} session={annotations} onCanAnnotate={setCanAnnotate}
-                isListOpen={isListOpen} onCloseList={() => setListOpen(false)}>
-                {!isWide && <ToolbarSurface><ToolbarRow label="Pages"><PageButton presentation={presentation} /></ToolbarRow></ToolbarSurface>}
-              </AnnotationControls>
+              <AnnotationControls handle={controls} region={pages} presentation={presentation} session={annotations} onCanAnnotate={setCanAnnotate} />
             </PdfPages>
-            {isWide && toolsPlace && createPortal(<PdfTools presentation={presentation} onFind={find} />, toolsPlace)}
+            {toolsPlace && createPortal(<PdfTools presentation={presentation} isWide={isWide} onFind={find} />, toolsPlace)}
           </PdfDocument>}
         </div>
         <LeaveUnsavedDialog presentation={presentation} isOpen={isAskingToLeave} onStay={() => setAskingToLeave(false)} onLeave={onClose} />

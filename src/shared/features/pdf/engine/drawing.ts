@@ -6,6 +6,7 @@ import type { InteractionCapability, Tool, ToolPointerEvent } from '@embedpdf/re
 import { createCapabilityToken, definePlugin, useCapability } from '@embedpdf/react/runtime';
 import type { StageCapability } from '@embedpdf/react/stage';
 import { showToast } from '../../../components/Toast/toastQueue';
+import { strokeName } from '../domain/drawingStrokes';
 import { afterPenUse, createTouchGuard, doFingersDraw, fingerDrawing } from '../fingerDrawing';
 import { createErasing } from '../strokeEraser';
 import { createStrokeGroups, type DrawingStyle, type StrokeGroup } from '../strokeGroups';
@@ -31,9 +32,14 @@ export type Drawing = ReturnType<typeof createDrawing>;
 function createDrawing(changes: Changes) {
   const listeners = new Set<() => void>();
   const changed = () => listeners.forEach(listener => listener());
-  /** Drawings on their way to the page, still shown by the drawing layer. */
+  /** Strokes on their way to the page, still shown by the drawing layer. */
   const leaving = new Set<StrokeGroup<PageRef>>();
   const writes = new Set<Promise<unknown>>();
+  /** Drawings whose first stroke the page hasn't reported yet, by ID. */
+  const made = new Map<string, StrokeGroup<PageRef>>();
+  /** Strokes still to be put on the page. */
+  const queue: (() => void)[] = [];
+  let queueTimer: ReturnType<typeof setTimeout> | undefined;
   let viewer: Viewer | null = null;
   let styles: DrawingStyles | null = null;
   let eraser: { inks: readonly Ink[]; erasing: ReturnType<typeof createErasing>; hold: ReturnType<Changes['hold']> } | null = null;
@@ -41,6 +47,17 @@ function createDrawing(changes: Changes) {
   const track = (write: Promise<unknown>, problem: string) => {
     const done = write.catch(() => showToast({ message: problem, tone: 'error' })).finally(() => { writes.delete(done); changed(); });
     writes.add(done);
+  };
+
+  // On a page full of writing each new stroke takes a moment, so they go one at a time and never while the next is being drawn.
+  const writeSoon = () => {
+    clearTimeout(queueTimer);
+    if (queue.length === 0 || groups.drawn()?.current) return;
+    queueTimer = setTimeout(() => { queue.shift()?.(); writeSoon(); }, 16);
+  };
+  const writeNow = () => {
+    clearTimeout(queueTimer);
+    while (queue.length > 0) queue.shift()!();
   };
 
   const groups = createStrokeGroups<PageRef>({
@@ -52,12 +69,24 @@ function createDrawing(changes: Changes) {
     save(group) {
       if (!viewer) return;
       const { annotation } = viewer;
-      const leave = () => { leaving.delete(group); changed(); };
-      leaving.add(group);
-      const before = annotation.list().length;
-      track(annotation.create(group.page, inkFields(group.style, group.strokes)).finally(leave), 'Couldn’t add this drawing. Try drawing it again.');
-      // Shown by both, a highlighter would look darker for a moment.
-      if (annotation.list().length > before) leave();
+      const id = crypto.randomUUID();
+      made.set(id, group);
+      writeNow();
+      // Each stroke by itself, so each is a step to undo.
+      group.strokes.forEach((stroke, number) => {
+        const alone = { ...group, strokes: [stroke] };
+        const leave = () => { leaving.delete(alone); changed(); };
+        leaving.add(alone);
+        queue.push(() => {
+          const before = annotation.list().length;
+          track(annotation.create(group.page, { nm: strokeName(id, number), ...inkFields(group.style, stroke) }).finally(leave), 'Couldn’t add this drawing. Try drawing it again.');
+          // Shown by both, a highlighter would look darker for a moment.
+          if (annotation.list().length > before) leave();
+        });
+      });
+      // The first one has the whole drawing stored, so nothing is lost while the others wait.
+      queue.shift()?.();
+      writeSoon();
     },
   });
 
@@ -68,18 +97,14 @@ function createDrawing(changes: Changes) {
     const inch = stage.pageRectToViewport(page, { x: 0, y: 0, width: 72, height: 72 });
     const reach = inch ? eraserReach * 72 / inch.width : eraserReach;
     eraser = { inks, hold: changes.hold({ key: 'drawing.erase' }),
-      erasing: createErasing(inks.map(({ inkList, strokeWidth }, index) => ({ id: String(index), width: strokeWidth, strokes: inkList })), reach) };
+      erasing: createErasing(inks.map(({ inkList: [points], strokeWidth }) => ({ width: strokeWidth, points })), reach) };
   };
   const erase = ({ page, point }: ToolPointerEvent) => {
     // Another change sends what was held, so the rest of the drag starts again from what is left.
     if (!eraser || eraser.hold.change && !eraser.hold.open) { endErasing(true); startErasing(page); }
     const { erasing, hold, inks } = eraser!;
     if (!erasing.over(point)) return;
-    hold.set(erasing.left().map(({ id, strokes }) => {
-      const { ref } = inks[Number(id)];
-      return strokes.length > 0 ? { type: 'annotations.update' as const, ref, patch: { subtype: 'ink' as const, inkList: strokes.map(points => [...points]) } }
-        : { type: 'annotations.delete' as const, ref };
-    }));
+    hold.set(erasing.erased().map(number => ({ type: 'annotations.delete' as const, ref: inks[number].ref })));
   };
   function endErasing(isKept: boolean) {
     const ended = eraser;
@@ -87,7 +112,7 @@ function createDrawing(changes: Changes) {
     if (!ended) return;
     if (!isKept) { ended.hold.cancel(); return; }
     ended.hold.send();
-    if (ended.hold.change) track(ended.hold.change.result, 'Couldn’t erase this drawing. Try again.');
+    if (ended.hold.change) track(ended.hold.change.result, 'Couldn’t erase this. Try again.');
   }
 
   const isTool = (id: string) => Object.values(drawingToolIds).includes(id);
@@ -99,7 +124,7 @@ function createDrawing(changes: Changes) {
   /** Whether a press draws or erases; the tap or long press of a finger that scrolls reaches the tool too. */
   const begins = ({ pointerType }: ToolPointerEvent) => {
     if (pointerType === 'touch' && !doFingersDraw(fingerDrawing.get())) return false;
-    // Undo and the list can select something meanwhile, and Delete would then remove it.
+    // Undo can select something meanwhile, and Delete would then remove it.
     viewer?.annotation.selection.clear();
     return true;
   };
@@ -134,15 +159,16 @@ function createDrawing(changes: Changes) {
       const stops = [
         ...tools,
         // A tool is told of a cancelled gesture as if it had ended, so these tell the two apart.
-        interaction.onGestureEnded(({ toolId }) => { if (isTool(toolId)) { groups.lift(); endErasing(true); changed(); } }),
+        interaction.onGestureEnded(({ toolId }) => { if (isTool(toolId)) { groups.lift(); endErasing(true); changed(); writeSoon(); } }),
         interaction.onGestureCancelled(({ toolId, pointerType }) => {
           if (!isTool(toolId)) return;
           // Only a finger is cancelled on purpose, by a second one that starts to scroll or zoom.
           if (pointerType === 'touch') groups.cancel(); else groups.lift();
           endErasing(pointerType !== 'touch');
           changed();
+          writeSoon();
         }),
-        interaction.onToolChanged(() => { groups.finish(); endErasing(true); changed(); }),
+        interaction.onToolChanged(() => { groups.finish(); writeNow(); endErasing(true); changed(); }),
         // A stretched drawing goes back to its size, so it is offered no handles to stretch it by.
         annotation.onSelectionChanged(() => {
           const isDrawing = annotation.selection.getSelected().some(({ subtype }) => subtype === 'ink');
@@ -151,7 +177,7 @@ function createDrawing(changes: Changes) {
         }),
         guardTouches(region),
       ];
-      return () => { groups.finish(); endErasing(true); stops.forEach(stop => stop()); if (viewer === opened) viewer = null; };
+      return () => { groups.finish(); writeNow(); endErasing(true); stops.forEach(stop => stop()); if (viewer === opened) viewer = null; };
     },
     setStyles(next: DrawingStyles) {
       if (styles) groups.finish();
@@ -167,15 +193,22 @@ function createDrawing(changes: Changes) {
       const group = groups.drawn();
       return [...[...leaving].map(left => ({ ...left, current: null })), ...group ? [group] : []];
     },
-    hasUnfinished: () => groups.drawn() !== null || writes.size > 0,
+    hasUnfinished: () => groups.drawn() !== null || queue.length > 0 || writes.size > 0,
     /** Ends the drawing and waits until the page has everything drawn and erased. */
     async finish() {
       groups.finish();
+      writeNow();
       endErasing(true);
       changed();
       await Promise.all(writes);
     },
-    /** The drawings that may be under the eraser. */
+    /** All strokes of a drawing the page now reports for the first time. */
+    takeMade(id: string) {
+      const group = made.get(id);
+      made.delete(id);
+      return group;
+    },
+    /** The strokes that may be under the eraser. */
     erasing: (): string[] => eraser?.inks.flatMap(({ nm }) => nm ? [nm] : []) ?? [],
   };
 }

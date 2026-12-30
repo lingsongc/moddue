@@ -154,7 +154,7 @@ test('moving the largest drawing many times leaves little behind on the device',
   const { annotations, create, db } = await setup();
   const strokes = encodeStrokes([Array.from({ length: maxDrawingPoints }, (_, i) => [300 + Math.sin(i * 12.9) * 250, 400 + Math.cos(i * 7.7) * 300] as const)]);
   await annotations.save('f', [create({ ...samples.pen, strokes })], 'create');
-  for (let i = 0; i < 100; i++) await annotations.save('f', [{ kind: 'patch', id: 'pen', fields: { geometry: { dx: i, dy: -i, erased: [] } } }], `move ${i}`);
+  for (let i = 0; i < 100; i++) await annotations.save('f', [{ kind: 'patch', id: 'pen', fields: { strokeEdits: `0,${i * 100},${-i * 100},#112233,200` } }], `move ${i}`);
   const [row] = await db.query(`SELECT SUM(LENGTH(intent) + LENGTH(result)) AS size FROM sync_record_receipts WHERE entity_type='annotation'`);
   assert.ok(Number(row.size) < strokes.length, `receipts take ${row.size}`);
 });

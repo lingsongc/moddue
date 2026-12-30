@@ -25,6 +25,22 @@ export const lineWidths: Record<'pen' | 'highlighter', readonly LineWidth[]> = {
   highlighter: [{ name: 'Thin', value: 8 }, { name: 'Medium', value: 14 }, { name: 'Thick', value: 22 }],
 };
 
+/** How a mark looks, for the toolbar. 'mixed' where the marks it stands for differ, null where they don't all have it. */
+export type MarkStyle = { kind: AnnotationKind; colour: string; textSize: number | null; width: number | null };
+export type SharedStyle = { kind: AnnotationKind; colour: string | null; textSize: number | 'mixed' | null; width: number | 'mixed' | null };
+
+/** What can be changed about several marks at once: each choice only where all of them are offered the same ones. */
+export function sharedStyle(marks: readonly MarkStyle[]): SharedStyle | null {
+  if (marks.length === 0) return null;
+  const [{ kind }] = marks;
+  const palette = new Set(colours[kind].map(({ value }) => value));
+  const same = <Value extends string | number | null>(values: Value[]): Value | 'mixed' => values.every(value => value === values[0]) ? values[0] : 'mixed';
+  const isOneKind = marks.every(mark => mark.kind === kind);
+  const style = { kind, colour: marks.every(mark => colours[mark.kind].every(({ value }) => palette.has(value))) ? same(marks.map(({ colour }) => colour)) : null,
+    textSize: isOneKind ? same(marks.map(({ textSize }) => textSize)) : null, width: isOneKind ? same(marks.map(({ width }) => width)) : null };
+  return style.colour === null && style.textSize === null && style.width === null ? null : style;
+}
+
 const chosen = {
   highlight: devicePreference('moddue-pdf-highlight-colour', values(fills)),
   underline: devicePreference('moddue-pdf-underline-colour', values(inks)),

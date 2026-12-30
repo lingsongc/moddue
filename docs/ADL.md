@@ -351,7 +351,7 @@ The data is on the device, so the client differs from TanStack Query's defaults:
 
 - Annotations are Moddue's own synced records, and the library is only a view of them. Its data formats are never stored or synced, so it can be replaced.
 - Pen strokes have one even width: the library doesn't support pen pressure.
-- The pen, highlighter and eraser are Moddue's own tools, added through the library's tool interface; finished drawings are ordinary library annotations. The library's pen selects and moves ink it lands on, drops dots, and can't drop one cancelled stroke, and it has no eraser.
+- The pen, highlighter and eraser are Moddue's own tools, added through the library's tool interface; finished drawings are ordinary library annotations. Moddue also draws the finished ink on screen, because the library refits it with curves of its own that change small handwriting. The library's pen selects and moves ink it lands on, drops dots, and can't drop one cancelled stroke, and it has no eraser.
 - The library ignores a pen while a finger or palm is down, so Moddue cancels those touches before the library sees the pen.
 - The permissions Moddue sets to protect a PDF's existing annotations override the file's own rules, so the file is asked first whether it allows annotations.
 - Annotation text boxes cover Latin, Hebrew and Arabic. Fonts for Chinese, Japanese and Korean are left out because of their size (4.5 to 8.3 MB each).

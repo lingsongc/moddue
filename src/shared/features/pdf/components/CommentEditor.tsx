@@ -19,7 +19,7 @@ type CommentEditorProps = { presentation: Presentation; draft: CommentDraft; at:
 export function CommentEditor({ presentation, draft, at, onClose, onDelete }: CommentEditorProps) {
   const anchor = useRef<HTMLSpanElement>(null);
   const close = (open: boolean) => { if (!open) onClose(); };
-  if (presentation === 'sheet') return <BottomSheet isOpen title="Comment" onOpenChange={close}><CommentFields draft={draft} onClose={onClose} onDelete={onDelete} /></BottomSheet>;
+  if (presentation === 'sheet') return <BottomSheet isOpen title="Comment" onOpenChange={close}><CommentFields isTitled draft={draft} onClose={onClose} onDelete={onDelete} /></BottomSheet>;
   return <>
     <span ref={anchor} aria-hidden="true" style={{ position: 'fixed', insetInlineStart: at.x, insetBlockStart: at.y, inlineSize: 24, blockSize: at.height }} />
     <Popover triggerRef={anchor} isOpen placement="bottom start" className={`${menuStyles.popover} ${styles.commentPopover}`} onOpenChange={close}>
@@ -28,7 +28,8 @@ export function CommentEditor({ presentation, draft, at, onClose, onDelete }: Co
   </>;
 }
 
-export function CommentFields({ draft, onClose, onDelete }: Pick<CommentEditorProps, 'draft' | 'onClose' | 'onDelete'>) {
+/** isTitled: what it is shown in already has Comment as its title. */
+export function CommentFields({ isTitled = false, draft, onClose, onDelete }: { isTitled?: boolean } & Pick<CommentEditorProps, 'draft' | 'onClose' | 'onDelete'>) {
   const { text, isDeleted } = useSyncExternalStore(draft.subscribe, draft.state, draft.state);
   const field = useRef<HTMLDivElement>(null);
   // The cursor goes after what is already written.
@@ -41,7 +42,7 @@ export function CommentFields({ draft, onClose, onDelete }: Pick<CommentEditorPr
     .catch(() => showToast({ message: 'Couldn’t copy the text. Try again.', tone: 'error' }));
   return <div ref={field} className={styles.commentFields}>
     {isDeleted && <InlineNotice tone="error" announcement="assertive">This comment was deleted. Copy the text if you still need it.</InlineNotice>}
-    <TextField label="Comment" multiline minRows={3} maxRows={8} value={text} maxLength={maximumAnnotationText} isReadOnly={isDeleted} onChange={draft.change} />
+    <TextField label="Comment" isLabelHidden={isTitled} multiline minRows={3} maxRows={8} value={text} maxLength={maximumAnnotationText} isReadOnly={isDeleted} onChange={draft.change} />
     <div className={styles.commentActions}>
       {isDeleted ? <Button variant="plain" onPress={() => { void copy(); }}>Copy text</Button> : <Button variant="plain" onPress={onDelete}>Delete</Button>}
       <Button onPress={onClose}>{isDeleted ? 'Close' : 'Done'}</Button>

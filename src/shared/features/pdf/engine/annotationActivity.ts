@@ -1,5 +1,6 @@
 // Tells which annotations the person is moving, resizing, erasing or typing in, or the library is still writing.
 import type { AnnotationCapability } from '@embedpdf/react/annotation';
+import { recordOfMark } from '../domain/drawingStrokes';
 import type { AnnotationActivity } from './annotationView';
 
 export function trackAnnotationActivity(annotation: AnnotationCapability, erasing: () => string[]): { activity: AnnotationActivity; stop(): void } {
@@ -15,7 +16,7 @@ export function trackAnnotationActivity(annotation: AnnotationCapability, erasin
     const ids = [...editing ? [editing] : [], ...isDragging ? selected : [], ...annotation.list().filter(item => annotation.isPending(item.ref))]
       .flatMap(({ nm }) => nm ? [nm] : []).concat(erasing());
     someoneWaits ||= ids.length > 0;
-    return new Set(ids);
+    return new Set(ids.map(name => recordOfMark(name).id));
   };
   // The library reports a finished change just after these events, so looking waits until then.
   const check = () => {

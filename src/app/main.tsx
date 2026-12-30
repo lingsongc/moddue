@@ -9,6 +9,7 @@ import { AcademicTerminologyProvider } from '../shared/features/handbooks/academ
 import { ToastRegions } from '../shared/components/Toast/Toast';
 import { setDefaultToastPosition } from '../shared/components/Toast/toastQueue';
 import { applyStoredTheme } from '../shared/shell/themePreference';
+import { endHoverWhenPenLeaves } from '../shared/shell/penHover';
 import { dateLocale } from '../shared/shell/dateLocale';
 import '@fontsource-variable/google-sans/full.css';
 import '@fontsource-variable/urbanist';
@@ -18,6 +19,7 @@ import '../shared/fonts.css';
 const SyncAnnouncements = lazy(() => import('../shared/features/account/components/SyncStatusIndicator').then(module => ({ default: module.SyncAnnouncements })));
 
 applyStoredTheme();
+endHoverWhenPenLeaves();
 handleAndroidBack();
 setDefaultToastPosition('bottom-center');
 createRoot(document.getElementById('root')!).render(

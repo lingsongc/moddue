@@ -2,7 +2,9 @@
 // outside this folder sees the library's own form, so the library can be replaced.
 import type { ClientDocumentSync, SyncRecord } from '@embedpdf/engine';
 import type { AnnotationRecord } from '../domain/annotation';
-import { fromLibrary, toLibrary, type PdfPage } from './annotationMapping';
+import { isAllErased, recordOfMark, strokeCount, strokeLook, strokeName, withoutStrokes, withStroke, type StrokeLook } from '../domain/drawingStrokes';
+import type { StrokeGroup } from '../strokeGroups';
+import { fromLibrary, newDrawing, strokeFromLibrary, toLibrary, type LibraryAnnotation, type PdfPage } from './annotationMapping';
 
 export interface AnnotationView {
   /** Adds, changes and removes annotations outside undo. One that can't be shown is left out. */
@@ -27,6 +29,8 @@ type AnnotationViewOptions = {
   /** Marks annotations as made here, which is what lets them be changed. */
   userId: string;
   activity: AnnotationActivity;
+  /** Every stroke of a drawing just made, by its ID, because its strokes reach the page one after another. */
+  drawingOf(id: string): Pick<StrokeGroup<unknown>, 'style' | 'strokes'> | undefined;
   /** The person made something a record can't hold, and it was taken off the page again. */
   onLeftOut(): void;
 };
@@ -34,37 +38,69 @@ type AnnotationViewOptions = {
 // Of two changes with the same number the library keeps the later name in the alphabet, and the person's own start with "local".
 const session = 'app';
 
-export function createAnnotationView({ sync, pages, attachmentId, userId, activity, onLeftOut }: AnnotationViewOptions): AnnotationView {
-  /** What the page holds, by ID; a removed annotation keeps its last record, because undo brings it back by the same ID. */
+/** One mark to put on the page or, without data, take off it. */
+type MarkChange = { name: string; page: PdfPage; data: LibraryAnnotation | null; done(): void };
+
+export function createAnnotationView({ sync, pages, attachmentId, userId, activity, drawingOf, onLeftOut }: AnnotationViewOptions): AnnotationView {
+  /** What the page holds, by record ID; one that was removed is kept, because undo brings it back by the same ID. */
   const shown = new Map<string, AnnotationRecord>();
-  /** The library ignores a change whose number isn't above the one it holds, and the person's edits raise that too. */
+  /** By a mark's name. The library ignores a change whose number isn't above the one it holds, and the person's edits raise that too. */
   const revisions = new Map<string, number>();
+  /** The library syncs a stroke made here under an ID of its own, not its name: each by the other. */
+  const keys = new Map<string, string>(), names = new Map<string, string>();
   const base = sync.snapshot().then(snapshot => snapshot.base);
   base.catch(() => {});
 
-  const next = (id: string, page: PdfPage, data: SyncRecord['data']): SyncRecord =>
-    ({ type: 'annotation', key: { kind: 'named', page: page.ref, name: id }, rev: { n: (revisions.get(id) ?? 0) + 1, session }, data, resources: {} });
-
-  const apply = async (changes: readonly { id: string; page: PdfPage; record: AnnotationRecord | null }[]) => {
-    const records = changes.map(({ id, page, record }) => next(id, page, record && toLibrary(record, page, userId)));
+  const apply = async (changes: readonly MarkChange[]) => {
+    const records = changes.map(({ name, page, data }): SyncRecord =>
+      ({ type: 'annotation', key: { kind: 'named', page: page.ref, name: keys.get(name) ?? name }, rev: { n: (revisions.get(name) ?? 0) + 1, session }, data, resources: {} }));
     await sync.apply({ base: await base, records, resources: {} });
     // An edit made meanwhile may already have raised a number further.
     records.forEach(({ rev }, index) => {
-      const { id, record } = changes[index];
-      if ((revisions.get(id) ?? 0) >= rev.n) return;
-      revisions.set(id, rev.n);
-      if (record) shown.set(id, record);
+      const { name, done } = changes[index];
+      if ((revisions.get(name) ?? 0) >= rev.n) return;
+      revisions.set(name, rev.n);
+      done();
     });
+  };
+
+  const setStroke = (record: AnnotationRecord, stroke: number, look: StrokeLook | null) => {
+    const { strokeEdits } = shown.get(record.id) ?? withoutStrokes(record);
+    shown.set(record.id, withStroke({ ...record, strokeEdits }, stroke, look));
+  };
+  /** What must change on the page to show a record, of a drawing only the strokes that look different. */
+  const changesTo = (record: AnnotationRecord): MarkChange[] => {
+    const page = pages[record.page];
+    if (!page) return [];
+    const marks = new Map(toLibrary(record, page, userId).map(({ name, data }) => [name, data]));
+    if (record.strokes === null) return [...marks].map(([name, data]) => ({ name, page, data, done: () => shown.set(record.id, record) }));
+    const before = shown.get(record.id) ?? withoutStrokes(record);
+    return Array.from({ length: strokeCount(record) }, (_, stroke) => stroke).flatMap(stroke => {
+      const look = strokeLook(record, stroke), name = strokeName(record.id, stroke);
+      if (isSameLook(look, strokeLook(before, stroke))) return [];
+      return [{ name, page, data: marks.get(name) ?? null, done: () => setStroke(record, stroke, look) }];
+    });
+  };
+  const changesToRemove = (id: string): MarkChange[] => {
+    const record = shown.get(id);
+    if (!record) return [];
+    return record.strokes === null ? [{ name: id, page: pages[record.page], data: null, done: () => {} }] : changesTo(withoutStrokes(record));
+  };
+  /** Puts a mark back to how it was before a change a record can't hold. */
+  const putBack = (name: string, page: PdfPage | undefined, previous: AnnotationRecord | undefined) => {
+    const data = previous && page ? toLibrary(previous, page, userId).find(mark => mark.name === name)?.data ?? null : null;
+    if (page) void apply([{ name, page, data, done: () => {} }]).catch(() => {});
+    if (!previous) onLeftOut();
   };
 
   return {
     ...activity,
 
     async show({ put, remove }) {
-      const changes = [
-        ...put.map(record => ({ id: record.id, page: pages[record.page], record })),
-        ...remove.flatMap(id => { const record = shown.get(id); return record ? [{ id, page: pages[record.page], record: null }] : []; }),
-      ].filter(change => change.page !== undefined);
+      const changes: MarkChange[] = [];
+      for (const find of [...put.map(record => () => changesTo(record)), ...remove.map(id => () => changesToRemove(id))]) {
+        try { changes.push(...find()); } catch { /* A record that can't be shown is left out. */ }
+      }
       if (changes.length === 0) return;
       try {
         await apply(changes);
@@ -76,27 +112,43 @@ export function createAnnotationView({ sync, pages, attachmentId, userId, activi
 
     onChange(listener) {
       return sync.onChange(({ records }) => {
-        const changes: { id: string; annotation: AnnotationRecord | null }[] = [];
+        const changes = new Map<string, AnnotationRecord | null>();
         for (const { key, rev, data } of records) {
           if (key.kind !== 'named') continue;
-          const id = key.name, previous = shown.get(id);
-          revisions.set(id, Math.max(revisions.get(id) ?? 0, rev.n));
+          if (data?.nm && data.nm !== key.name && recordOfMark(data.nm).stroke !== null) {
+            keys.set(data.nm, key.name);
+            names.set(key.name, data.nm);
+          }
+          const name = names.get(key.name) ?? key.name, { id, stroke } = recordOfMark(name);
+          const page = pages.find(({ ref }) => ref.objectNumber === key.page.objectNumber);
+          let previous = shown.get(id);
+          revisions.set(name, Math.max(revisions.get(name) ?? 0, rev.n));
           if (data === null) {
-            if (previous) changes.push({ id, annotation: null });
+            if (!previous) continue;
+            if (stroke === null) { changes.set(id, null); continue; }
+            const left = withStroke(previous, stroke, null);
+            shown.set(id, left);
+            changes.set(id, isAllErased(left) ? null : left);
             continue;
           }
-          const annotation = fromLibrary(data, id, pages, attachmentId, previous);
+          let annotation: AnnotationRecord | null = null;
+          if (stroke === null) annotation = fromLibrary(data, id, pages, attachmentId, previous);
+          else {
+            const made = previous ? undefined : drawingOf(id);
+            if (made) previous = newDrawing(data, id, made, pages, attachmentId) ?? undefined;
+            const look = previous && strokeFromLibrary(data, previous, stroke, pages);
+            if (previous && look) annotation = withStroke(previous, stroke, look);
+          }
           if (annotation) {
             shown.set(id, annotation);
-            changes.push({ id, annotation });
-            continue;
-          }
-          const page = pages.find(({ ref }) => ref.objectNumber === key.page.objectNumber);
-          if (page) void apply([{ id, page, record: previous ?? null }]).catch(() => {});
-          if (!previous) onLeftOut();
+            changes.set(id, annotation);
+          } else putBack(name, page, previous);
         }
-        if (changes.length > 0) listener(changes);
+        if (changes.size > 0) listener([...changes].map(([id, annotation]) => ({ id, annotation })));
       });
     },
   };
 }
+
+const isSameLook = (a: StrokeLook | null, b: StrokeLook | null) =>
+  a === b || a !== null && b !== null && a.dx === b.dx && a.dy === b.dy && a.color === b.color && a.width === b.width;

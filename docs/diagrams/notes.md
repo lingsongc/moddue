@@ -41,6 +41,7 @@ classDiagram
         kind
         createdAt
         strokes
+        strokeEdits
         geometry
         color
         opacity

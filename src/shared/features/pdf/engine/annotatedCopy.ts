@@ -1,7 +1,8 @@
 // Makes a copy of a PDF with annotations in it. It works on its own copy of the original, never on the PDF open in the viewer.
 import type { localEngine } from '@embedpdf/engine';
 import type { AnnotationRecord } from '../domain/annotation';
-import { annotationScope, toLibrary } from './annotationMapping';
+import { straightLines } from '../domain/strokes';
+import { annotationScope, toLibrary, type LibraryAnnotation } from './annotationMapping';
 
 /** drawn: marks become part of the page, which every PDF app shows; editable: they stay annotations, which some apps hide. */
 export type CopyForm = 'drawn' | 'editable';
@@ -16,14 +17,14 @@ export async function makeAnnotatedCopy(engine: ReturnType<typeof localEngine>, 
     const doc = await engine.open({ kind: 'bytes', bytes }, { sync: 'client', scope: annotationScope, identity: { userId }, ...password != null && { password } });
     try {
       const { pages } = await doc.pages.list();
-      const placed = records.map(record => ({ record, page: pages[record.page] }));
-      if (placed.some(({ page }) => !page)) return { outcome: 'failed' };
+      if (records.some(({ page }) => !pages[page])) return { outcome: 'failed' };
+      const placed = records.flatMap(record => toLibrary(record, pages[record.page], userId).map(mark => ({ ...mark, page: pages[record.page] })));
       const { base } = await doc.sync.snapshot();
-      await doc.sync.apply({ base, resources: {}, records: placed.map(({ record, page }) => ({ type: 'annotation' as const,
-        key: { kind: 'named' as const, page: page.ref, name: record.id }, rev: { n: 1, session: 'copy' }, data: toLibrary(record, page, userId), resources: {} })) });
-      const ids = new Set(records.map(({ id }) => id));
-      const added = (await doc.annotations.list()).annotations.filter(({ nm }) => nm && ids.has(nm));
-      if (added.length !== records.length) return { outcome: 'failed' };
+      await doc.sync.apply({ base, resources: {}, records: placed.map(({ name, data, page }) => ({ type: 'annotation' as const,
+        key: { kind: 'named' as const, page: page.ref, name }, rev: { n: 1, session: 'copy' }, data: inPieces(data), resources: {} })) });
+      const names = new Set(placed.map(({ name }) => name));
+      const added = (await doc.annotations.list()).annotations.filter(({ nm }) => nm && names.has(nm));
+      if (added.length !== names.size) return { outcome: 'failed' };
       if (form === 'drawn') {
         for (const { ref } of pages) {
           // A comment's text can only be read as an annotation.
@@ -40,4 +41,14 @@ export async function makeAnnotatedCopy(engine: ReturnType<typeof localEngine>, 
   } catch (error) {
     return { outcome: (error as { code?: string }).code === 'DocPasswordRequired' ? 'password' : 'failed' };
   }
+}
+
+/** The library refits a longer stroke with curves of its own, which makes small handwriting hard to read, but leaves two points straight. */
+function inPieces(data: LibraryAnnotation): LibraryAnnotation {
+  // The pieces of a highlighter stroke would show, darker where they meet, and its line is too wide for the curves to matter.
+  if (data.subtype !== 'ink' || data.blendMode === 'multiply') return data;
+  return { ...data, inkList: data.inkList.flatMap(stroke => {
+    const points = straightLines(stroke.map(({ x, y }) => [x, y] as const)).map(([x, y]) => ({ x, y }));
+    return points.length < 2 ? [points] : points.slice(1).map((to, i) => [points[i], to]);
+  }) };
 }

@@ -8,7 +8,8 @@
 .scroller[data-wraps] { flex-wrap: wrap; }
 /* One width with and without the extra rows, so the tools stay under the finger that opened them. */
 .compact { flex-direction: column; inline-size: min(100%, 360px); }
-.compact > :last-child { justify-content: safe center; }
+/* The spare width goes around the divider, so the first and last buttons line up with the rows above and the bar's edges. */
+.compact > :last-child > .separator { margin-inline: auto; }
 /* What a toolbar changes about the shared button, doubled so it wins over the button's own rules. */
 .tool.tool { flex: none; min-inline-size: var(--tool-size, 40px); --button-padding: var(--tool-padding, 8px); }
 .tool.tool[data-selected] { background: var(--primary-container); }

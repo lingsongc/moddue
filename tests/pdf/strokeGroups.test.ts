@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decodeStrokes, encodeStrokes, maxDrawingPoints, simplifyStroke, splitStroke, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
+import { decodeStrokes, encodeStrokes, maxDrawingPoints, maxDrawingStrokes, splitStroke, straightLines, thinStroke, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
 import { createStrokeGroups, type StrokeGroup } from '../../src/shared/features/pdf/strokeGroups';
 
 const pen = { kind: 'pen', colour: '#c62828', width: 2 } as const;
@@ -107,8 +107,8 @@ test('a dot made by a pen that trembles a little is a line too, not one place tw
   assert.ok(new Set(dot.map(String)).size > 1);
 });
 
-/** A line every point of which matters. */
-const zigzag = (points: number, y = 0): Stroke => Array.from({ length: points }, (_, i) => [i, y + (i % 2) * 5] as const);
+/** A line every point of which matters, too close together for any to be added between them. */
+const zigzag = (points: number, y = 0): Stroke => Array.from({ length: points }, (_, i) => [i / 2, y + (i % 2) / 2] as const);
 
 test('a drawing that would hold too many points ends, and the next stroke starts another', () => {
   const { groups, saved } = open();
@@ -118,6 +118,13 @@ test('a drawing that would hold too many points ends, and the next stroke starts
   }
   groups.finish();
   assert.deepEqual(counts(saved), [2, 1]);
+});
+
+test('a drawing that would hold too many strokes ends too', () => {
+  const { groups, saved } = open();
+  for (let i = 0; i <= maxDrawingStrokes; i++) { groups.press('one', [i, 0], pen); groups.move([i, 5]); groups.lift(); }
+  groups.finish();
+  assert.deepEqual(counts(saved), [maxDrawingStrokes, 1]);
 });
 
 test('a single stroke with too many points is split without losing one or leaving a gap', () => {
@@ -135,15 +142,46 @@ test('a single stroke with too many points is split without losing one or leavin
   saved.forEach(({ strokes }) => assert.ok(strokes.flat().length <= maxDrawingPoints));
 });
 
-test('points that barely change a line are dropped, and the line stays within a quarter of a point', () => {
-  const drawn: Stroke = Array.from({ length: 3000 }, (_, i) => [i / 10, 50 + Math.sin(i / 60) * 30 + (i % 3) * 0.02] as const);
-  const kept = simplifyStroke(drawn);
-  assert.ok(kept.length < drawn.length / 10, `${kept.length} points`);
-  assert.deepEqual([kept[0], kept.at(-1)], [drawn[0], drawn.at(-1)]);
-  for (const point of drawn) assert.ok(kept.slice(1).some((end, i) => distance(point, kept[i], end) <= 0.25 + 1e-9));
-  assert.deepEqual(simplifyStroke([[0, 0], [5, 0], [10, 0]]), [[0, 0], [10, 0]]);
-  // Out and back again: the far end matters though both ends are the same.
-  assert.deepEqual(simplifyStroke([[0, 0], [10, 0], [0, 0]]), [[0, 0], [10, 0], [0, 0]]);
+/** Quick handwriting: a curve the pen reports only every few points of the page. */
+const curve: Stroke = Array.from({ length: 30 }, (_, i) => [20 + i * 4, 50 + Math.sin(i / 2.5) * 15] as const);
+const farthest = (from: Stroke, line: Stroke) => Math.max(...from.map(point => Math.min(...line.slice(1).map((end, i) => distance(point, line[i], end)))));
+
+test('lifting the pen and saving leave a stroke in the shape it had while it was drawn', () => {
+  const { groups, saved } = open();
+  groups.press('one', curve[0], pen); curve.slice(1).forEach(groups.move);
+  const { current } = groups.drawn()!;
+  groups.lift();
+  const { strokes: [lifted] } = groups.drawn()!;
+  groups.finish();
+  const [before, after] = [straightLines(thinStroke(current!)), straightLines(lifted)];
+  assert.ok(farthest(before, after) < 0.1);
+  assert.ok(farthest(after, before) < 0.1);
+  assert.deepEqual(saved[0].strokes, [lifted]);
+});
+
+test('a stroke is smoothed through every place the pen was, without corners', () => {
+  const smooth = straightLines(curve);
+  assert.deepEqual([smooth[0], smooth.at(-1)], [curve[0], curve.at(-1)]);
+  assert.ok(farthest(curve, smooth) < 0.05);
+  const turns = smooth.slice(2).map(([x, y], i) => {
+    const [[ax, ay], [bx, by]] = [smooth[i], smooth[i + 1]];
+    const turn = Math.abs(Math.atan2(y - by, x - bx) - Math.atan2(by - ay, bx - ax));
+    return Math.min(turn, 2 * Math.PI - turn) * 180 / Math.PI;
+  });
+  assert.ok(Math.max(...turns) < 15, `turns by ${Math.max(...turns)} degrees at once`);
+});
+
+test('a stroke keeps to its path at a sharp corner, and out and back again', () => {
+  const corner = straightLines([[0, 0], [20, 0], [40, 0], [40, 2], [40, 20]]);
+  assert.ok(farthest(corner, [[0, 0], [40, 0], [40, 20]]) < 1);
+  const back = straightLines([[0, 0], [10, 0], [0, 0]]);
+  assert.ok(back.some(([x]) => x > 9.9));
+  assert.ok(back.every(([x, y]) => x >= -0.5 && x <= 10.5 && Math.abs(y) < 0.5));
+});
+
+test('a pen held almost still adds few points', () => {
+  const still: Stroke = Array.from({ length: 2000 }, (_, i) => [10 + Math.sin(i) / 20, 10 + i / 2000] as const);
+  assert.ok(thinStroke(still).length < 20);
 });
 
 test('what is saved is exactly what a record gives back', () => {

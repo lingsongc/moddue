@@ -1,16 +1,57 @@
-// How a comment looks on the page: a round bubble in the comment's colour. The library still places it and handles its presses.
-import { useAnnotationState, type AnnotationRenderer, type AnnotationRendererProps } from '@embedpdf/react/annotation';
+// How a comment looks on the page: a square bubble with lines, in the comment's colour. The library still places it and handles its
+// presses. The same bubble follows a mouse or pen while the Comment tool is chosen, where a press will put it.
+import { useEffect, useState, type RefObject } from 'react';
+import { useAnnotationState, type AnnotationRendererProps } from '@embedpdf/react/annotation';
+import { useToolCursor } from '@embedpdf/react/interaction';
+import { useStageState } from '@embedpdf/react/stage';
+import { watchPenHover } from '../../../shell/penHover';
 import styles from './PdfPages.module.css';
 
-function CommentMarker({ annotation, selected }: AnnotationRendererProps) {
+/** Keyline's message-square-lines, with its bubble and lines apart so the bubble can be filled. */
+const viewBox = '2 2 20 20';
+const bubble = 'M6 3L18 3C19.6569 3 21 4.3431 21 6L21 14C21 15.6569 19.6569 17 18 17L7 17L3 21L3 6C3 4.3431 4.3431 3 6 3Z';
+const lines = 'M8 8L16 8M8 12L13 12';
+const outline = '#18181a';
+/** A comment's size on screen from 100% zoom up; below that it shrinks with the page. */
+const fullSize = 80 / 3;
+
+export function CommentMarker({ annotation, selected }: AnnotationRendererProps) {
   const isAlone = useAnnotationState().selected.length === 1;
-  return <div className={styles.comment} data-selected={selected || undefined} data-alone={(selected && isAlone) || undefined}
-    style={{ color: 'color' in annotation ? String(annotation.color) : undefined }}>
-    <svg viewBox="0 0 28 28" aria-hidden="true">
-      <path d="M14 2A12 12 0 1 1 14 26H4A2 2 0 0 1 2 24V14A12 12 0 0 1 14 2Z" fill="currentColor" />
-      <path d="M9 12H19M9 17H15" />
-    </svg>
-  </div>;
+  return <svg className={styles.comment} viewBox={viewBox} data-alone={(selected && isAlone) || undefined} stroke={outline} aria-hidden="true">
+    {selected && <path className={styles.commentRing} d={bubble} />}
+    <path d={bubble} fill={'color' in annotation ? String(annotation.color) : undefined} />
+    <path d={lines} fill="none" />
+  </svg>;
 }
 
-export const annotationRenderers: AnnotationRenderer[] = [{ id: 'comment', for: ({ subtype }) => subtype === 'text', component: CommentMarker }];
+/** A mouse gets the bubble as its cursor. Android shows no such cursor for a pen, so for a pen it is drawn on the page. */
+export function CommentPointer({ colour, region }: { colour: string; region: RefObject<HTMLDivElement | null> }) {
+  const size = Math.round(fullSize * Math.min(1, useStageState(({ zoomLevel }) => zoomLevel)));
+  const [pen, setPen] = useState<{ x: number; y: number } | null>(null);
+  useToolCursor({ toolId: 'note', cursors: { crosshair: { hotspot: { x: size / 2, y: size / 2 },
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${viewBox}" opacity=".7" stroke="${outline}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${bubble}" fill="${colour}"/><path d="${lines}" fill="none"/></svg>` } } });
+  useEffect(() => {
+    const element = region.current;
+    if (!element) return;
+    return watchPenHover(element, {
+      onMove({ target, clientX, clientY }) {
+        // The library sets the cursor above only where a press would place a comment.
+        const isPlace = getComputedStyle(target as Element).cursor.startsWith('url(');
+        const corner = element.getBoundingClientRect();
+        setPen(isPlace ? { x: clientX - corner.x, y: clientY - corner.y } : null);
+      },
+      onGone({ target, pointerId, clientX, clientY }) {
+        setPen(null);
+        // The library waits for the pen to leave too, or its own previews would stay on the page.
+        for (let left = target as Element | null; left && left !== element; left = left.parentElement) {
+          left.dispatchEvent(new PointerEvent('pointerleave', { pointerId, pointerType: 'pen', clientX, clientY }));
+        }
+      },
+    });
+  }, [region]);
+  return pen && <svg className={styles.commentPreview} viewBox={viewBox} stroke={outline} aria-hidden="true"
+    style={{ inlineSize: size, blockSize: size, translate: `${pen.x - size / 2}px ${pen.y - size / 2}px` }}>
+    <path d={bubble} fill={colour} />
+    <path d={lines} fill="none" />
+  </svg>;
+}

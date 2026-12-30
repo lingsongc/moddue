@@ -1,4 +1,4 @@
-// The icon of each kind of annotation, for the toolbar and the list.
+// The icon of each kind of annotation, for the toolbars.
 import { Highlighter, MessageSquare, Pen, Scribble, Strikethrough, Type, Underline } from '@keyline-icons/react';
 import type { AnnotationKind } from '../domain/annotation';
 

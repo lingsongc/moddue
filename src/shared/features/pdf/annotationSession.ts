@@ -45,8 +45,8 @@ const typingPause = 1000;
 const fieldNames = Object.keys(annotationFieldsSchema.entries) as (keyof AnnotationFields)[];
 const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 // Records from other devices can list a position's parts in another order.
-const sorted = (value: unknown): unknown => value !== null && typeof value === 'object' && !Array.isArray(value)
-  ? Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1) : value;
+const sorted = (value: unknown): unknown => Array.isArray(value) ? value.map(sorted) : value !== null && typeof value === 'object'
+  ? Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1).map(([name, part]) => [name, sorted(part)]) : value;
 const changedFields = (from: AnnotationRecord, to: AnnotationRecord): Partial<AnnotationFields> =>
   Object.fromEntries(fieldNames.filter(name => !sameValue(from[name], to[name])).map(name => [name, to[name]]));
 /** Still empty: made but not yet typed in, or cleared. It is never stored. */

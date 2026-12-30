@@ -25,7 +25,7 @@ export const recordKinds: Record<RecordType, RecordKind> = {
   // A link has two ends and no editable fields, so it has no parent and only delete and restore change it.
   contentLink: { schema: contentLinkRecordSchema, fields: v.strictObject({}), fixed: [], parent: null },
   annotation: { schema: annotationRecordSchema, fields: annotationFieldsSchema, fixed: annotationFixedFields, parent: 'attachmentId',
-    whole: ['strokes', 'text'], smallReceipts: true },
+    whole: ['strokes', 'strokeEdits', 'text'], smallReceipts: true },
 };
 
 export const recordTypes = Object.keys(recordKinds) as RecordType[];

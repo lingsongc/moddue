@@ -39,5 +39,3 @@
 .comment { inline-size: min(304px, calc(100vw - 48px)); outline: none; }
 .commentFields { display: grid; gap: 12px; }
 .commentActions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-.list { display: grid; gap: 16px; }
-.noAnnotations { margin: 0; color: var(--text-secondary); }

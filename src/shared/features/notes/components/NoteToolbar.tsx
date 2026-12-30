@@ -3,7 +3,7 @@
 // ones, with the rest in rows above that More formatting opens.
 import { useState, type ReactNode } from 'react';
 import type { PressEvent } from 'react-aria-components';
-import { ArrowUpRight, Bold, ChevronDown, Code, Italic, Link, List, ListChecks, ListOrdered, Quote, Redo, SquareCode, Strikethrough, Undo, Unlink } from '@keyline-icons/react';
+import { ArrowUpRight, ArrowUTurnLeft, ArrowUTurnRight, Bold, ChevronDown, Code, Italic, Link, List, ListChecks, ListOrdered, Quote, SquareCode, Strikethrough, Unlink } from '@keyline-icons/react';
 import type { ChainedCommands, Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
@@ -57,8 +57,8 @@ export function NoteToolbar({ editor, isCompact, isDisabled, presentation, inser
   const button = (label: string, icon: ReactNode, available: boolean, onPress: (event: PressEvent) => void) =>
     <ToolbarButton label={label} icon={icon} isDisabled={isDisabled || !available} preventFocusOnPress onPress={onPress} />;
 
-  const undo = button('Undo', <Undo />, state.canUndo, event => run(event, chain => chain.undo()));
-  const redo = button('Redo', <Redo />, state.canRedo, event => run(event, chain => chain.redo()));
+  const undo = button('Undo', <ArrowUTurnLeft />, state.canUndo, event => run(event, chain => chain.undo()));
+  const redo = button('Redo', <ArrowUTurnRight />, state.canRedo, event => run(event, chain => chain.redo()));
   const styleMenu = <ChoiceMenu label="Text style" placement="top start" value={state.level as number} choices={textStyles.map((label, value) => ({ value, label }))}
     onChoose={value => {
       const level = levels.find(item => item === value);

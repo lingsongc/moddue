@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type R
 import { createPortal } from 'react-dom';
 import { Copy } from '@keyline-icons/react';
 import type { ClientDocumentSync } from '@embedpdf/engine';
-import { AnnotationLayer, annotationPlugin, useAnnotation } from '@embedpdf/react/annotation';
+import { AnnotationLayer, annotationPlugin, useAnnotation, type AnnotationRenderer } from '@embedpdf/react/annotation';
 import { fontsPlugin } from '@embedpdf/react/fonts';
 import { historyPlugin } from '@embedpdf/react/history';
 import { interactionPlugin } from '@embedpdf/react/interaction';
@@ -19,23 +19,29 @@ import { showToast } from '../../../components/Toast/toastQueue';
 import { canFollowLink } from '../pdfLinks';
 import { keepPdfPlace, pdfPlace } from '../pdfPlace';
 import { trackAnnotationActivity } from './annotationActivity';
-import { annotationNames } from '../annotationGroups';
+import { annotationNames } from '../annotationNames';
 import { AnnotationIcon } from '../components/AnnotationIcon';
 import { annotationScope } from './annotationMapping';
 import { toolSettings, useTextMarks } from './annotationTools';
 import { createAnnotationView, type AnnotationView } from './annotationView';
 import { drawingPlugin, useDrawing } from './drawing';
-import { annotationRenderers } from './CommentMarker';
+import { CommentMarker } from './CommentMarker';
 import { DrawingLayer } from './DrawingLayer';
-import { pageTextsPlugin } from './markedWords';
+import { InkMark } from './InkMark';
 import { pdfEngine, readPdfBytes, type PdfSource } from './pdfEngine';
 import { pdfRulesPlugin, useCanAnnotate } from './pdfRules';
 import styles from './PdfPages.module.css';
 
+const annotationRenderers: AnnotationRenderer[] = [
+  { id: 'comment', for: ({ subtype }) => subtype === 'text', component: CommentMarker },
+  // Drawn at its size on screen, like the drawing layer.
+  { id: 'ink', for: ({ subtype }) => subtype === 'ink', component: InkMark, scale: false },
+];
+
 const plugins = () => [stagePlugin({ zoom: { mode: 'automatic' }, minZoom: 0.25, maxZoom: 8 }), renderPlugin(), interactionPlugin(),
-  selectionPlugin(), linkPlugin(), searchPlugin(), historyPlugin(), fontsPlugin(), pdfRulesPlugin(), pageTextsPlugin(), drawingPlugin(),
+  selectionPlugin(), linkPlugin(), searchPlugin(), historyPlugin({ limit: 500 }), fontsPlugin(), pdfRulesPlugin(), drawingPlugin(),
   // A record has no place for a turned annotation.
-  annotationPlugin({ chrome: { rotationHandle: { enabled: false } }, afterCreate: { select: false }, tools: toolSettings })];
+  annotationPlugin({ chrome: { rotationHandle: { enabled: false } }, afterCreate: { select: false }, snap: { alignment: false, rotation: false }, tools: toolSettings })];
 
 type PdfDocumentProps = {
   fileId: string;
@@ -88,7 +94,7 @@ function Annotations({ fileId, userId, sync, connect }: {
     clearTimeout(leaving.current);
     if (!connected.current && sync.current && canAnnotate) {
       const { activity, stop } = trackAnnotationActivity(annotation, drawing.erasing);
-      const disconnect = connect(createAnnotationView({ sync: sync.current, pages: documents.listPages(), attachmentId: fileId, userId, activity,
+      const disconnect = connect(createAnnotationView({ sync: sync.current, pages: documents.listPages(), attachmentId: fileId, userId, activity, drawingOf: drawing.takeMade,
         onLeftOut: () => showToast({ message: 'Couldn’t keep this annotation. Try a smaller one.', tone: 'error' }) }));
       connected.current = () => { disconnect(); stop(); };
     }

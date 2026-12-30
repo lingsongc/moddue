@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import * as v from 'valibot';
 import { annotationKinds, annotationRecordSchema, type AnnotationRecord } from '../../src/shared/features/pdf/domain/annotation';
-import { encodeStrokes, maxDrawingPoints, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
+import { withStroke } from '../../src/shared/features/pdf/domain/drawingStrokes';
+import { encodeStrokes, maxDrawingPoints, maxDrawingStrokes, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
 import { decodeRecordSnapshot, encodeRecordSnapshot } from '../../src/shared/sync/drive/recordSnapshot';
 import { interimSnapshotLimits } from '../../src/shared/sync/drive/snapshotLimits';
 import type { RecordEdit } from '../../src/shared/sync/recordDocument';
@@ -59,19 +60,26 @@ test('numbers that aren’t finite, and values out of range, are refused', () =>
 });
 
 test('erased strokes must exist, once each, and leave something drawn', () => {
-  const erase = (erased: unknown) => valid({ ...samples.pen, geometry: { dx: 0, dy: 0, erased } });
-  assert.equal(erase([0, 2]), true);
-  assert.equal(erase([3]), false);
-  assert.equal(erase([-1]), false);
-  assert.equal(erase([1, 1]), false);
-  assert.equal(erase([0.5]), false);
-  assert.equal(erase([0, 1, 2]), false);
+  const erase = (strokeEdits: string) => valid({ ...samples.pen, strokeEdits });
+  assert.equal(erase('0;2'), true);
+  for (const wrong of ['3', '-1', '1;1', '0.5', '0;1;2', 'x', ';', '1;']) assert.equal(erase(wrong), false, wrong);
+});
+
+test('a changed stroke must exist, once, not be erased, and have a colour and width of its own', () => {
+  const change = (strokeEdits: string | null) => valid({ ...samples.pen, strokeEdits });
+  assert.equal(change('0;1,400,-200,#112233,400;2,1,1,#112233,50'), true);
+  for (const wrong of ['3,1,1,#112233,200', '1,1,1,red,200', '1,1,1,#112233,0', '1,1,#112233,200', '1,1.5,1,#112233,200', '1,1,1,#112233,200;1,1,1,#112233,200', '1;1,1,1,#112233,200', '1,99999999,1,#112233,200', null]) {
+    assert.equal(change(wrong), false, String(wrong));
+  }
+  assert.equal(valid({ ...samples.comment, strokeEdits: '' }), false);
 });
 
 test('malformed strokes and anything over the limits are refused', () => {
   assert.equal(valid({ ...samples.pen, strokes: '1,2,3' }), false);
   assert.equal(valid({ ...samples.pen, strokes: encodeStrokes(drawing(maxDrawingPoints)) }), true);
   assert.equal(valid({ ...samples.pen, strokes: encodeStrokes(drawing(maxDrawingPoints + 1)) }), false);
+  assert.equal(valid({ ...samples.pen, strokes: encodeStrokes(drawing(maxDrawingStrokes, maxDrawingStrokes)) }), true);
+  assert.equal(valid({ ...samples.pen, strokes: encodeStrokes(drawing(maxDrawingStrokes + 1, maxDrawingStrokes + 1)) }), false);
   assert.equal(valid({ ...samples.comment, text: 'a'.repeat(10_000) }), true);
   assert.equal(valid({ ...samples.comment, text: 'a'.repeat(10_001) }), false);
 });
@@ -87,9 +95,9 @@ test('what an annotation is, and its drawn line, can never be edited', () => {
 
 test('two devices changing the colour and the position both keep their change', () => {
   const doc = createRecordDocument('annotation', samples.pen);
-  const moved = { dx: 12.5, dy: -3, erased: [1] };
-  const merged = view(mergeRecordDocuments('annotation', patch(doc, { color: '#00aa88' }), patch(doc, { geometry: moved })));
-  assert.deepEqual([merged.record.color, merged.record.geometry, merged.conflicts], ['#00aa88', moved, {}]);
+  const moved = '0,1250,-300,#112233,200;1';
+  const merged = view(mergeRecordDocuments('annotation', patch(doc, { color: '#00aa88' }), patch(doc, { strokeEdits: moved })));
+  assert.deepEqual([merged.record.color, merged.record.strokeEdits, merged.conflicts], ['#00aa88', moved, {}]);
 });
 
 test('two devices moving one annotation settle on the same whole position', () => {
@@ -116,16 +124,15 @@ test('deleting on one device beats an edit on another, and restoring keeps the e
   assert.deepEqual([restored.deleted, restored.record.text], [false, 'edited meanwhile']);
 });
 
-test('the largest drawing still syncs after being moved and erased 500 times', async () => {
-  const record: AnnotationRecord = { ...samples.pen, strokes: encodeStrokes(drawing(maxDrawingPoints, 500)) };
-  let doc = createRecordDocument('annotation', record);
-  const erased: number[] = [];
-  for (let i = 0; i < 499; i++) {
-    erased.push(i);
-    doc = patch(doc, { geometry: { dx: i * 1.37, dy: -i * 0.83, erased: [...erased] } });
+test('the largest drawing still syncs after its strokes were moved, restyled and erased 500 times', async () => {
+  const record: AnnotationRecord = { ...samples.pen, strokes: encodeStrokes(drawing(maxDrawingPoints, maxDrawingStrokes)) };
+  let doc = createRecordDocument('annotation', record), latest = record;
+  for (let i = 0; i < 500; i++) {
+    latest = withStroke(latest, i * 7 % maxDrawingStrokes, i % 10 === 9 ? null : { dx: i * 1.37, dy: -i * 0.83, color: '#1d4ed8', width: 4 });
+    doc = patch(doc, { strokeEdits: latest.strokeEdits });
   }
   const scope = { accountSub: 'account-a', appDataId: record.appDataId, generation: 1 };
   const body = await encodeRecordSnapshot('file-1', scope, { type: 'annotation', id: record.id }, saveRecordDocument('annotation', doc), interimSnapshotLimits);
   const received = await decodeRecordSnapshot(body, 'file-1', scope, interimSnapshotLimits);
-  assert.deepEqual(received.view.record, { ...record, geometry: { dx: 498 * 1.37, dy: -498 * 0.83, erased } });
+  assert.deepEqual(received.view.record, latest);
 });

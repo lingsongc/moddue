@@ -1,6 +1,6 @@
-// Collects pen and highlighter strokes into drawings. Strokes made close together on one page in one style become one annotation,
-// which keeps the number of synced files down, and each is ready to be stored: simplified, rounded and within the size limit.
-import { maxDrawingPoints, simplifyStroke, splitStroke, type Stroke } from './domain/strokes';
+// Collects pen and highlighter strokes into drawings. Strokes made close together on one page in one style are stored together,
+// which keeps the number of synced files down, and each drawing is ready to be stored: thinned, rounded and within the size limit.
+import { maxDrawingPoints, maxDrawingStrokes, splitStroke, thinStroke, type Stroke } from './domain/strokes';
 
 export type DrawingStyle = { kind: 'pen' | 'highlighter'; colour: string; width: number };
 export type StrokeGroup<Page> = { page: Page; style: DrawingStyle; strokes: readonly Stroke[] };
@@ -33,10 +33,10 @@ export function createStrokeGroups<Page>({ now, after, save }: StrokeGroupOption
   };
   const keepStroke = () => {
     if (!group || !current) return;
-    const stroke = simplifyStroke(current).map(([x, y]) => [round(x), round(y)] as const);
+    const stroke = thinStroke(current).map(([x, y]) => [round(x), round(y)] as const);
     current = null;
     for (const part of splitStroke(isDot(stroke) ? dot(stroke[0]) : stroke, maxDrawingPoints)) {
-      if (group.points + part.length > maxDrawingPoints) {
+      if (group.points + part.length > maxDrawingPoints || group.strokes.length === maxDrawingStrokes) {
         const { page, style }: { page: Page; style: DrawingStyle } = group;
         end();
         group = { page, style, strokes: [], points: 0, startedAt: now(), liftedAt: now() };

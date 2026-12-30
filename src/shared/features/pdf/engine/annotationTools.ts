@@ -1,16 +1,15 @@
 // The library's annotation tools as plain hooks for the viewer's controls: choosing a tool, what is selected or typed in, undo,
-// and changing, deleting or going to an annotation by its ID.
+// and changing or deleting an annotation by its ID.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { Annotation } from '@embedpdf/engine';
 import { useAnnotation, useAnnotationState, type AnnotationCapability } from '@embedpdf/react/annotation';
 import { useFonts } from '@embedpdf/react/fonts';
 import { useHistory, useHistoryState } from '@embedpdf/react/history';
 import { useInteraction, useInteractionState, type Tool } from '@embedpdf/react/interaction';
-import { useDocuments } from '@embedpdf/react/runtime';
 import { useStage } from '@embedpdf/react/stage';
 import type { MarkStyles } from '../annotationStyles';
 import { showToast } from '../../../components/Toast/toastQueue';
-import { maximumAnnotationText, type AnnotationKind, type AnnotationRecord } from '../domain/annotation';
+import { maximumAnnotationText, type AnnotationKind } from '../domain/annotation';
 import { stepPastBlanks } from '../historySteps';
 import { growBox, kindOf } from './annotationMapping';
 import { drawingToolIds, useDrawing } from './drawing';
@@ -25,12 +24,15 @@ const textMarks = ['highlight', 'underline', 'strikethrough'] as const;
 
 /** How the library makes new annotations, so they look the same before and after they are stored. */
 export const toolSettings = [
-  { id: 'note', defaults: { icon: 'comment' }, afterCreate: { select: true, tool: 'default' } },
+  // The library's own preview can only have its own icon, so CommentPointer shows where a comment goes instead.
+  { id: 'note', defaults: { icon: 'comment' }, ghost: false, afterCreate: { select: true, tool: 'default' } },
   { id: 'free-text', defaults: { fontFamily: 'helvetica', strokeWidth: 0 }, afterCreate: { select: true, editText: true, tool: 'default' } },
 ] as const;
 
 /** Where a comment is on screen, for its editor to open beside. */
 export type ScreenPlace = { x: number; y: number; height: number };
+/** What the toolbar changes about a mark. */
+export type MarkChange = { colour?: string; textSize?: number; width?: number };
 export type CommentPress = { id: string; text: string; at: ScreenPlace };
 
 /** The marks offered for selected text, or none where the PDF forbids them. */
@@ -48,6 +50,10 @@ const markOf = (shown: Annotation) => {
   return { id: shown.nm, kind, colour: String(colour ?? '').toLowerCase(), textSize: isBox ? shown.fontSize ?? null : null,
     width: shown.subtype === 'ink' ? shown.strokeWidth : null };
 };
+const restyled = (shown: Annotation, { colour, textSize: fontSize, width }: MarkChange) => ({
+  ...colour && { color: colour, ...shown.subtype === 'free-text' && { fontColor: colour } }, ...fontSize && { fontSize }, ...width && { strokeWidth: width },
+  ...fontSize && shown.subtype === 'free-text' && { box: growBox(shown.box, Math.max(shown.box.height, textHeight(shown.contents ?? '', fontSize, shown.box.width)), shown.rotation ?? 0) },
+});
 const isBlank = (box: Annotation) => !box.contents?.trim();
 
 export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDivElement | null>) {
@@ -55,7 +61,6 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
   const interaction = useInteraction();
   const history = useHistory();
   const stage = useStage();
-  const documents = useDocuments();
   const { selected, editing } = useAnnotationState();
   const { activeToolId } = useInteractionState();
   const { canUndo, canRedo } = useHistoryState();
@@ -101,8 +106,8 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
     canUndo: canUndo || isDrawingUnfinished, canRedo,
     /** How many annotations that can be changed are selected; ones already in the file can't be. */
     selectedCount: own.length,
-    /** The selected annotation, when it is one alone that the toolbar can restyle. */
-    selectedMark: own.length === 1 ? markOf(own[0]) : null,
+    /** Those of them that the toolbar can restyle. */
+    selectedMarks: own.map(markOf).filter(mark => mark !== null),
     hasSelection: selected.length > 0,
     /** The text box being typed in, and its text. */
     typing: editing ? editing.contents ?? '' : null,
@@ -119,12 +124,11 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
     },
     redo: () => stepPastBlanks(() => history.redo(), () => history.canRedo(), hasBlank),
 
-    async restyle(id: string, change: { colour?: string; textSize?: number; width?: number }) {
+    /** Changes one annotation, or without an ID all the selected ones, as one step to undo. */
+    async restyle(id: string | null, change: MarkChange) {
+      if (id === null) { await annotation.selection.update(shown => restyled(shown, change)); return; }
       const shown = byId(annotation, id);
-      if (!shown) return;
-      const { colour, textSize: fontSize, width } = change;
-      await annotation.update(shown.ref, { ...colour && { color: colour, ...shown.subtype === 'free-text' && { fontColor: colour } }, ...fontSize && { fontSize }, ...width && { strokeWidth: width },
-        ...fontSize && shown.subtype === 'free-text' && { box: growBox(shown.box, Math.max(shown.box.height, textHeight(shown.contents ?? '', fontSize, shown.box.width)), shown.rotation ?? 0) } });
+      if (shown) await annotation.update(shown.ref, restyled(shown, change));
     },
     async setText(id: string, contents: string) {
       const shown = byId(annotation, id);
@@ -150,14 +154,6 @@ export function useAnnotationTools(styles: MarkStyles, region: RefObject<HTMLDiv
       window.getSelection()?.collapseToEnd();
     },
     clearSelection: () => annotation.selection.clear(),
-    /** Brings an annotation into view and selects it. */
-    goTo(record: AnnotationRecord) {
-      const page = documents.listPages()[record.page];
-      const shown = byId(annotation, record.id);
-      if (!page || !shown) return;
-      stage.reveal(page.ref, 'rect' in shown ? { rect: shown.rect, behavior: 'instant' } : { behavior: 'instant' });
-      annotation.selection.select([shown.ref]);
-    },
     placeOf(id: string): CommentPress | null {
       const shown = byId(annotation, id);
       return shown && { id, text: shown.contents ?? '', at: place(shown) };
