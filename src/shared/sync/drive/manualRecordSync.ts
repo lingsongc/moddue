@@ -1,8 +1,9 @@
-// One bounded Drive sync run over every synced record kind and, when given, notes' text: publish what is pending, then
-// discover and apply other devices' files.
+// One bounded Drive sync run over every synced record kind and, when given, notes' text: publish what is pending, annotations
+// last, then discover and apply other devices' files.
 import type { Database } from '../../data/sqlite/sqlTypes';
 import { canonicalJson, sha256Hex } from '../encoding';
 import type { NoteSyncRun, NoteVersionSync } from '../notes/noteVersionSync';
+import type { RecordType } from '../recordKinds';
 import type { RecordDocumentStore } from '../recordDocumentStore';
 import {
   DriveContentError, DriveTransportError, ResponseLimitError, noteVersionMarker, transportMarker,
@@ -11,17 +12,21 @@ import {
 import { decodeRecordSnapshot, encodeRecordSnapshot, SnapshotError, type SnapshotLimits, type ValidatedRecordSnapshot } from './recordSnapshot';
 import { createRecordTransportStore, TransportSessionEndedError, type Progress, type SkipReason } from './recordTransportStore';
 
+/** Received records are announced at most this often, because each announcement reloads every screen. */
+const announceGapMs = 500;
+
 export async function createManualRecordSync(options: {
   database: Database; records: RecordDocumentStore; transport: DriveTransport; scope: DriveScope;
-  limits: SnapshotLimits; notes?: NoteVersionSync; onRemoteCommit?: () => void; workBudget?: number;
+  limits: SnapshotLimits; notes?: NoteVersionSync; onRemoteCommit?: () => void; workBudget?: number; now?: () => number;
 }) {
-  const { database, records, transport, notes } = options;
+  const { database, records, transport, notes, now = Date.now } = options;
   const scope = { ...options.scope }, limits = { ...options.limits };
   if (transport.accountSub !== scope.accountSub) throw new Error('Drive account scope mismatch');
   const state = await createRecordTransportStore(database, records, scope);
   const budget = options.workBudget ?? 100;
   if (!Number.isSafeInteger(budget) || budget < 1) throw new Error('Invalid manual sync work budget');
   let active = true, running = false;
+  let announcedAt = -Infinity, isAnnouncementOwed = false;
 
   // Every transport write also checks the session in its own transaction; this check stops a stale run before more Drive work.
   async function current() {
@@ -29,6 +34,12 @@ export async function createManualRecordSync(options: {
     await state.guard();
   }
   const inScope = (properties: Record<string, unknown>) => properties.appDataId === scope.appDataId && properties.generation === String(scope.generation);
+
+  function announce(): void {
+    announcedAt = now();
+    isAnnouncementOwed = false;
+    try { options.onRemoteCommit?.(); } catch { /* A listener cannot fail committed remote application. */ }
+  }
 
   async function ensureProgress(): Promise<void> {
     if (await state.progress()) return;
@@ -51,8 +62,8 @@ export async function createManualRecordSync(options: {
   // Uploads each pending record version as a new file under a fresh ID, then acknowledges that version. A failed or unclear upload leaves it
   // pending, so the next run uploads it again as another file; receiving a duplicate changes nothing. A record over the
   // size limit stays pending and is counted, and the run carries on with the others.
-  async function publishPending(): Promise<{ published: number; tooLarge: number; attempted: number }> {
-    const pending = (await records.pending()).slice(0, budget);
+  async function publishPending(isWanted: (type: RecordType) => boolean, limit: number): Promise<{ published: number; tooLarge: number; attempted: number }> {
+    const pending = (await records.pending()).filter(({ type }) => isWanted(type)).slice(0, limit);
     if (!pending.length) return { published: 0, tooLarge: 0, attempted: 0 };
     const ids = await transport.generateIds(pending.length);
     let published = 0, tooLarge = 0;
@@ -105,7 +116,10 @@ export async function createManualRecordSync(options: {
         next = { ...progress, token: page.next ?? page.cursor };
         final = page.next === null;
       }
-      for (const file of files) if (await handleFile(file)) applied++;
+      for (const file of files) {
+        if (await handleFile(file)) applied++;
+        if (isAnnouncementOwed && now() - announcedAt >= announceGapMs) announce();
+      }
       handled += files.length;
       await state.setProgress(progress, next);
       if (final) return { applied, complete: true };
@@ -138,7 +152,7 @@ export async function createManualRecordSync(options: {
       return skip(file.id, error.classification);
     }
     if (!await state.receive(file.id, snapshot)) return false;
-    try { options.onRemoteCommit?.(); } catch { /* A listener cannot fail committed remote application. */ }
+    isAnnouncementOwed = true;
     return true;
   }
 
@@ -157,14 +171,20 @@ export async function createManualRecordSync(options: {
       try {
         await current();
         await ensureProgress();
-        const sent = await publishPending();
+        const sent = await publishPending(type => type !== 'annotation', budget);
         const sentNotes = await notes?.publish(noteRun, budget - sent.attempted) ?? { published: 0, tooLarge: [] };
+        // Last, so a long drawing session doesn't hold up a task, a note or the PDF's own record.
+        const sentAnnotations = await publishPending(type => type === 'annotation', budget - sent.attempted - sentNotes.published);
         const { applied, complete } = await discover();
         const attention = await state.attention();
         // What is too large to upload stays pending, and text still being typed waits, without needing another run.
-        const more = !complete || (await records.pending()).length > sent.tooLarge || await notes?.hasMore(noteRun, sentNotes.tooLarge) === true;
-        return { published: sent.published + sentNotes.published, applied, attention, tooLarge: sent.tooLarge + sentNotes.tooLarge.length, more };
-      } finally { running = false; }
+        const tooLarge = sent.tooLarge + sentAnnotations.tooLarge;
+        const more = !complete || (await records.pending()).length > tooLarge || await notes?.hasMore(noteRun, sentNotes.tooLarge) === true;
+        return { published: sent.published + sentNotes.published + sentAnnotations.published, applied, attention, tooLarge: tooLarge + sentNotes.tooLarge.length, more };
+      } finally {
+        if (isAnnouncementOwed) announce();
+        running = false;
+      }
     },
   };
 }
