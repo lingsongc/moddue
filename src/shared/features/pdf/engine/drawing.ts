@@ -6,22 +6,27 @@ import type { InteractionCapability, Tool, ToolPointerEvent } from '@embedpdf/re
 import { createCapabilityToken, definePlugin, useCapability } from '@embedpdf/react/runtime';
 import type { StageCapability } from '@embedpdf/react/stage';
 import { showToast } from '../../../components/Toast/toastQueue';
+import type { Stroke } from '../domain/strokes';
 import { strokeName } from '../domain/drawingStrokes';
 import { afterPenUse, createTouchGuard, doFingersDraw, fingerDrawing } from '../fingerDrawing';
 import { createErasing } from '../strokeEraser';
-import { createStrokeGroups, type DrawingStyle, type StrokeGroup } from '../strokeGroups';
-import { inkFields } from './annotationMapping';
+import type { HeldShape } from '../heldShape';
+import { createStrokeGroups, type DrawingStyle, type ShapedStroke, type StrokeGroup } from '../strokeGroups';
+import { inkFields, shapeFields } from './annotationMapping';
 
 export type DrawingTool = DrawingStyle['kind'] | 'eraser';
 export type DrawingStyles = Record<DrawingStyle['kind'], Omit<DrawingStyle, 'kind'>>;
 export const drawingToolIds: Record<DrawingTool, string> = { pen: 'moddue-pen', highlighter: 'moddue-highlighter', eraser: 'moddue-eraser' };
 
 type Ink = Extract<Annotation, { subtype: 'ink' }>;
-type Changes = Pick<Parameters<Parameters<typeof definePlugin>[0]['create']>[0]['changes'], 'hold'>;
+type Changes = Pick<Parameters<Parameters<typeof definePlugin>[0]['create']>[0]['changes'], 'hold' | 'group' | 'reserveObjectNumbers'>;
 type Viewer = { annotation: AnnotationCapability; interaction: InteractionCapability; stage: StageCapability; region: HTMLElement };
 
 /** How far the eraser reaches on screen, in CSS pixels. */
 const eraserReach = 8;
+/** How far a pen held still may tremble on screen, in CSS pixels. */
+const heldWithin = 4;
+const addFailed = 'Couldn’t add this drawing. Try drawing it again.';
 
 const DrawingToken = createCapabilityToken<Drawing>('drawing');
 export const drawingPlugin = () => definePlugin({ id: 'drawing', token: DrawingToken, scope: 'document', create: ctx => ({ api: createDrawing(ctx.changes) }) });
@@ -33,7 +38,9 @@ function createDrawing(changes: Changes) {
   const listeners = new Set<() => void>();
   const changed = () => listeners.forEach(listener => listener());
   /** Strokes on their way to the page, still shown by the drawing layer. */
-  const leaving = new Set<StrokeGroup<PageRef>>();
+  const leaving = new Set<StrokeGroup<PageRef> & { held?: HeldShape }>();
+  /** Strokes put on the page only for Undo to bring back, by name, until their shape takes their place. */
+  const replaced = new Set<string>();
   const writes = new Set<Promise<unknown>>();
   /** Drawings whose first stroke the page hasn't reported yet, by ID. */
   const made = new Map<string, StrokeGroup<PageRef>>();
@@ -79,7 +86,7 @@ function createDrawing(changes: Changes) {
         leaving.add(alone);
         queue.push(() => {
           const before = annotation.list().length;
-          track(annotation.create(group.page, { nm: strokeName(id, number), ...inkFields(group.style, stroke) }).finally(leave), 'Couldn’t add this drawing. Try drawing it again.');
+          track(annotation.create(group.page, { nm: strokeName(id, number), ...inkFields(group.style, stroke) }).finally(leave), addFailed);
           // Shown by both, a highlighter would look darker for a moment.
           if (annotation.list().length > before) leave();
         });
@@ -88,16 +95,51 @@ function createDrawing(changes: Changes) {
       queue.shift()?.();
       writeSoon();
     },
+    saveShaped(shaped) {
+      if (!viewer) return;
+      const shown = { page: shaped.page, style: shaped.style, strokes: [], held: shaped.shape };
+      leaving.add(shown);
+      writeNow();
+      track(putShaped(viewer.annotation, shaped, () => { leaving.delete(shown); changed(); }), addFailed);
+    },
+    onHeld: changed,
   });
 
+  /** Adds the stroke as it was drawn and then its shape in its place, so the first Undo brings back the stroke. */
+  const putShaped = async (annotation: AnnotationCapability, { page, style, stroke, shape }: ShapedStroke<PageRef>, leave: () => void) => {
+    const draw = (id: string, points: Stroke) => {
+      made.set(id, { page, style, strokes: [points] });
+      return annotation.create(page, { nm: strokeName(id, 0), ...inkFields(style, points) });
+    };
+    const id = crypto.randomUUID(), name = strokeName(id, 0);
+    replaced.add(name);
+    try {
+      const { annotation: drawn } = await draw(id, stroke);
+      // With a number in hand the library adds the shape at once, which one step to undo needs.
+      await changes.reserveObjectNumbers(1);
+      // The shape comes first, because the library reports any later addition in a group as failed.
+      const steps = changes.group({ key: 'drawing.shape' }, () => [
+        shape.kind === 'line' ? draw(crypto.randomUUID(), shape.stroke) : annotation.create(page, shapeFields(shape.kind, style, shape.box)),
+        annotation.delete(drawn.ref)]);
+      leave();
+      await Promise.all(steps);
+    } finally {
+      replaced.delete(name);
+      leave();
+    }
+  };
+
+  /** A distance on screen in points of the page. */
+  const onPage = (page: PageRef, pixels: number) => {
+    const inch = viewer!.stage.pageRectToViewport(page, { x: 0, y: 0, width: 72, height: 72 });
+    return inch ? pixels * 72 / inch.width : pixels;
+  };
   const startErasing = (page: PageRef) => {
-    const { annotation, stage } = viewer!;
+    const { annotation } = viewer!;
     const inks = annotation.list().filter((shown): shown is Ink =>
       shown.subtype === 'ink' && shown.page.objectNumber === page.objectNumber && annotation.canUpdate(shown.ref));
-    const inch = stage.pageRectToViewport(page, { x: 0, y: 0, width: 72, height: 72 });
-    const reach = inch ? eraserReach * 72 / inch.width : eraserReach;
     eraser = { inks, hold: changes.hold({ key: 'drawing.erase' }),
-      erasing: createErasing(inks.map(({ inkList: [points], strokeWidth }) => ({ width: strokeWidth, points })), reach) };
+      erasing: createErasing(inks.map(({ inkList: [points], strokeWidth }) => ({ width: strokeWidth, points })), onPage(page, eraserReach)) };
   };
   const erase = ({ page, point }: ToolPointerEvent) => {
     // Another change sends what was held, so the rest of the drag starts again from what is left.
@@ -132,7 +174,7 @@ function createDrawing(changes: Changes) {
     id: drawingToolIds[kind],
     onPointerDown(event) {
       if (!styles || !begins(event)) return false;
-      groups.press(event.page, [event.point.x, event.point.y], { kind, ...styles[kind] });
+      groups.press(event.page, [event.point.x, event.point.y], { kind, ...styles[kind] }, onPage(event.page, heldWithin));
       changed();
       return true;
     },
@@ -192,8 +234,10 @@ function createDrawing(changes: Changes) {
     /** What the drawing layer shows, oldest first. */
     drawn: () => {
       const group = groups.drawn();
-      return [...[...leaving].map(left => ({ ...left, current: null })), ...group ? [group] : []];
+      return [...[...leaving].map(left => ({ held: null, ...left, current: null })), ...group ? [group] : []];
     },
+    /** Whether a mark on the page isn't to be seen, because a shape is taking its place. */
+    isReplaced: (name: string | null | undefined) => !!name && replaced.has(name),
     hasUnfinished: () => groups.drawn() !== null || queue.length > 0 || writes.size > 0,
     /** Ends the drawing and waits until the page has everything drawn and erased. */
     async finish() {

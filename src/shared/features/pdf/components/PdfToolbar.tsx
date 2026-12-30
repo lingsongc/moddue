@@ -43,7 +43,7 @@ const shapes = ['rectangle', 'ellipse', 'line', 'arrow'] as const satisfies Tool
 const isShape = (kind: ToolKind | null) => shapes.some(shape => shape === kind);
 // Where space is short, each of these has one place in the main row: its chosen tool, or else its first.
 const compactGroups: ToolKind[][] = [['highlight', 'underline', 'strikethrough'], ['pen', 'highlighter'], ['eraser'], ['comment', 'textBox', ...shapes]];
-const toolNames: Record<ToolKind, string> = { ...annotationNames, pen: 'Pen', highlighter: 'Highlighter', eraser: 'Eraser' };
+const toolNames: Record<ToolKind, string> = { ...annotationNames, pen: 'Pen', highlighter: 'Freehand highlighter', eraser: 'Eraser' };
 
 export function PdfToolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, style, fingers, selection, pictures, isCompact }: PdfToolbarProps) {
   const [showsMore, setShowsMore] = useState(false);

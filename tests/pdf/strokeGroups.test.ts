@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decodeStrokes, encodeStrokes, maxDrawingPoints, maxDrawingStrokes, splitStroke, straightLines, thinStroke, type Stroke } from '../../src/shared/features/pdf/domain/strokes';
-import { createStrokeGroups, type StrokeGroup } from '../../src/shared/features/pdf/strokeGroups';
+import { createStrokeGroups, type ShapedStroke, type StrokeGroup } from '../../src/shared/features/pdf/strokeGroups';
 
 const pen = { kind: 'pen', colour: '#c62828', width: 2 } as const;
 
 /** Groups on a clock the test moves by hand. */
 function open() {
   let time = 0, timer: { at: number; run(): void } | null = null;
-  const saved: StrokeGroup<string>[] = [];
+  const saved: StrokeGroup<string>[] = [], shaped: ShapedStroke<string>[] = [];
   const groups = createStrokeGroups<string>({
     now: () => time,
     after(delay, run) {
@@ -17,6 +17,8 @@ function open() {
       return () => { if (timer === mine) timer = null; };
     },
     save: group => { saved.push(group); },
+    saveShaped: stroke => { shaped.push(stroke); },
+    onHeld: () => {},
   });
   const wait = (ms: number) => {
     time += ms;
@@ -28,7 +30,7 @@ function open() {
     groups.move([60, y]);
     groups.lift();
   };
-  return { groups, saved, wait, stroke, skip: (ms: number) => { time += ms; } };
+  return { groups, saved, shaped, wait, stroke, skip: (ms: number) => { time += ms; } };
 }
 const counts = (saved: readonly StrokeGroup<string>[]) => saved.map(({ strokes }) => strokes.length);
 
@@ -90,6 +92,40 @@ test('a cancelled stroke leaves no mark, and the strokes before it are still sav
   groups.press('one', [5, 5], pen); groups.move([9, 9]); groups.cancel();
   wait(1500);
   assert.deepEqual(saved.map(({ strokes }) => strokes), [[[[10, 10], [60, 10]]]]);
+});
+
+test('holding the pen still at the end of a line straightens it, and it can still be aimed', () => {
+  const { groups, saved, shaped, stroke, wait } = open();
+  stroke(10);
+  groups.press('one', [10, 50], pen, 2);
+  for (let x = 20; x <= 100; x += 10) groups.move([x, 50 + (x % 20) / 10]);
+  wait(200); groups.move([101, 50]); wait(400);
+  assert.deepEqual(groups.drawn()!.held, { kind: 'line', stroke: [[10, 50], [101, 50]] });
+  groups.move([100, 80]);
+  groups.lift();
+  assert.deepEqual(counts(saved), [1]);
+  assert.deepEqual(shaped.map(({ page, style, shape }) => ({ page, style, shape })), [{ page: 'one', style: pen, shape: { kind: 'line', stroke: [[10, 50], [100, 80]] } }]);
+  // As it was drawn, for Undo to bring back.
+  assert.deepEqual([shaped[0].stroke[0], shaped[0].stroke.at(-1)], [[10, 50], [101, 50]]);
+  stroke(90); wait(1500);
+  assert.deepEqual(counts(saved), [1, 1]);
+});
+
+test('a pause while still moving, or after lifting, changes nothing', () => {
+  const { groups, saved, shaped, wait } = open();
+  groups.press('one', [10, 50], pen, 2);
+  for (let x = 20; x <= 100; x += 10) { groups.move([x, 50]); wait(300); }
+  assert.equal(groups.drawn()!.held, null);
+  groups.lift(); wait(1500);
+  assert.deepEqual([counts(saved), shaped], [[1], []]);
+});
+
+test('a straightened line that is cancelled leaves no mark', () => {
+  const { groups, saved, shaped, wait } = open();
+  groups.press('one', [10, 50], pen, 2); groups.move([100, 50]); wait(600);
+  assert.notEqual(groups.drawn()!.held, null);
+  groups.cancel(); wait(5000);
+  assert.deepEqual([saved, shaped], [[], []]);
 });
 
 test('a dot is kept', () => {

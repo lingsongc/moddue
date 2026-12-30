@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { localEngine, type AnnotationPatch } from '@embedpdf/engine';
 import type { AnnotationRecord } from '../../src/shared/features/pdf/domain/annotation';
-import { annotationScope, growBox, inkFields, noteIn } from '../../src/shared/features/pdf/engine/annotationMapping';
+import { annotationScope, growBox, inkFields, noteIn, shapeFields } from '../../src/shared/features/pdf/engine/annotationMapping';
 import { createAnnotationView, type AnnotationActivity } from '../../src/shared/features/pdf/engine/annotationView';
 import { strokeLook, strokeName, withStroke } from '../../src/shared/features/pdf/domain/drawingStrokes';
 import { createPdfPictures } from '../../src/shared/features/pdf/pdfPictures';
@@ -294,4 +294,23 @@ test('a new picture is reported with its image, and undoing its deletion brings 
   const { meta } = await doc.page(page).annotations.delete(annotation.ref);
   await doc.apply({ undoOf: meta.opId! });
   assert.deepEqual(changes, [{ id: 'new', annotation: null }, { id: 'new', annotation: made.annotation }]);
+});
+
+test('a stroke that became a shape is replaced in one step, and Undo brings the stroke back', async t => {
+  const { doc, page, draw, changes } = await open(t);
+  const style = { kind: 'pen', colour: '#c62828', width: 2 } as const, box = { x: 100, y: 100, width: 120, height: 80 };
+  // The library draws the line inside the box, so a line where the pen was needs a box half its width further out.
+  const around = { x: 99, y: 99, width: 122, height: 82 };
+  for (const [kind, id] of [['rectangle', 'a'], ['ellipse', 'b']] as const) {
+    await draw(id, [[[100, 100], [220, 101], [219, 180], [100, 100]]], style);
+    const [{ annotation: drawn }] = changes.splice(0);
+    const stroke = (await doc.annotations.list()).annotations.find(({ nm }) => nm === strokeName(id, 0))!;
+    const { meta } = await doc.apply({ ops: [{ type: 'annotations.delete', ref: stroke.ref }, { type: 'annotations.create', page, data: shapeFields(kind, style, box) }] });
+    const shape = changes.find(change => change.id !== id)?.annotation;
+    assert.deepEqual([shape?.kind, shape?.geometry, shape?.color, shape?.width], [kind, { box: around }, '#c62828', 2]);
+    assert.equal(changes.splice(0).find(change => change.id === id)?.annotation, null);
+    await doc.apply({ undoOf: meta.opId! });
+    assert.deepEqual(changes.find(change => change.id === id)?.annotation?.strokes, drawn!.strokes);
+    assert.equal(changes.splice(0).find(change => change.id === shape!.id)?.annotation, null);
+  }
 });

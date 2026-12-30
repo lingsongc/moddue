@@ -10,6 +10,7 @@
 .region:has(.comment[data-alone]) { --epdf-annotation-outline: transparent; }
 .drawing { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; pointer-events: none; }
 .drawing[data-kind='highlighter'], .drawing[data-kind='highlighter'] path { mix-blend-mode: multiply; }
+.heldShape { position: absolute; overflow: visible; pointer-events: none; }
 /* The page is white in both themes, so these colours are fixed. The edge separates the badge from a red mark. */
 .noteBadge { position: absolute; inset-block-start: 0; right: 0; box-sizing: border-box; inline-size: 14px; block-size: 14px; border: 2px solid #fff; border-radius: 50%; translate: 50% -50%; background: #c62828; pointer-events: none; }
 /* As the library draws its own, with the edge half outside its size. */

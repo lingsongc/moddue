@@ -4,6 +4,7 @@ import { memo, useMemo } from 'react';
 import { useAnnotation, type AnnotationRendererProps } from '@embedpdf/react/annotation';
 import { strokePath } from '../domain/strokes';
 import { noteIn } from './annotationMapping';
+import { useDrawing } from './drawing';
 import { NoteBadge } from './NotedMark';
 import styles from './PdfPages.module.css';
 
@@ -11,6 +12,7 @@ type Ink = Extract<AnnotationRendererProps['annotation'], { subtype: 'ink' }>;
 
 export function InkMark({ annotation, frame, native }: AnnotationRendererProps) {
   const isOwn = useAnnotation().canUpdate(annotation.ref);
+  if (useDrawing().isReplaced(annotation.nm)) return null;
   // Ink that came with the PDF may have an appearance its points don't tell, such as pen pressure.
   return <>
     {annotation.subtype === 'ink' && isOwn ? <OwnInk ink={annotation} scale={frame.width / annotation.rect.width} /> : native}

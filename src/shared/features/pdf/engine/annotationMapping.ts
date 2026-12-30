@@ -62,6 +62,15 @@ export function inkFields({ kind, colour, width }: DrawingStyle, stroke: Stroke,
     inkList: [stroke.map(([x, y]) => ({ x: x + dx, y: y + dy }))] };
 }
 
+type Box = { x: number; y: number; width: number; height: number };
+/** The library draws a shape's line inside its box, so a line along this one needs a box half the line further out. */
+export const boxAround = (box: Box, line: number): Box => ({ x: box.x - line / 2, y: box.y - line / 2, width: box.width + line, height: box.height + line });
+/** A rectangle or ellipse in a pen's colour and width, with its line along the box. */
+export const shapeFields = (kind: 'rectangle' | 'ellipse', { colour, width }: DrawingStyle, box: Box) => {
+  const look = { color: colour, strokeWidth: width, box: boxAround(box, width) };
+  return kind === 'rectangle' ? { subtype: 'square' as const, ...look } : { subtype: 'circle' as const, ...look };
+};
+
 /** The record of a drawing just made, from its first stroke on the page; null when a record can't hold it. */
 export function newDrawing(data: LibraryAnnotation, id: string, { style, strokes }: { style: DrawingStyle; strokes: readonly Stroke[] }, pages: readonly PdfPage[], attachmentId: string): AnnotationRecord | null {
   try {

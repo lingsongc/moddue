@@ -22,12 +22,12 @@ const style = { kind: 'textBox' as const, colour: '#1d4ed8', textSize: 18, width
 test('the toolbar offers every tool by name and says which one is chosen', () => {
   const html = render({ tool: 'underline' });
   assert.match(html, /role="toolbar"[^>]*aria-label="Annotate"|aria-label="Annotate"[^>]*role="toolbar"/);
-  assert.deepEqual(names(html), ['Undo', 'Redo', 'Highlight', 'Underline', 'Strikethrough', 'Pen', 'Highlighter', 'Eraser', 'Comment', 'Text box', 'Shapes', 'Picture']);
+  assert.deepEqual(names(html), ['Undo', 'Redo', 'Text highlight', 'Underline', 'Strikethrough', 'Pen', 'Freehand highlighter', 'Eraser', 'Comment', 'Text box', 'Shapes', 'Picture']);
   assert.deepEqual(buttons(html).filter(tag => tag.includes('aria-pressed="true"')).map(tag => /aria-label="([^"]+)"/.exec(tag)?.[1]), ['Underline']);
 });
 
 test('where space is short, the main tools and the chosen one stay in view and the rest are behind a More button', () => {
-  assert.deepEqual(names(render({ isCompact: true })), ['Highlight', 'Pen', 'Eraser', 'Comment', 'Colour', 'Undo', 'More tools']);
+  assert.deepEqual(names(render({ isCompact: true })), ['Text highlight', 'Pen', 'Eraser', 'Comment', 'Colour', 'Undo', 'More tools']);
   const html = render({ isCompact: true, tool: 'underline', style: { ...style, kind: 'underline', textSize: null } });
   assert.deepEqual(names(html), ['Underline', 'Pen', 'Eraser', 'Comment', 'Colour, Blue', 'Undo', 'More tools']);
   assert.deepEqual(names(render({ isCompact: true, style, selection: { onEdit: nothing, note: null, onDelete: nothing } })),
