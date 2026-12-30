@@ -31,7 +31,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith('/attachmentStore.ts')) return mock('export const attachmentRepository = {}; export const transferProgress = { get: () => null, waitingForWifi: () => false, noSpace: () => false, badDownload: () => false, subscribe: () => () => {} };');
   if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export function imageAddress() {} export async function openFile() {}');
   if (url.endsWith('/LinkToDialog.tsx')) return mock('export function LinkToDialog() { return null; }');
-  if (url.endsWith('/saveFileCopy.ts')) return mock('export const saveCopyLabel = "Download"; export async function saveFileCopy() {}');
+  if (url.endsWith('/saveFileCopy.ts')) return mock('export const saveCopyLabel = "Download"; export const saveOriginalLabel = "Download original"; export const downloadEntries = () => [{ id: "download", label: "Download" }]; export async function saveFileCopy() {}');
   if (url.endsWith('/useSavedTimetable.ts')) return mock('export function useSavedTimetable() { return { status: "loaded", saved: globalThis.modulePages.timetable }; }');
   return nextLoad(url, context);
 } });

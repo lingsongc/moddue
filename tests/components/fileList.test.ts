@@ -15,7 +15,7 @@ const file = (id: string, filename: string, mimeType: string, byteSize: number, 
   attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: 'm', filename,
     mimeType, byteSize,
     sha256: 'a'.repeat(64), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z', folderId: null, embedded: false },
-  onDevice, createdAt: 1_796_000_000, transfer, availableOffline, links: 0,
+  onDevice, createdAt: 1_796_000_000, transfer, availableOffline, links: 0, annotated: false,
 });
 const state = { files: [] as ListedFile[], folders: [] as FolderRecord[], notes: [] as ListedNote[], progress: new Map<string, { direction: 'up' | 'down'; fraction: number }>(), waitingForWifi: false,
   folderOffline: false, job: null as { kind: 'save' | 'add'; current: number; total: number } | null, noSpace: new Set<string>(), badDownload: new Set<string>(), connected: true };
@@ -46,7 +46,7 @@ const hook = registerHooks({ load(url, context, nextLoad) {
     export function DialogOrSheet({ title, children, footer, isOpen }) { return isOpen === false ? null : createElement('section', { 'aria-label': title }, createElement('h2', null, title), children, footer); }`);
   if (url.endsWith('/openFile.ts')) return mock('export const openFileMessages = {}; export function imageAddress() {} export async function openFile() {}');
   if (url.endsWith('/LinkToDialog.tsx')) return mock('export function LinkToDialog() { return null; }');
-  if (url.endsWith('/saveFileCopy.ts')) return mock('export const saveCopyLabel = "Download"; export async function saveFileCopy() {}');
+  if (url.endsWith('/saveFileCopy.ts')) return mock('export const saveCopyLabel = "Download"; export const saveOriginalLabel = "Download original"; export const downloadEntries = file => [{ id: "download", label: "Download" }, ...file.annotated ? [{ id: "download-original", label: "Download original" }] : []]; export async function saveFileCopy() {}');
   return nextLoad(url, context);
 } });
 const { FileList } = await import('../../src/shared/features/files/components/FileList');

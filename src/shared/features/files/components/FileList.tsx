@@ -191,6 +191,7 @@ export function FileList({ moduleId, folderId = null, presentation, title, viewC
     const [item] = items;
     if (action === 'open') open(item);
     else if (action === 'download') void actions.saveCopies(files);
+    else if (action === 'download-original') void actions.saveCopies(files, { original: true });
     else if (action === 'save-to-drive') drive.saveFiles(files, items.length === 1 && item.type === 'attachment' ? item.file.attachment.filename : null);
     else if (action === 'link') actions.linkTo(files[0]);
     else if (action === 'retry') void actions.retryUpload(files[0]);

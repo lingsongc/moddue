@@ -82,7 +82,7 @@ const sampleFiles: ListedFile[] = ['Lecture.pdf', 'Weekly_study-plan.notes.final
   attachment: { ...base, id: `sample-file-${index}`, moduleId: null, folderId: null, embedded: false, filename,
     mimeType: filename.endsWith('.png') ? 'image/png' : 'application/pdf', byteSize: 47104,
     sha256: '0'.repeat(64), contentRef: `sample-content-${index}`, createdAt: sampleDay.toDate('UTC').toISOString() },
-  createdAt: 0, onDevice: true, transfer: { kind: 'none' }, availableOffline: null, links: 0,
+  createdAt: 0, onDevice: true, transfer: { kind: 'none' }, availableOffline: null, links: 0, annotated: false,
 }));
 
 export function FeaturePreview() {

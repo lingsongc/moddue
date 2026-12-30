@@ -54,8 +54,9 @@ export interface MyDriveTransport {
   /** The oldest live folder with this tag, or a new one. moduleId undefined means the Moddue folder, null General, and
    *  folderId a folder inside a module. */
   ensureFolder(folder: { name: string; parentId: string | null; moduleId?: string | null; folderId?: string }): Promise<string>;
-  hasCopy(folderId: string, contentRef: string): Promise<boolean>;
-  startCopy(folderId: string, copy: { name: string; mimeType: string; size: number; contentRef: string }): Promise<UploadSession>;
+  /** copyOf says exactly what a copy was made from. Drive allows 124 bytes for it and its tag's name together. */
+  hasCopy(folderId: string, copyOf: string): Promise<boolean>;
+  startCopy(folderId: string, copy: { name: string; mimeType: string; size: number; copyOf: string }): Promise<UploadSession>;
   /** Deletes a copy this device has just made, by its ID. */
   removeCopy(fileId: string): Promise<void>;
   /** Finds files in shared drives too. Refuses one in the trash or that Drive won't let be downloaded, as a 404. */
@@ -356,15 +357,15 @@ export async function createDriveTransport(
       return id;
     },
 
-    async hasCopy(folderId, contentRef) {
-      const found = await findInMyDrive(`trashed=false and '${escape(folderId)}' in parents${tagged('moddueCopy', copyFileMarker)}${tagged('moddueCopyOf', contentRef)}`);
+    async hasCopy(folderId, copyOf) {
+      const found = await findInMyDrive(`trashed=false and '${escape(folderId)}' in parents${tagged('moddueCopy', copyFileMarker)}${tagged('moddueCopyOf', copyOf)}`);
       return found.length > 0;
     },
 
     async startCopy(folderId, copy) {
       const [id] = await generateIds(1, 'drive');
       return startSession({ id, name: copy.name, mimeType: copy.mimeType, parents: [folderId],
-        appProperties: { moddueCopy: copyFileMarker, moddueCopyOf: text(copy.contentRef) } }, copy.mimeType, copy.size);
+        appProperties: { moddueCopy: copyFileMarker, moddueCopyOf: text(copy.copyOf) } }, copy.mimeType, copy.size);
     },
 
     async removeCopy(fileId) {

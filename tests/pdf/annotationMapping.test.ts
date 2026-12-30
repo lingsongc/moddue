@@ -6,24 +6,11 @@ import { annotationScope, growBox, inkFields } from '../../src/shared/features/p
 import { createAnnotationView, type AnnotationActivity } from '../../src/shared/features/pdf/engine/annotationView';
 import { decodeStrokes } from '../../src/shared/features/pdf/domain/strokes';
 import { sampleStrokes, samples } from '../helpers/annotations';
+import { emptyPdf } from '../helpers/pdfs';
 
 // The real library: its format is what these tests are about. The WebAssembly build is the one browsers use.
 const engine = localEngine({ runtime: { prefer: 'wasm' } });
 after(() => engine.destroy());
-
-/** A PDF with one empty page. */
-function emptyPdf(rotation: number): Uint8Array {
-  const objects = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', `<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Rotate ${rotation}>>`];
-  let text = '%PDF-1.7\n';
-  const offsets = objects.map((object, index) => {
-    const offset = text.length;
-    text += `${index + 1} 0 obj\n${object}\nendobj\n`;
-    return offset;
-  });
-  const start = text.length;
-  text += `xref\n0 4\n0000000000 65535 f \n${offsets.map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<</Size 4/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`;
-  return new TextEncoder().encode(text);
-}
 
 async function open(t: { after(run: () => unknown): void }, rotation = 0) {
   const doc = await engine.open({ kind: 'bytes', bytes: emptyPdf(rotation) }, { sync: 'client', scope: annotationScope, identity: { userId: 'me' } });

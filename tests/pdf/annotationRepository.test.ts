@@ -158,3 +158,13 @@ test('moving the largest drawing many times leaves little behind on the device',
   const [row] = await db.query(`SELECT SUM(LENGTH(intent) + LENGTH(result)) AS size FROM sync_record_receipts WHERE entity_type='annotation'`);
   assert.ok(Number(row.size) < strokes.length, `receipts take ${row.size}`);
 });
+
+test('a listed file says whether it has annotations now', async () => {
+  const { annotations, create, files } = await setup();
+  const annotated = async () => Object.fromEntries((await files.listByIds(['f', 'g'])).files.map(file => [file.attachment.id, file.annotated]));
+  assert.deepEqual(await annotated(), { f: false, g: false });
+  await annotations.save('f', [create(samples.comment)], 'one');
+  assert.deepEqual(await annotated(), { f: true, g: false });
+  await annotations.save('f', [{ kind: 'delete', id: 'comment' }], 'two');
+  assert.deepEqual(await annotated(), { f: false, g: false });
+});

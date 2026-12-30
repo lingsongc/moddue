@@ -36,6 +36,12 @@ test('Download and Save to Google Drive are offered only when every selected ite
   for (const items of [[file, note], [file, folder]]) assert.doesNotMatch(labels(selectionMenu(items, context)).join(), /Download|Google Drive/);
 });
 
+test('Download original is offered only for a file with annotations', () => {
+  const annotated: ListedItem = { type: 'attachment', file: { ...attachment, annotated: true } };
+  assert.ok(labels(itemMenu(annotated, context)).includes('Download original'));
+  assert.ok(!labels(itemMenu(file, context)).includes('Download original'));
+});
+
 test('offline access is offered for folders and files, but not notes or what a folder above keeps', () => {
   assert.ok(labels(selectionMenu([folder, file], context)).includes('Make available offline'));
   assert.ok(labels(selectionMenu([folder, file], { ...context, offlineOf: () => 'own' })).includes('Remove offline access'));

@@ -31,7 +31,7 @@ export type MathSession = {
 };
 
 /** The files in a note's text. Opening one that is missing says so. */
-export type NoteFiles = { find(id: string): FileState; open(file: FileState): void; download(file: ListedFile): void };
+export type NoteFiles = { find(id: string): FileState; open(file: FileState): void; download(file: ListedFile, options?: { original: boolean }): void };
 
 export type NoteEditing = {
   /** False while the note is deleted, still opening or from a newer version. */

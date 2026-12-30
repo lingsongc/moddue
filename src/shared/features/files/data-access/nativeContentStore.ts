@@ -10,18 +10,21 @@ const directory = Directory.Data;
 const pieceBytes = 1024 * 1024;
 const path = (contentRef: string) => `${folder}/${contentRef}`;
 
+/** Writes a file in pieces, after what it already holds unless first. */
+export async function writePieces(file: { path: string; directory: Directory }, contents: Blob, first: boolean): Promise<void> {
+  for (let offset = 0; offset === 0 || offset < contents.size; offset += pieceBytes) {
+    const data = new Uint8Array(await contents.slice(offset, offset + pieceBytes).arrayBuffer()).toBase64();
+    if (first && offset === 0) await Filesystem.writeFile({ ...file, data, recursive: true });
+    else await Filesystem.appendFile({ ...file, data });
+  }
+}
+
+export const isDeviceFull = (error: unknown) => error instanceof Error && /ENOSPC|No space left/i.test(error.message);
+
 export function createNativeContentStore(): AttachmentContentStore {
   const stat = (contentRef: string) => Filesystem.stat({ path: path(contentRef), directory }).catch(() => null);
   const remove = (contentRef: string) => Filesystem.deleteFile({ path: path(contentRef), directory }).catch(() => undefined);
 
-  const appendPieces = async (contentRef: string, contents: Blob, first: boolean) => {
-    for (let offset = 0; offset === 0 || offset < contents.size; offset += pieceBytes) {
-      const data = new Uint8Array(await contents.slice(offset, offset + pieceBytes).arrayBuffer()).toBase64();
-      if (first && offset === 0) await Filesystem.writeFile({ path: path(contentRef), directory, data, recursive: true });
-      else await Filesystem.appendFile({ path: path(contentRef), directory, data });
-    }
-  };
-  const fullError = (error: unknown) => error instanceof Error && /ENOSPC|No space left/i.test(error.message);
   const fileAddress = async (contentRef: string) => {
     const info = await stat(contentRef);
     return info ? Capacitor.convertFileSrc(info.uri) : null;
@@ -30,10 +33,10 @@ export function createNativeContentStore(): AttachmentContentStore {
   return {
     async append(contentRef, piece) {
       try {
-        await appendPieces(contentRef, piece, !await stat(contentRef));
+        await writePieces({ path: path(contentRef), directory }, piece, !await stat(contentRef));
       } catch (error) {
         // Filesystem can't cut a file back, so a half-added piece stays; the download's hash check catches it.
-        if (fullError(error)) throw new StorageFullError('download');
+        if (isDeviceFull(error)) throw new StorageFullError('download');
         throw error;
       }
     },
@@ -51,10 +54,10 @@ export function createNativeContentStore(): AttachmentContentStore {
     },
     async write(contentRef, contents) {
       try {
-        await appendPieces(contentRef, contents, true);
+        await writePieces({ path: path(contentRef), directory }, contents, true);
       } catch (error) {
         await remove(contentRef);
-        if (fullError(error)) throw new StorageFullError();
+        if (isDeviceFull(error)) throw new StorageFullError();
         throw error;
       }
     },

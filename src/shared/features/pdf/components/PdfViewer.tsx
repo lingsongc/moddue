@@ -41,6 +41,8 @@ export function PdfViewer({ fileId, presentation, onClose, guardBack }: PdfViewe
   const [isListOpen, setListOpen] = useState(false);
   const [canAnnotate, setCanAnnotate] = useState<boolean | null>(null);
   const annotations = useAnnotationSession(fileId);
+  // Kept only while the PDF is open, for a copy made from here.
+  const password = useRef<string | null>(null);
   const [isAskingToLeave, setAskingToLeave] = useState(false);
   const isWide = useWideWindow();
   const file = pdf.status === 'loading' ? null : pdf.file;
@@ -81,7 +83,18 @@ export function PdfViewer({ fileId, presentation, onClose, guardBack }: PdfViewe
       window.removeEventListener('beforeunload', warn);
     };
   }, [guardBack, isUnsaved]);
-  const reload = () => { setFinding(false); setCanAnnotate(null); load(false); };
+  const saveBeforeCopy = async () => {
+    try {
+      await controls.current?.finish();
+      await annotations.settled();
+    } catch {
+      // A comment that couldn't be handed over stays open with its text.
+      return false;
+    }
+    // What couldn't be saved has its notice showing.
+    return !isUnsaved();
+  };
+  const reload = () => { password.current = null; setFinding(false); setCanAnnotate(null); load(false); };
   const loading = <p className={styles.message} role="status">Loading PDF…</p>;
 
   return <ModalOverlay isOpen className={styles.overlay} onOpenChange={open => { if (!open) closeNext(); }}>
@@ -96,7 +109,7 @@ export function PdfViewer({ fileId, presentation, onClose, guardBack }: PdfViewe
           find();
         }}>
           <PdfTopBar title={file?.attachment.filename ?? 'PDF'} onClose={leave} toolsRef={setToolsPlace}
-            menu={pdf.status === 'ready' && <PdfMenu file={pdf.file} presentation={presentation} onFind={isWide ? null : find} onAnnotations={canAnnotate ? () => setListOpen(true) : null} onProblem={setProblem} onMissing={reload} />} />
+            menu={pdf.status === 'ready' && <PdfMenu file={{ ...pdf.file, annotated: annotations.records.length > 0 || (canAnnotate === null && pdf.file.annotated) }} onBeforeCopy={saveBeforeCopy} password={() => password.current} presentation={presentation} onFind={isWide ? null : find} onAnnotations={canAnnotate ? () => setListOpen(true) : null} onProblem={setProblem} onMissing={reload} />} />
           {problem && <div className={styles.problem}><InlineNotice tone="error" announcement="assertive">{problem}</InlineNotice></div>}
           <AnnotationNotice state={annotations.state} onRetry={annotations.retry} onRestore={() => attachmentRepository.restore(fileId)} />
           {canAnnotate === false && <div className={styles.problem}><InlineNotice announcement="polite">This PDF doesn’t allow annotations.</InlineNotice></div>}
@@ -104,7 +117,11 @@ export function PdfViewer({ fileId, presentation, onClose, guardBack }: PdfViewe
           {pdf.status === 'problem' && <div className={styles.message}><InlineNotice tone="error" announcement="assertive"
             action={pdf.canRetry && <Button variant="plain" onPress={reload}>Try again</Button>}>{pdf.message}</InlineNotice></div>}
           {pdf.status === 'ready' && <PdfDocument key={fileId} fileId={fileId} connectAnnotations={annotations.connect} source={pdf.contents.source} name={pdf.file.attachment.filename} loading={loading}
-            locked={unlock => <div className={styles.message}><PasswordPrompt unlock={unlock} /></div>}
+            locked={unlock => <div className={styles.message}><PasswordPrompt unlock={async typed => {
+              const outcome = await unlock(typed);
+              if (outcome === 'opened') password.current = typed;
+              return outcome;
+            }} /></div>}
             failed={unreadable => <div className={styles.message}>{unreadable
               ? <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={reload}>Try again</Button>}>{openFileMessages.failed}</InlineNotice>
               : <InlineNotice tone="error" announcement="assertive" action={<Button variant="plain" onPress={() => {

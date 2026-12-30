@@ -20,9 +20,9 @@ import * as v from 'valibot';
 // failed (until Retry) or done.
 export type FileTransfer = { kind: 'none' } | { kind: 'waiting' } | { kind: 'failed'; quota: boolean } | { kind: 'done' };
 /** availableOffline says whether the file is kept on this device by its own mark or that of a folder or module above it; links counts the live tasks
- *  and events linked to it. */
+ *  and events linked to it; annotated says whether a PDF has annotations made in Moddue. */
 export type ListedFile = { attachment: AttachmentRecord; onDevice: boolean; createdAt: number;
-  transfer: FileTransfer; availableOffline: 'file' | 'folder' | null; links: number };
+  transfer: FileTransfer; availableOffline: 'file' | 'folder' | null; links: number; annotated: boolean };
 /** A 'folder' is a module, or General (null); a 'note-folder' is a folder inside one. Each covers everything beneath it. */
 export type OfflineTarget = { kind: 'file'; id: string } | { kind: 'folder'; moduleId: string | null } | { kind: 'note-folder'; id: string };
 export type FileContents = { status: 'ok'; mimeType: string; source: { kind: 'blob'; blob: Blob } | { kind: 'path'; uri: string } }
@@ -85,6 +85,9 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
       [scope.appDataId, scope.generation])).map(row => [String(row.content_ref), row]));
     const marks = await offlineMarks(database, scope);
     const links = await liveLinkCounts(store, await readPlacement(database, scope), await filesInNotes(database, scope));
+    const annotated = new Set((await database.query(
+      "SELECT DISTINCT parent_id FROM sync_record_views WHERE app_data_id = ? AND generation = ? AND entity_type = 'annotation' AND deleted = 0",
+      [scope.appDataId, scope.generation])).map(row => String(row.parent_id)));
     const files = records.map(item => {
       const here = onDevice.has(item.record.contentRef);
       const upload = uploads.get(item.record.contentRef);
@@ -93,7 +96,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
         : upload?.state === 'failed' ? { kind: 'failed', quota: upload.failure === 'quota' }
         : { kind: 'waiting' };
       return { attachment: item.record, onDevice: here, createdAt: item.createdAt, transfer, availableOffline: marks.of(item.record),
-        links: links.get(item.record.id) ?? 0 } satisfies ListedFile;
+        links: links.get(item.record.id) ?? 0, annotated: annotated.has(item.record.id) } satisfies ListedFile;
     });
     return { files, offlineFolders: marks.modules, offlineNoteFolders: marks.folders, connected };
   }
@@ -127,7 +130,7 @@ export function createAttachmentRepository(contentStore: AttachmentContentStore,
           const connected = (await database.query('SELECT 1 FROM connected_google_account')).length > 0;
           const marks = await offlineMarks(database, scope);
           return { attachment, onDevice: true, createdAt: await store.creationTime('attachment', id),
-            transfer: connected ? { kind: 'waiting' } : { kind: 'none' }, availableOffline: marks.of(attachment), links: 0 } satisfies ListedFile;
+            transfer: connected ? { kind: 'waiting' } : { kind: 'none' }, availableOffline: marks.of(attachment), links: 0, annotated: false } satisfies ListedFile;
         });
       } catch (error) {
         // A save whose reply was lost may still have committed; its contents must stay with it.

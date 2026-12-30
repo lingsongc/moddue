@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ListedFile } from '../../src/shared/features/files/data-access/attachmentRepository';
-import { createMemoryContentStore, sha256Hex } from '../../src/shared/features/files/data-access/attachmentContentStore';
+import { createMemoryContentStore, sha256Hex, StorageFullError } from '../../src/shared/features/files/data-access/attachmentContentStore';
+import type { AnnotationRecord } from '../../src/shared/features/pdf/domain/annotation';
+import type { AnnotatedCopy } from '../../src/shared/features/pdf/engine/annotatedCopy';
 import { createDriveCopies } from '../../src/shared/features/files/transfers/driveCopies';
 import { createDriveJob } from '../../src/shared/features/files/transfers/driveJob';
 import { saveMessage, type DriveCopyFailure } from '../../src/shared/features/files/transfers/driveMessages';
 import { DriveTransportError } from '../../src/shared/sync/drive/driveTransport';
+import { samples } from '../helpers/annotations';
 import { FakeDrive } from '../helpers/fakeDrive';
 
 const MiB = 1024 * 1024;
@@ -23,13 +26,17 @@ async function setup(sizes: number[]) {
     files.push({ attachment: { schemaVersion: 1, id, appDataId: 'data', moduleId: 'm1', filename: `${id}.pdf`,
         mimeType: 'application/pdf', byteSize: size,
         sha256: await sha256Hex(bytes), contentRef: `${id}-c`, createdAt: '2026-12-01T00:00:00Z', folderId: null, embedded: false },
-      onDevice: true, createdAt: 1, transfer: { kind: 'none' }, availableOffline: null, links: 0 });
+      onDevice: true, createdAt: 1, transfer: { kind: 'none' }, availableOffline: null, links: 0, annotated: false });
   }
   const allowed = { account: drive.accountSub as string | null, reason: null as DriveCopyFailure | null };
-  const options = { contents, currentAccount: () => allowed.account, mayTransfer: async (confirmed: boolean) => confirmed ? null : allowed.reason, connect: async (): Promise<FakeDrive | null> => drive, ensure: async (_file: ListedFile) => ({ outcome: 'ok' }) };
+  const annotations = new Map<string, AnnotationRecord[]>();
+  const drawn = { size: 20, make: null as (() => Promise<AnnotatedCopy>) | null };
+  const options = { contents, today: () => '2027-01-12', annotationsOf: async (id: string) => annotations.get(id) ?? [],
+    draw: async (): Promise<AnnotatedCopy> => drawn.make ? drawn.make() : { outcome: 'ok', bytes: new Uint8Array(drawn.size).fill(9) }, currentAccount: () => allowed.account, mayTransfer: async (confirmed: boolean) => confirmed ? null : allowed.reason, connect: async (): Promise<FakeDrive | null> => drive, ensure: async (_file: ListedFile) => ({ outcome: 'ok' }) };
   const copies = () => ({ save: (chosen: ListedFile[], into: typeof folder, confirmed = false) =>
     job.start(run => createDriveCopies(options).save(run, chosen, into, confirmed)) });
-  return { contents, drive, job, files, options, allowed, copies };
+  const stored = async () => (await contents.list()).map(({ contentRef }) => contentRef).sort();
+  return { contents, drive, job, files, options, allowed, copies, annotations, drawn, stored };
 }
 const none = { saved: 0, already: 0, failed: 0, stopped: null };
 
@@ -194,5 +201,83 @@ test('a file this device has no room to download first is explained, and the oth
   options.ensure = async file => ({ outcome: file.attachment.id === 'f1' ? 'full' : 'ok' });
   const result = (await copies().save(files, folder))!;
   assert.equal(result.saved, 1);
-  assert.equal(saveMessage(result, null)!.message, 'Couldn’t save 1 file to Google Drive. There isn’t enough space on this device to download it first.');
+  assert.equal(saveMessage(result, null)!.message, 'Couldn’t save f1.pdf to Google Drive. There isn’t enough space on this device to download it first.');
+});
+
+test('an annotated PDF is saved with its marks, and again only once they change', async () => {
+  const { drive, files, copies, annotations, stored } = await setup([10]);
+  annotations.set('f1', [samples.pen]);
+  assert.deepEqual(await copies().save(files, folder), { ...none, saved: 1 });
+  assert.deepEqual(await copies().save(files, folder), { ...none, already: 1 });
+  annotations.set('f1', [{ ...samples.pen, color: '#123456' }]);
+  assert.deepEqual(await copies().save(files, folder), { ...none, saved: 1 });
+  const saved = drive.savedCopies();
+  assert.deepEqual(saved.map(copy => copy.name), ['f1 (annotated 2027-01-12).pdf', 'f1 (annotated 2027-01-12).pdf']);
+  assert.ok(saved.every(copy => drive.contentFiles.get(copy.fileId)!.bytes.every(byte => byte === 9)), 'the marked copy went up, not the original');
+  assert.deepEqual(await stored(), ['f1-c']);
+});
+
+test('a PDF whose annotations are all removed is saved as the original, once', async () => {
+  const { drive, files, copies, annotations } = await setup([10]);
+  await copies().save(files, folder);
+  annotations.set('f1', [samples.pen]);
+  await copies().save(files, folder);
+  annotations.delete('f1');
+  assert.deepEqual(await copies().save(files, folder), { ...none, already: 1 });
+  assert.deepEqual(drive.savedCopies().map(copy => copy.name), ['f1.pdf', 'f1 (annotated 2027-01-12).pdf']);
+});
+
+test('a PDF whose marked copy can’t be made is explained, never replaced by the original', async () => {
+  const { drive, files, copies, annotations, drawn } = await setup([10, 10]);
+  annotations.set('f1', [samples.pen]);
+  drawn.make = async () => ({ outcome: 'password' });
+  const locked = (await copies().save(files, folder))!;
+  assert.deepEqual([locked.saved, locked.failed], [1, 1]);
+  assert.deepEqual(drive.savedCopies().map(copy => copy.name), ['f2.pdf']);
+  assert.match(saveMessage(locked, null)!.message, /password/);
+  drawn.make = async () => ({ outcome: 'failed' });
+  assert.match(saveMessage((await copies().save(files, folder))!, null)!.message, /annotations couldn’t be made/);
+});
+
+test('nothing temporary is left when a marked copy is cancelled, cut off or doesn’t fit', async () => {
+  const cancelled = await setup([10]);
+  cancelled.annotations.set('f1', [samples.pen]);
+  cancelled.drive.uploadPiece = async () => { cancelled.job.cancel(); throw new DriveTransportError(0); };
+  assert.equal((await cancelled.copies().save(cancelled.files, folder))!.stopped, 'cancelled');
+  assert.deepEqual(await cancelled.stored(), ['f1-c']);
+
+  const drawing = await setup([10]);
+  drawing.annotations.set('f1', [samples.pen]);
+  drawing.drawn.make = () => { queueMicrotask(() => drawing.job.cancel()); return new Promise(() => {}); };
+  assert.equal((await drawing.copies().save(drawing.files, folder))!.stopped, 'cancelled');
+  assert.deepEqual(await drawing.stored(), ['f1-c']);
+
+  const full = await setup([10]);
+  full.annotations.set('f1', [samples.pen]);
+  const write = full.contents.write.bind(full.contents);
+  full.contents.write = async (ref, blob) => { await write(ref, blob); throw new StorageFullError(); };
+  const result = (await full.copies().save(full.files, folder))!;
+  assert.match(saveMessage(result, null)!.message, /enough space on this device/);
+  assert.deepEqual(await full.stored(), ['f1-c']);
+});
+
+test('files that need something done about them are named', async () => {
+  const { files, copies, annotations, drawn } = await setup([10, 10, 10, 10]);
+  drawn.make = async () => ({ outcome: 'password' });
+  const message = async () => saveMessage((await copies().save(files, folder))!, null)!.message;
+  annotations.set('f1', [samples.pen]);
+  assert.match(await message(), /^Couldn’t save f1\.pdf to Google Drive\. It’s protected/);
+  annotations.set('f2', [samples.pen]).set('f3', [samples.pen]);
+  assert.match(await message(), /^Couldn’t save f1\.pdf, f2\.pdf and 1 more to Google Drive\. They’re protected/);
+});
+
+test('a reason is given only when every failed file shares it', async () => {
+  const { drive, files, options, copies, annotations, drawn } = await setup([10, 10]);
+  annotations.set('f1', [samples.pen]);
+  drawn.make = async () => ({ outcome: 'password' });
+  options.ensure = async file => ({ outcome: file.attachment.id === 'f2' ? 'not-uploaded' : 'ok' });
+  const message = async () => saveMessage((await copies().save(files, folder))!, null)!.message;
+  assert.equal(await message(), 'Couldn’t save 2 files to Google Drive. Try again.');
+  options.ensure = async file => { if (file.attachment.id === 'f2') drive.offline = true; return { outcome: 'ok' }; };
+  assert.equal(await message(), 'Couldn’t save 2 files to Google Drive. Try again.');
 });

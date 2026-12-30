@@ -9,9 +9,10 @@ import type { Presentation } from '../../../components/Dialog/DialogOrSheet';
 import { ToolbarButton, ToolbarRow, ToolbarSeparator } from '../../../components/Toolbar/Toolbar';
 import { useDriveBusy } from '../../files/components/DriveCopyStatus';
 import { useDriveActions } from '../../files/components/useDriveActions';
+import { useFileCopies } from '../../files/components/useFileCopies';
 import type { ListedFile } from '../../files/data-access/attachmentRepository';
 import { openElsewhere, openFileMessages } from '../../files/openFile';
-import { saveCopyLabel, saveFileCopy } from '../../files/saveFileCopy';
+import { downloadEntries } from '../../files/saveFileCopy';
 import { moduleName, useNotesLibrary } from '../../notes/useNotes';
 import { usePdfView } from '../engine/PdfPages';
 import { PageButton } from './PageButton';
@@ -49,37 +50,43 @@ type PdfMenuProps = {
   /** Null while there is no list to show. */
   onAnnotations: (() => void) | null;
   onProblem(message: string | null): void;
+  /** Saves what is on the page, so a copy has it; false when something couldn't be saved. */
+  onBeforeCopy(): Promise<boolean>;
+  password(): string | null;
   /** The contents were cleared from this device while the PDF was open. */
   onMissing(): void;
 };
 
-export function PdfMenu({ file, presentation, onFind, onAnnotations, onProblem, onMissing }: PdfMenuProps) {
+export function PdfMenu({ file, presentation, onFind, onAnnotations, onProblem, onBeforeCopy, password, onMissing }: PdfMenuProps) {
   const { query } = useNotesLibrary();
   const library = query.status === 'loaded' ? query.value : null;
   const copying = useDriveBusy();
   const { moduleId, folderId, filename } = file.attachment;
   const drive = useDriveActions(presentation, { moduleId, folderId, moduleName: id => moduleName(library?.modules ?? [], id),
     foldersOf: saved => library?.placement.path(saved.attachment) ?? [] });
-  const finish = async (work: Promise<{ outcome: 'opened' | 'saved' | 'confirm' | keyof typeof openFileMessages }>) => {
+  const copies = useFileCopies({ presentation, onProblem, password });
+  const openOutside = async () => {
     onProblem(null);
-    const { outcome } = await work;
+    const { outcome } = await openElsewhere(file);
     if (outcome === 'confirm') onMissing();
-    else if (outcome !== 'opened' && outcome !== 'saved') onProblem(openFileMessages[outcome]);
+    else if (outcome !== 'opened') onProblem(openFileMessages[outcome]);
   };
   return <>
     <ActionMenu triggerLabel="PDF actions" triggerStyle="plain" items={[
       ...onFind ? [{ id: 'find', label: 'Find in PDF' }] : [],
       ...onAnnotations ? [{ id: 'annotations', label: 'Annotations' }] : [],
-      { id: 'download', label: saveCopyLabel },
+      ...downloadEntries(file),
       ...library?.connected ? [{ id: 'save-to-drive', label: 'Save to Google Drive', isDisabled: copying }] : [],
       { id: 'elsewhere', label: openElsewhereLabel },
     ]} onAction={id => {
       if (id === 'find') onFind?.();
       else if (id === 'annotations') onAnnotations?.();
-      else if (id === 'download') void finish(saveFileCopy(file));
-      else if (id === 'elsewhere') void finish(openElsewhere(file));
-      else drive.saveFiles([file], filename);
+      else if (id === 'download') void onBeforeCopy().then(ready => { if (ready) void copies.start([file]); });
+      else if (id === 'download-original') void copies.start([file], { original: true });
+      else if (id === 'elsewhere') void openOutside();
+      else void onBeforeCopy().then(ready => { if (ready) drive.saveFiles([file], filename); });
     }} />
     {drive.dialog}
+    {copies.dialogs}
   </>;
 }

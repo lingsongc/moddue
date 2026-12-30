@@ -307,7 +307,7 @@ test('a folder inside a module is found by its own ID, not its name', async () =
 test('a copy goes into its folder under the file’s name and is never marked as sync content', async () => {
   const { api, calls } = await contentApi(url => url.pathname.endsWith('generateIds') ? Response.json({ ids: ['copy-1'] })
     : new Response(null, { status: 200, headers: { Location: session.url } }));
-  assert.deepEqual(await api.startCopy('folder', { name: "Bob's.pdf", mimeType: 'application/pdf', size: 20, contentRef: 'ref-1' }), { fileId: 'copy-1', url: session.url });
+  assert.deepEqual(await api.startCopy('folder', { name: "Bob's.pdf", mimeType: 'application/pdf', size: 20, copyOf: 'ref-1' }), { fileId: 'copy-1', url: session.url });
   const metadata = body(calls[1].init);
   assert.deepEqual([metadata.name, metadata.parents], ["Bob's.pdf", ['folder']]);
   assert.deepEqual(metadata.appProperties, { moddueCopy: 'file-v1', moddueCopyOf: 'ref-1' });

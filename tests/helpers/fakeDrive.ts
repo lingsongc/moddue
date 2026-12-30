@@ -127,7 +127,7 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveCo
 
   // My Drive: folders by tag, and copies with the folder each went into.
   folders = new Map<string, { id: string; name: string; parentId: string | null }>();
-  copies: { fileId: string; folderId: string; name: string; contentRef: string }[] = [];
+  copies: { fileId: string; folderId: string; name: string; copyOf: string }[] = [];
   picked = new Map<string, { file: PickedFile; bytes: Uint8Array<ArrayBuffer> }>();
   missingFileAccess = false;
   private checkMyDrive() { this.check(); if (this.missingFileAccess) throw new DriveTransportError(403, 'insufficientPermissions'); }
@@ -139,15 +139,15 @@ export class FakeDrive implements DriveTransport, DatasetClaimTransport, DriveCo
   }
   // Only finished uploads exist in Drive.
   savedCopies() { return this.copies.filter(copy => this.contentFiles.has(copy.fileId)); }
-  async hasCopy(folderId: string, contentRef: string) {
+  async hasCopy(folderId: string, copyOf: string) {
     this.checkMyDrive();
-    return this.savedCopies().some(copy => copy.folderId === folderId && copy.contentRef === contentRef);
+    return this.savedCopies().some(copy => copy.folderId === folderId && copy.copyOf === copyOf);
   }
-  async startCopy(folderId: string, copy: { name: string; mimeType: string; size: number; contentRef: string }) {
+  async startCopy(folderId: string, copy: { name: string; mimeType: string; size: number; copyOf: string }) {
     this.checkMyDrive();
     const [fileId] = await this.generateIds(1);
-    this.copies.push({ fileId, folderId, name: copy.name, contentRef: copy.contentRef });
-    return this.startUpload(fileId, { accountSub: this.accountSub, appDataId: 'my-drive', generation: 1 }, copy);
+    this.copies.push({ fileId, folderId, name: copy.name, copyOf: copy.copyOf });
+    return this.startUpload(fileId, { accountSub: this.accountSub, appDataId: 'my-drive', generation: 1 }, { ...copy, contentRef: copy.copyOf });
   }
   async removeCopy(fileId: string) {
     this.checkMyDrive();
