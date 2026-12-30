@@ -1,21 +1,8 @@
 # Conflict, deletion and recovery rules
 
-This document is the single source for what happens when devices disagree: merging edits, conflicting values, deleting and restoring, the recovery bin, how long recovery lasts, and what happens when an account is connected, replaced or disconnected. Other documents link here instead of repeating these rules. How data is stored and sent is in the [sync contracts](schemas/sync-contracts.md); why the technologies were chosen is in the [ADL](ADL.md).
+What happens when devices disagree: merging edits, conflicting values, deleting and restoring, the recovery bin, how long recovery lasts, and connecting, replacing or disconnecting an account.
 
-## Status and scope
-
-Everything below is agreed unless it is marked as open or deferred.
-
-The rules apply to every kind of Moddue record: handbooks, modules, folders, tasks, notes and files. Tasks are built first. Notes and files have extra rules in section 7.
-
-### Terms
-
-- **Automerge:** the library that merges edits from different devices. It records the history of every change, so it knows which edits were made after seeing others.
-- **Causal history:** that record of which change came after which. "Later" in this document means "made after seeing the earlier change", not "has a later clock time".
-- **Conflict:** two devices set the same field to different values without seeing each other's change. Automerge keeps both values; one is shown and the other stays available.
-- **Tombstone:** what remains of a deleted record: its ID, its history and its last values. It keeps the record recoverable and stops old devices bringing it back.
-- **Dataset:** one complete Moddue workspace (all handbooks, tasks, notes and files).
-- **Generation:** a number that goes up when a cloud dataset is wholly replaced. Data from an old generation is never merged into a new one automatically.
+It holds the outcome of each case and the promises made to the user, for every kind of record. It is the only home for these rules, so other documents link here. It doesn't hold how data is stored or sent, which is in the [sync contracts](schemas/sync-contracts.md), or what the ordinary screens do, which is in [PRODUCT](PRODUCT.md). Everything here is agreed unless it is marked open or deferred. Words such as conflict, tombstone and generation are in the [glossary](DEVELOPER_GUIDE.md#storage-and-sync).
 
 ## Interaction principle
 
@@ -31,7 +18,7 @@ Deal with ordinary collisions automatically, keep anything that might be wanted 
 
 ## 2. Structured field conflicts
 
-Field merging uses Automerge's own history and conflict tracking. Moddue does not keep its own version counters, clocks or winner rules. Task fields are `title`, `moduleId`, `category`, `status`, `deadline` and `description`. Event fields are `title`, `moduleId`, `when` and `description`.
+Field merging uses Automerge's own history and conflict tracking. Moddue does not keep its own version counters, clocks or winner rules.
 
 - When a form opens, remember the exact version of the record it shows. Apply the user's change to that version, then merge it with the latest stored version. Changes that arrived in the background must not count as seen just because the user saved.
 - A change made after seeing a value replaces it. Changes to different fields are combined. Receiving changes twice or out of order never brings back a replaced value.
@@ -65,11 +52,11 @@ Field merging uses Automerge's own history and conflict tracking. Moddue does no
 - A file shared with an item outside the deleted container stays available through that item. Deleting the container never removes the file from the other item. The container keeps its link to the file for restoring, without copying the file.
 - A link between a file and a task, event or note owns nothing. Deleting the task, event or note leaves the file alone and keeps the link, so Restore brings it back. Deleting the file hides it from every task, event and note it is linked to until it is restored. The same file linked to the same task on two devices is one link, and removing it removes every device's copy; a link added on one device while another removes it stays.
 - Deleting a container is as quiet as deleting one item: no separate copies and no notice for each child. Moving to the bin doesn't erase note text, file contents or sync history.
-- Exact ownership for unclear links, simultaneous moves and records that arrive in pieces needs testing for each record type before it is built. The rule above is agreed; tasks come first.
+- Exact ownership for unclear links, simultaneous moves and records that arrive in pieces needs testing for each record type before it is built.
 
 ## 4. Task lifecycle protocol
 
-Each task has a true/false `trashed` field alongside its other fields. How task documents are stored is in the [sync contracts](schemas/sync-contracts.md#2-documents-and-changes).
+The same rules apply to every kind of record. Each has a true/false `trashed` field alongside its other fields. How documents are stored is in the [sync contracts](schemas/sync-contracts.md#2-documents-and-changes).
 
 ### Lifecycle projection
 
@@ -88,7 +75,7 @@ Each task has a true/false `trashed` field alongside its other fields. How task 
 
 - If the device already knows the task was deleted when the user saves, say it was deleted and keep the draft so it can be copied. Save doesn't restore the task or throw away the draft. The user can restore from the bin and then edit.
 - If the deletion hasn't reached the device yet, save as normal. When the deletion arrives, the task quietly stays deleted with the edit kept in its bin entry. No warning and no extra copy.
-- Checking for deletion and saving must happen in one transaction, so a deletion can't slip in between. The form's remembered version stays separate from changes that arrived in the background.
+- A deletion can't slip in between the check and the save. The form's remembered version stays separate from changes that arrived in the background.
 - Loading, a failed save and an interrupted confirmation all keep the draft. Screen layout and keeping unsaved drafts across a restart aren't decided by this document.
 
 ## 6. Basic recovery bin
@@ -105,7 +92,7 @@ Each task has a true/false `trashed` field alongside its other fields. How task 
 ## 7. Notes and files
 
 - Note text merges through Yjs, one Yjs document per note. Never "last save wins" for the whole note, and no home-made text merging. Note details such as title and folder follow the field rules above.
-- Leave Yjs garbage collection on. Save a full version before the first edit made in Markdown source mode, before a restore, before a Markdown edit replaces a block another device changed, and at most once an hour while editing without uploading. Keep supported visual/Markdown round trips lossless; if a conversion can't be done safely, keep the previous revision and tell the user instead of losing content.
+- Save a full version before the first edit made in Markdown source mode, before a restore, before a Markdown edit replaces a block another device changed, and at most once an hour while editing without uploading. Keep supported visual/Markdown round trips lossless; if a conversion can't be done safely, keep the previous revision and tell the user instead of losing content.
 - A file placed in a note's text is linked for as long as the merged text holds it, so its links follow the text's merging, Undo and Restore.
 - Renaming notes or moving folders keeps note links and history working, even while someone else is typing.
 - Markdown source mode merges block by block and keeps other devices' edits to other blocks. If the same block changed on another device, the Markdown edit is applied and the other text is kept as a version.
@@ -142,7 +129,7 @@ Each task has a true/false `trashed` field alongside its other fields. How task 
 
 Deleted items and replaced copies stay in the bin for **30 days** and are then removed automatically, unless the user confirms **Empty bin** sooner. This is decided. The same 30 days covers kept conflicting values, workspace copies from merges and replacements, and note revisions. Work that a device receives late gets its own 30 days from when it arrives, even if the edit or deletion is older. Receiving the same work again doesn't restart the clock. Note versions are the exception: each stops being shown 30 days after it was saved, on every device, without coordination. Deleting their Drive files belongs to history trimming.
 
-Low storage never shortens the 30 days. In the first release, free space by removing downloaded copies that can be fetched again, keeping anything unsent, available offline or needed for recovery. A copy can be fetched again only while a Google account is connected and its upload to the current dataset and generation is confirmed done. Automatic trimming keeps cached copies under 1 GB, clearing the least recently opened first and skipping any opened in the last 10 minutes, which another app may still be showing; Clear downloaded files skips that wait. Contents a deleted file names are cleared on the same terms, because Restore can fetch them again. If that isn't enough, explain the storage problem and ask the user to free space. A replacement that needs a backup copy stops without changing anything if the copy can't be saved. Never report a save as successful if storage couldn't keep it.
+Low storage never shortens the 30 days. In the first release, free space by removing downloaded copies that can be fetched again, keeping anything unsent, available offline or needed for recovery. A copy can be fetched again only while a Google account is connected and its upload to the current dataset and generation is confirmed done. Automatic trimming keeps cached copies under 1 GB, clears the least recently opened first and skips any opened moments ago, which another app may still be showing. Contents a deleted file names are cleared on the same terms, because Restore can fetch them again. If that isn't enough, explain the storage problem and ask the user to free space. A replacement that needs a backup copy stops without changing anything if the copy can't be saved. Never report a save as successful if storage couldn't keep it.
 
 What the user sees expiring is separate from the sync history kept behind the scenes. Keep enough history (including tombstones) to stop old devices bringing back deleted, emptied or replaced content. Prove that checkpoints, rebuilding a device from scratch and trimming history are safe before deleting any history. Neither expiry nor Empty bin is permission to delete tombstones unsafely. Removing local data from a device follows section 8 and never deletes cloud data.
 

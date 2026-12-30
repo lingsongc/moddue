@@ -1,14 +1,14 @@
 # Class diagrams
 
-How Moddue's records relate. The app's layers are in [ARCHITECTURE.md](../ARCHITECTURE.md).
+How Moddue's records relate. The diagrams show relationships and only the fields that explain them; every field is in the [schemas](../schemas/README.md). The app's layers are in [ARCHITECTURE](../ARCHITECTURE.md).
 
 - [AppData overview](app-data.md)
 - [Academic structure and tasks](academic.md)
 - [Notes and attachments](notes.md)
 - [Records and shared queries](records-and-queries.md)
 
-Record fields are defined in the [schemas](../schemas/README.md); the data model rules are in [its rules section](../schemas/README.md#data-model-rules).
+The rules behind them are in the [data model rules](../schemas/README.md#data-model-rules).
 
 ## Diagram legend
 
-Association diagrams show domain relationships, not object pointers. The record/query diagram shows storage IDs. Fields are partial. `0..1` is optional and `0..*` is any number. Composition means ownership, not immediate physical deletion of recovery data.
+Association diagrams show domain relationships, not object pointers. The record/query diagram shows storage IDs. `0..1` is optional and `0..*` is any number. Composition means ownership, not immediate physical deletion of recovery data.

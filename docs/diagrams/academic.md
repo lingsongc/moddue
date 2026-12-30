@@ -7,22 +7,12 @@ classDiagram
     class Handbook {
         id
         name
-        educationLevel
-        studyYear
         academicPeriod
-        academicYear
-        institution
-        programmeOrLevel
-        startDate
-        endDate
-        teachingPeriod
-        specialWeeks
     }
     class Module {
         id
         code
         name
-        colour
     }
     class Timetable {
         id
@@ -32,30 +22,21 @@ classDiagram
         weekday
         startTime
         endTime
-        timezone
-        location
-        sessionType
-        classNumber
         weekPattern
     }
     class Task {
         id
         title
-        category
         status
-        description optional
     }
     class Event {
         id
         title
         when
-        description optional
     }
     class Deadline {
         instant
         originalTimezone
-        enteredDate
-        enteredTime
     }
     Handbook "1" -- "0..*" Module : contains
     Handbook "1" -- "1" Timetable : has

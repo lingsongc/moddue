@@ -27,31 +27,13 @@ classDiagram
         filename
         moduleId
         folderId
-        embedded
-        mimeType
-        byteSize
-        sha256
         contentRef
-        createdAt
     }
     class Annotation {
         id
         attachmentId
-        page
         kind
-        createdAt
-        author
         imageId
-        strokes
-        strokeEdits
-        strokeNotes
-        geometry
-        color
-        fill
-        opacity
-        width
-        text
-        fontSize
     }
     Handbook "1" -- "0..*" Module : contains
     Module "0..1" -- "0..*" Folder : contains
