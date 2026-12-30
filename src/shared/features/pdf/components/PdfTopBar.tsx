@@ -46,12 +46,14 @@ type PdfMenuProps = {
   presentation: Presentation;
   /** Offered where the bar has no room for its own Find button. */
   onFind: (() => void) | null;
+  /** Null while there is no list to show. */
+  onAnnotations: (() => void) | null;
   onProblem(message: string | null): void;
   /** The contents were cleared from this device while the PDF was open. */
   onMissing(): void;
 };
 
-export function PdfMenu({ file, presentation, onFind, onProblem, onMissing }: PdfMenuProps) {
+export function PdfMenu({ file, presentation, onFind, onAnnotations, onProblem, onMissing }: PdfMenuProps) {
   const { query } = useNotesLibrary();
   const library = query.status === 'loaded' ? query.value : null;
   const copying = useDriveBusy();
@@ -67,11 +69,13 @@ export function PdfMenu({ file, presentation, onFind, onProblem, onMissing }: Pd
   return <>
     <ActionMenu triggerLabel="PDF actions" triggerStyle="plain" items={[
       ...onFind ? [{ id: 'find', label: 'Find in PDF' }] : [],
+      ...onAnnotations ? [{ id: 'annotations', label: 'Annotations' }] : [],
       { id: 'download', label: saveCopyLabel },
       ...library?.connected ? [{ id: 'save-to-drive', label: 'Save to Google Drive', isDisabled: copying }] : [],
       { id: 'elsewhere', label: openElsewhereLabel },
     ]} onAction={id => {
       if (id === 'find') onFind?.();
+      else if (id === 'annotations') onAnnotations?.();
       else if (id === 'download') void finish(saveFileCopy(file));
       else if (id === 'elsewhere') void finish(openElsewhere(file));
       else drive.saveFiles([file], filename);

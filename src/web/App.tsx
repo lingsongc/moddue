@@ -200,7 +200,7 @@ export default function App() {
         </Suspense>}
       </main>
       {fileView.fileId !== null && <Suspense fallback={null}>
-        <PdfViewer key={fileView.fileId} fileId={fileView.fileId} presentation="dialog" onClose={fileView.close} />
+        <PdfViewer key={fileView.fileId} fileId={fileView.fileId} presentation="dialog" onClose={fileView.close} guardBack={fileView.guard} />
       </Suspense>}
     </div>
   );

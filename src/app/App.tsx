@@ -224,7 +224,7 @@ export default function App() {
       {layout === 'app' && <BottomNavigation currentPage={addingTask || editingTask ? null : navigationPage(currentPage)} onNavigate={navigate} onAddTask={openTask}
         onCancelTask={cancelTask} />}
       {fileView.fileId !== null && <Suspense fallback={null}>
-        <PdfViewer key={fileView.fileId} fileId={fileView.fileId} presentation="sheet" onClose={fileView.close} />
+        <PdfViewer key={fileView.fileId} fileId={fileView.fileId} presentation="sheet" onClose={fileView.close} guardBack={fileView.guard} />
       </Suspense>}
     </div>
   );

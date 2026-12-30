@@ -56,6 +56,17 @@ test('nothing is saved to a PDF that is missing, deleted or in a deleted folder 
   assert.deepEqual(await ids(), []);
 });
 
+test('an open PDF hears that it was deleted with its folder, and that it was restored', async t => {
+  const { annotations, files, folders } = await setup();
+  const own = heard(t, call => annotations.subscribe('f', call));
+  assert.equal(await annotations.isPdfDeleted('f'), false);
+  await folders.remove('week');
+  assert.deepEqual([own() > 0, await annotations.isPdfDeleted('f')], [true, true]);
+  const before = own();
+  await files.restore('f');
+  assert.deepEqual([own() > before, await annotations.isPdfDeleted('f')], [true, false]);
+});
+
 test('an annotation can’t be saved or changed through another PDF', async () => {
   const { annotations, create, text } = await setup();
   await annotations.save('f', [create(samples.comment)], 'create');

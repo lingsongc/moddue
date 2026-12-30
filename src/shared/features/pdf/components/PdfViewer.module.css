@@ -20,5 +20,15 @@
 .find > :first-child { flex: 1000 1 280px; min-inline-size: 0; max-inline-size: 480px; }
 .matches { display: flex; flex: 1 0 auto; align-items: center; gap: 4px; }
 .found { margin-inline-end: auto; padding-inline: 8px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.floating { position: absolute; z-index: 1; inset-block-end: 16px; inset-inline: 0; display: flex; justify-content: center; pointer-events: none; }
+.floating { position: absolute; z-index: 1; inset-block-end: 16px; inset-inline: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .floating > * { box-shadow: 0 0 0 2px var(--border); pointer-events: auto; }
+.floating > .missing { box-sizing: border-box; inline-size: min(480px, 100%); padding: 8px 12px; border-radius: 16px; background: var(--surface); }
+.swatch { flex: none; inline-size: 20px; block-size: 20px; border-radius: 50%; box-shadow: 0 0 0 2px var(--border); }
+.size { font-variant-numeric: tabular-nums; }
+.choice[data-selected] { background: var(--primary-container); }
+.comment { inline-size: min(300px, calc(100vw - 48px)); padding: 8px; outline: none; }
+.commentFields { display: grid; gap: 12px; }
+.commentActions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.list { display: grid; gap: 16px; }
+.listed { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.noAnnotations { margin: 0; color: var(--text-secondary); }

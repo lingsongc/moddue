@@ -4,6 +4,8 @@ import * as v from 'valibot';
 import { nonBlank } from '../../tasks/domain/task';
 import { decodeStrokes, maxDrawingPoints, maxPosition } from './strokes';
 
+export const maximumAnnotationText = 10_000;
+
 export const annotationKinds = ['highlight', 'underline', 'strikethrough', 'pen', 'highlighter', 'comment', 'textBox'] as const;
 export type AnnotationKind = typeof annotationKinds[number];
 
@@ -29,7 +31,7 @@ export const annotationFieldsSchema = v.strictObject({
   /** Line width of a drawing; otherwise null. */
   width: v.nullable(between(0.1, 100)),
   /** The plain text of a comment or text box; otherwise empty. */
-  text: v.pipe(v.string(), v.maxLength(10_000, 'Text can be up to 10,000 characters.')),
+  text: v.pipe(v.string(), v.maxLength(maximumAnnotationText, 'Text can be up to 10,000 characters.')),
   /** For a text box; otherwise null. */
   fontSize: v.nullable(between(1, 500)),
 });

@@ -12,6 +12,8 @@ const history = {
   get state() { return entries[at].state; },
   pushState(state: unknown, _: string, path: string) { entries.splice(++at, Infinity, { path, state }); },
   replaceState(state: unknown, _: string, path: string) { entries[at] = { path, state }; },
+  // Slower than a save that finishes at once.
+  forward() { setTimeout(() => { if (at < entries.length - 1) { at += 1; listeners.forEach(listener => listener()); } }, 5); },
   back() { queueMicrotask(() => { if (at > 0) { at -= 1; listeners.forEach(listener => listener()); } }); },
 };
 Object.assign(globalThis, { location, history, dispatchEvent: () => { listeners.forEach(listener => listener()); return true; },
@@ -85,3 +87,36 @@ test('moving between pages is never mistaken for closing a file', () => {
   go('/tasks');
   assert.deepEqual(changes.map(change => change.pageStays), [false, false]);
 });
+
+test('Back stays on a file that still needs an answer, and leaves once it is given', async () => {
+  const { view, changes } = shell();
+  viewFile('f1');
+  let asked = 0;
+  view.guard(() => { asked += 1; return true; });
+  history.back();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual([location.pathname, asked, changes.at(-1)], ['/files/f1', 1, { fileId: 'f1', pageStays: true }]);
+  view.close();
+  await new Promise(resolve => setTimeout(resolve));
+  assert.deepEqual([location.pathname, asked, changes.at(-1)], ['/tasks', 1, { fileId: null, pageStays: true }]);
+});
+
+for (const state of [null, { openedInApp: true }]) {
+  test(`a save that finishes just after Back still ends on the page below${state ? ', itself opened in the app' : ''}`, async () => {
+    start('/tasks');
+    const { view, changes } = shell();
+    go('/notes', false, state);
+    viewFile('f1');
+    let mustStay = true;
+    view.guard(() => {
+      if (!mustStay) return false;
+      mustStay = false;
+      queueMicrotask(() => view.close());
+      return true;
+    });
+    history.back();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual([location.pathname, history.state, changes.at(-1)], ['/notes', state, { fileId: null, pageStays: true }]);
+    assert.equal(entries[0].path, '/tasks');
+  });
+}

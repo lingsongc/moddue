@@ -18,16 +18,23 @@ export type AnnotationChange =
 export interface AnnotationRepository {
   /** The PDF's annotations that aren't deleted themselves, whether or not the PDF is. */
   list(attachmentId: string): Promise<AnnotationRecord[]>;
+  /** Whether the PDF, or a folder or module it is in, is deleted, so nothing can be saved to it. */
+  isPdfDeleted(attachmentId: string): Promise<boolean>;
   /**
    * One user action, saved together. Refuses a PDF that is missing or deleted. An annotation already deleted, perhaps on
    * another device, stays deleted, and edits to it are left out.
    */
   save(attachmentId: string, changes: readonly AnnotationChange[], requestId: string): Promise<void>;
-  /** Hears saves here and in other tabs, and records arriving by sync, which don't say which PDF they are for. */
+  /** Hears saves here and in other tabs, records arriving by sync, and changes that can delete or restore the PDF. */
   subscribe(attachmentId: string, listener: () => void): () => void;
   /** Hears this page's own saves, for the sync timer. */
   subscribeSaves(listener: () => void): () => void;
+  /** Tells the rest of the app that a PDF's annotations changed. */
+  announce(): void;
 }
+
+/** The changes to the main database that can add to a PDF's annotations, or delete or restore the PDF. */
+const placeTopics = ['sync', 'attachments', 'folders', 'academic'];
 
 const channelOf = (databaseName: string) => `${databaseName}:annotations`;
 
@@ -45,6 +52,10 @@ export function createAnnotationRepository(databaseName = 'moddue', options: Mod
         const store = await createRecordDocumentStore(database, await readLocalScope(database));
         return (await store.list('annotation', attachmentId)).filter(view => !view.deleted).map(view => view.record);
       });
+    },
+
+    isPdfDeleted(attachmentId) {
+      return managedDatabase.run(async database => !await isItemLive(database, await readLocalScope(database), 'attachment', attachmentId));
     },
 
     async save(attachmentId, changes, requestId) {
@@ -80,7 +91,7 @@ export function createAnnotationRepository(databaseName = 'moddue', options: Mod
 
     subscribe(attachmentId, listener) {
       const unsubscribeSaved = onAnnotationsSaved(databaseName, saved => { if (saved === attachmentId) listener(); });
-      const unsubscribeSync = subscribeToChanges(databaseName, topic => { if (topic === 'sync') listener(); });
+      const unsubscribeSync = subscribeToChanges(databaseName, topic => { if (placeTopics.includes(topic)) listener(); });
       return () => { unsubscribeSaved(); unsubscribeSync(); };
     },
 
@@ -88,6 +99,8 @@ export function createAnnotationRepository(databaseName = 'moddue', options: Mod
       saveListeners.add(listener);
       return () => { saveListeners.delete(listener); };
     },
+
+    announce: () => notifyChange(databaseName, 'annotations'),
   };
 }
 

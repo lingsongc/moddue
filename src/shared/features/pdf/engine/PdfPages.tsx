@@ -1,12 +1,16 @@
-// The PDF library's side of the viewer: it opens a PDF, shows its pages with text selection, links and found words, and gives
+// The PDF library's side of the viewer: it opens a PDF, shows its pages with text selection, annotations, links and found words, and gives
 // the viewer's controls plain hooks for the page, the zoom and finding. Nothing outside this folder uses the library.
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy } from '@keyline-icons/react';
+import type { ClientDocumentSync } from '@embedpdf/engine';
+import { AnnotationLayer, annotationPlugin, useAnnotation } from '@embedpdf/react/annotation';
+import { fontsPlugin } from '@embedpdf/react/fonts';
+import { historyPlugin } from '@embedpdf/react/history';
 import { interactionPlugin } from '@embedpdf/react/interaction';
 import { LinkLayer, linkPlugin } from '@embedpdf/react/link';
 import { RenderLayer, renderPlugin } from '@embedpdf/react/render';
-import { DocumentGate, useDocuments, Viewer } from '@embedpdf/react/runtime';
+import { clientSync, DocumentGate, useDocuments, Viewer } from '@embedpdf/react/runtime';
 import { SearchLayer, searchPlugin, useSearch, useSearchState } from '@embedpdf/react/search';
 import { copySelection, SelectionClipboard, SelectionHandles, SelectionLayer, SelectionMenu, selectionPlugin, useSelection } from '@embedpdf/react/selection';
 import { Stage, stagePlugin, useStage, useStageState, type Viewpoint } from '@embedpdf/react/stage';
@@ -14,15 +18,27 @@ import { Toolbar, ToolbarButton } from '../../../components/Toolbar/Toolbar';
 import { showToast } from '../../../components/Toast/toastQueue';
 import { canFollowLink } from '../pdfLinks';
 import { keepPdfPlace, pdfPlace } from '../pdfPlace';
+import { trackAnnotationActivity } from './annotationActivity';
+import { annotationNames } from '../annotationGroups';
+import { AnnotationIcon } from '../components/AnnotationIcon';
+import { annotationScope } from './annotationMapping';
+import { toolSettings, useTextMarks } from './annotationTools';
+import { createAnnotationView, type AnnotationView } from './annotationView';
 import { pdfEngine, readPdfBytes, type PdfSource } from './pdfEngine';
+import { pdfRulesPlugin, useCanAnnotate } from './pdfRules';
 import styles from './PdfPages.module.css';
 
 const plugins = () => [stagePlugin({ zoom: { mode: 'automatic' }, minZoom: 0.25, maxZoom: 8 }), renderPlugin(), interactionPlugin(),
-  selectionPlugin(), linkPlugin(), searchPlugin()];
+  selectionPlugin(), linkPlugin(), searchPlugin(), historyPlugin(), fontsPlugin(), pdfRulesPlugin(),
+  // A record has no place for a turned annotation.
+  annotationPlugin({ chrome: { rotationHandle: { enabled: false } }, afterCreate: { select: false }, tools: toolSettings })];
 
 type PdfDocumentProps = {
+  fileId: string;
   source: PdfSource;
   name: string;
+  /** Called once the PDF is ready, unless it forbids annotations; returns what to do when it is let go. */
+  connectAnnotations(view: AnnotationView): () => void;
   loading: ReactNode;
   locked(unlock: (password: string) => Promise<'opened' | 'wrong-password' | 'failed'>): ReactNode;
   /** unreadable: the file couldn't be read from this device, rather than being a PDF that can't be shown. */
@@ -31,9 +47,13 @@ type PdfDocumentProps = {
 };
 
 /** Opens one PDF and shows its children once it is ready. The PDF is let go when this unmounts. */
-export function PdfDocument({ source, name, loading, locked, failed, children }: PdfDocumentProps) {
+export function PdfDocument({ fileId, source, name, connectAnnotations, loading, locked, failed, children }: PdfDocumentProps) {
   const [registered] = useState(plugins);
   const [unreadable, setUnreadable] = useState(false);
+  // New for each opening, so annotations already in a file, even one saved from Moddue, are never taken for the person's own.
+  const [identity] = useState(() => ({ userId: crypto.randomUUID() }));
+  const sync = useRef<ClientDocumentSync>(null);
+  const [connection] = useState(() => clientSync(opened => { sync.current = opened.sync; }));
   const read = async (signal?: AbortSignal) => {
     try {
       return { kind: 'bytes' as const, bytes: await readPdfBytes(source, signal) };
@@ -42,9 +62,35 @@ export function PdfDocument({ source, name, loading, locked, failed, children }:
       throw error;
     }
   };
-  return <Viewer engine={pdfEngine()} plugins={registered} initialDocuments={[{ source: read, name }]} fallback={loading} renderError={() => failed(false)}>
-    <DocumentGate fallback={loading} locked={({ id }) => <Locked id={id} prompt={locked} />} error={() => failed(unreadable)}>{children}</DocumentGate>
+  return <Viewer engine={pdfEngine()} plugins={registered} scope={annotationScope} identity={identity} sync={connection}
+    initialDocuments={[{ source: read, name }]} fallback={loading} renderError={() => failed(false)}>
+    <DocumentGate fallback={loading} locked={({ id }) => <Locked id={id} prompt={locked} />} error={() => failed(unreadable)}>
+      <Annotations fileId={fileId} userId={identity.userId} sync={sync} connect={connectAnnotations} />
+      {children}
+    </DocumentGate>
   </Viewer>;
+}
+
+function Annotations({ fileId, userId, sync, connect }: {
+  fileId: string; userId: string; sync: RefObject<ClientDocumentSync | null>; connect: PdfDocumentProps['connectAnnotations'];
+}) {
+  const annotation = useAnnotation();
+  const canAnnotate = useCanAnnotate();
+  const documents = useDocuments();
+  const connected = useRef<() => void>(null);
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    clearTimeout(leaving.current);
+    if (!connected.current && sync.current && canAnnotate) {
+      const { activity, stop } = trackAnnotationActivity(annotation);
+      const disconnect = connect(createAnnotationView({ sync: sync.current, pages: documents.listPages(), attachmentId: fileId, userId, activity,
+        onLeftOut: () => showToast({ message: 'Couldn’t keep this annotation. Try a smaller one.', tone: 'error' }) }));
+      connected.current = () => { disconnect(); stop(); };
+    }
+    // A moment later, because in development React leaves and returns at once, and two connections would each save every edit.
+    return () => { leaving.current = setTimeout(() => { connected.current?.(); connected.current = null; }); };
+  }, [annotation, canAnnotate, documents, fileId, userId, sync, connect]);
+  return null;
 }
 
 function Locked({ id, prompt }: { id: string; prompt: PdfDocumentProps['locked'] }) {
@@ -121,11 +167,12 @@ export function PdfPages({ fileId, regionRef, children }: { fileId: string; regi
     else if (regionRef) regionRef.current = element;
   };
   return <div ref={setRegion} className={styles.region} role="region" aria-label="PDF pages" tabIndex={0} onKeyDown={keys}>
-    <Stage className={styles.stage} overlay={<><SelectionMenu><Pressable><CopyBar /></Pressable></SelectionMenu><SelectionHandles /></>}>
+    <Stage className={styles.stage} overlay={<><SelectionMenu><Pressable><SelectedTextBar /></Pressable></SelectionMenu><SelectionHandles /></>}>
       {() => <>
         <RenderLayer />
         <SearchLayer />
         <SelectionLayer />
+        <AnnotationLayer />
         {/* A link left out has no address the browser could open by itself either. */}
         <LinkLayer renderLink={({ link, native }) => canFollowLink(link.target) ? native : <></>} />
       </>}
@@ -142,8 +189,9 @@ function Pressable({ children }: { children: ReactNode }) {
   return <div ref={setContainer}>{container && createPortal(children, container)}</div>;
 }
 
-function CopyBar() {
+function SelectedTextBar() {
   const selection = useSelection();
+  const { kinds, mark } = useTextMarks();
   const copy = async () => {
     try {
       if (await copySelection(selection)) selection.clear();
@@ -151,5 +199,9 @@ function CopyBar() {
       showToast({ message: 'Couldn’t copy the text. Try again.', tone: 'error' });
     }
   };
-  return selection.canCopy() && <Toolbar label="Selected text"><ToolbarButton label="Copy" icon={<Copy />} onPress={() => { void copy(); }}>Copy</ToolbarButton></Toolbar>;
+  if (kinds.length === 0 && !selection.canCopy()) return null;
+  return <Toolbar label="Selected text">
+    {kinds.map(kind => <ToolbarButton key={kind} label={annotationNames[kind]} icon={<AnnotationIcon kind={kind} />} onPress={() => { void mark(kind); }} />)}
+    {selection.canCopy() && <ToolbarButton label="Copy" icon={<Copy />} onPress={() => { void copy(); }} />}
+  </Toolbar>;
 }

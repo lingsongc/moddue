@@ -26,7 +26,7 @@ export const useNotesFileView = notesFileView.use;
 export const setNotesFileView = notesFileView.set;
 
 // A choice between two or more values. The first value is the default and is the one not stored.
-function devicePreference<T extends string>(storageKey: string, values: readonly [T, ...T[]]): {
+export function devicePreference<T extends string>(storageKey: string, values: readonly [T, ...T[]]): {
   set(value: T): void; use(): T; get(): T; subscribe(listener: () => void): () => void;
 } {
   const fallback = values[0];
